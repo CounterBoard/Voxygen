@@ -17,7 +17,7 @@ This document is the entry point for understanding the repository. Feature-level
 | Territory award rendering and admin manager | `src/features/territory-awards/` | Telegram sticker rendering, award icons, source-pack gallery, award grants and issued-award administration |
 | Admin tools | `src/features/admin-tools/` | Read-only D1 health report and JSON export, confirmed-user administration (list/create/edit/delete) |
 | User settings lifecycle | `src/features/settings/useUserSettings.js` | Loads effective theme, timezone and map zoom; manages request cancellation, polling, expiry refresh and readiness/error state |
-| Global settings overlay | `src/features/settings/GlobalSettingsPanel.jsx` | Main-inspector control of global theme/zoom overrides, expiry and per-theme visibility rules |
+| Global settings overlay | `src/features/settings/GlobalSettingsPanel.jsx` | Main-inspector control of global theme/zoom overrides, expiry-aware status refresh and per-theme visibility rules |
 | Customization feature | `src/features/customization/` | Visual catalog, account-scope selection, visual creation/editing, purchases, ordering and visibility controls |
 | Territory summary data lifecycle | `src/features/territories/useTerritories.js` | Loads and normalizes the shared territory summary list, preserves fields for degraded API areas, and coalesces overlapping requests; `App.jsx` owns active-screen refresh scheduling |
 | Territory detail screen | `src/features/territory-details/TerritoryDetail.jsx` | Loads and composes the selected territory, owns its local overlays and lightbox, and delegates screenshots and feedback to child feature modules |

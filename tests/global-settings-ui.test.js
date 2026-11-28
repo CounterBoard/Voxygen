@@ -21,6 +21,15 @@ test('global settings load and effective user settings refresh keep their authen
   assert.match(panel, /setThemeAccess\(data\.themeAccess&&typeof data\.themeAccess==='object'\?data\.themeAccess:\{\}\)/);
 });
 
+test('global override status refreshes at expiry and after returning to a visible tab', () => {
+  assert.match(panel, /const expiries=entries\.filter\(row=>row\.active&&row\.expiresAt!=null\)/);
+  assert.match(panel, /window\.setTimeout\(\(\)=>\{/);
+  assert.match(panel, /document\.addEventListener\('visibilitychange',onVisibilityChange\)/);
+  assert.match(panel, /Number\(row\.expiresAt\)<=Date\.now\(\)/);
+  assert.match(panel, /window\.clearTimeout\(timer\)/);
+  assert.match(panel, /document\.removeEventListener\('visibilitychange',onVisibilityChange\)/);
+});
+
 test('temporary and permanent global overrides preserve expiry and payload semantics', () => {
   assert.match(panel, /globalExpiryPartsTimestamp\(expiresAtParts,timezoneOffset\)/);
   assert.match(panel, /if\(!permanent&&!expiresAt\)throw new Error\('Выберите корректную дату и время в будущем\.'\)/);

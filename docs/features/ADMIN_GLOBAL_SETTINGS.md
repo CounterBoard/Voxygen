@@ -26,7 +26,7 @@ GET responses keep the current contract:
 - normalized `settings` entries with `key`, `value`, `expiresAt`, `active`, `updatedAt` and `updatedBy`;
 - a `themeAccess` object with visibility, normalized usernames and audit metadata.
 
-Save handlers continue to refresh and return the complete current GET response after a successful write.
+Save handlers continue to refresh and return the complete current GET response after a successful write. The main-inspector panel schedules a refresh just after the earliest active override expires; if the app was backgrounded at that moment, it refreshes when the panel becomes visible again. This updates the displayed status from the stale “До …” timestamp to “Срок действия истёк” without requiring the panel to be closed and reopened.
 
 ## D1 ownership and migration boundary
 
@@ -47,4 +47,4 @@ Theme and zoom normalization are imported from the canonical shared modules. The
 
 ## Regression coverage
 
-`tests/admin-global-settings-service.test.js` protects the allowed keys, authorization-before-DB behavior, GET response normalization, theme visibility metadata, username normalization, successful override upserts, clearing behavior, date/duration boundaries, zoom range and unsupported theme rejection. `tests/route-auth-matrix.test.js` continues to cover unauthenticated GET and POST access.
+`tests/admin-global-settings-service.test.js` protects the allowed keys, authorization-before-DB behavior, GET response normalization, theme visibility metadata, username normalization, successful override upserts, clearing behavior, date/duration boundaries, zoom range and unsupported theme rejection. `tests/global-settings-ui.test.js` protects the expiry-triggered status refresh and refresh-on-visibility behavior. `tests/route-auth-matrix.test.js` continues to cover unauthenticated GET and POST access.

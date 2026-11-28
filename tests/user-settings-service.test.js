@@ -98,6 +98,23 @@ test("GET preserves effective theme, global zoom, timezone and territory respons
   assert.deepEqual(deps.calls, ["world", "preferences", "global", "global"]);
 });
 
+test("GET ignores an expired global map zoom and falls back to the current personal preference", async () => {
+  const DB = createDb({
+    settings: { default_theme: "vox", timezone: "UTC+3", event_notifications: 0, map_zoom_percent: 64, map_zoom_global_updated_at: 0, theme_global_updated_at: 0 },
+    globalRows: [
+      { setting_key: "map_zoom", value: "91", expires_at: Date.now() - 1000, updated_at: Date.now() - 5000 },
+    ],
+  });
+  const service = createUserSettingsService(dependencies());
+  const response = await service.getUserSettings(new Request("https://voxygen.test/api/user-settings"), { DB });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.settings.personalMapZoomPercent, 64);
+  assert.equal(body.settings.mapZoomPercent, 64);
+  assert.equal(body.settings.globalOverrides.mapZoomPercent, null);
+});
+
 test("GET respects personal override opt-out markers and retains the safe vox fallback", async () => {
   const DB = createDb({
     settings: { default_theme: "unsupported", timezone: "invalid", event_notifications: 0, map_zoom_percent: 61, map_zoom_global_updated_at: 99, theme_global_updated_at: 88 },
