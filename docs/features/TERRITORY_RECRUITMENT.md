@@ -29,12 +29,3 @@ The recruitment service owns authenticated writes to a territory's recruitment a
 ## Regression coverage
 
 `tests/territory-recruitment-service.test.js` covers authentication ordering, validation, selected-contact selection/fallback, manager authorization, contact update requirements and conditional lost-contact cleanup. Existing territory-management UI and route-auth tests continue to protect the frontend and public route contracts.
-
-
-## Choosing a contact before the first advert save
-
-- The city-management response includes `recruitmentExists` alongside the current `recruitmentUsername`, so the UI can distinguish an uncreated advert from an advert with no selected contact.
-- Managers may preselect a contact before creating the advert. The selection is held locally and passed into the first `POST /api/recruitment` save; the saved advert then persists the selected manager.
-- When an advert already exists, changing the contact continues to use `POST /api/recruitment/contact`.
-- Contact buttons show a saving state, prevent duplicate taps, and display validation or server errors next to the manager list.
-- A promoted manager is intentionally removed from `city_memberships` and added to `territory_managers`; therefore they appear in the founders/mayors list rather than the residents list.

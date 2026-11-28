@@ -321,27 +321,3 @@ test("a newly verified nickname receives its stored invitation exactly once", as
   assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_claimed_at")));
   assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_sent_at")));
 });
-
-
-test("city management exposes whether a recruitment advert exists before contact selection", async () => {
-  const h = createHarness({
-    first: query => {
-      if (query.sql.includes("FROM territories")) return {
-        id: "city-1", name: "Test City", owner_telegram_id: 7,
-      };
-      if (query.sql.includes("FROM city_memberships")) return null;
-      if (query.sql.includes("FROM recruitment")) return { contact_username: null };
-      return null;
-    },
-  });
-
-  const result = await h.getCityManagement(
-    h.request({}),
-    h.env,
-    new URL("https://voxygen.test/api/city/management?territoryId=city-1")
-  );
-
-  assert.equal(result.body.ok, true);
-  assert.equal(result.body.recruitmentExists, true);
-  assert.equal(result.body.recruitmentUsername, "");
-});

@@ -117,14 +117,3 @@ test('two-manager demotion reports immediate role change while larger groups rep
   const postHelper = panel.slice(panel.indexOf('async function post('), panel.indexOf('async function changeBannerColor'));
   assert.match(postHelper, /typeof success==='function'\?success\(d\):success/);
 });
-
-
-test('recruitment contact selection can be made before an advert exists and gives local feedback', () => {
-  assert.match(panel, /setRecruitmentExists\(Boolean\(md\.recruitmentExists\)\)/);
-  assert.match(panel, /if\(!recruitmentExists\)\{[\s\S]*?setNewRecruitmentUsername\(username\)/);
-  assert.match(panel, /Контакт выбран\. Он будет сохранён вместе с объявлением о наборе/);
-  assert.match(panel, /contactError&&<div role="alert"/);
-  assert.match(panel, /contactBusyId!==null/);
-  assert.match(panel, /Контакт можно выбрать заранее/);
-  assert.match(panel, /type="button" onClick=\{\(\)=>!inAnnouncement/);
-});
