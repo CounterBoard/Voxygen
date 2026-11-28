@@ -1,0 +1,169 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createTerritoryRecruitmentService } from "../bot/src/features/territories/recruitment-service.js";
+
+function createHarness({
+  auth = { user: { id: 7, username: "manager" } },
+  manager = true,
+  managers = [
+    { telegram_id: 7, telegram_username: "manager" },
+    { telegram_id: 8, telegram_username: "other" },
+  ],
+  first = () => null,
+  run = () => ({ meta: { changes: 1 } }),
+} = {}) {
+  const calls = { prepared: [], first: [], runs: [], managerChecks: [], managerRows: [], ensure: 0 };
+  function statement(sql, values = []) {
+    const query = { sql: String(sql), values };
+    calls.prepared.push(query);
+    return {
+      async first() { calls.first.push(query); return first(query); },
+      async run() { calls.runs.push(query); return run(query); },
+    };
+  }
+  const DB = {
+    prepare(sql) {
+      return {
+        ...statement(sql),
+        bind(...values) { return statement(sql, values); },
+      };
+    },
+  };
+  const env = { DB };
+  const service = createTerritoryRecruitmentService({
+    requireUser: async () => auth,
+    ensureRecruitmentTable: async () => { calls.ensure += 1; },
+    isTerritoryManager: async (...args) => { calls.managerChecks.push(args); return manager; },
+    getTerritoryManagerRows: async (...args) => { calls.managerRows.push(args); return managers; },
+    normalizeUsername: value => String(value ?? "").trim().replace(/^@+/, ""),
+    json: (body, status = 200) => ({ body, status }),
+  });
+  const request = body => new Request("https://voxygen.test/api/recruitment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+  return { ...service, calls, env, request };
+}
+
+test("recruitment save rejects unauthenticated requests before table initialization", async () => {
+  const authError = { status: 401, body: "unauthorized" };
+  const h = createHarness({ auth: { error: authError } });
+  const result = await h.saveRecruitment(h.request({ territoryId: "city-1", description: "Hello" }), h.env);
+  assert.equal(result, authError);
+  assert.equal(h.calls.ensure, 0);
+  assert.equal(h.calls.prepared.length, 0);
+});
+
+test("recruitment save validates JSON and required fields after the existing table initialization", async () => {
+  const h = createHarness();
+  const invalidJson = await h.saveRecruitment(h.request("{"), h.env);
+  assert.equal(invalidJson.status, 400);
+  assert.deepEqual(invalidJson.body, { ok: false, error: "Invalid JSON" });
+  assert.equal(h.calls.ensure, 1);
+
+  const missing = await h.saveRecruitment(h.request({ territoryId: "city-1", description: " " }), h.env);
+  assert.equal(missing.status, 400);
+  assert.deepEqual(missing.body, { ok: false, error: "territoryId and description are required" });
+});
+
+test("recruitment save preserves manager authorization and selected-contact fallback semantics", async () => {
+  const h = createHarness({
+    first: query => query.sql.includes("FROM territories") ? { id: "city-1", name: "Test City" } : null,
+  });
+  const result = await h.saveRecruitment(h.request({
+    territoryId: "city-1", description: "  Looking for players  ", enabled: true, recruitmentUsername: "@other",
+  }), h.env);
+
+  assert.deepEqual(result.body, { ok: true, recruitmentUsername: "other" });
+  assert.deepEqual(h.calls.managerChecks, [[h.env, "city-1", 7]]);
+  assert.deepEqual(h.calls.managerRows, [[h.env, "city-1"]]);
+  const upsert = h.calls.runs.find(query => query.sql.includes("INSERT INTO recruitment"));
+  assert.ok(upsert);
+  assert.deepEqual(upsert.values.slice(0, 3), ["city-1", "Looking for players", 1]);
+  assert.equal(upsert.values[4], "other");
+
+  const fallback = createHarness({
+    managers: [{ telegram_id: 9, telegram_username: "first-manager" }],
+    first: query => query.sql.includes("FROM territories") ? { id: "city-1" } : null,
+  });
+  const fallbackResult = await fallback.saveRecruitment(fallback.request({
+    territoryId: "city-1", description: "Recruiting", enabled: false, recruitmentUsername: "@not-a-manager",
+  }), fallback.env);
+  assert.equal(fallbackResult.body.recruitmentUsername, "first-manager");
+  const fallbackUpsert = fallback.calls.runs.find(query => query.sql.includes("INSERT INTO recruitment"));
+  assert.equal(fallbackUpsert.values[2], 0);
+  assert.equal(fallbackUpsert.values[4], "first-manager");
+});
+
+test("recruitment save preserves not-found and non-manager responses", async () => {
+  const missing = createHarness({ first: () => null });
+  const missingResult = await missing.saveRecruitment(missing.request({ territoryId: "city-1", description: "Text" }), missing.env);
+  assert.equal(missingResult.status, 404);
+
+  const denied = createHarness({
+    manager: false,
+    first: query => query.sql.includes("FROM territories") ? { id: "city-1" } : null,
+  });
+  const deniedResult = await denied.saveRecruitment(denied.request({ territoryId: "city-1", description: "Text" }), denied.env);
+  assert.equal(deniedResult.status, 403);
+  assert.equal(denied.calls.runs.length, 0);
+});
+
+test("recruitment contact can be changed only to a manager with a Telegram username and an existing advert", async () => {
+  const h = createHarness({
+    first: query => {
+      if (query.sql.includes("SELECT telegram_username FROM users")) return { telegram_username: "@other" };
+      if (query.sql.includes("SELECT description,enabled FROM recruitment")) return { description: "Hello", enabled: 1 };
+      return null;
+    },
+  });
+  const result = await h.setRecruitmentContact(h.request({ territoryId: "city-1", telegramId: 8 }), h.env);
+  assert.deepEqual(result.body, { ok: true, recruitmentUsername: "other" });
+  assert.deepEqual(h.calls.managerChecks, [[h.env, "city-1", 7], [h.env, "city-1", 8]]);
+  const update = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment SET contact_username"));
+  assert.ok(update);
+  assert.deepEqual(update.values.slice(0, 1), ["other"]);
+  assert.equal(update.values[2], "city-1");
+});
+
+test("recruitment contact keeps validation and missing-contact errors", async () => {
+  const notManager = createHarness({ manager: false });
+  const denied = await notManager.setRecruitmentContact(notManager.request({ territoryId: "city-1", telegramId: 8 }), notManager.env);
+  assert.equal(denied.status, 403);
+
+  const noUsername = createHarness({
+    first: query => query.sql.includes("SELECT telegram_username FROM users") ? { telegram_username: null } : null,
+  });
+  const usernameResult = await noUsername.setRecruitmentContact(noUsername.request({ territoryId: "city-1", telegramId: 8 }), noUsername.env);
+  assert.equal(usernameResult.status, 400);
+  assert.match(usernameResult.body.error, /нет username/);
+
+  const noAdvert = createHarness({
+    first: query => query.sql.includes("SELECT telegram_username FROM users") ? { telegram_username: "other" } : null,
+  });
+  const advertResult = await noAdvert.setRecruitmentContact(noAdvert.request({ territoryId: "city-1", telegramId: 8 }), noAdvert.env);
+  assert.equal(advertResult.status, 400);
+  assert.match(advertResult.body.error, /Сначала сохраните/);
+});
+
+test("lost recruitment contact hides only an enabled advert assigned to that user", async () => {
+  const h = createHarness({
+    first: query => query.sql.includes("SELECT contact_username,enabled")
+      ? { contact_username: "@manager", enabled: 1 }
+      : query.sql.includes("SELECT telegram_username FROM users")
+        ? { telegram_username: "manager" }
+        : null,
+  });
+  const changed = await h.hideRecruitmentIfContactLost(h.env, "city-1", 7);
+  assert.equal(changed, true);
+  assert.ok(h.calls.runs.some(query => query.sql.includes("UPDATE recruitment SET enabled=0,contact_username=NULL")));
+
+  const unrelated = createHarness({
+    first: query => query.sql.includes("SELECT contact_username,enabled")
+      ? { contact_username: "other", enabled: 1 }
+      : query.sql.includes("SELECT telegram_username FROM users") ? { telegram_username: "manager" } : null,
+  });
+  assert.equal(await unrelated.hideRecruitmentIfContactLost(unrelated.env, "city-1", 7), false);
+  assert.equal(unrelated.calls.runs.length, 0);
+});
