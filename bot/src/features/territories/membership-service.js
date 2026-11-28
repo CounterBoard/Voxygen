@@ -107,7 +107,7 @@ async function getCityManagement(request, env, url) {
     getTerritoryManagerRows(env,territoryId),
     env.DB.prepare(`SELECT contact_username FROM recruitment WHERE territory_id=?`).bind(territoryId).first(),
   ]);
-  return json({ok:true,owner:isManager,isManager,members:(members.results||[]).map(m=>({...m,skin_url:skinUrlFromTexture(m.skin_texture_id,m.mc_nickname)})),invites:invites.results||[],managers,managerCount:managers.length,recruitmentExists:Boolean(recruitment),recruitmentUsername:recruitment?.contact_username||''});
+  return json({ok:true,owner:isManager,isManager,members:(members.results||[]).map(m=>({...m,skin_url:skinUrlFromTexture(m.skin_texture_id,m.mc_nickname)})),invites:invites.results||[],managers,managerCount:managers.length,recruitmentUsername:recruitment?.contact_username||''});
 }
 
 async function cancelResidentInvite(request, env) {
