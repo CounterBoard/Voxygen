@@ -32,7 +32,7 @@ The shared `applyUserSettings` method:
 - resets the map viewport only when the zoom preference is first resolved or changes;
 - marks map zoom ready, and optionally marks timezone ready / clears its load error for successful initial or profile-save recovery.
 
-The next active global map-zoom expiry is read from `globalOverrides.mapZoomPercent.expiresAt`. The hook schedules a refresh just after that expiry, so the app switches back to the current personal preference without requiring a reload.
+The next active global map-zoom expiry is read from `globalOverrides.mapZoomPercent.expiresAt`. The hook schedules a refresh just after that expiry, so the app switches back to the current personal preference without requiring a reload. The backend excludes expired overrides from `globalOverrides` and returns the personal map zoom as the effective value; an expired database row does not remain effective merely because it is still stored.
 
 Profile settings saves call `applyUserSettings` and trigger a retry refresh. `GlobalSettingsPanel` calls the same apply method after a successful change. Event screens receive `timezoneOffset`, readiness/error state and the retry callback.
 
@@ -48,6 +48,6 @@ The hook imports theme, map zoom and timezone normalization helpers from their c
 
 ## Regression coverage
 
-`tests/user-settings-loading-ui.test.js` protects the request/auth/cache/timeout contract, cancellation and stale-response handling, visibility/polling/expiry timers, settings normalization, viewport reset, save/retry integration and effect ordering relative to profile refresh.
+`tests/user-settings-loading-ui.test.js` protects the request/auth/cache/timeout contract, cancellation and stale-response handling, visibility/polling/expiry timers, settings normalization, viewport reset, save/retry integration and effect ordering relative to profile refresh. `tests/user-settings-service.test.js` also verifies that an expired global map zoom is ignored and the user's personal zoom is restored.
 
 This extraction does not change the Worker route, settings response shape, timezone format, theme precedence, map zoom calculation or global override persistence behavior.
