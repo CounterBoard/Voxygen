@@ -4,7 +4,7 @@
 **Updated:** 2026-11-27  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`  
 **Related editor:** `RecruitmentManagement` (same module)  
-**API source:** `bot/src/worker.js` — HTTP route dispatch and recruitment/customization routes; `bot/src/features/territories/membership-service.js` owns resident and invitation workflows, `manager-change-service.js` applies approved role transitions, and `manager-change-voting-service.js` owns vote recording/finalization
+**API source:** `bot/src/worker.js` — HTTP route dispatch and customization routes; `bot/src/features/territories/recruitment-service.js` owns recruitment writes and contact cleanup, `membership-service.js` owns resident and invitation workflows, `manager-change-service.js` applies approved role transitions, and `manager-change-voting-service.js` owns vote recording/finalization
 
 ## Purpose
 
@@ -68,3 +68,11 @@ The module reports successful management changes through `onChanged`, allowing t
 ## Demotion behavior
 
 The confirmation dialog is the final confirmation for a two-manager city: the target is moved from `territory_managers` to `city_memberships` immediately, without creating an unreachable vote. The API returns `{ ok: true, immediate: true }`; the screen refreshes its manager/member lists and reports the completed demotion. When more eligible managers are available, the existing 24-hour manager vote is preserved. If the target is the territory owner, the initiating manager receives ownership as part of the same role transition.
+
+## Recruitment backend ownership
+
+- `bot/src/features/territories/recruitment-service.js` owns the authenticated POST handlers for saving an advert and changing its contact manager, plus the shared cleanup helper that disables an enabled advert when its selected contact is no longer a manager or loses the matching Telegram username.
+- The service receives authentication, recruitment-table initialization, manager authorization/listing, username normalization and JSON response helpers from Worker. Worker continues to own the GET endpoint and all HTTP route dispatch.
+- The save handler preserves selected-contact validation and fallback to the first manager with a Telegram username. The contact-change handler continues to require both the requesting user and selected contact to be managers, a Telegram username on the selected account, and an existing advert.
+- Contact cleanup remains best-effort at its existing call sites; owner/manager transitions and account cleanup retain their existing ordering and error handling.
+- Regression coverage lives in `tests/territory-recruitment-service.test.js`; existing UI and route-auth tests continue to protect the public endpoint contracts.
