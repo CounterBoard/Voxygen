@@ -44,6 +44,8 @@ export function GlobalSettingsPanel({ initData, onSettingsChanged, onClose, time
   // Refresh the inspector's status exactly when an active override expires.
   // If the app is backgrounded at that moment, refresh as soon as it becomes visible.
   useEffect(()=>{
+    const alreadyExpired=entries.some(row=>row.active&&row.expiresAt!=null&&Number(row.expiresAt)<=Date.now());
+    if(alreadyExpired&&document.visibilityState==='visible'){load();return;}
     const expiries=entries.filter(row=>row.active&&row.expiresAt!=null).map(row=>Number(row.expiresAt)).filter(at=>Number.isFinite(at)&&at>Date.now());
     const nextExpiry=expiries.length?Math.min(...expiries):null;
     const timer=nextExpiry==null?null:window.setTimeout(()=>{
