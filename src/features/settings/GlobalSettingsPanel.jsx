@@ -41,6 +41,23 @@ export function GlobalSettingsPanel({ initData, onSettingsChanged, onClose, time
     finally{setLoading(false);}
   }
   useEffect(()=>{if(initData)load();},[initData,reloadToken]);
+  // Refresh the inspector's status exactly when an active override expires.
+  // If the app is backgrounded at that moment, refresh as soon as it becomes visible.
+  useEffect(()=>{
+    const expiries=entries.filter(row=>row.active&&row.expiresAt!=null).map(row=>Number(row.expiresAt)).filter(at=>Number.isFinite(at)&&at>Date.now());
+    const nextExpiry=expiries.length?Math.min(...expiries):null;
+    const timer=nextExpiry==null?null:window.setTimeout(()=>{
+      if(document.visibilityState==='visible')load();
+    },Math.min(2147480000,Math.max(500,nextExpiry-Date.now()+250)));
+    const onVisibilityChange=()=>{
+      if(document.visibilityState==='visible'&&entries.some(row=>row.active&&row.expiresAt!=null&&Number(row.expiresAt)<=Date.now()))load();
+    };
+    document.addEventListener('visibilitychange',onVisibilityChange);
+    return ()=>{
+      if(timer!==null)window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange',onVisibilityChange);
+    };
+  },[entries,initData,timezoneOffset]);
   async function refreshEffectiveSettings(){const response=await fetch(API_BASE+'/api/user-settings',{headers:{'X-Telegram-Init-Data':initData},cache:'no-store'});const data=await response.json().catch(()=>null);if(response.ok&&data?.ok&&data?.settings)onSettingsChanged?.(data.settings);}
   async function apply(key,permanent=false){
     try{
