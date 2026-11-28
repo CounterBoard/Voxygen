@@ -30,6 +30,7 @@ import { createManagerChangeService } from './features/territories/manager-chang
 import { createTerritoryFeedbackService } from './features/territories/feedback-service.js';
 import { createTerritoryScreenshotsService } from './features/territories/screenshots-service.js';
 import { createTerritoryMembershipService } from './features/territories/membership-service.js';
+import { createTerritoryRecruitmentService } from './features/territories/recruitment-service.js';
 import { createManagerChangeVotingService } from './features/territories/manager-change-voting-service.js';
 import { createCustomizationPurchaseService } from './features/customization/purchase-service.js';
 import { createVisualDiscountHandler, parseVisualDiscountCommand } from './features/customization/telegram-discounts.js';
@@ -658,18 +659,6 @@ async function saveMapSettings(request, env, requestId = null) {
 
 function normalizeMcNickname(value) {
   return String(value || '').trim().replace(/^@+/, '');
-}
-
-async function hideRecruitmentIfContactLost(env, territoryId, targetId, usernameHint='') {
-  await ensureRecruitmentTable(env);
-  const recruitment=await env.DB.prepare(`SELECT contact_username,enabled FROM recruitment WHERE territory_id=?`).bind(territoryId).first();
-  if(!recruitment || Number(recruitment.enabled||0)!==1 || !recruitment.contact_username) return false;
-  const target=await env.DB.prepare(`SELECT telegram_username FROM users WHERE telegram_id=?`).bind(Number(targetId)).first();
-  const contact=normalizeUsername(recruitment.contact_username).toLowerCase();
-  const candidates=[target?.telegram_username,usernameHint].map(v=>normalizeUsername(v).toLowerCase()).filter(Boolean);
-  if(!candidates.includes(contact)) return false;
-  await env.DB.prepare(`UPDATE recruitment SET enabled=0,contact_username=NULL,updated_at=? WHERE territory_id=?`).bind(Date.now(),territoryId).run();
-  return true;
 }
 
 async function promoteResident(request, env) {
@@ -2199,36 +2188,6 @@ async function updateTerritoryManager(request, env) {
   return json({ok:true,changed:true,managers:freshManagers});
 }
 
-async function saveRecruitment(request, env) {
-  const auth=await requireUser(request,env); if(auth.error)return auth.error;
-  await ensureRecruitmentTable(env);
-  let body; try{body=await request.json()}catch{return json({ok:false,error:'Invalid JSON'},400)}
-  const territoryId=String(body?.territoryId||'').trim(),description=String(body?.description||'').trim(),enabled=!!body?.enabled; if(!territoryId||!description)return json({ok:false,error:'territoryId and description are required'},400);
-  const territory=await env.DB.prepare(`SELECT id,name FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first(); if(!territory)return json({ok:false,error:'City not found'},404);
-  if(!(await isTerritoryManager(env,territoryId,auth.user.id)))return json({ok:false,error:'Только основатель/мэр может редактировать объявление'},403);
-  const requestedUsername=normalizeUsername(body?.recruitmentUsername)||'';
-  const managers=await getTerritoryManagerRows(env,territoryId);
-  let contactUsername='';
-  if(requestedUsername){
-    const wanted=requestedUsername.replace(/^@/,'').toLowerCase();
-    const manager=managers.find(m=>String(m.telegram_username||'').replace(/^@/,'').toLowerCase()===wanted);
-    contactUsername=manager?.telegram_username ? normalizeUsername(manager.telegram_username) : '';
-  }
-  if(!contactUsername) contactUsername=normalizeUsername(managers.find(m=>m.telegram_username)?.telegram_username)||'';
-  await env.DB.prepare(`INSERT INTO recruitment(territory_id,description,enabled,updated_at,contact_username) VALUES(?,?,?,?,?) ON CONFLICT(territory_id) DO UPDATE SET description=excluded.description,enabled=excluded.enabled,updated_at=excluded.updated_at,contact_username=excluded.contact_username`).bind(territoryId,description,enabled?1:0,Date.now(),contactUsername||null).run(); return json({ok:true,recruitmentUsername:contactUsername});
-}
-
-async function setRecruitmentContact(request, env) {
-  const auth=await requireUser(request,env); if(auth.error)return auth.error;
-  await ensureRecruitmentTable(env);
-  let body; try{body=await request.json()}catch{return json({ok:false,error:'Invalid JSON'},400)}
-  const territoryId=String(body?.territoryId||'').trim(),telegramId=Number(body?.telegramId); if(!territoryId||!Number.isSafeInteger(telegramId)||telegramId<=0)return json({ok:false,error:'territoryId и telegramId обязательны'},400); if(!(await isTerritoryManager(env,territoryId,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403); if(!(await isTerritoryManager(env,territoryId,telegramId)))return json({ok:false,error:'Пользователь не является основателем/мэром города'},400);
-  const u=await env.DB.prepare(`SELECT telegram_username FROM users WHERE telegram_id=?`).bind(telegramId).first(); const username=normalizeUsername(u?.telegram_username)||''; if(!username)return json({ok:false,error:'У этого основателя/мэра нет username в Telegram'},400);
-  const existing=await env.DB.prepare(`SELECT description,enabled FROM recruitment WHERE territory_id=?`).bind(territoryId).first(); if(!existing)return json({ok:false,error:'Сначала сохраните объявление о наборе'},400);
-  await env.DB.prepare(`UPDATE recruitment SET contact_username=?,updated_at=? WHERE territory_id=?`).bind(username,Date.now(),territoryId).run(); return json({ok:true,recruitmentUsername:username});
-}
-
-
 async function finalizeTerritoryApproval(env, chatId, id, name, owner, x, z, isGovernment=false) {
   const nx=Number(String(x).replace(",",".")),nz=Number(String(z).replace(",","."));
   if(!name||(!isGovernment&&!owner)||!Number.isFinite(nx)||!Number.isFinite(nz)||!isValidWorldCoordinate(nx,nz)){
@@ -2771,6 +2730,18 @@ const { purchaseCustomizationItem } = createCustomizationPurchaseService({
   formatTelegramNickname,
   ensureFirstCityMarker,
   evaluateAchievementsForTerritory,
+  json,
+});
+const {
+  hideRecruitmentIfContactLost,
+  saveRecruitment,
+  setRecruitmentContact,
+} = createTerritoryRecruitmentService({
+  requireUser,
+  ensureRecruitmentTable,
+  isTerritoryManager,
+  getTerritoryManagerRows,
+  normalizeUsername,
   json,
 });
 const {
