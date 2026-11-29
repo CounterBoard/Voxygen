@@ -16,6 +16,7 @@ export function createTerritoryReadService({
   visualHasTag,
   worldCoordinateToPercent,
 } = {}) {
+  async function getTerritories(request, env) {
       const startedAt = Date.now();
     let phaseStarted = startedAt;
     const timings = [];
