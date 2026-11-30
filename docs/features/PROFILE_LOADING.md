@@ -9,7 +9,7 @@
 
 `useTelegramProfile` owns the current role and profile, profile loading state/error, request cancellation and deduplication, periodic/visibility refresh, and nickname claim submission. The root app consumes the hook result and passes it to the profile screen.
 
-The backend skin service validates Java nicknames and resolved texture identifiers, checks GeyserMC/Xbox first, falls back to Mojang Java profile lookup, preserves a previously resolved texture during transient upstream failures, and refreshes the cached skin fields in D1. GeyserMC diagnostics now cover both HTTP/transport failures and successful HTTP responses, recording only the lookup stage, host, status and boolean presence of expected fields; missing XUID or texture fields are reported explicitly. Java lookup diagnostics cover name-endpoint host/status and response outcomes, plus session-profile/property/skin outcomes. Diagnostic events deliberately omit the player nickname, XUID and UUID. The Worker continues to own `/api/me`, authentication, profile reads, and all surrounding account/territory workflows.
+The backend skin service validates Java nicknames and resolved texture identifiers, checks GeyserMC/Xbox first, then uses official Mojang Java profile endpoints. If all official name endpoints are unavailable (for example, HTTP 403) and none confirms that the profile is missing (HTTP 404), it falls back to Ashcon's combined Java profile/texture endpoint. A valid skin texture ID is extracted from the returned texture URL; missing profiles do not trigger this fallback. The service preserves a previously resolved texture during transient upstream failures and refreshes the cached skin fields in D1. GeyserMC diagnostics now cover both HTTP/transport failures and successful HTTP responses, recording only the lookup stage, host, status and boolean presence of expected fields; missing XUID or texture fields are reported explicitly. Java lookup diagnostics cover name-endpoint host/status and response outcomes, plus session-profile/property/skin outcomes. Diagnostic events deliberately omit the player nickname, XUID and UUID. The Worker continues to own `/api/me`, authentication, profile reads, and all surrounding account/territory workflows.
 
 ## Profile refresh contract
 
@@ -31,8 +31,8 @@ The hook sends `POST /api/profile/claim` with JSON `{ nickname, initData }`. It 
 
 ## Invariants
 
-- Skin refresh intervals, GeyserMC/Mojang lookup order, cache fallback, D1 fields and avatar URL format are unchanged by the module boundary.
-- GeyserMC and Java lookup diagnostics do not change the lookup sequence or persistence behavior; they distinguish Geyser HTTP/transport failures, successful responses missing expected XUID/texture fields, exhausted Java name lookup, session HTTP failure, missing texture property, missing/invalid skin URL and malformed session payload.
+- Skin refresh intervals, GeyserMC-first behavior, official-Mojang-first Java lookup, Ashcon fallback conditions, cache fallback, D1 fields and avatar URL format remain explicit service invariants.
+- GeyserMC and Java lookup diagnostics do not change the lookup sequence or persistence behavior; they distinguish Geyser HTTP/transport failures, successful responses missing expected XUID/texture fields, exhausted official Java name lookup, Ashcon fallback success/failure or malformed texture response, session HTTP failure, missing texture property, missing/invalid skin URL and malformed session payload.
 - The skin service does not perform authorization, account identity transfer, territory-owner repair or profile route dispatch.
 
 - No authorization, role assignment or persistence rules are moved out of the Worker.
@@ -42,4 +42,4 @@ The hook sends `POST /api/profile/claim` with JSON `{ nickname, initData }`. It 
 
 ## Regression coverage
 
-`tests/profile-loading-ui.test.js` verifies the hook boundary, request contracts, timeout/cancellation/deduplication, role/status mapping, identity-change callback and nickname claim behavior. `tests/user-skin-service.test.js` covers Java name-endpoint fallback, UUID-to-session texture extraction, missing profile/texture data, malformed session payloads, Geyser resolution, successful-but-incomplete Geyser responses and cache reuse.
+`tests/profile-loading-ui.test.js` verifies the hook boundary, request contracts, timeout/cancellation/deduplication, role/status mapping, identity-change callback and nickname claim behavior. `tests/user-skin-service.test.js` covers Java name-endpoint fallback, Ashcon fallback on official-endpoint unavailability, suppression of fallback after an official 404, malformed Ashcon texture data, UUID-to-session texture extraction, missing profile/texture data, malformed session payloads, Geyser resolution, successful-but-incomplete Geyser responses and cache reuse.
