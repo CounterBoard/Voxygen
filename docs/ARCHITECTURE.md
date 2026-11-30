@@ -10,7 +10,7 @@ This document is the entry point for understanding the repository. Feature-level
 | --- | --- | --- |
 | Application shell and screen composition | `src/App.jsx` | App-wide state, navigation, screen composition, shared UI primitives and cross-feature orchestration |
 | Telegram profile lifecycle | `src/features/profile/useTelegramProfile.js` | Profile refresh, session-aware request cancellation/deduplication, role/status state and nickname claims |
-| User skin resolution | `bot/src/features/users/skin-service.js` | Resolves and caches Minecraft Bedrock/Xbox skins through GeyserMC with Java/Mojang fallback; validates texture IDs and builds safe avatar URLs for user/profile handlers |
+| User skin resolution | `bot/src/features/users/skin-service.js` | Resolves and caches Minecraft Bedrock/Xbox skins through GeyserMC with Java/Mojang fallback; validates texture IDs, builds safe avatar URLs and emits structured Java lookup failure diagnostics without logging player nicknames |
 | World map upload and publication UI | `src/features/world-map/MapUploadPanel.jsx` | Square-image validation, binary upload progress, manifest polling and recoverable publication status |
 | World map viewport | `src/features/world-map/VoxMap.jsx` | Pan, pinch and wheel gestures, transform synchronization, visible deep-zoom / URL-grid tile selection, and territory marker rendering |
 | World map asset loader | `src/features/world-map/useWorldMap.js` | Manifest/preview loading, legacy image fallback, retry and stale-request protection |
