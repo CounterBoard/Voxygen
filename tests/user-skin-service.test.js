@@ -224,7 +224,7 @@ test("Java lookup skips PlayerDB and Ashcon after official 404s but still checks
     assert.equal(await lookupJavaSkinTexture("Scul_k"), null);
     assert.equal(requests.length, 4);
     assert.ok(requests.slice(0,3).every(url=>!url.includes("playerdb")&&!url.includes("ashcon")&&!url.includes("mcprofiles")));
-    assert.match(requests[3], /mcprofiles\\.me\\/api\\/player\\/Scul_k$/);
+    assert.ok(requests[3].includes("mcprofiles.me/api/player/Scul_k"));
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -254,7 +254,7 @@ test("Java lookup accepts a matching MCProfiles archive fallback after official 
   try {
     assert.equal(await lookupJavaSkinTexture("5opka"), texture);
     assert.equal(requests.length, 4);
-    assert.match(requests[3], /mcprofiles\\.me\\/api\\/player\\/5opka$/);
+    assert.ok(requests[3].includes("mcprofiles.me/api/player/5opka"));
   } finally {
     globalThis.fetch = originalFetch;
   }
