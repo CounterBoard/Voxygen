@@ -37,16 +37,40 @@ export function isValidJavaNickname(value) {
   return /^[A-Za-z0-9_]{1,16}$/.test(String(value || '').trim());
 }
 
+async function lookupAshconJavaSkinTexture(name) {
+  const url=\`https://api.ashcon.app/mojang/v2/user/\${encodeURIComponent(name)}\`;
+  try {
+    const response=await fetch(url,{headers:{Accept:'application/json'}});
+    if(!response.ok) {
+      console.warn(JSON.stringify({event:'java_skin_ashcon_lookup_failed',status:response.status}));
+      return null;
+    }
+    const profile=await response.json();
+    const skinUrl=String(profile?.textures?.skin?.url||'');
+    const match=skinUrl.match(/textures\.minecraft\.net\/texture\/([0-9a-f]{32,64})/i);
+    if(!match||!isValidSkinTextureId(match[1])) {
+      console.warn(JSON.stringify({event:'java_skin_ashcon_missing_valid_skin',has_skin_url:Boolean(skinUrl)}));
+      return null;
+    }
+    console.info(JSON.stringify({event:'java_skin_ashcon_lookup_success',status:response.status,has_texture:true}));
+    return match[1];
+  } catch(error) {
+    console.error(JSON.stringify({event:'java_skin_ashcon_lookup_error',error_name:String(error?.name||'Error')}));
+    return null;
+  }
+}
+
 export async function lookupJavaSkinTexture(nickname) {
   const name=String(nickname||'').trim();
   if(!isValidJavaNickname(name)) return null;
 
-  // Mojang's older username endpoint can intermittently return 403. Prefer the
-  // Minecraft Services public name lookup, then try Mojang's alternate routes.
+  // Try official Minecraft name endpoints first. A 404 is treated as a
+  // definitive missing profile; the independent provider is only a fallback
+  // when the official endpoints are unavailable or return unusable responses.
   const endpoints=[
-    `https://api.minecraftservices.com/minecraft/profile/lookup/name/${encodeURIComponent(name)}`,
-    `https://api.mojang.com/minecraft/profile/lookup/name/${encodeURIComponent(name)}`,
-    `https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(name)}`,
+    \`https://api.minecraftservices.com/minecraft/profile/lookup/name/\${encodeURIComponent(name)}\`,
+    \`https://api.mojang.com/minecraft/profile/lookup/name/\${encodeURIComponent(name)}\`,
+    \`https://api.mojang.com/users/profiles/minecraft/\${encodeURIComponent(name)}\`,
   ];
   const attempts=[];
   let uuid=null;
@@ -70,12 +94,19 @@ export async function lookupJavaSkinTexture(nickname) {
     }
   }
   if(!uuid) {
-    console.warn(JSON.stringify({event:'java_skin_name_lookup_exhausted',attempts}));
+    const definitiveNotFound=attempts.some(attempt=>attempt.status===404);
+    let ashconAttempted=false;
+    if(!definitiveNotFound) {
+      ashconAttempted=true;
+      const fallbackTexture=await lookupAshconJavaSkinTexture(name);
+      if(fallbackTexture) return fallbackTexture;
+    }
+    console.warn(JSON.stringify({event:'java_skin_name_lookup_exhausted',attempts,ashcon_attempted:ashconAttempted}));
     return null;
   }
 
   try {
-    const response=await fetch(`https://sessionserver.mojang.com/session/minecraft/profile/${uuid}`,{headers:{Accept:'application/json'}});
+    const response=await fetch(\`https://sessionserver.mojang.com/session/minecraft/profile/\${uuid}\`,{headers:{Accept:'application/json'}});
     if(!response.ok) {
       console.warn(JSON.stringify({event:'java_skin_session_lookup_failed',status:response.status,code:'JAVA_SESSION_LOOKUP_FAILED'}));
       return null;
@@ -100,7 +131,6 @@ export async function lookupJavaSkinTexture(nickname) {
     return null;
   }
 }
-
 export async function syncGeyserSkinForUser(env, telegramId, nickname, existingXuid=null, existingTextureId=null, force=false, existingCheckedAt=null) {
   const tid=Number(telegramId||0), gamertag=String(nickname||'').trim();
   if(!tid || !gamertag) return null;
