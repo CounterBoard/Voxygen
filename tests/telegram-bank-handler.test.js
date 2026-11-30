@@ -112,6 +112,16 @@ test("personal bank transfer resolves one player, updates the ledger and notifie
   assert.match(h.calls.telegram[1].payload.text, /списано 40 сц/);
 });
 
+test("Minecraft formatting is ignored in target-first bank commands such as Test -25", async () => {
+  const h = createHarness({ userIds: [2002] });
+  const result = await h.handler(h.env, h.update, h.message("§4§lTest -25"));
+  assert.deepEqual(result.body, { ok: true, handled: "bank_success" });
+  const insert = h.calls.sql.find(call => call.sql.includes("INSERT OR IGNORE INTO bank_transactions"));
+  assert.equal(insert.values[5], "Test");
+  assert.equal(insert.values[6], 25);
+  assert.equal(insert.values[7], "debit");
+});
+
 test("player nicknames ending in -1 resolve as bank targets after territory lookup misses", async () => {
   for (const command of ["CounterBoard-1", "CounterBoard -1"]) {
     const h = createHarness({ userIds: [2002] });
