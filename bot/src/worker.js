@@ -15,7 +15,7 @@ import { createPermissions } from './auth/permissions.js';
 import { createInspectorManagementService } from './features/admin-tools/inspectors-service.js';
 import { createVoxGridService } from './features/vox-grid/service.js';
 import { TELEGRAM_API, telegram } from './telegram/api.js';
-import { formatTelegramNickname } from './telegram/formatting.js';
+import { escapeTelegramHtml, formatTelegramNickname, stripMinecraftFormatting } from './telegram/formatting.js';
 import { createTelegramWebhookHandler } from './telegram/webhook.js';
 import { createEventsService } from './features/events/service.js';
 import { createTreasuryService } from './features/treasury/service.js';
@@ -113,17 +113,7 @@ const { getVoxGridResponse, resetVoxGrid, saveVoxCell } = createVoxGridService({
   json,
 });
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  }[char]));
-}
-
-function stripMinecraftFormatting(value) {
-  return String(value ?? '')
-    .replace(/§x(?:§[0-9a-fA-F]){6}/gi, '')
-    .replace(/§(?:#[0-9a-fA-F]{6}|[0-9a-fA-Fk-oK-OrR])/g, '');
-}
+const escapeHtml = escapeTelegramHtml;
 
 function formatTerritoryCoords(raw) {
   const value=String(raw??'').trim().replace(/−/g,'-');
