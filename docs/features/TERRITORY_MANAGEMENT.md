@@ -55,6 +55,7 @@ The module reports successful management changes through `onChanged`, allowing t
 
 ## Backend ownership
 
+- `bot/src/features/territories/settings-service.js` owns the authenticated **renameTerritory**, **saveCityAdditionalInfo** and **updateTerritoryCoords** handlers. The Worker retains the existing HTTP routes and injects user/main-inspector authorization, world-schema initialization, manager checks, coordinate validation and JSON responses.
 - **demoteManager** and the existing promotion/manager-vote initiation routes stay in bot/src/worker.js. They retain request validation, initiator permissions, eligible-voter counting and creation of pending requests.
 - bot/src/features/territories/manager-change-service.js owns **applyManagerChange(env, { territoryId, targetId, action, initiatorId })**. Worker creates the service with Telegram delivery, HTML escaping, recruitment-contact cleanup, manager notifications and achievement evaluation injected.
 - bot/src/features/territories/manager-change-voting-service.js owns vote eligibility, guarded vote recording, exclusive/stale finalization leases, majority/expiry decisions, application of the approved change, cron expiry sweeps and Telegram vote callbacks. It receives table initialization, **applyManagerChange**, Telegram delivery, territory-manager authorization, formatting and JSON response creation from Worker.
