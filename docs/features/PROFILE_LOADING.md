@@ -9,7 +9,7 @@
 
 `useTelegramProfile` owns the current role and profile, profile loading state/error, request cancellation and deduplication, periodic/visibility refresh, and nickname claim submission. The root app consumes the hook result and passes it to the profile screen.
 
-The backend skin service validates Java nicknames and resolved texture identifiers, checks GeyserMC/Xbox first, falls back to Mojang Java profile lookup, preserves a previously resolved texture during transient upstream failures, and refreshes the cached skin fields in D1. The Worker continues to own `/api/me`, authentication, profile reads, and all surrounding account/territory workflows.
+The backend skin service validates Java nicknames and resolved texture identifiers, checks GeyserMC/Xbox first, falls back to Mojang Java profile lookup, preserves a previously resolved texture during transient upstream failures, and refreshes the cached skin fields in D1. Java lookup failures now emit structured stage diagnostics: endpoint host/status and response-shape outcomes for name lookup, plus session-profile/property/skin outcomes. Diagnostic events deliberately omit the player nickname and UUID. The Worker continues to own `/api/me`, authentication, profile reads, and all surrounding account/territory workflows.
 
 ## Profile refresh contract
 
@@ -32,6 +32,7 @@ The hook sends `POST /api/profile/claim` with JSON `{ nickname, initData }`. It 
 ## Invariants
 
 - Skin refresh intervals, GeyserMC/Mojang lookup order, cache fallback, D1 fields and avatar URL format are unchanged by the module boundary.
+- Java lookup diagnostics do not change the lookup sequence or persistence behavior; they distinguish exhausted name lookup, session HTTP failure, missing texture property, missing/invalid skin URL and malformed session payload.
 - The skin service does not perform authorization, account identity transfer, territory-owner repair or profile route dispatch.
 
 - No authorization, role assignment or persistence rules are moved out of the Worker.
@@ -41,4 +42,4 @@ The hook sends `POST /api/profile/claim` with JSON `{ nickname, initData }`. It 
 
 ## Regression coverage
 
-`tests/profile-loading-ui.test.js` verifies the hook boundary, request contracts, timeout/cancellation/deduplication, role/status mapping, identity-change callback and nickname claim behavior.
+`tests/profile-loading-ui.test.js` verifies the hook boundary, request contracts, timeout/cancellation/deduplication, role/status mapping, identity-change callback and nickname claim behavior. `tests/user-skin-service.test.js` covers Java name-endpoint fallback, UUID-to-session texture extraction, missing profile/texture data, malformed session payloads, Geyser resolution and cache reuse.

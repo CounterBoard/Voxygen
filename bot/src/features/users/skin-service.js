@@ -1,10 +1,13 @@
 async function fetchGeyserJson(url) {
   try {
     const response = await fetch(url, { headers: { Accept:'application/json' } });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.warn(JSON.stringify({event:'geyser_skin_lookup_failed',host:new URL(url).host,status:response.status}));
+      return null;
+    }
     return await response.json();
   } catch (error) {
-    console.error('Geyser API error:', url, error);
+    console.error(JSON.stringify({event:'geyser_skin_lookup_error',host:new URL(url).host,error_name:String(error?.name||'Error')}));
     return null;
   }
 }
@@ -17,7 +20,7 @@ export function isValidJavaNickname(value) {
   return /^[A-Za-z0-9_]{1,16}$/.test(String(value || '').trim());
 }
 
-async function lookupJavaSkinTexture(nickname) {
+export async function lookupJavaSkinTexture(nickname) {
   const name=String(nickname||'').trim();
   if(!isValidJavaNickname(name)) return null;
 
@@ -28,24 +31,31 @@ async function lookupJavaSkinTexture(nickname) {
     `https://api.mojang.com/minecraft/profile/lookup/name/${encodeURIComponent(name)}`,
     `https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(name)}`,
   ];
+  const attempts=[];
   let uuid=null;
   for(const url of endpoints) {
+    const host=new URL(url).host;
     try {
       const response=await fetch(url,{headers:{Accept:'application/json'}});
       if(!response.ok) {
-        if(response.status===403||response.status===429||response.status>=500) {
-          console.warn(JSON.stringify({event:'java_skin_name_lookup_retry',host:new URL(url).host,status:response.status}));
-        }
+        attempts.push({host,status:response.status,outcome:'http_error'});
         continue;
       }
       const profile=await response.json();
       const id=String(profile?.id||'').replace(/-/g,'');
-      if(/^[0-9a-f]{32}$/i.test(id)){uuid=id;break;}
+      if(/^[0-9a-f]{32}$/i.test(id)){
+        uuid=id;
+        break;
+      }
+      attempts.push({host,status:response.status,outcome:'invalid_profile'});
     } catch(error) {
-      console.warn(JSON.stringify({event:'java_skin_name_lookup_fetch_failed',host:new URL(url).host,code:'JAVA_NAME_LOOKUP_FAILED'}));
+      attempts.push({host,outcome:'request_or_json_error'});
     }
   }
-  if(!uuid) return null;
+  if(!uuid) {
+    console.warn(JSON.stringify({event:'java_skin_name_lookup_exhausted',attempts}));
+    return null;
+  }
 
   try {
     const response=await fetch(`https://sessionserver.mojang.com/session/minecraft/profile/${uuid}`,{headers:{Accept:'application/json'}});
@@ -54,14 +64,22 @@ async function lookupJavaSkinTexture(nickname) {
       return null;
     }
     const session=await response.json();
-    const property=(session?.properties||[]).find(item=>item?.name==='textures'&&item?.value);
-    if(!property) return null;
+    const properties=Array.isArray(session?.properties)?session.properties:[];
+    const property=properties.find(item=>item?.name==='textures'&&item?.value);
+    if(!property) {
+      console.warn(JSON.stringify({event:'java_skin_session_missing_textures',property_count:properties.length}));
+      return null;
+    }
     const payload=JSON.parse(atob(String(property.value)));
     const skinUrl=String(payload?.textures?.SKIN?.url||'');
     const match=skinUrl.match(/textures\.minecraft\.net\/texture\/([0-9a-f]{32,64})/i);
-    return match&&isValidSkinTextureId(match[1])?match[1]:null;
+    if(!match||!isValidSkinTextureId(match[1])) {
+      console.warn(JSON.stringify({event:'java_skin_session_missing_valid_skin',has_skin_url:Boolean(skinUrl)}));
+      return null;
+    }
+    return match[1];
   } catch(error) {
-    console.error(JSON.stringify({event:'java_skin_texture_lookup_failed',code:'JAVA_TEXTURE_LOOKUP_FAILED'}));
+    console.error(JSON.stringify({event:'java_skin_texture_lookup_failed',code:'JAVA_TEXTURE_LOOKUP_FAILED',error_name:String(error?.name||'Error')}));
     return null;
   }
 }
@@ -105,4 +123,3 @@ export function skinUrlFromTexture(textureId){
   if(isValidSkinTextureId(id)) return `https://mc-heads.net/avatar/${encodeURIComponent(id)}/128.png`;
   return null;
 }
-
