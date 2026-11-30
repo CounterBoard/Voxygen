@@ -51,7 +51,7 @@ test("inspector rating request deduplicates inspector recipients and keeps conta
 test("inspector rating request sends actual line breaks and strips Minecraft city formatting", async () => {
   const h = harness({ territory: { id: "city-1", name: "§4§lGreg", coords: "X 10 / Z -20", owner_telegram_username: "founder", request_contact_username: "recruiter" } });
   await h.requestInspectorRating(request({ territoryId: "city-1" }), h.env);
-  assert.equal(h.calls.sends[0].payload.text, "⭐ <b>Запрос на оценку города</b>\\n\\n🏙 <b>Greg</b>\\n👤 @recruiter\\n📍 <code>10 / -20</code>\\n\\nОснователь/мэр просит инспекторов оценить свой город в Voxygen");
+  assert.equal(h.calls.sends[0].payload.text, "⭐ <b>Запрос на оценку города</b>\n\n🏙 <b>Greg</b>\n👤 @recruiter\n📍 <code>10 / -20</code>\n\nОснователь/мэр просит инспекторов оценить свой город в Voxygen");
 });
 
 test("inspector rating request reports partial Telegram delivery", async () => {
