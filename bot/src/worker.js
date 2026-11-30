@@ -890,20 +890,23 @@ async function getMe(request, env, ctx = null) {
     console.error(JSON.stringify({event:'telegram_username_sync_failed',code:'USERNAME_SYNC_FAILED'}));
   }
 
-  // Resolve the current user's skin before returning /api/me. Returning a raw
-  // nickname URL caused unresolved Bedrock-only names to display a false Steve face.
+  // Skin resolution calls several external APIs and can take seconds when providers
+  // are slow or rate-limited. Never make profile/nickname loading wait for them:
+  // persist the result in the background and let the existing profile refresh read it.
   if(profile?.status==='verified' && profile?.mc_nickname) {
     const repairTask=repairOrphanedTerritoryOwnersForUser(env,Number(user.id),profile.mc_nickname).catch(()=>null);
     const hasTexture=isValidSkinTextureId(profile.skin_texture_id);
     const refreshInterval=hasTexture?6*60*60*1000:30*60*1000;
     const skinCheckDue=!Number(profile.skin_checked_at||0)||Date.now()-Number(profile.skin_checked_at||0)>=refreshInterval;
     if(skinCheckDue) {
-      try {
-        const refreshed=await syncGeyserSkinForUser(env,Number(user.id),profile.mc_nickname,profile.xuid,profile.skin_texture_id,false,profile.skin_checked_at);
-        if(refreshed) profile={...profile,xuid:refreshed.xuid||profile.xuid,skin_texture_id:refreshed.skin_texture_id||null,skin_checked_at:refreshed.skin_checked_at||Date.now()};
-      } catch(error) {
+      const skinRefreshTask=syncGeyserSkinForUser(
+        env,Number(user.id),profile.mc_nickname,profile.xuid,profile.skin_texture_id,false,profile.skin_checked_at
+      ).catch(error=>{
         console.error('Skin refresh on profile read failed:',String(error));
-      }
+        return null;
+      });
+      if(ctx && typeof ctx.waitUntil==='function') ctx.waitUntil(skinRefreshTask);
+      else await skinRefreshTask;
     }
     if(ctx && typeof ctx.waitUntil==='function') ctx.waitUntil(repairTask);
     else await repairTask;
