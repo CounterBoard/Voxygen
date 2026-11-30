@@ -206,13 +206,14 @@ export async function lookupJavaSkinTexture(nickname) {
       ashconAttempted=true;
       const fallbackTexture=await lookupAshconJavaSkinTexture(name);
       if(fallbackTexture) return fallbackTexture;
-
-      // MCProfiles can serve a current Mojang result or a clearly labelled archived
-      // copy when Mojang and the other independent providers are unavailable.
-      mcprofilesAttempted=true;
-      const mcProfilesTexture=await lookupMcProfilesJavaSkinTexture(name);
-      if(mcProfilesTexture) return mcProfilesTexture;
     }
+
+    // MCProfiles can serve a clearly labelled archived copy even when Mojang
+    // confirms that the current name has no profile. Keep it last and validate
+    // the returned username and texture exactly as for transient-failure cases.
+    mcprofilesAttempted=true;
+    const mcProfilesTexture=await lookupMcProfilesJavaSkinTexture(name);
+    if(mcProfilesTexture) return mcProfilesTexture;
     console.warn(JSON.stringify({
       event:'java_skin_name_lookup_exhausted',
       attempts,
