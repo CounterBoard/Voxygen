@@ -58,10 +58,10 @@ const worker = readFileSync(new URL('../bot/src/worker.js', import.meta.url), 'u
 test('profile skin resolution is scheduled in the background and does not block /api/me', () => {
   const getMe = worker.slice(
     worker.indexOf('async function getMe('),
-    worker.indexOf('\\n\\nasync function syncUserDirectory'),
+    worker.indexOf('\n\nasync function syncUserDirectory'),
   );
-  assert.match(getMe, /const skinRefreshTask = syncGeyserSkinForUser\\(/);
-  assert.match(getMe, /ctx\\.waitUntil\\(skinRefreshTask\\)/);
-  assert.doesNotMatch(getMe, /await syncGeyserSkinForUser\\(/);
-  assert.match(getMe, /ctx\\.waitUntil\\(repairTask\\)/);
+  assert.match(getMe, /const skinRefreshTask = syncGeyserSkinForUser\(/);
+  assert.match(getMe, /ctx\.waitUntil\(skinRefreshTask\)/);
+  assert.doesNotMatch(getMe, /await syncGeyserSkinForUser\(/);
+  assert.match(getMe, /ctx\.waitUntil\(repairTask\)/);
 });
