@@ -161,3 +161,43 @@ test("skin service resolves a Geyser texture and persists the same user fields",
     globalThis.fetch = originalFetch;
   }
 });
+
+test("skin service falls back from an unavailable Geyser lookup to Java and persists the texture", async () => {
+  const writes = [];
+  globalThis.fetch = async url => {
+    const target = String(url);
+    if (target.includes("api.geysermc.org")) return { ok:false, status:404 };
+    if (target.includes("api.minecraftservices.com")) {
+      return { ok:true, status:200, json:async()=>({ id:uuid, name:"Scul_k" }) };
+    }
+    if (target.includes("sessionserver.mojang.com")) {
+      return { ok:true, status:200, json:async()=>({ properties:[{ name:"textures", value:encodedTextures }] }) };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  const env = {
+    DB: {
+      prepare(sql) {
+        assert.match(sql, /UPDATE users SET xuid=\?,skin_texture_id=\?,skin_checked_at=\? WHERE telegram_id=\?/);
+        return {
+          bind(...values) {
+            writes.push(values);
+            return { async run() { return { success:true }; } };
+          },
+        };
+      },
+    },
+  };
+  try {
+    const result = await syncGeyserSkinForUser(env, 88, "Scul_k", null, null, true);
+    assert.equal(result.xuid, null);
+    assert.equal(result.skin_texture_id, texture);
+    assert.equal(result.skin_url, `https://mc-heads.net/avatar/${texture}/128.png`);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0][0], null);
+    assert.equal(writes[0][1], texture);
+    assert.equal(writes[0][3], 88);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
