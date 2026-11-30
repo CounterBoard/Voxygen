@@ -114,6 +114,49 @@ async function lookupAshconJavaSkinTexture(name) {
   }
 }
 
+
+async function lookupMcProfilesJavaSkinTexture(name) {
+  const url=`https://mcprofiles.me/api/player/${encodeURIComponent(name)}`;
+  try {
+    const response=await fetch(url,{
+      headers:{
+        Accept:'application/json',
+        'User-Agent':'Voxygen Minecraft skin lookup',
+      },
+    });
+    if(!response.ok) {
+      console.warn(JSON.stringify({event:'java_skin_mcprofiles_lookup_failed',status:response.status}));
+      return null;
+    }
+    const payload=await response.json();
+    const profile=payload?.kind==='profile'||payload?.kind==='archiveFallback'?payload?.data:null;
+    const returnedName=String(profile?.username||'').trim();
+    const nameMatches=Boolean(returnedName)&&returnedName.toLowerCase()===name.toLowerCase();
+    const textureId=textureIdFromUrl(profile?.textures?.skinUrl)
+      || (isValidSkinTextureId(profile?.textureHash)?String(profile.textureHash).trim():null);
+    if(!profile||!nameMatches||!textureId) {
+      console.warn(JSON.stringify({
+        event:'java_skin_mcprofiles_missing_valid_skin',
+        kind:String(payload?.kind||'unknown'),
+        name_matches:nameMatches,
+        has_skin_url:Boolean(profile?.textures?.skinUrl),
+        has_texture_hash:isValidSkinTextureId(profile?.textureHash),
+      }));
+      return null;
+    }
+    console.info(JSON.stringify({
+      event:'java_skin_mcprofiles_lookup_success',
+      kind:payload.kind,
+      authoritative:profile?.texturesFrom?.authoritative===true,
+      has_texture:true,
+    }));
+    return textureId;
+  } catch(error) {
+    console.error(JSON.stringify({event:'java_skin_mcprofiles_lookup_error',error_name:String(error?.name||'Error')}));
+    return null;
+  }
+}
+
 export async function lookupJavaSkinTexture(nickname) {
   const name=String(nickname||'').trim();
   if(!isValidJavaNickname(name)) return null;
@@ -148,9 +191,10 @@ export async function lookupJavaSkinTexture(nickname) {
     }
   }
   if(!uuid) {
-    const definitiveNotFound=attempts.some(attempt=>attempt.status===404);
+    const definitiveNotFound=attempts.length===endpoints.length&&attempts.every(attempt=>attempt.status===404);
     let playerdbAttempted=false;
     let ashconAttempted=false;
+    let mcprofilesAttempted=false;
     if(!definitiveNotFound) {
       // PlayerDB returns the cached Java profile and skin texture in one response,
       // avoiding a second request to Mojang's session server after name resolution.
@@ -162,12 +206,19 @@ export async function lookupJavaSkinTexture(nickname) {
       ashconAttempted=true;
       const fallbackTexture=await lookupAshconJavaSkinTexture(name);
       if(fallbackTexture) return fallbackTexture;
+
+      // MCProfiles can serve a current Mojang result or a clearly labelled archived
+      // copy when Mojang and the other independent providers are unavailable.
+      mcprofilesAttempted=true;
+      const mcProfilesTexture=await lookupMcProfilesJavaSkinTexture(name);
+      if(mcProfilesTexture) return mcProfilesTexture;
     }
     console.warn(JSON.stringify({
       event:'java_skin_name_lookup_exhausted',
       attempts,
       playerdb_attempted:playerdbAttempted,
       ashcon_attempted:ashconAttempted,
+      mcprofiles_attempted:mcprofilesAttempted,
     }));
     return null;
   }
