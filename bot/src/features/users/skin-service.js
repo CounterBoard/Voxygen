@@ -38,7 +38,7 @@ export function isValidJavaNickname(value) {
 }
 
 async function lookupAshconJavaSkinTexture(name) {
-  const url=\`https://api.ashcon.app/mojang/v2/user/\${encodeURIComponent(name)}\`;
+  const url=`https://api.ashcon.app/mojang/v2/user/${encodeURIComponent(name)}`;
   try {
     const response=await fetch(url,{headers:{Accept:'application/json'}});
     if(!response.ok) {
@@ -68,9 +68,9 @@ export async function lookupJavaSkinTexture(nickname) {
   // definitive missing profile; the independent provider is only a fallback
   // when the official endpoints are unavailable or return unusable responses.
   const endpoints=[
-    \`https://api.minecraftservices.com/minecraft/profile/lookup/name/\${encodeURIComponent(name)}\`,
-    \`https://api.mojang.com/minecraft/profile/lookup/name/\${encodeURIComponent(name)}\`,
-    \`https://api.mojang.com/users/profiles/minecraft/\${encodeURIComponent(name)}\`,
+    `https://api.minecraftservices.com/minecraft/profile/lookup/name/${encodeURIComponent(name)}`,
+    `https://api.mojang.com/minecraft/profile/lookup/name/${encodeURIComponent(name)}`,
+    `https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(name)}`,
   ];
   const attempts=[];
   let uuid=null;
@@ -106,7 +106,7 @@ export async function lookupJavaSkinTexture(nickname) {
   }
 
   try {
-    const response=await fetch(\`https://sessionserver.mojang.com/session/minecraft/profile/\${uuid}\`,{headers:{Accept:'application/json'}});
+    const response=await fetch(`https://sessionserver.mojang.com/session/minecraft/profile/${uuid}`,{headers:{Accept:'application/json'}});
     if(!response.ok) {
       console.warn(JSON.stringify({event:'java_skin_session_lookup_failed',status:response.status,code:'JAVA_SESSION_LOOKUP_FAILED'}));
       return null;
