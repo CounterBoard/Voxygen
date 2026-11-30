@@ -63,7 +63,38 @@ test("Java lookup reports no profile when every public name endpoint rejects the
   }
 });
 
-test("Java lookup uses Ashcon when every official endpoint is unavailable", async () => {
+test("Java lookup resolves skin directly from PlayerDB after official endpoints are unavailable", async () => {
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    const target = String(url);
+    requests.push({ target, options });
+    if (target.includes("api.minecraftservices.com") || target.includes("api.mojang.com")) {
+      return { ok:false, status:403 };
+    }
+    if (target.includes("playerdb.co")) {
+      return {
+        ok:true,
+        status:200,
+        json:async()=>({
+          code:"player.found",
+          success:true,
+          data:{ player:{ username:"Scul_k", skin_texture:`https://textures.minecraft.net/texture/${texture}` } },
+        }),
+      };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  try {
+    assert.equal(await lookupJavaSkinTexture("Scul_k"), texture);
+    assert.equal(requests.length, 4);
+    assert.match(requests[3].target, /playerdb\.co\/api\/player\/minecraft\/Scul_k$/);
+    assert.equal(requests[3].options.headers["User-Agent"], "Voxygen Minecraft skin lookup");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Java lookup uses Ashcon only after PlayerDB is unavailable", async () => {
   const requests = [];
   globalThis.fetch = async url => {
     const target = String(url);
@@ -71,6 +102,7 @@ test("Java lookup uses Ashcon when every official endpoint is unavailable", asyn
     if (target.includes("api.minecraftservices.com") || target.includes("api.mojang.com")) {
       return { ok:false, status:403 };
     }
+    if (target.includes("playerdb.co")) return { ok:false, status:503 };
     if (target.includes("api.ashcon.app")) {
       return {
         ok:true,
@@ -82,9 +114,9 @@ test("Java lookup uses Ashcon when every official endpoint is unavailable", asyn
   };
   try {
     assert.equal(await lookupJavaSkinTexture("Scul_k"), texture);
-    assert.equal(requests.length, 4);
-    assert.ok(requests.every((url,index)=>index===3 || !url.includes("ashcon")));
-    assert.match(requests[3], /api\.ashcon\.app\/mojang\/v2\/user\/Scul_k$/);
+    assert.equal(requests.length, 5);
+    assert.match(requests[3], /playerdb\.co/);
+    assert.match(requests[4], /api\.ashcon\.app\/mojang\/v2\/user\/Scul_k$/);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -272,7 +304,7 @@ test("skin service diagnoses a successful Geyser response without an XUID before
     if (target.includes("api.minecraftservices.com") || target.includes("api.mojang.com")) {
       return { ok:false, status:403 };
     }
-    if (target.includes("api.ashcon.app")) return { ok:false, status:503 };
+    if (target.includes("playerdb.co") || target.includes("api.ashcon.app")) return { ok:false, status:503 };
     throw new Error(`Unexpected request: ${url}`);
   };
   console.warn = message => events.push(JSON.parse(message));
@@ -299,8 +331,9 @@ test("skin service diagnoses a successful Geyser response without an XUID before
     assert.equal(writes[0][1], null);
     assert.ok(events.some(event => event.event === "geyser_skin_lookup_response" && event.stage === "xuid" && event.status === 200 && event.has_xuid === false));
     assert.ok(events.some(event => event.event === "geyser_xuid_lookup_missing_xuid"));
+    assert.ok(events.some(event => event.event === "java_skin_playerdb_lookup_failed" && event.status === 503));
     assert.ok(events.some(event => event.event === "java_skin_ashcon_lookup_failed" && event.status === 503));
-    assert.ok(events.some(event => event.event === "java_skin_name_lookup_exhausted" && event.ashcon_attempted === true));
+    assert.ok(events.some(event => event.event === "java_skin_name_lookup_exhausted" && event.playerdb_attempted === true && event.ashcon_attempted === true));
   } finally {
     globalThis.fetch = originalFetch;
     console.warn = originalWarn;
