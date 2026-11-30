@@ -22,7 +22,7 @@ function harness({ manager = true, inspectors = [{ telegram_id: "11" }, { telegr
     normalizeUsername: value => value ? `@${String(value).replace(/^@+/, "")}` : "",
     parseRequestCoords: value => { const match = String(value).match(/X\s*(-?\d+(?:\.\d+)?)\s*\/\s*Z\s*(-?\d+(?:\.\d+)?)/i); return match ? { x: Number(match[1]), z: Number(match[2]) } : null; },
     formatTerritoryCoords: value => String(value || "Координаты не указаны"),
-    escapeHtml: value => String(value ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c])),
+    escapeHtml: value => String(value ?? "").replace(/§(?:#[0-9a-fA-F]{6}|[0-9a-fA-Fk-oK-OrR])/g, "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c])),
     telegram: async (_env, method, payload) => { calls.sends.push({ method, payload }); const result = telegramResults[calls.sends.length - 1]; return result || { response: { ok: true }, data: { ok: true } }; },
     json: (body, status = 200) => ({ body, status }),
   });
@@ -46,6 +46,12 @@ test("inspector rating request deduplicates inspector recipients and keeps conta
   assert.match(h.calls.sends[0].payload.text, /@recruiter/);
   assert.match(h.calls.sends[0].payload.text, /10 \/ -20/);
   assert.equal(h.calls.sends[0].method, "sendMessage");
+});
+
+test("inspector rating request sends actual line breaks and strips Minecraft city formatting", async () => {
+  const h = harness({ territory: { id: "city-1", name: "§4§lGreg", coords: "X 10 / Z -20", owner_telegram_username: "founder", request_contact_username: "recruiter" } });
+  await h.requestInspectorRating(request({ territoryId: "city-1" }), h.env);
+  assert.equal(h.calls.sends[0].payload.text, "⭐ <b>Запрос на оценку города</b>\\n\\n🏙 <b>Greg</b>\\n👤 @recruiter\\n📍 <code>10 / -20</code>\\n\\nОснователь/мэр просит инспекторов оценить свой город в Voxygen");
 });
 
 test("inspector rating request reports partial Telegram delivery", async () => {
