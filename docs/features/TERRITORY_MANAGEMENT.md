@@ -1,7 +1,7 @@
 # Territory management screen
 
 **Status:** current implementation  
-**Updated:** 2026-11-29  
+**Updated:** 2026-11-30  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`  
 **Related editor:** `RecruitmentManagement` (same module)  
 **API source:** `bot/src/worker.js` — HTTP route dispatch and customization routes; `bot/src/features/territories/read-service.js` owns the approved-territory summary/detail read payload; `bot/src/features/territories/recruitment-service.js` owns recruitment writes and contact cleanup, `membership-service.js` owns resident and invitation workflows, `manager-change-service.js` applies approved role transitions, and `manager-change-voting-service.js` owns vote recording/finalization
@@ -77,3 +77,10 @@ The confirmation dialog is the final confirmation for a two-manager city: the ta
 - The save handler preserves selected-contact validation and fallback to the first manager with a Telegram username. The contact-change handler continues to require both the requesting user and selected contact to be managers, a Telegram username on the selected account, and an existing advert.
 - Contact cleanup remains best-effort at its existing call sites; owner/manager transitions and account cleanup retain their existing ordering and error handling.
 - Regression coverage lives in `tests/territory-recruitment-service.test.js`; existing UI and route-auth tests continue to protect the public endpoint contracts.
+
+
+## Inspector rating request backend ownership
+
+- `bot/src/features/territories/feedback-service.js` owns the authenticated `POST /api/request-inspector-rating` handler and sends the existing request to the configured inspector chat plus every inspector account, de-duplicating recipients.
+- Worker retains the HTTP route and injects user authorization, Telegram delivery, username/HTML formatting and coordinate parsing/formatting helpers.
+- The handler continues to require an approved territory and a current founder/mayor, uses the selected recruitment contact when available, and reports partial Telegram delivery counts. It does not write to D1 or alter rating data.

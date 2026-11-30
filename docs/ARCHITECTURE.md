@@ -1,6 +1,6 @@
 # Voxygen architecture map
 
-**Updated:** 2026-11-29
+**Updated:** 2026-11-30
 
 This document is the entry point for understanding the repository. Feature-level behavior and invariants belong in the corresponding file under `docs/features/`; this page explains where responsibilities live.
 
@@ -66,7 +66,7 @@ This document is the entry point for understanding the repository. Feature-level
 | Territory recruitment service | `bot/src/features/territories/recruitment-service.js` | Saves recruitment adverts, changes the selected manager contact and disables adverts when their contact manager loses the role; Worker retains GET routing and injects auth, D1 initialization, manager lookup and normalization |
 | Territory read service | `bot/src/features/territories/read-service.js` | Reads approved territories and assembles summary/detail payloads, related residents/managers/reviews/screenshots/awards, ratings and viewer-specific rating state; Worker retains GET route dispatch and injects D1 initialization, identity/role lookup, coordinate and visual helpers |
 | Territory settings service | `bot/src/features/territories/settings-service.js` | Owns authenticated territory rename, additional-information and coordinate update handlers; Worker retains HTTP route dispatch and injects authorization, schema, manager and coordinate-validation dependencies |
-| Territory feedback service | `bot/src/features/territories/feedback-service.js` | Owns authenticated rating and review handlers, score-change notifications, review quota and manager replies; Worker retains route dispatch, score aggregation dependency and screenshot workflows |
+| Territory feedback service | `bot/src/features/territories/feedback-service.js` | Owns authenticated ratings, review workflows, inspector-rating requests, score-change notifications, review quota and manager replies; Worker retains route dispatch, score aggregation and shared coordinate-formatting dependencies |
 | Territory screenshots service | `bot/src/features/territories/screenshots-service.js` | Owns screenshot upload, approved listing, moderation, deletion, image delivery and Telegram moderation callbacks; Worker retains HTTP routes and webhook dispatch |
 | D1 diagnostics service | `bot/src/features/diagnostics/d1-diagnostics.js` | Main-inspector-only, read-only database inventory, orphan/FK checks and data-volume report; receives auth and JSON helpers from the Worker and never initializes schema |
 | Admin site content service | `bot/src/features/admin-tools/site-content.js` | FAQ and home feature button defaults, normalization, role-aware reads and authenticated writes using existing `app_settings` table helpers |
