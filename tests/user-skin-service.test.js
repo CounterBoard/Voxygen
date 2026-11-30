@@ -84,7 +84,7 @@ test("Java lookup uses Ashcon when every official endpoint is unavailable", asyn
     assert.equal(await lookupJavaSkinTexture("Scul_k"), texture);
     assert.equal(requests.length, 4);
     assert.ok(requests.every((url,index)=>index===3 || !url.includes("ashcon")));
-    assert.match(requests[3], /api\\.ashcon\\.app\\/mojang\\/v2\\/user\\/Scul_k$/);
+    assert.match(requests[3], /api\.ashcon\.app\/mojang\/v2\/user\/Scul_k$/);
   } finally {
     globalThis.fetch = originalFetch;
   }
