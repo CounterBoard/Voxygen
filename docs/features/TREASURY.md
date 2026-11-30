@@ -7,7 +7,7 @@
 - `bot/src/features/treasury/service.js` owns personal and territory treasury reads, API deposits/donations/withdrawals, financial-operation identifiers and the shared idempotent D1 transfer helper.
 - `bot/src/features/treasury/telegram-withdrawal.js` owns Telegram personal and territory treasury withdrawal commands, their parsing, normalized territory lookup and banker notification formatting.
 - `bot/src/features/treasury/telegram-bank.js` owns configured-banker message validation, bank command parsing, player/territory resolution, atomic balance updates and the `bank_transactions` ledger. Visual-discount messages are delegated to the customization feature through injected parser/handler callbacks.
-- `bot/src/telegram/formatting.js` provides escaped, copyable inline-code formatting for Minecraft nicknames in bot messages.
+- `bot/src/telegram/formatting.js` removes Minecraft color/style codes from dynamic text before Telegram HTML escaping and provides clean, escaped, copyable inline-code formatting for Minecraft nicknames.
 - `bot/src/worker.js` composes these modules with D1 initialization, permissions, Telegram delivery and the HTTP router.
 - `bot/src/telegram/webhook.js` keeps the Telegram message dispatch order and calls the injected withdrawal handler before the injected banker handler and inspector commands. Banker balance transfers are handled by the treasury module; visual discounts are delegated to `bot/src/features/customization/telegram-discounts.js`.
 
@@ -36,6 +36,7 @@ A withdrawal must be a safe positive integer and may not exceed 1,000,000,000 ge
 - API donations and deposits notify eligible managers and residents who enabled that territory's notifications, excluding the donor/depositor. Both messages include the `сц` suffix and are suppressed for replayed operations.
 - Every successful expense from a territory treasury (API withdrawal, Telegram withdrawal command, banker debit, or purchase paid from the territory treasury) notifies only founders/mayors who enabled that territory's notifications, excluding the actor. Failed and replayed operations do not send duplicate expense notices.
 - Minecraft nicknames shown in bot messages use Telegram HTML `<code>` formatting so they can be copied easily.
+- Minecraft formatting codes (legacy § color/style codes and hex colors) are display-only: they are removed before Telegram messages are built and before banker/treasury command targets are resolved. For example, §4§lTest -25 is treated exactly like Test -25; the command's debit behavior is unchanged.
 - Banker notification failure is intentionally non-fatal after a successful financial transfer.
 - The webhook dispatcher continues to perform its account-deletion lock check before dispatching user messages.
 
