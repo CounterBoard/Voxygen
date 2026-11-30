@@ -38,9 +38,14 @@ export function isValidJavaNickname(value) {
 }
 
 function textureIdFromUrl(value) {
-  const url=String(value||'');
-  const match=url.match(/^https?:\\/\\/textures\\.minecraft\\.net\\/texture\\/([0-9a-f]{32,64})$/i);
-  return match&&isValidSkinTextureId(match[1])?match[1]:null;
+  try {
+    const url=new URL(String(value||''));
+    if(!['http:','https:'].includes(url.protocol)||url.hostname!=='textures.minecraft.net') return null;
+    const match=url.pathname.match(/^\\/texture\\/([0-9a-f]{32,64})$/i);
+    return match&&isValidSkinTextureId(match[1])?match[1]:null;
+  } catch {
+    return null;
+  }
 }
 
 async function lookupPlayerDbJavaSkinTexture(name) {
