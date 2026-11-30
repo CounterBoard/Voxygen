@@ -44,6 +44,7 @@ import { parseRequestCoords, parseTwoCoordinates } from './shared/validation.js'
 import { getD1Diagnostics } from './features/diagnostics/d1-diagnostics.js';
 import { getAdminGlobalSettings, saveAdminGlobalSetting } from './features/admin-tools/global-settings.js';
 import { createUserSettingsService } from './features/settings/service.js';
+import { isValidSkinTextureId, isValidJavaNickname, syncGeyserSkinForUser, skinUrlFromTexture } from './features/users/skin-service.js';
 import {
   getFaq,
   saveFaq,
@@ -831,17 +832,6 @@ async function createTerritory(request, env) {
   return json({ ok: true, message: "Territory request created", id, status: "pending", user: { id: user.id, username: username || null } });
 }
 
-async function fetchGeyserJson(url) {
-  try {
-    const response = await fetch(url, { headers: { Accept:'application/json' } });
-    if (!response.ok) return null;
-    return await response.json();
-  } catch (error) {
-    console.error('Geyser API error:', url, error);
-    return null;
-  }
-}
-
 async function getTelegramUsernameById(env, telegramId) {
   const tid=Number(telegramId||0);
   if(!Number.isSafeInteger(tid)||tid<=0) return null;
@@ -872,103 +862,6 @@ async function syncTelegramUsernameEverywhere(env, telegramUser) {
   ];
   await Promise.all(updates.map(statement=>statement.run().catch(()=>null)));
   return username;
-}
-
-function isValidSkinTextureId(value) {
-  return /^[0-9a-f]{32,64}$/i.test(String(value || '').trim());
-}
-
-function isValidJavaNickname(value) {
-  return /^[A-Za-z0-9_]{1,16}$/.test(String(value || '').trim());
-}
-
-async function lookupJavaSkinTexture(nickname) {
-  const name=String(nickname||'').trim();
-  if(!isValidJavaNickname(name)) return null;
-
-  // Mojang's older username endpoint can intermittently return 403. Prefer the
-  // Minecraft Services public name lookup, then try Mojang's alternate routes.
-  const endpoints=[
-    `https://api.minecraftservices.com/minecraft/profile/lookup/name/${encodeURIComponent(name)}`,
-    `https://api.mojang.com/minecraft/profile/lookup/name/${encodeURIComponent(name)}`,
-    `https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(name)}`,
-  ];
-  let uuid=null;
-  for(const url of endpoints) {
-    try {
-      const response=await fetch(url,{headers:{Accept:'application/json'}});
-      if(!response.ok) {
-        if(response.status===403||response.status===429||response.status>=500) {
-          console.warn(JSON.stringify({event:'java_skin_name_lookup_retry',host:new URL(url).host,status:response.status}));
-        }
-        continue;
-      }
-      const profile=await response.json();
-      const id=String(profile?.id||'').replace(/-/g,'');
-      if(/^[0-9a-f]{32}$/i.test(id)){uuid=id;break;}
-    } catch(error) {
-      console.warn(JSON.stringify({event:'java_skin_name_lookup_fetch_failed',host:new URL(url).host,code:'JAVA_NAME_LOOKUP_FAILED'}));
-    }
-  }
-  if(!uuid) return null;
-
-  try {
-    const response=await fetch(`https://sessionserver.mojang.com/session/minecraft/profile/${uuid}`,{headers:{Accept:'application/json'}});
-    if(!response.ok) {
-      console.warn(JSON.stringify({event:'java_skin_session_lookup_failed',status:response.status,code:'JAVA_SESSION_LOOKUP_FAILED'}));
-      return null;
-    }
-    const session=await response.json();
-    const property=(session?.properties||[]).find(item=>item?.name==='textures'&&item?.value);
-    if(!property) return null;
-    const payload=JSON.parse(atob(String(property.value)));
-    const skinUrl=String(payload?.textures?.SKIN?.url||'');
-    const match=skinUrl.match(/textures\.minecraft\.net\/texture\/([0-9a-f]{32,64})/i);
-    return match&&isValidSkinTextureId(match[1])?match[1]:null;
-  } catch(error) {
-    console.error(JSON.stringify({event:'java_skin_texture_lookup_failed',code:'JAVA_TEXTURE_LOOKUP_FAILED'}));
-    return null;
-  }
-}
-
-async function syncGeyserSkinForUser(env, telegramId, nickname, existingXuid=null, existingTextureId=null, force=false, existingCheckedAt=null) {
-  const tid=Number(telegramId||0), gamertag=String(nickname||'').trim();
-  if(!tid || !gamertag) return null;
-  let xuid=String(existingXuid||'').trim()||null;
-  const cachedCandidate=String(existingTextureId||'').trim();
-  const cachedTexture=isValidSkinTextureId(cachedCandidate)?cachedCandidate:null;
-  const lastCheckedAt=Number(existingCheckedAt||0);
-  const skinRefreshDue=!lastCheckedAt || Date.now()-lastCheckedAt >= 6*60*60*1000;
-  if(cachedTexture && !force && !skinRefreshDue){
-    return {xuid,skin_texture_id:cachedTexture,skin_url:skinUrlFromTexture(cachedTexture,gamertag)};
-  }
-  // Bedrock/Xbox identity is the primary source: resolve XUID, then ask GeyserMC
-  // for that XUID's skin. If Geyser has no usable texture, fall back to Java by nickname.
-  let textureId=null;
-  if(!xuid){
-    const x=await fetchGeyserJson(`https://api.geysermc.org/v2/xbox/xuid/${encodeURIComponent(gamertag)}`);
-    xuid=String(x?.xuid||'').trim()||null;
-  }
-  if(xuid){
-    const skin=await fetchGeyserJson(`https://api.geysermc.org/v2/skin/${encodeURIComponent(xuid)}`);
-    textureId=isValidSkinTextureId(skin?.texture_id)?String(skin.texture_id).trim():null;
-  }
-  if(!textureId && isValidJavaNickname(gamertag)) textureId=await lookupJavaSkinTexture(gamertag);
-  // A transient upstream error must not erase a previously resolved skin.
-  // An unresolved name stays without an avatar instead of getting a false Steve face.
-  const finalTextureId=textureId||cachedTexture;
-  const checkedAt=Date.now();
-  await env.DB.prepare(`UPDATE users SET xuid=?,skin_texture_id=?,skin_checked_at=? WHERE telegram_id=?`).bind(xuid,finalTextureId,checkedAt,tid).run();
-  return {xuid,skin_texture_id:finalTextureId,skin_url:skinUrlFromTexture(finalTextureId),skin_checked_at:checkedAt};
-}
-
-function skinUrlFromTexture(textureId){
-  const id=String(textureId||'').trim();
-  // Never ask the avatar renderer to resolve a nickname. Unknown or Bedrock-only
-  // names can be mistaken for a Java profile and rendered as Steve. Only a texture
-  // ID resolved by GeyserMC or Mojang is safe to display.
-  if(isValidSkinTextureId(id)) return `https://mc-heads.net/avatar/${encodeURIComponent(id)}/128.png`;
-  return null;
 }
 
 async function getMe(request, env, ctx = null) {
