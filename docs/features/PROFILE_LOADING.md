@@ -1,13 +1,15 @@
 # Telegram profile loading
 
 **Status:** current implementation  
-**Updated:** 2026-11-26  
+**Updated:** 2026-11-30  
 **UI/state source:** `src/features/profile/useTelegramProfile.js`  
-**API source:** `bot/src/worker.js` — `POST /api/me`, `POST /api/profile/claim`
+**API source:** `bot/src/worker.js` — `POST /api/me`, `POST /api/profile/claim`; Minecraft skin resolution is isolated in `bot/src/features/users/skin-service.js`.
 
 ## Ownership
 
 `useTelegramProfile` owns the current role and profile, profile loading state/error, request cancellation and deduplication, periodic/visibility refresh, and nickname claim submission. The root app consumes the hook result and passes it to the profile screen.
+
+The backend skin service validates Java nicknames and resolved texture identifiers, checks GeyserMC/Xbox first, falls back to Mojang Java profile lookup, preserves a previously resolved texture during transient upstream failures, and refreshes the cached skin fields in D1. The Worker continues to own `/api/me`, authentication, profile reads, and all surrounding account/territory workflows.
 
 ## Profile refresh contract
 
@@ -28,6 +30,9 @@ The callback is held in a ref and read at request completion, so it always uses 
 The hook sends `POST /api/profile/claim` with JSON `{ nickname, initData }`. It keeps the current validation and user-facing messages and updates the local profile only after the standard API response parser accepts the result.
 
 ## Invariants
+
+- Skin refresh intervals, GeyserMC/Mojang lookup order, cache fallback, D1 fields and avatar URL format are unchanged by the module boundary.
+- The skin service does not perform authorization, account identity transfer, territory-owner repair or profile route dispatch.
 
 - No authorization, role assignment or persistence rules are moved out of the Worker.
 - Request methods, endpoints, payload fields, request timeout, retry cadence and visibility behavior remain unchanged.
