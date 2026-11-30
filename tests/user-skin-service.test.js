@@ -201,3 +201,51 @@ test("skin service falls back from an unavailable Geyser lookup to Java and pers
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("skin service diagnoses a successful Geyser response without an XUID before Java fallback", async () => {
+  const events = [];
+  const originalWarn = console.warn;
+  const originalInfo = console.info;
+  const writes = [];
+  globalThis.fetch = async url => {
+    const target = String(url);
+    if (target.includes("/xbox/xuid/")) {
+      return { ok:true, status:200, json:async()=>({}) };
+    }
+    if (target.includes("api.minecraftservices.com") || target.includes("api.mojang.com")) {
+      return { ok:false, status:403 };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  console.warn = message => events.push(JSON.parse(message));
+  console.info = message => events.push(JSON.parse(message));
+  const env = {
+    DB: {
+      prepare() {
+        return {
+          bind(...values) {
+            writes.push(values);
+            return { async run() { return { success:true }; } };
+          },
+        };
+      },
+    },
+  };
+  try {
+    const result = await syncGeyserSkinForUser(env, 99, "Scul_k", null, null, true);
+    assert.equal(result.xuid, null);
+    assert.equal(result.skin_texture_id, null);
+    assert.equal(result.skin_url, null);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0][0], null);
+    assert.equal(writes[0][1], null);
+    assert.ok(events.some(event => event.event === "geyser_skin_lookup_response" && event.stage === "xuid" && event.status === 200 && event.has_xuid === false));
+    assert.ok(events.some(event => event.event === "geyser_xuid_lookup_missing_xuid"));
+    assert.ok(events.some(event => event.event === "java_skin_name_lookup_exhausted"));
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.warn = originalWarn;
+    console.info = originalInfo;
+  }
+});
