@@ -1,7 +1,7 @@
 # Territory management screen
 
 **Status:** current implementation  
-**Updated:** 2026-11-29  
+**Updated:** 2026-11-30  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`  
 **Related editor:** `RecruitmentManagement` (same module)  
 **API source:** `bot/src/worker.js` — HTTP route dispatch and customization routes; `bot/src/features/territories/read-service.js` owns the approved-territory summary/detail read payload; `bot/src/features/territories/recruitment-service.js` owns recruitment writes and contact cleanup, `membership-service.js` owns resident and invitation workflows, `manager-change-service.js` applies approved role transitions, and `manager-change-voting-service.js` owns vote recording/finalization
