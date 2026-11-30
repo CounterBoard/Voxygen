@@ -4,7 +4,7 @@
 **Updated:** 2026-11-30  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`  
 **Related editor:** `RecruitmentManagement` (same module)  
-**API source:** `bot/src/worker.js` — HTTP route dispatch and customization routes; `bot/src/features/territories/read-service.js` owns the approved-territory summary/detail read payload; `bot/src/features/territories/recruitment-service.js` owns recruitment writes and contact cleanup, `membership-service.js` owns resident and invitation workflows, `manager-change-service.js` applies approved role transitions, and `manager-change-voting-service.js` owns vote recording/finalization
+**API source:** `bot/src/worker.js` — HTTP route dispatch and customization routes; `bot/src/features/territories/creation-service.js` owns territory creation requests; `bot/src/features/territories/read-service.js` owns the approved-territory summary/detail read payload; `bot/src/features/territories/recruitment-service.js` owns recruitment writes and contact cleanup, `membership-service.js` owns resident and invitation workflows, `manager-change-service.js` applies approved role transitions, and `manager-change-voting-service.js` owns vote recording/finalization
 
 ## Purpose
 
@@ -54,6 +54,8 @@ The module reports successful management changes through `onChanged`, allowing t
 
 
 ## Backend ownership
+
+- `bot/src/features/territories/creation-service.js` owns the authenticated `POST /api/territories` handler. It preserves Telegram initData verification, the verified Minecraft profile requirement for non-main-inspector users, owner lookup, coordinate/name validation, pending request persistence, inspector notification and cleanup on Telegram delivery failure. Main inspectors still create approved territories directly. Worker retains HTTP route dispatch and injects the existing auth, role, validation, Telegram, formatting and achievement helpers.
 
 - `bot/src/features/territories/settings-service.js` owns the authenticated **renameTerritory**, **saveCityAdditionalInfo** and **updateTerritoryCoords** handlers. The Worker retains the existing HTTP routes and injects user/main-inspector authorization, world-schema initialization, manager checks, coordinate validation and JSON responses.
 - **demoteManager** and the existing promotion/manager-vote initiation routes stay in bot/src/worker.js. They retain request validation, initiator permissions, eligible-voter counting and creation of pending requests.
