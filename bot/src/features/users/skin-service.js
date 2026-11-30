@@ -41,8 +41,10 @@ function textureIdFromUrl(value) {
   try {
     const url=new URL(String(value||''));
     if(!['http:','https:'].includes(url.protocol)||url.hostname!=='textures.minecraft.net') return null;
-    const match=url.pathname.match(/^\\/texture\\/([0-9a-f]{32,64})$/i);
-    return match&&isValidSkinTextureId(match[1])?match[1]:null;
+    const prefix='/texture/';
+    if(!url.pathname.startsWith(prefix)) return null;
+    const textureId=url.pathname.slice(prefix.length);
+    return isValidSkinTextureId(textureId)?textureId:null;
   } catch {
     return null;
   }
