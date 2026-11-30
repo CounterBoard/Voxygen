@@ -56,12 +56,12 @@ test('nickname claim keeps its route, payload and user-facing outcomes', () => {
 const worker = readFileSync(new URL('../bot/src/worker.js', import.meta.url), 'utf8');
 
 test('profile skin resolution is scheduled in the background and does not block /api/me', () => {
-  const getMe = worker.slice(
-    worker.indexOf('async function getMe('),
-    worker.indexOf('\n\nasync function syncUserDirectory'),
-  );
-  assert.match(getMe, /const skinRefreshTask = syncGeyserSkinForUser\(/);
-  assert.match(getMe, /ctx\.waitUntil\(skinRefreshTask\)/);
+  const getMeStart = worker.indexOf('async function getMe(');
+  const getMeEnd = worker.indexOf('const [founderRows,managerRows,residentRows]', getMeStart);
+  const getMe = worker.slice(getMeStart, getMeEnd);
+  assert.ok(getMeStart >= 0 && getMeEnd > getMeStart);
+  assert.match(getMe, /const skinRefreshTask=syncGeyserSkinForUser\(/);
+  assert.match(getMe, /ctx && typeof ctx\.waitUntil==='function'\) ctx\.waitUntil\(skinRefreshTask\)/);
   assert.doesNotMatch(getMe, /await syncGeyserSkinForUser\(/);
-  assert.match(getMe, /ctx\.waitUntil\(repairTask\)/);
+  assert.match(getMe, /ctx && typeof ctx\.waitUntil==='function'\) ctx\.waitUntil\(repairTask\)/);
 });
