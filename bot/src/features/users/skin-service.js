@@ -1,10 +1,13 @@
 async function fetchGeyserJson(url) {
   try {
     const response = await fetch(url, { headers: { Accept:'application/json' } });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.warn(JSON.stringify({event:'geyser_skin_lookup_failed',host:new URL(url).host,status:response.status}));
+      return null;
+    }
     return await response.json();
   } catch (error) {
-    console.error('Geyser API error:', url, error);
+    console.error(JSON.stringify({event:'geyser_skin_lookup_error',host:new URL(url).host,error_name:String(error?.name||'Error')}));
     return null;
   }
 }
