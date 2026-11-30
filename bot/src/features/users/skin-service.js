@@ -1,11 +1,28 @@
-async function fetchGeyserJson(url) {
+async function fetchGeyserJson(url, stage) {
   try {
     const response = await fetch(url, { headers: { Accept:'application/json' } });
     if (!response.ok) {
       console.warn(JSON.stringify({event:'geyser_skin_lookup_failed',host:new URL(url).host,status:response.status}));
       return null;
     }
-    return await response.json();
+    const payload = await response.json();
+    const hasXuid = Boolean(String(payload?.xuid || '').trim());
+    const hasTexture = isValidSkinTextureId(payload?.texture_id);
+    console.info(JSON.stringify({
+      event:'geyser_skin_lookup_response',
+      host:new URL(url).host,
+      stage,
+      status:response.status,
+      has_xuid:hasXuid,
+      has_texture:hasTexture,
+    }));
+    if (stage === 'xuid' && !hasXuid) {
+      console.warn(JSON.stringify({event:'geyser_xuid_lookup_missing_xuid',host:new URL(url).host,status:response.status}));
+    }
+    if (stage === 'skin' && !hasTexture) {
+      console.warn(JSON.stringify({event:'geyser_skin_lookup_missing_texture',host:new URL(url).host,status:response.status}));
+    }
+    return payload;
   } catch (error) {
     console.error(JSON.stringify({event:'geyser_skin_lookup_error',host:new URL(url).host,error_name:String(error?.name||'Error')}));
     return null;
@@ -99,11 +116,11 @@ export async function syncGeyserSkinForUser(env, telegramId, nickname, existingX
   // for that XUID's skin. If Geyser has no usable texture, fall back to Java by nickname.
   let textureId=null;
   if(!xuid){
-    const x=await fetchGeyserJson(`https://api.geysermc.org/v2/xbox/xuid/${encodeURIComponent(gamertag)}`);
+    const x=await fetchGeyserJson(`https://api.geysermc.org/v2/xbox/xuid/${encodeURIComponent(gamertag)}`, 'xuid');
     xuid=String(x?.xuid||'').trim()||null;
   }
   if(xuid){
-    const skin=await fetchGeyserJson(`https://api.geysermc.org/v2/skin/${encodeURIComponent(xuid)}`);
+    const skin=await fetchGeyserJson(`https://api.geysermc.org/v2/skin/${encodeURIComponent(xuid)}`, 'skin');
     textureId=isValidSkinTextureId(skin?.texture_id)?String(skin.texture_id).trim():null;
   }
   if(!textureId && isValidJavaNickname(gamertag)) textureId=await lookupJavaSkinTexture(gamertag);
