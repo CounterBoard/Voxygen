@@ -1775,17 +1775,6 @@ async function claimTerritoryOwner(request, env) {
   return json({ok:true,changed:true});
 }
 
-async function requestInspectorRating(request, env) {
-  const auth=await requireUser(request,env); if(auth.error)return auth.error; let body; try{body=await request.json()}catch{return json({ok:false,error:'Invalid JSON'},400)}
-  const territoryId=String(body?.territoryId||'').trim(); if(!territoryId)return json({ok:false,error:'territoryId is required'},400);
-  const territory=await env.DB.prepare(`SELECT t.id,t.name,t.coords,t.owner_telegram_id,t.owner_telegram_username,t.owner_input,COALESCE(r.contact_username,t.owner_telegram_username) AS request_contact_username FROM territories t LEFT JOIN recruitment r ON r.territory_id=t.id WHERE t.id=? AND t.status='approved'`).bind(territoryId).first(); if(!territory)return json({ok:false,error:'City not found'},404); if(!(await isTerritoryManager(env,territoryId,auth.user.id)))return json({ok:false,error:'Только основатель/мэр может запросить оценку инспектора'},403);
-  const rows=await env.DB.prepare('SELECT telegram_id FROM inspectors').all(),recipients=new Set(),mainChatId=String(env.INSPECTOR_CHAT_ID||'').trim(); if(mainChatId)recipients.add(mainChatId); for(const row of rows.results||[]){const id=String(row.telegram_id||'').trim();if(id)recipients.add(id);} if(!recipients.size)return json({ok:false,error:'Инспекторы не настроены'},500);
-  const ownerUsername=normalizeUsername(territory.request_contact_username||territory.owner_telegram_username||auth.user.username)||'username не указан'; const parsed=parseRequestCoords(territory.coords),coords=parsed?`${parsed.x} / ${parsed.z}`:formatTerritoryCoords(territory.coords);
-  const text=`⭐ <b>Запрос на оценку города</b>\n\n🏙 <b>${escapeHtml(territory.name||'Без названия')}</b>\n👤 ${escapeHtml(ownerUsername)}\n📍 <code>${escapeHtml(coords)}</code>\n\nОснователь/мэр просит инспекторов оценить свой город в Voxygen`;
-  let sent=0,failed=0; for(const chatId of recipients){try{const result=await telegram(env,'sendMessage',{chat_id:chatId,text,parse_mode:'HTML'});if(result.response.ok&&result.data?.ok)sent++;else{failed++;console.error('Inspector rating request Telegram error:',chatId,result.data)}}catch(error){failed++;console.error('Inspector rating request error:',chatId,error)}}
-  if(!sent)return json({ok:false,error:'Не удалось отправить запрос инспекторам',sent,failed},502); return json({ok:true,sent,failed});
-}
-
 async function calculateTerritoryScores(env, territoryId) {
   const [players, inspectors] = await Promise.all([
     env.DB.prepare(`SELECT integrity,comfort,atmosphere,detail,role,created_at,id FROM ratings WHERE territory_id=? ORDER BY created_at DESC,id DESC`).bind(territoryId).all(),
@@ -2395,6 +2384,7 @@ const {
 
 const {
   saveRating,
+  requestInspectorRating,
   getRatings,
   addComment,
   updateComment,
@@ -2407,6 +2397,8 @@ const {
   requireUser,
   requireVerifiedUser,
   ensureWorldTables,
+  parseRequestCoords,
+  formatTerritoryCoords,
   getRoleByTelegramId,
   isTerritoryManager,
   calculateTerritoryScores,
