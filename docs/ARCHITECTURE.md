@@ -1,6 +1,6 @@
 # Voxygen architecture map
 
-**Updated:** 2026-11-29
+**Updated:** 2026-11-30
 
 This document is the entry point for understanding the repository. Feature-level behavior and invariants belong in the corresponding file under `docs/features/`; this page explains where responsibilities live.
 
