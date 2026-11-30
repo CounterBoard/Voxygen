@@ -7,3 +7,9 @@ test("Telegram nicknames are rendered as escaped inline code for copyable text",
   assert.equal(formatTelegramNickname("<Admin>"), "<code>&lt;Admin&gt;</code>");
   assert.equal(formatTelegramNickname("  "), "<code>Ник не указан</code>");
 });
+
+test("Telegram text strips legacy and hex Minecraft formatting before HTML escaping", () => {
+  assert.equal(formatTelegramNickname("§4§lTest"), "<code>Test</code>");
+  assert.equal(formatTelegramNickname("§x§1§2§3§4§5§6§lTest"), "<code>Test</code>");
+  assert.equal(formatTelegramNickname("<§cAdmin>"), "<code>&lt;Admin&gt;</code>");
+});
