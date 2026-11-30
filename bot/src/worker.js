@@ -733,19 +733,6 @@ const { getTerritories } = createTerritoryReadService({
   worldCoordinateToPercent,
 });
 
-const { createTerritory } = createTerritoryCreationService({
-  verifyInitData,
-  ensureWorldTables,
-  getRoleByTelegramId,
-  parseTwoCoordinates,
-  isValidWorldCoordinate,
-  normalizeUsername,
-  json,
-  telegram,
-  escapeHtml,
-  formatCoordinatePair,
-  evaluateAchievementsForTerritory,
-});
 async function getTelegramUsernameById(env, telegramId) {
   const tid=Number(telegramId||0);
   if(!Number.isSafeInteger(tid)||tid<=0) return null;
@@ -2180,6 +2167,20 @@ const {
   requireMainInspector,
   ensureWorldTables,
   json,
+});
+
+const { createTerritory } = createTerritoryCreationService({
+  verifyInitData,
+  ensureWorldTables,
+  getRoleByTelegramId,
+  parseTwoCoordinates,
+  isValidWorldCoordinate,
+  normalizeUsername,
+  json,
+  telegram,
+  escapeHtml,
+  formatCoordinatePair,
+  evaluateAchievementsForTerritory,
 });
 
 const {
