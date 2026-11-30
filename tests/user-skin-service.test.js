@@ -210,16 +210,51 @@ test("Java lookup rejects historical or mismatched MCProfiles results", async ()
   }
 });
 
-test("Java lookup does not use Ashcon when an official endpoint confirms the name is missing", async () => {
+test("Java lookup skips PlayerDB and Ashcon after official 404s but still checks MCProfiles", async () => {
   const requests = [];
   globalThis.fetch = async url => {
-    requests.push(String(url));
+    const target=String(url);
+    requests.push(target);
+    if(target.includes("mcprofiles.me")) {
+      return { ok:true, status:200, json:async()=>({ kind:"notFound" }) };
+    }
     return { ok:false, status:404 };
   };
   try {
     assert.equal(await lookupJavaSkinTexture("Scul_k"), null);
-    assert.equal(requests.length, 3);
-    assert.ok(requests.every(url=>!url.includes("ashcon")));
+    assert.equal(requests.length, 4);
+    assert.ok(requests.slice(0,3).every(url=>!url.includes("playerdb")&&!url.includes("ashcon")&&!url.includes("mcprofiles")));
+    assert.match(requests[3], /mcprofiles\\.me\\/api\\/player\\/Scul_k$/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Java lookup accepts a matching MCProfiles archive fallback after official 404s", async () => {
+  const requests = [];
+  globalThis.fetch = async url => {
+    const target=String(url);
+    requests.push(target);
+    if(target.includes("mcprofiles.me")) {
+      return {
+        ok:true,
+        status:200,
+        json:async()=>({
+          kind:"archiveFallback",
+          data:{
+            username:"5opka",
+            textureHash:texture,
+            texturesFrom:{ authoritative:false },
+          },
+        }),
+      };
+    }
+    return { ok:false, status:404 };
+  };
+  try {
+    assert.equal(await lookupJavaSkinTexture("5opka"), texture);
+    assert.equal(requests.length, 4);
+    assert.match(requests[3], /mcprofiles\\.me\\/api\\/player\\/5opka$/);
   } finally {
     globalThis.fetch = originalFetch;
   }
