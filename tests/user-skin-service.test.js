@@ -3,12 +3,19 @@ import assert from "node:assert/strict";
 import {
   isValidJavaNickname,
   isValidSkinTextureId,
+  lookupJavaSkinTexture,
   skinUrlFromTexture,
   syncGeyserSkinForUser,
 } from "../bot/src/features/users/skin-service.js";
 
+const originalFetch = globalThis.fetch;
+const texture = "a".repeat(32);
+const uuid = "1234567890abcdef1234567890abcdef";
+const encodedTextures = btoa(JSON.stringify({
+  textures: { SKIN: { url: `https://textures.minecraft.net/texture/${texture}` } },
+}));
+
 test("skin service validates Java nicknames and resolved texture identifiers", () => {
-  const texture = "a".repeat(32);
   assert.equal(isValidJavaNickname("Counter_Board"), true);
   assert.equal(isValidJavaNickname("nickname with spaces"), false);
   assert.equal(isValidJavaNickname("nickname-that-is-too-long"), false);
@@ -18,9 +25,74 @@ test("skin service validates Java nicknames and resolved texture identifiers", (
   assert.equal(skinUrlFromTexture(""), null);
 });
 
+test("Java lookup falls through a failed name endpoint and resolves the session skin", async () => {
+  const requests = [];
+  globalThis.fetch = async url => {
+    requests.push(String(url));
+    if (String(url).includes("api.minecraftservices.com")) return { ok:false, status:404 };
+    if (String(url).includes("api.mojang.com/minecraft/profile/lookup/name/")) {
+      return { ok:true, status:200, json:async()=>({ id:uuid, name:"Scul_k" }) };
+    }
+    if (String(url).includes("sessionserver.mojang.com")) {
+      return { ok:true, status:200, json:async()=>({ properties:[{ name:"textures", value:encodedTextures }] }) };
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  try {
+    assert.equal(await lookupJavaSkinTexture("Scul_k"), texture);
+    assert.equal(requests.length, 3);
+    assert.match(requests[0], /api\.minecraftservices\.com/);
+    assert.match(requests[1], /api\.mojang\.com\/minecraft\/profile\/lookup\/name/);
+    assert.match(requests[2], new RegExp(`sessionserver\\.mojang\\.com.*${uuid}`));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Java lookup reports no profile when every public name endpoint rejects the nickname", async () => {
+  let sessionRequested = false;
+  globalThis.fetch = async url => {
+    if (String(url).includes("sessionserver")) sessionRequested = true;
+    return { ok:false, status:404 };
+  };
+  try {
+    assert.equal(await lookupJavaSkinTexture("Scul_k"), null);
+    assert.equal(sessionRequested, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Java lookup returns null when the session profile has no textures property", async () => {
+  globalThis.fetch = async url => {
+    if (String(url).includes("api.minecraftservices.com")) {
+      return { ok:true, status:200, json:async()=>({ id:uuid }) };
+    }
+    return { ok:true, status:200, json:async()=>({ properties:[] }) };
+  };
+  try {
+    assert.equal(await lookupJavaSkinTexture("Scul_k"), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Java lookup returns null for a malformed texture property", async () => {
+  globalThis.fetch = async url => {
+    if (String(url).includes("api.minecraftservices.com")) {
+      return { ok:true, status:200, json:async()=>({ id:uuid }) };
+    }
+    return { ok:true, status:200, json:async()=>({ properties:[{ name:"textures", value:"not-valid-base64-json" }] }) };
+  };
+  try {
+    assert.equal(await lookupJavaSkinTexture("Scul_k"), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("skin service returns a recent cached texture without upstream requests or D1 writes", async () => {
-  const texture = "b".repeat(32);
-  const originalFetch = globalThis.fetch;
+  const cachedTexture = "b".repeat(32);
   globalThis.fetch = async () => { throw new Error("cached skin must not fetch"); };
   const env = {
     DB: {
@@ -30,11 +102,11 @@ test("skin service returns a recent cached texture without upstream requests or 
     },
   };
   try {
-    const result = await syncGeyserSkinForUser(env, 42, "BedrockPlayer", "xuid-42", texture, false, Date.now());
+    const result = await syncGeyserSkinForUser(env, 42, "BedrockPlayer", "xuid-42", cachedTexture, false, Date.now());
     assert.deepEqual(result, {
       xuid: "xuid-42",
-      skin_texture_id: texture,
-      skin_url: `https://mc-heads.net/avatar/${texture}/128.png`,
+      skin_texture_id: cachedTexture,
+      skin_url: `https://mc-heads.net/avatar/${cachedTexture}/128.png`,
     });
   } finally {
     globalThis.fetch = originalFetch;
@@ -42,17 +114,16 @@ test("skin service returns a recent cached texture without upstream requests or 
 });
 
 test("skin service resolves a Geyser texture and persists the same user fields", async () => {
-  const texture = "c".repeat(32);
+  const geyserTexture = "c".repeat(32);
   const requests = [];
   const writes = [];
-  const originalFetch = globalThis.fetch;
   globalThis.fetch = async url => {
     requests.push(String(url));
     if (String(url).includes("/xbox/xuid/")) {
       return { ok: true, json: async () => ({ xuid: "xuid-77" }) };
     }
     if (String(url).includes("/skin/")) {
-      return { ok: true, json: async () => ({ texture_id: texture }) };
+      return { ok: true, json: async () => ({ texture_id: geyserTexture }) };
     }
     throw new Error(`Unexpected upstream request: ${url}`);
   };
@@ -63,7 +134,11 @@ test("skin service resolves a Geyser texture and persists the same user fields",
         return {
           bind(...values) {
             writes.push(values);
-            return { async run() { return { success: true }; } };
+            return {
+              async run() {
+                return { success: true };
+              },
+            };
           },
         };
       },
@@ -75,11 +150,11 @@ test("skin service resolves a Geyser texture and persists the same user fields",
     assert.match(requests[0], /xbox\/xuid\/BedrockPlayer$/);
     assert.match(requests[1], /\/skin\/xuid-77$/);
     assert.equal(result.xuid, "xuid-77");
-    assert.equal(result.skin_texture_id, texture);
-    assert.equal(result.skin_url, `https://mc-heads.net/avatar/${texture}/128.png`);
+    assert.equal(result.skin_texture_id, geyserTexture);
+    assert.equal(result.skin_url, `https://mc-heads.net/avatar/${geyserTexture}/128.png`);
     assert.equal(writes.length, 1);
     assert.equal(writes[0][0], "xuid-77");
-    assert.equal(writes[0][1], texture);
+    assert.equal(writes[0][1], geyserTexture);
     assert.equal(typeof writes[0][2], "number");
     assert.equal(writes[0][3], 77);
   } finally {
