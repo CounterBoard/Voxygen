@@ -18,4 +18,15 @@ async function getTerritoryManagerRows(env, territoryId) {
   return result;
 }
 
+async function getTreasuryManagerCities(env, telegramId) {
+  const uid=Number(telegramId||0); if(!uid)return [];
+  const rows=await env.DB.prepare(`
+    SELECT t.id,t.name FROM territories t
+    WHERE t.status='approved' AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?))
+    ORDER BY t.created_at ASC
+  `).bind(uid,uid).all();
+  return rows.results||[];
+}
 
+  return { getTerritoryManagerRows, getTreasuryManagerCities };
+}
