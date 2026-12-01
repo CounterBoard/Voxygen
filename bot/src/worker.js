@@ -16,6 +16,8 @@ import { createInspectorManagementService } from './features/admin-tools/inspect
 import { createAccountCleanupService } from './features/admin-tools/account-cleanup-service.js';
 import { createIdentityTransferService } from './features/users/identity-transfer-service.js';
 import { createUserManagementService } from './features/users/management-service.js';
+import { createUserRegistrationService } from './features/users/registration-service.js';
+import { createTerritoryApprovalService } from './features/territories/approval-service.js';
 import { createTerritoryOwnershipService } from './features/territories/ownership-service.js';
 import { createTerritoryAdministrationService } from './features/territories/administration-service.js';
 import { createVoxGridService } from './features/vox-grid/service.js';
@@ -660,63 +662,6 @@ async function getMe(request, env, ctx = null) {
 }
 
 
-async function claimNickname(request, env) {
-  const auth = await requireUser(request, env);
-  if (auth.error) return auth.error;
-
-  let body;
-  try { body = await request.json(); }
-  catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
-
-  const nickname = String(body?.nickname || "").trim();
-  if (!nickname) return json({ ok: false, error: "Nickname is required" }, 400);
-
-  try {
-    await ensureWorldTables(env);
-    const telegramId=Number(auth.user.id);
-    const deletionLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
-    if(deletionLock)return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
-    await env.DB.prepare(`
-      INSERT INTO users (telegram_id, telegram_username, mc_nickname, status, created_at)
-      VALUES (?, ?, ?, 'pending', ?)
-      ON CONFLICT(telegram_id) DO UPDATE SET
-        telegram_username = excluded.telegram_username,
-        mc_nickname = excluded.mc_nickname,
-        status = 'pending',
-        xuid = NULL,
-        skin_texture_id = NULL
-    `).bind(telegramId, auth.user.username || null, nickname, Date.now()).run();
-
-    const inspectorChatId = String(env.INSPECTOR_CHAT_ID || "").trim();
-    if (!inspectorChatId) return json({ ok: false, error: "INSPECTOR_CHAT_ID is not configured" }, 500);
-
-    const username = normalizeUsername(auth.user.username) || "без username";
-    const text =
-      `🧑 Новая заявка на регистрацию\n\n` +
-      `🎮 Никнейм\n<code>${escapeHtml(nickname)}</code>\n\n` +
-      `👤 ${escapeHtml(username)}\n` +
-      `Telegram ID: <code>${escapeHtml(auth.user.id)}</code>\n\n` +
-      `Выберите действие:`;
-
-    const sent = await telegram(env, "sendMessage", {
-      chat_id: inspectorChatId, parse_mode: "HTML", text,
-      reply_markup: { inline_keyboard: [[
-        { text: "✅ Одобрить", callback_data: `nickname_ok:${auth.user.id}` },
-        { text: "❌ Отклонить", callback_data: `nickname_no:${auth.user.id}` },
-      ]] },
-    });
-    if (!sent.response.ok || !sent.data.ok) {
-      console.error("Telegram nickname notification error:", sent.data);
-      return json({ ok: false, error: "Не удалось отправить заявку инспектору", telegram: sent.data }, 502);
-    }
-    return json({ ok: true, status: "pending" });
-  } catch (error) {
-    if (/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error))) return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
-    if (String(error).toLowerCase().includes("unique")) return json({ ok: false, error: "Этот ник уже привязан к другому Telegram аккаунту" }, 409);
-    return json({ ok: false, error: "Database error", details: String(error) }, 500);
-  }
-}
-
 async function calculateTerritoryScores(env, territoryId) {
   const [players, inspectors] = await Promise.all([
     env.DB.prepare(`SELECT integrity,comfort,atmosphere,detail,role,created_at,id FROM ratings WHERE territory_id=? ORDER BY created_at DESC,id DESC`).bind(territoryId).all(),
@@ -773,253 +718,10 @@ async function deleteTerritory(request, env) {
 }
 
 
-async function finalizeTerritoryApproval(env, chatId, id, name, owner, x, z, isGovernment=false) {
-  const nx=Number(String(x).replace(",",".")),nz=Number(String(z).replace(",","."));
-  if(!name||(!isGovernment&&!owner)||!Number.isFinite(nx)||!Number.isFinite(nz)||!isValidWorldCoordinate(nx,nz)){
-    try{await telegram(env,"sendMessage",{chat_id:chatId,text:"⚠️ В поле координат должно быть 2 числа. Допустимый диапазон: от −3008 до 3007."})}catch(error){console.error('Approval validation notice failed:',error)}
-    return false;
-  }
-
-  const palette=["#A855F7","#22C55E","#38BDF8","#F59E0B","#EF4444","#EC4899","#14B8A6","#8B5CF6","#F97316"];
-  const accent=palette[Math.floor(Math.random()*palette.length)];
-  await ensureWorldTables(env);
-  const ownerUsername=normalizeUsername(owner).replace(/^@/,'');
-  const ownerUser=ownerUsername
-    ? await env.DB.prepare(`SELECT telegram_id,telegram_username FROM users WHERE lower(replace(telegram_username,'@',''))=lower(?) AND status='verified' LIMIT 1`).bind(ownerUsername).first()
-    : null;
-
-  const result=await env.DB.prepare(`
-    UPDATE territories
-    SET name=?,owner_input=?,coords=?,accent=?,status='approved',
-        owner_telegram_id=?,owner_telegram_username=?,is_government=?
-    WHERE id=? AND status='pending'
-  `).bind(
-    name.trim(),isGovernment?'Multi-Punk':owner.trim(),`X ${nx} / Z ${nz}`,accent,
-    isGovernment?null:(ownerUser?Number(ownerUser.telegram_id):null),
-    isGovernment?null:(ownerUsername||null),isGovernment?1:0,id
-  ).run();
-
-  if(!result.meta?.changes){
-    try{await telegram(env,"sendMessage",{chat_id:chatId,text:"⚠️ Заявка не найдена или уже обработана."})}catch(error){console.error('Approval stale-session notice failed:',error)}
-    return false;
-  }
-
-  // Approval is already committed. Complete all local post-processing before
-  // attempting Telegram delivery, so a Telegram outage cannot strand the city.
-  if(isGovernment){
-    try{
-      const governmentVisuals=await env.DB.prepare(`
-        SELECT i.id,i.categories_text,c.name AS category_name
-        FROM customization_items i
-        LEFT JOIN customization_categories c ON c.id=i.category_id
-        WHERE i.active=1 AND i.government_marker=1
-        ORDER BY i.created_at DESC
-      `).all();
-      const marker=(governmentVisuals.results||[]).find(v=>visualHasTag(v,'метка'));
-      if(marker)await env.DB.prepare(`INSERT INTO city_customization(territory_id,marker_item_id,updated_at)
-        VALUES(?,?,?) ON CONFLICT(territory_id) DO UPDATE SET marker_item_id=excluded.marker_item_id,updated_at=excluded.updated_at`).bind(id,marker.id,Date.now()).run();
-    }catch(error){console.error(JSON.stringify({event:'government_territory_postprocess_failed',territoryId:String(id).slice(0,80),code:'GOVERNMENT_VISUAL_INIT_FAILED'}))}
-  }
-  if(ownerUser?.telegram_id){
-    await evaluateAchievementsForTerritory(env,id).catch(error=>console.error('Achievement evaluation after city approval:',error));
-  }
-
-  try{
-    await telegram(env,"sendMessage",{
-      chat_id:chatId,
-      text:`✅ Город добавлен на карту\n\n🏙 ${name.trim()}\n${isGovernment?'🏛 Государственная территория':`👤 ${normalizeUsername(owner)||owner.trim()}`}\n📍 ${formatCoordinatePair(nx,nz)}`,
-    });
-  }catch(error){
-    console.error(JSON.stringify({event:'territory_approval_notice_failed',territoryId:String(id).slice(0,80),code:'APPROVAL_TELEGRAM_NOTICE_FAILED'}));
-  }
-  return true;
-}
-
-function parseInspectorCityMessage(raw) {
-  const lines = String(raw || "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (lines.length !== 3) return null;
-  const name = lines[0];
-  const government = String(lines[1]).trim().toLowerCase() === 'multi-punk';
-  const owner = government ? '' : (normalizeUsername(lines[1]) || lines[1]);
-  const coords = parseTwoCoordinates(lines[2]);
-  if (!name || (!government && !owner) || !coords) return null;
-  return { name, owner, x: coords.x, z: coords.z, isGovernment: government };
-}
-
 function formatCoordinatePair(x, z) {
   const fmt = (value) => Number.isInteger(value) ? String(value) : String(Number(value.toFixed(6)));
   return `${fmt(x)} ${fmt(z)}`;
 }
-
-async function handleNicknameCallback(env, callbackQuery, approved) {
-  const actorId = String(callbackQuery.from?.id || "");
-  const role = await getRoleByTelegramId(env, actorId);
-  if (role !== "main_inspector" && role !== "inspector") {
-    await telegram(env, "answerCallbackQuery", { callback_query_id: callbackQuery.id, text: "⛔ Недостаточно прав", show_alert: true });
-    return json({ ok: true });
-  }
-  const parts = String(callbackQuery.data || "").split(":");
-  const telegramId = Number(parts[1]);
-  if (!Number.isSafeInteger(telegramId) || telegramId <= 0) return json({ ok: false, error: "Invalid Telegram ID" }, 400);
-  const status = approved ? "verified" : "rejected";
-  let result;
-  try{
-    result=await env.DB.prepare(
-      "UPDATE users SET status = ? WHERE telegram_id = ? AND status = 'pending'"
-    ).bind(status, telegramId).run();
-  }catch(error){
-    if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error))){
-      await telegram(env,"answerCallbackQuery",{callback_query_id:callbackQuery.id,text:"Аккаунт находится в процессе удаления",show_alert:true});
-      return json({ok:true,ignored:true,reason:"account_deletion_in_progress"});
-    }
-    throw error;
-  }
-
-  const currentUser = await env.DB.prepare(
-    "SELECT mc_nickname, status FROM users WHERE telegram_id = ?"
-  ).bind(telegramId).first();
-
-  const changed = Number(result.meta?.changes || 0) > 0;
-  const actuallyVerified = currentUser?.status === "verified";
-  const callbackText = approved
-    ? (actuallyVerified ? "Ник подтверждён" : "Заявка уже обработана")
-    : (changed ? "Заявка отклонена" : "Заявка уже обработана");
-
-  await telegram(env, "answerCallbackQuery", {
-    callback_query_id: callbackQuery.id,
-    text: callbackText
-  });
-  try { await telegram(env, "editMessageReplyMarkup", { chat_id: callbackQuery.message.chat.id, message_id: callbackQuery.message.message_id, reply_markup: { inline_keyboard: [] } }); } catch {}
-  if (actuallyVerified && currentUser?.mc_nickname) {
-    try {
-      await telegram(env, "sendMessage", {
-        chat_id: telegramId,
-        text: `✅ Ваш никнейм <code>${escapeHtml(currentUser.mc_nickname)}</code> подтверждён инспектором.`,
-        parse_mode: "HTML"
-      });
-    } catch (error) { console.error("Could not notify nickname applicant:", error); }
-  } else if (!approved && changed) {
-    try {
-      await telegram(env, "sendMessage", {
-        chat_id: telegramId,
-        text: "❌ Заявка на регистрацию отклонена инспектором."
-      });
-    } catch (error) { console.error("Could not notify nickname applicant:", error); }
-  }
-  if (actuallyVerified) {
-    try { await syncGeyserSkinForUser(env,telegramId,currentUser?.mc_nickname,null); } catch(error){ console.error('Geyser skin sync after nickname approval:',error); }
-    await notifyPendingInvitesForUser(env, telegramId);
-  }
-  return json({ ok: true });
-}
-
-async function startTerritoryApproval(env, chatId, territoryId) {
-  await ensureApprovalSessionsTable(env);
-  const territory = await env.DB.prepare(`SELECT id,name,owner_input,coords FROM territories WHERE id=? AND status='pending'`).bind(String(territoryId)).first();
-  if (!territory) {
-    await telegram(env, 'sendMessage', { chat_id: chatId, text: '⚠️ Заявка не найдена или уже обработана.' });
-    return false;
-  }
-  await env.DB.prepare(`DELETE FROM territory_approval_sessions WHERE inspector_chat_id=?`).bind(String(chatId)).run();
-  await env.DB.prepare(`
-    INSERT INTO territory_approval_sessions(territory_id,inspector_chat_id,step,city_name,owner,x,z,updated_at)
-    VALUES(?,?,1,?,?,'','',?)
-    ON CONFLICT(territory_id) DO UPDATE SET inspector_chat_id=excluded.inspector_chat_id,step=1,city_name=excluded.city_name,owner=excluded.owner,x='',z='',updated_at=excluded.updated_at
-  `).bind(String(territory.id),String(chatId),String(territory.name||''),String(territory.owner_input||''),Date.now()).run();
-  await telegram(env, 'sendMessage', {
-    chat_id: chatId,
-    text: '✍️ Отправьте одним сообщением ровно 3 строки:\nНазвание территории\n@username основателя/мэра\nX Z (2 числа)\n\nДля государственной территории вместо username укажите: Multi-Punk'
-  });
-  return true;
-}
-
-async function handleTerritoryApprovalStep(env, message) {
-  await ensureApprovalSessionsTable(env);
-  const chatId = String(message.chat.id);
-  const session = await env.DB.prepare(`SELECT * FROM territory_approval_sessions WHERE inspector_chat_id = ? ORDER BY updated_at DESC LIMIT 1`).bind(chatId).first();
-  if (!session) return false;
-  const parsed = parseInspectorCityMessage(message.text);
-  if (!parsed) {
-    await telegram(env, 'sendMessage', { chat_id: chatId, text: '⚠️ В поле координат должно быть 2 числа. Формат:\nНазвание территории\n@username основателя/мэра\nX Z' });
-    return true;
-  }
-  const ok = await finalizeTerritoryApproval(env, chatId, session.territory_id, parsed.name, parsed.owner, parsed.x, parsed.z, parsed.isGovernment);
-  if (ok) await env.DB.prepare('DELETE FROM territory_approval_sessions WHERE territory_id = ?').bind(session.territory_id).run();
-  return true;
-}
-
-async function handleTerritoryCallback(env, callbackQuery) {
-  const data = String(callbackQuery?.data || "");
-  const [action, ...rest] = data.split(":");
-  const id = rest.join(":");
-  const actorRole = await getRoleByTelegramId(env, callbackQuery.from?.id);
-
-  if (actorRole !== "main_inspector") {
-    await telegram(env, "answerCallbackQuery", {
-      callback_query_id: callbackQuery.id,
-      text: "⛔ Недостаточно прав",
-      show_alert: true,
-    });
-    return json({ ok: true });
-  }
-
-  if (action === "territory_no") {
-    const result = await env.DB.prepare(`
-      UPDATE territories SET status = 'rejected'
-      WHERE id = ? AND status = 'pending'
-    `).bind(id).run();
-
-    await telegram(env, "answerCallbackQuery", {
-      callback_query_id: callbackQuery.id,
-      text: result.meta?.changes ? "Заявка отклонена" : "Заявка уже обработана",
-    });
-
-    try {
-      await telegram(env, "editMessageReplyMarkup", {
-        chat_id: callbackQuery.message.chat.id,
-        message_id: callbackQuery.message.message_id,
-        reply_markup: { inline_keyboard: [] },
-      });
-    } catch {}
-    return json({ ok: true });
-  }
-
-  if (action === "territory_ok") {
-    const territory = await env.DB.prepare(`
-      SELECT id FROM territories WHERE id = ? AND status = 'pending'
-    `).bind(id).first();
-
-    if (!territory) {
-      await telegram(env, "answerCallbackQuery", {
-        callback_query_id: callbackQuery.id,
-        text: "Заявка уже обработана",
-        show_alert: true,
-      });
-      return json({ ok: true });
-    }
-
-    await startTerritoryApproval(env, callbackQuery.message.chat.id, id);
-    await telegram(env, "answerCallbackQuery", {
-      callback_query_id: callbackQuery.id,
-      text: "Введите данные одним сообщением",
-    });
-
-    try {
-      await telegram(env, "editMessageReplyMarkup", {
-        chat_id: callbackQuery.message.chat.id,
-        message_id: callbackQuery.message.message_id,
-        reply_markup: { inline_keyboard: [] },
-      });
-    } catch {}
-    return json({ ok: true });
-  }
-
-  return json({ ok: true });
-}
-
 
 function normalizeVisualCommandText(value) {
   return stripMinecraftFormatting(String(value || ''))
@@ -1164,6 +866,24 @@ const {
   json,
   reconcileTerritoryVisualEquipment,
   evaluateAchievementsForTerritory,
+});
+
+const {
+  startTerritoryApproval,
+  handleTerritoryApprovalStep,
+  handleTerritoryCallback,
+} = createTerritoryApprovalService({
+  ensureWorldTables,
+  ensureApprovalSessionsTable,
+  telegram,
+  normalizeUsername,
+  parseTwoCoordinates,
+  isValidWorldCoordinate,
+  visualHasTag,
+  evaluateAchievementsForTerritory,
+  formatCoordinatePair,
+  getRoleByTelegramId,
+  json,
 });
 
 const { createTerritory } = createTerritoryCreationService({
@@ -1376,6 +1096,21 @@ const {
   reconcileTerritoryVisualEquipment,
   evaluateAchievementsForTerritory,
   ensureFirstCityMarker,
+});
+
+const {
+  claimNickname,
+  handleNicknameCallback,
+} = createUserRegistrationService({
+  requireUser,
+  ensureWorldTables,
+  json,
+  normalizeUsername,
+  escapeHtml,
+  telegram,
+  getRoleByTelegramId,
+  syncGeyserSkinForUser,
+  notifyPendingInvitesForUser,
 });
 const { applyManagerChange } = createManagerChangeService({
   telegram,
