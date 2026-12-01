@@ -1,0 +1,26 @@
+# User registration and nickname moderation
+
+**Status:** current implementation  
+**Updated:** 2026-12-02  
+**Runtime:** `bot/src/features/users/registration-service.js`
+
+## Responsibility
+
+This service owns the user-facing Minecraft nickname claim endpoint and the inspector Telegram callback that approves or rejects a pending nickname.
+
+The Worker retains `POST /api/profile/claim` routing and injects authentication, database initialization, JSON responses, Telegram formatting/client, role lookup, skin synchronization and pending-invitation delivery.
+
+## Invariants preserved
+
+- The claim endpoint requires an authenticated Telegram user, valid JSON and a non-empty nickname.
+- The user's deletion lock is checked before the pending registration write. Database triggers remain the race barrier for concurrent deletion.
+- Existing `users` rows are updated to pending with XUID/skin reset exactly as before; uniqueness and database errors retain their existing HTTP mappings.
+- Inspector notification still happens after the pending row is persisted. Missing inspector configuration returns HTTP 500; Telegram delivery failure returns HTTP 502 and does not silently report success.
+- Only main inspectors and inspectors may process nickname callbacks. Unauthorized callbacks are answered and ignored.
+- Callback handling keeps the pending-only status UPDATE, deletion-lock error mapping, already-processed/idempotent response text, markup removal and applicant notification behavior.
+- Skin synchronization and pending-invitation delivery occur only after the account is actually verified. Skin errors remain best-effort and do not undo approval.
+
+## Regression coverage
+
+- `tests/account-deletion-lock.test.js` verifies that claim requests and inspector moderation reject deletion-locked accounts.
+- `tests/webhook-security.test.js` continues to exercise webhook authentication and dispatch through the Worker.
