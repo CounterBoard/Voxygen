@@ -6,7 +6,7 @@
 
 ## Responsibility
 
-This service owns the HTTP business handlers for four territory-management operations:
+This service owns the HTTP business handlers for five territory-management operations:
 
 - Resident promotion to founder/mayor, including immediate application when no other voter exists or initiation of a 24-hour manager vote.
 - Founder/mayor demotion, including the minimum-manager safeguard and vote initiation.
