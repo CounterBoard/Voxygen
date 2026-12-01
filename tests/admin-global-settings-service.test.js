@@ -246,10 +246,11 @@ test("POST requires main-inspector authorization before reading or initializing 
 
 test("database initializer owns table creation while Worker delegates admin routes", () => {
   const worker = readFileSync(new URL("../bot/src/worker.js", import.meta.url), "utf8");
+  const router = readFileSync(new URL("../bot/src/http/router.js", import.meta.url), "utf8");
   const databaseInitialization = readFileSync(new URL("../bot/src/db/initialization.js", import.meta.url), "utf8");
   const service = readFileSync(new URL("../bot/src/features/admin-tools/global-settings.js", import.meta.url), "utf8");
   const userSettingsService = readFileSync(new URL("../bot/src/features/settings/service.js", import.meta.url), "utf8");
-  const workerShell = worker.slice(worker.indexOf("export default {"));
+  const workerShell = router;
 
   assert.match(databaseInitialization, /async function ensureGlobalSettingsTable\(env\)/);
   assert.match(databaseInitialization, /globalSettingsInitCache/);
