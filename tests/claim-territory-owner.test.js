@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFounderClaimStatement } from "../bot/src/worker.js";
+import { createTerritoryOwnershipService } from "../bot/src/features/territories/ownership-service.js";
+
+const { buildFounderClaimStatement } = createTerritoryOwnershipService();
 
 test("founder claim rechecks the live verified user and nickname inside the UPDATE", () => {
   let captured;
