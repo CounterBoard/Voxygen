@@ -764,7 +764,6 @@ const apiRouter = createApiRouter({
   promoteResident,
   demoteManager,
   getCityManagement,
-  getRecruitment,
   saveRecruitment,
   setRecruitmentContact,
   webhook,
