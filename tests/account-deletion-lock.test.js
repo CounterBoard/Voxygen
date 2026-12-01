@@ -24,6 +24,10 @@ async function readIdentityTransferSource() {
   return readFile(new URL("../bot/src/features/users/identity-transfer-service.js", import.meta.url), "utf8");
 }
 
+async function readUserManagementSource() {
+  return readFile(new URL("../bot/src/features/users/management-service.js", import.meta.url), "utf8");
+}
+
 test("account deletion lock is durable and guards account resurrection writes", async () => {
   const source = await readBackendSource();
   assert.ok(source.includes("CREATE TABLE IF NOT EXISTS account_deletion_locks ( telegram_id INTEGER PRIMARY KEY, locked_at INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT 'managed_delete' )"));
@@ -41,12 +45,13 @@ test("account deletion lock is durable and guards account resurrection writes", 
 
 test("managed and legacy deletion hold the barrier across relation cleanup", async () => {
   const source = await readBackendSource();
-  const managed = source.slice(source.indexOf("async function deleteManagedUser"), source.indexOf("async function listInspectors"));
+  const userManagement = await readUserManagementSource();
+  const managed = userManagement.slice(userManagement.indexOf("async function deleteManagedUser"), userManagement.indexOf("  return {"));
   assert.ok(managed.indexOf("INSERT OR IGNORE INTO account_deletion_locks") < managed.indexOf("await removeManagedUserRelations(env,tid)"));
   assert.ok(managed.indexOf("await removeManagedUserRelations(env,tid)") < managed.indexOf("DELETE FROM users WHERE telegram_id=?"));
   assert.ok(managed.indexOf("DELETE FROM users WHERE telegram_id=?") < managed.indexOf("DELETE FROM user_directory WHERE id=?") && managed.indexOf("DELETE FROM user_directory WHERE id=?") < managed.indexOf("DELETE FROM account_deletion_locks WHERE telegram_id=?"), "the deletion lock must remain active until directory cleanup finishes");
   assert.ok(managed.includes("lock retained"), "failed cleanup must preserve the lock for retry");
-  const purge = source.slice(source.indexOf("async function purgeLegacyRemovedUsers"), source.indexOf("async function deleteManagedUser"));
+  const purge = userManagement.slice(userManagement.indexOf("async function purgeLegacyRemovedUsers"), userManagement.indexOf("async function deleteManagedUser"));
   assert.ok(purge.indexOf("INSERT OR IGNORE INTO account_deletion_locks") < purge.indexOf("await removeManagedUserRelations(env,tid)"));
   assert.ok(purge.indexOf("DELETE FROM users WHERE telegram_id=?") < purge.indexOf("DELETE FROM user_directory WHERE telegram_id=?") && purge.indexOf("DELETE FROM user_directory WHERE telegram_id=?") < purge.indexOf("DELETE FROM account_deletion_locks WHERE telegram_id=?"), "legacy purge must release the lock only after directory cleanup");
 });
@@ -90,24 +95,25 @@ test("managed Telegram ID rekey rejects either side of an active deletion lock",
 
 
 test("registration, pre-registration claims and profile edits reject deletion-locked accounts atomically", async () => {
-  const source = await readBackendSource();
-  const managed = source.slice(source.indexOf("async function addManagedUser"), source.indexOf("function buildStaleDestinationOwnerTransferStatements"));
+  const userManagement = await readUserManagementSource();
+  const managed = userManagement.slice(userManagement.indexOf("async function addManagedUser"), userManagement.indexOf("async function updateManagedUser"));
   assert.ok(managed.includes("SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1"));
   assert.ok(managed.includes("await env.DB.batch(statements)"), "verified user and directory changes must share one atomic batch");
   assert.ok(managed.includes("Аккаунт находится в процессе удаления"));
-  const update = source.slice(source.indexOf("async function updateManagedUser"), source.indexOf("async function purgeLegacyRemovedUsers"));
+  const update = userManagement.slice(userManagement.indexOf("async function updateManagedUser"), userManagement.indexOf("async function purgeLegacyRemovedUsers"));
   assert.ok(update.includes("UPDATE pre_registered_users SET hidden=1"));
   assert.ok(update.includes("await env.DB.batch(statements)"), "pre-registration claim must atomically create user/directory and hide the source row");
   assert.ok(update.includes("targetId===currentId") && update.includes("await env.DB.batch(["));
   assert.ok(update.includes("return json({ok:false,error:'Аккаунт находится в процессе удаления'},409)"));
-  const claim = source.slice(source.indexOf("async function claimNickname"), source.indexOf("function buildFounderClaimStatement"));
+  const claim = source.slice(source.indexOf("async function claimNickname"), source.indexOf("async function calculateTerritoryScores"));
   assert.ok(claim.includes("account_deletion_locks WHERE telegram_id=? LIMIT 1"));
   assert.ok(claim.includes("Аккаунт находится в процессе удаления"));
 });
 
 test("directory rebuild and Telegram nickname moderation cannot resurrect locked accounts", async () => {
+  const userManagement = await readUserManagementSource();
   const source = await readBackendSource();
-  const directorySync = source.slice(source.indexOf("async function syncUserDirectory"), source.indexOf("async function listManagedUsers"));
+  const directorySync = userManagement.slice(userManagement.indexOf("async function syncUserDirectory"), userManagement.indexOf("async function listManagedUsers"));
   assert.ok(directorySync.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=u.telegram_id)"), "directory sync must skip locked users");
   const moderation = source.slice(source.indexOf("async function handleNicknameCallback"), source.indexOf("async function startTerritoryApproval"));
   assert.ok(moderation.includes("account deletion in progress"));
@@ -127,9 +133,10 @@ test("account directory and inspector grants remain blocked until deletion lock 
   assert.ok(source.includes("CREATE TABLE IF NOT EXISTS inspectors ( telegram_id INTEGER PRIMARY KEY, telegram_username TEXT, added_by INTEGER, created_at INTEGER NOT NULL )"), "inspector table must exist before its triggers are installed");
   const addInspector = source.slice(source.indexOf("async function addInspector"), source.indexOf("async function removeInspector"));
   assert.ok(addInspector.includes("INSERT INTO inspectors (telegram_id, telegram_username, added_by, created_at) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
-  const managed = source.slice(source.indexOf("async function deleteManagedUser"), source.indexOf("async function listInspectors"));
+  const userManagement = await readUserManagementSource();
+  const managed = userManagement.slice(userManagement.indexOf("async function deleteManagedUser"), userManagement.indexOf("  return {"));
   assert.ok(managed.indexOf("DELETE FROM user_directory WHERE id=?") < managed.indexOf("DELETE FROM account_deletion_locks WHERE telegram_id=?"));
-  const purge = source.slice(source.indexOf("async function purgeLegacyRemovedUsers"), source.indexOf("async function deleteManagedUser"));
+  const purge = userManagement.slice(userManagement.indexOf("async function purgeLegacyRemovedUsers"), userManagement.indexOf("async function deleteManagedUser"));
   assert.ok(purge.indexOf("DELETE FROM user_directory WHERE telegram_id=?") < purge.indexOf("DELETE FROM account_deletion_locks WHERE telegram_id=?"));
 });
 
