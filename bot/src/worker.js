@@ -23,7 +23,10 @@ import { createTerritoryOwnershipService } from './features/territories/ownershi
 import { createTerritoryAdministrationService } from './features/territories/administration-service.js';
 import { createVoxGridService } from './features/vox-grid/service.js';
 import { TELEGRAM_API, telegram } from './telegram/api.js';
-import { escapeTelegramHtml, formatTelegramNickname, stripMinecraftFormatting } from './telegram/formatting.js';
+import { escapeTelegramHtml, formatTelegramNickname, stripMinecraftFormatting, normalizeVisualCommandText } from './telegram/formatting.js';
+import { normalizeUsername, normalizeMcNickname } from './shared/identity.js';
+import { formatTerritoryCoords, formatCoordinatePair } from './features/territories/formatting.js';
+import { normalizeUserTimezone, formatEventTimeForUser } from './features/events/time-formatting.js';
 import { createTelegramWebhookHandler } from './telegram/webhook.js';
 import { createTelegramNotificationsService } from './telegram/notifications.js';
 import { createEventsService } from './features/events/service.js';
@@ -155,49 +158,6 @@ const {
   formatTelegramNickname,
 });
 
-function formatTerritoryCoords(raw) {
-  const value=String(raw??'').trim().replace(/−/g,'-');
-  const parsed=parseRequestCoords(value);
-  if(parsed)return `${parsed.x} / ${parsed.z}`;
-  return value||'Координаты не указаны';
-}
-
-
-function normalizeUsername(username) {
-  const value = String(username || "").trim().replace(/^@+/, "");
-  return value ? `@${value}` : "";
-}
-
-function normalizeUserTimezone(value) {
-  const raw = String(value ?? '').replace(/[\u0000-\u001F\u007F]/g, '').trim().toUpperCase();
-  const offset = raw.startsWith('UTC') ? raw.slice(3).trim() : raw;
-  const match = offset.match(/^([+-])(\d{1,2})(?::(\d{2}))?$/);
-  if (!match) return 'UTC+3';
-
-  const sign = match[1];
-  const hours = Number(match[2]);
-  const minutes = Number(match[3] || 0);
-  const maxHours = sign === '-' ? 12 : 14;
-  if (hours > maxHours || minutes % 15 !== 0 || minutes >= 60) return 'UTC+3';
-  if ((hours === 14 && (sign !== '+' || minutes !== 0)) || (sign === '-' && hours === 12 && minutes !== 0)) return 'UTC+3';
-
-  return `UTC${sign}${hours}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''}`;
-}
-
-function formatEventTimeForUser(timestamp, timezoneOffset) {
-  const normalized = normalizeUserTimezone(timezoneOffset || 'UTC+3');
-  const match = normalized.match(/^UTC([+-])(\d{1,2})(?::(\d{2}))?$/);
-  const sign = match?.[1] === '-' ? -1 : 1;
-  const minutes = sign * (Number(match?.[2] || 3) * 60 + Number(match?.[3] || 0));
-  const shifted = new Date(Number(timestamp) + minutes * 60000);
-  if (Number.isNaN(shifted.getTime())) return 'Дата не указана';
-  return shifted.toLocaleString('ru-RU', {
-    timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  });
-}
-
-
 const {
   cleanupLegacyMapStorage,
   getMapSettings,
@@ -210,10 +170,6 @@ const { saveMapSettings } = createWorldMapPublishService({
   json,
   invalidateMapSettingsCache,
 });
-
-function normalizeMcNickname(value) {
-  return String(value || '').trim().replace(/^@+/, '');
-}
 
 const {
   renameTerritory,
@@ -239,25 +195,6 @@ const { getTerritories } = createTerritoryReadService({
   visualHasTag,
   worldCoordinateToPercent,
 });
-
-function formatCoordinatePair(x, z) {
-  const fmt = (value) => Number.isInteger(value) ? String(value) : String(Number(value.toFixed(6)));
-  return `${fmt(x)} ${fmt(z)}`;
-}
-
-function normalizeVisualCommandText(value) {
-  return stripMinecraftFormatting(String(value || ''))
-    .normalize('NFKC')
-    .replace(/\u00a0/g, ' ')
-    .replace(/<\/?(?:b|strong|i|em|u|s|code|pre)>/gi, '')
-    .replace(/&x(?:&[0-9a-fA-F]){6}/gi, '')
-    .replace(/&(?:#[0-9a-fA-F]{6}|[0-9a-fK-OrR])/gi, '')
-    .replace(/(^|\s)(\*\*|__|~~|`)(.+?)\2(?=\s|$)/g, '$1$3')
-    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLocaleLowerCase('ru-RU');
-}
 
 function parseVisualInventoryCandidates(rawText, items) {
   return parseVisualInventoryCandidatesFromFeature(rawText, items, normalizeVisualCommandText);
