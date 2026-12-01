@@ -755,8 +755,7 @@ async function addManagedUser(request, env) {
     if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
     throw error;
   }
-  return json({ok:true,user:{id:directoryId,telegram_id:telegramId,telegram_username:username,mc_nickcatch(error=>console.error('Equipment reconciliation after Telegram ID rekey:',error));
-  }
+  return json({ok:true,user:{id:directoryId,telegram_id:telegramId,telegram_username:username,mc_nickname:nickname,skin_texture_id:textureId,skin_url:skinUrlFromTexture(textureId,nickname)}});
 }
 
 async function updateManagedUser(request, env, userDirectoryId) {
