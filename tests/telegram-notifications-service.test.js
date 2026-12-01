@@ -30,7 +30,7 @@ test("purchase notifications use the configured banker and remain best-effort", 
   const banker = source.slice(start, end);
   assert.ok(banker.includes("env.BANKER_TELEGRAM_ID"));
   assert.ok(banker.includes("Новая покупка в Voxygen"));
-  assert.ok(banker.includes("Telegram notification error"));
+  assert.ok(banker.includes("Banker purchase notification error"));
   assert.ok(worker.includes("createTelegramNotificationsService"));
   assert.ok(worker.includes("notifyBankerOfPurchase,"));
 });
