@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
+import { createTerritoryOwnershipService } from "../bot/src/features/territories/ownership-service.js";
+
+const {
   buildOrphanedOwnerRepairStatement,
   buildUnclaimedOwnerRepairStatement,
-} from "../bot/src/worker.js";
+} = createTerritoryOwnershipService();
 
 function captureBuilder(builder, args) {
   let captured;
