@@ -54,3 +54,12 @@ The Worker, GitHub Actions pipeline, D1 keys, manifest shape and tile-generation
 `tests/world-map-ui.test.js` checks the viewport boundary and key interaction/rendering contracts. `tests/world-map-loader.test.js` checks manifest validation, legacy fallback, preview decoding, retry and stale-request protection. Existing coordinate conversion rules remain in `shared/world-map-coordinates.js` and are covered by `tests/world-map-coordinates.test.js`.
 
 This extraction is structural: it does not change map upload/publication routes, tile metadata formats, territory ownership rules or world-coordinate geometry.
+
+
+## Backend map read boundary
+
+`GET /api/map` and `HEAD /api/map` are served by `bot/src/features/world-map/read-service.js`. The service owns the existing 30-second per-isolate D1 settings cache, the one-time cleanup of obsolete map-storage keys, GitHub asset retrieval, stale-URL refresh, response headers, versioned cache policy and HEAD body suppression. Worker retains route dispatch and the upload handler; after a successful upload it invalidates the read service's cache.
+
+The read path keeps its existing behavior: a missing map returns the same 404 response (with an empty CORS HEAD response), upstream failures may trigger one D1 refresh before a 502, and successful responses preserve content type inference, ETag/content length forwarding, `X-Map-Version`, cache headers and `Server-Timing`. The service does not upload assets, dispatch workflows or write map URLs to D1; its only D1 mutation remains the pre-existing cleanup of obsolete legacy keys.
+
+`tests/world-map-read-service.test.js` covers missing-map GET/HEAD responses, successful versioned reads, stale URL refresh, legacy cleanup reuse and cache invalidation after upload.
