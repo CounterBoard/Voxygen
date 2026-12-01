@@ -1,6 +1,6 @@
 # Voxygen architecture map
 
-**Updated:** 2026-11-30
+**Updated:** 2026-12-01
 
 This document is the entry point for understanding the repository. Feature-level behavior and invariants belong in the corresponding file under `docs/features/`; this page explains where responsibilities live.
 
@@ -77,6 +77,7 @@ This document is the entry point for understanding the repository. Feature-level
 | Personal user settings service | `bot/src/features/settings/service.js` | Authenticated user theme, timezone, map-zoom and notification preferences, effective global overrides, theme availability and per-territory notification preferences; Worker retains HTTP routes and injects database/auth helpers |
 | Admin global settings service | `bot/src/features/admin-tools/global-settings.js` | Main-inspector-only theme/map-zoom override reads, writes, clearing and theme-access rules; Worker retains DDL/cache; personal effective-settings reads live in the settings service |
 | Inspector management service | `bot/src/features/admin-tools/inspectors-service.js` | Main-inspector-only inspector listing, addition by Telegram ID/username, deletion-lock checks and inspector removal; Worker retains the three HTTP route declarations |
+| Admin account cleanup service | `bot/src/features/admin-tools/account-cleanup-service.js` | Removes active account relations while preserving historical authorship, transfers territory ownership to the earliest eligible verified manager, cancels pending invitations/workflows, reconciles territory equipment and blocks account deletion from completing when required cleanup fails; the Worker retains deletion-lock acquisition/release and account-row deletion |
 | Vox grid service | `bot/src/features/vox-grid/service.js` | Public 8 × 9 board reads, main-inspector-only cell upserts and reset; Worker retains HTTP route dispatch |
 | Lazy database initialization | `bot/src/db/initialization.js` | Owns cached world, recruitment, `app_settings`, event, user-preference and global-settings initialization plus intentionally repeatable manager-change, approval-session and user-directory setup |
 | Versioned world schema migration | `bot/src/db/migrations/world-schema.js` | World database schema migration `2026-11-v41`; owns table/column/index/trigger DDL and calls manager-change and user-directory helpers provided by DB initialization plus the injected `category-maintenance.js` cleanup helper |

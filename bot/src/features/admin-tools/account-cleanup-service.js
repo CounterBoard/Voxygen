@@ -1,0 +1,98 @@
+export function createAccountCleanupService({
+  ensureWorldTables,
+  ensureManagerChangeTables,
+  ensureUserPreferenceTables,
+  ensureEventsTables,
+  hideRecruitmentIfContactLost,
+  reconcileTerritoryVisualEquipment,
+} = {}) {
+async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCities=[]) {
+  const tid=Number(telegramId);
+  await ensureManagerChangeTables(env);
+  await env.DB.prepare(`UPDATE manager_change_requests SET status='rejected',decided_at=?,finalizing_at=NULL
+    WHERE status IN ('pending','finalizing') AND (target_telegram_id=? OR initiator_telegram_id=?)`).bind(Date.now(),tid,tid).run();
+  await env.DB.prepare(`DELETE FROM manager_change_votes WHERE voter_telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM inspectors WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM user_items WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM user_currency WHERE telegram_id=?`).bind(tid).run();
+  for(const row of affectedVisualCities||[]) await reconcileTerritoryVisualEquipment(env,row.territory_id);
+}
+
+async function transferTerritoryOwnerAfterAccountRemoval(env,territoryId,oldTelegramId) {
+  const oldTid=Number(oldTelegramId);
+  const eligibleManager=`SELECT tm.telegram_id FROM territory_managers tm
+    JOIN users u ON u.telegram_id=tm.telegram_id AND u.status='verified'
+    WHERE tm.territory_id=territories.id AND tm.telegram_id<>?
+      AND trim(COALESCE(u.mc_nickname,''))<>''
+    ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1`;
+  const transfer=await env.DB.prepare(`UPDATE territories SET
+    owner_telegram_id=(${eligibleManager}),
+    owner_telegram_username=(SELECT u.telegram_username FROM territory_managers tm
+      JOIN users u ON u.telegram_id=tm.telegram_id AND u.status='verified'
+      WHERE tm.territory_id=territories.id AND tm.telegram_id<>?
+        AND trim(COALESCE(u.mc_nickname,''))<>''
+      ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1),
+    owner_input=(SELECT u.mc_nickname FROM territory_managers tm
+      JOIN users u ON u.telegram_id=tm.telegram_id AND u.status='verified'
+      WHERE tm.territory_id=territories.id AND tm.telegram_id<>?
+        AND trim(COALESCE(u.mc_nickname,''))<>''
+      ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1)
+    WHERE id=? AND status='approved' AND owner_telegram_id=?
+    RETURNING owner_telegram_id`)
+    .bind(oldTid,oldTid,oldTid,territoryId,oldTid).first();
+  if(!transfer||!transfer.owner_telegram_id)return;
+  const newOwnerId=Number(transfer.owner_telegram_id);
+  await env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=? AND telegram_id=?
+    AND EXISTS(SELECT 1 FROM territories WHERE id=? AND owner_telegram_id=?)`)
+    .bind(territoryId,newOwnerId,territoryId,newOwnerId).run();
+}
+
+async function preserveAccountHistoryAuthor(env,telegramId,nickname) {
+  const tid=Number(telegramId);
+  if(!Number.isSafeInteger(tid)||tid<=0)throw new Error('Некорректный Telegram ID для сохранения истории');
+  await env.DB.prepare(`UPDATE comments SET author_mc_nickname=COALESCE(author_mc_nickname,?) WHERE telegram_id=?`).bind(nickname||null,tid).run();
+  await env.DB.prepare(`UPDATE screenshots SET author_mc_nickname=COALESCE(author_mc_nickname,?) WHERE telegram_id=?`).bind(nickname||null,tid).run();
+}
+
+async function removeManagedUserRelations(env, telegramId) {
+  const tid=Number(telegramId); if(!Number.isSafeInteger(tid)||tid<=0)return;
+  await ensureUserPreferenceTables(env);
+  await ensureEventsTables(env);
+  const affectedVisualCities=await env.DB.prepare(`
+    SELECT territory_id FROM city_memberships WHERE telegram_id=?
+    UNION SELECT territory_id FROM territory_managers WHERE telegram_id=?
+    UNION SELECT id AS territory_id FROM territories WHERE owner_telegram_id=? AND status='approved'
+    UNION SELECT territory_id FROM city_customization WHERE marker_item_id IN (SELECT item_id FROM user_items WHERE telegram_id=?)
+  `).bind(tid,tid,tid,tid).all();
+  const actor=await env.DB.prepare(`SELECT telegram_username,mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(tid).first();
+  const directoryActor=await env.DB.prepare(`SELECT telegram_username,mc_nickname FROM user_directory WHERE telegram_id=? LIMIT 1`).bind(tid).first();
+  const oldUsername=actor?.telegram_username||directoryActor?.telegram_username||'';
+  const oldNickname=actor?.mc_nickname||directoryActor?.mc_nickname||null;
+  await preserveAccountHistoryAuthor(env,tid,oldNickname);
+
+  const owned=await env.DB.prepare(`SELECT id,name FROM territories WHERE owner_telegram_id=? AND status='approved'`).bind(tid).all();
+  for(const territory of owned.results||[]){
+    await hideRecruitmentIfContactLost(env,territory.id,tid,oldUsername);
+    await transferTerritoryOwnerAfterAccountRemoval(env,territory.id,tid);
+  }
+  const managerCities=await env.DB.prepare(`SELECT territory_id FROM territory_managers WHERE telegram_id=?`).bind(tid).all();
+  for(const row of managerCities.results||[])await hideRecruitmentIfContactLost(env,row.territory_id,tid,oldUsername);
+  await env.DB.prepare(`DELETE FROM territory_managers WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM city_memberships WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=?,notification_claimed_at=NULL
+    WHERE status='pending' AND (target_telegram_id=? OR invited_by=? OR (target_telegram_id IS NULL AND ?<>'' AND lower(target_nickname)=lower(?)))`).bind(Date.now(),tid,tid,oldNickname||'',oldNickname||'').run();
+  await env.DB.prepare(`DELETE FROM user_preferences WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM territory_notification_preferences WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM event_reminders WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM event_create_requests WHERE telegram_id=?`).bind(tid).run();
+  // Required cleanup and equipment reconciliation must succeed before account rows are deleted.
+  await completeRequiredAccountCleanup(env,tid,affectedVisualCities.results||[]);
+}
+
+  return {
+    completeRequiredAccountCleanup,
+    transferTerritoryOwnerAfterAccountRemoval,
+    preserveAccountHistoryAuthor,
+    removeManagedUserRelations,
+  };
+}

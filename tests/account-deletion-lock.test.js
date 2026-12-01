@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 async function readBackendSource() {
-  const [worker, worldMigration, databaseInitialization, telegramWebhook, eventsService, inventorySource, purchaseService, membershipService, inspectorsService, userSettingsService] = await Promise.all([
+  const [worker, accountCleanupService, worldMigration, databaseInitialization, telegramWebhook, eventsService, inventorySource, purchaseService, membershipService, inspectorsService, userSettingsService] = await Promise.all([
     readFile(new URL("../bot/src/worker.js", import.meta.url), "utf8"),
+    readFile(new URL("../bot/src/features/admin-tools/account-cleanup-service.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/db/migrations/world-schema.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/db/initialization.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/telegram/webhook.js", import.meta.url), "utf8"),
@@ -15,7 +16,7 @@ async function readBackendSource() {
     readFile(new URL("../bot/src/features/admin-tools/inspectors-service.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/features/settings/service.js", import.meta.url), "utf8"),
   ]);
-  return `${worker}\n${worldMigration}\n${databaseInitialization}\n${telegramWebhook}\n${eventsService}\n${inventorySource}\n${purchaseService}\n${membershipService}\n${inspectorsService}\n${userSettingsService}`.replace(/\s+/g, " ");
+  return `${worker}\n${accountCleanupService}\n${worldMigration}\n${databaseInitialization}\n${telegramWebhook}\n${eventsService}\n${inventorySource}\n${purchaseService}\n${membershipService}\n${inspectorsService}\n${userSettingsService}`.replace(/\s+/g, " ");
 }
 
 test("account deletion lock is durable and guards account resurrection writes", async () => {
@@ -90,7 +91,7 @@ test("registration, pre-registration claims and profile edits reject deletion-lo
   assert.ok(managed.includes("SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1"));
   assert.ok(managed.includes("await env.DB.batch(statements)"), "verified user and directory changes must share one atomic batch");
   assert.ok(managed.includes("Аккаунт находится в процессе удаления"));
-  const update = source.slice(source.indexOf("async function updateManagedUser"), source.indexOf("async function completeRequiredAccountCleanup"));
+  const update = source.slice(source.indexOf("async function updateManagedUser"), source.indexOf("async function purgeLegacyRemovedUsers"));
   assert.ok(update.includes("UPDATE pre_registered_users SET hidden=1"));
   assert.ok(update.includes("await env.DB.batch(statements)"), "pre-registration claim must atomically create user/directory and hide the source row");
   assert.ok(update.includes("targetId===currentId") && update.includes("await env.DB.batch(["));
@@ -161,7 +162,7 @@ test("deletion lock guards active invitations, manager workflows, preferences an
     "guard_gem_spend_log_deletion_lock_insert",
     "guard_gem_spend_log_deletion_lock_update",
   ]) assert.ok(source.includes("CREATE TRIGGER IF NOT EXISTS "+trigger), "missing user-data deletion guard: "+trigger);
-  const cleanup = source.slice(source.indexOf("async function removeManagedUserRelations"), source.indexOf("async function purgeLegacyRemovedUsers"));
+  const cleanup = (await readFile(new URL("../bot/src/features/admin-tools/account-cleanup-service.js", import.meta.url), "utf8"));
   for (const table of ["user_preferences","territory_notification_preferences","event_reminders","event_create_requests"]) {
     assert.ok(cleanup.includes("DELETE FROM "+table+" WHERE telegram_id=?"), "account cleanup must remove active personal state from "+table);
   }
