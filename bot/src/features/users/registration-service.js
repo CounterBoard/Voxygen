@@ -1,0 +1,132 @@
+export function createUserRegistrationService({
+  requireUser,
+  ensureWorldTables,
+  json,
+  normalizeUsername,
+  escapeHtml,
+  telegram,
+  getRoleByTelegramId,
+  syncGeyserSkinForUser,
+  notifyPendingInvitesForUser,
+} = {}) {
+async function claimNickname(request, env) {
+  const auth = await requireUser(request, env);
+  if (auth.error) return auth.error;
+
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ ok: false, error: "Invalid JSON" }, 400); }
+
+  const nickname = String(body?.nickname || "").trim();
+  if (!nickname) return json({ ok: false, error: "Nickname is required" }, 400);
+
+  try {
+    await ensureWorldTables(env);
+    const telegramId=Number(auth.user.id);
+    const deletionLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
+    if(deletionLock)return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
+    await env.DB.prepare(`
+      INSERT INTO users (telegram_id, telegram_username, mc_nickname, status, created_at)
+      VALUES (?, ?, ?, 'pending', ?)
+      ON CONFLICT(telegram_id) DO UPDATE SET
+        telegram_username = excluded.telegram_username,
+        mc_nickname = excluded.mc_nickname,
+        status = 'pending',
+        xuid = NULL,
+        skin_texture_id = NULL
+    `).bind(telegramId, auth.user.username || null, nickname, Date.now()).run();
+
+    const inspectorChatId = String(env.INSPECTOR_CHAT_ID || "").trim();
+    if (!inspectorChatId) return json({ ok: false, error: "INSPECTOR_CHAT_ID is not configured" }, 500);
+
+    const username = normalizeUsername(auth.user.username) || "без username";
+    const text =
+      `🧑 Новая заявка на регистрацию\n\n` +
+      `🎮 Никнейм\n<code>${escapeHtml(nickname)}</code>\n\n` +
+      `👤 ${escapeHtml(username)}\n` +
+      `Telegram ID: <code>${escapeHtml(auth.user.id)}</code>\n\n` +
+      `Выберите действие:`;
+
+    const sent = await telegram(env, "sendMessage", {
+      chat_id: inspectorChatId, parse_mode: "HTML", text,
+      reply_markup: { inline_keyboard: [[
+        { text: "✅ Одобрить", callback_data: `nickname_ok:${auth.user.id}` },
+        { text: "❌ Отклонить", callback_data: `nickname_no:${auth.user.id}` },
+      ]] },
+    });
+    if (!sent.response.ok || !sent.data.ok) {
+      console.error("Telegram nickname notification error:", sent.data);
+      return json({ ok: false, error: "Не удалось отправить заявку инспектору", telegram: sent.data }, 502);
+    }
+    return json({ ok: true, status: "pending" });
+  } catch (error) {
+    if (/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error))) return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
+    if (String(error).toLowerCase().includes("unique")) return json({ ok: false, error: "Этот ник уже привязан к другому Telegram аккаунту" }, 409);
+    return json({ ok: false, error: "Database error", details: String(error) }, 500);
+  }
+}
+
+async function handleNicknameCallback(env, callbackQuery, approved) {
+  const actorId = String(callbackQuery.from?.id || "");
+  const role = await getRoleByTelegramId(env, actorId);
+  if (role !== "main_inspector" && role !== "inspector") {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callbackQuery.id, text: "⛔ Недостаточно прав", show_alert: true });
+    return json({ ok: true });
+  }
+  const parts = String(callbackQuery.data || "").split(":");
+  const telegramId = Number(parts[1]);
+  if (!Number.isSafeInteger(telegramId) || telegramId <= 0) return json({ ok: false, error: "Invalid Telegram ID" }, 400);
+  const status = approved ? "verified" : "rejected";
+  let result;
+  try{
+    result=await env.DB.prepare(
+      "UPDATE users SET status = ? WHERE telegram_id = ? AND status = 'pending'"
+    ).bind(status, telegramId).run();
+  }catch(error){
+    if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error))){
+      await telegram(env,"answerCallbackQuery",{callback_query_id:callbackQuery.id,text:"Аккаунт находится в процессе удаления",show_alert:true});
+      return json({ok:true,ignored:true,reason:"account_deletion_in_progress"});
+    }
+    throw error;
+  }
+
+  const currentUser = await env.DB.prepare(
+    "SELECT mc_nickname, status FROM users WHERE telegram_id = ?"
+  ).bind(telegramId).first();
+
+  const changed = Number(result.meta?.changes || 0) > 0;
+  const actuallyVerified = currentUser?.status === "verified";
+  const callbackText = approved
+    ? (actuallyVerified ? "Ник подтверждён" : "Заявка уже обработана")
+    : (changed ? "Заявка отклонена" : "Заявка уже обработана");
+
+  await telegram(env, "answerCallbackQuery", {
+    callback_query_id: callbackQuery.id,
+    text: callbackText
+  });
+  try { await telegram(env, "editMessageReplyMarkup", { chat_id: callbackQuery.message.chat.id, message_id: callbackQuery.message.message_id, reply_markup: { inline_keyboard: [] } }); } catch {}
+  if (actuallyVerified && currentUser?.mc_nickname) {
+    try {
+      await telegram(env, "sendMessage", {
+        chat_id: telegramId,
+        text: `✅ Ваш никнейм <code>${escapeHtml(currentUser.mc_nickname)}</code> подтверждён инспектором.`,
+        parse_mode: "HTML"
+      });
+    } catch (error) { console.error("Could not notify nickname applicant:", error); }
+  } else if (!approved && changed) {
+    try {
+      await telegram(env, "sendMessage", {
+        chat_id: telegramId,
+        text: "❌ Заявка на регистрацию отклонена инспектором."
+      });
+    } catch (error) { console.error("Could not notify nickname applicant:", error); }
+  }
+  if (actuallyVerified) {
+    try { await syncGeyserSkinForUser(env,telegramId,currentUser?.mc_nickname,null); } catch(error){ console.error('Geyser skin sync after nickname approval:',error); }
+    await notifyPendingInvitesForUser(env, telegramId);
+  }
+  return json({ ok: true });
+}
+
+  return { claimNickname, handleNicknameCallback };
+}
