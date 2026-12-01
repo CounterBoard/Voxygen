@@ -28,6 +28,10 @@ async function readUserManagementSource() {
   return readFile(new URL("../bot/src/features/users/management-service.js", import.meta.url), "utf8");
 }
 
+async function readTerritoryAdministrationSource() {
+  return readFile(new URL("../bot/src/features/territories/administration-service.js", import.meta.url), "utf8");
+}
+
 test("account deletion lock is durable and guards account resurrection writes", async () => {
   const source = await readBackendSource();
   assert.ok(source.includes("CREATE TABLE IF NOT EXISTS account_deletion_locks ( telegram_id INTEGER PRIMARY KEY, locked_at INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT 'managed_delete' )"));
@@ -105,6 +109,7 @@ test("registration, pre-registration claims and profile edits reject deletion-lo
   assert.ok(update.includes("await env.DB.batch(statements)"), "pre-registration claim must atomically create user/directory and hide the source row");
   assert.ok(update.includes("targetId===currentId") && update.includes("await env.DB.batch(["));
   assert.ok(update.includes("return json({ok:false,error:'Аккаунт находится в процессе удаления'},409)"));
+  const source = await readBackendSource();
   const claim = source.slice(source.indexOf("async function claimNickname"), source.indexOf("async function calculateTerritoryScores"));
   assert.ok(claim.includes("account_deletion_locks WHERE telegram_id=? LIMIT 1"));
   assert.ok(claim.includes("Аккаунт находится в процессе удаления"));
@@ -198,8 +203,9 @@ test("event publishing, reminders and manager workflows reject deletion races", 
   assert.ok(reminderDelivery.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=r.telegram_id)"));
   const reminderUpdates = [...reminderDelivery.matchAll(/UPDATE event_reminders SET[\s\S]*?\.run\(\)/g)];
   assert.ok(reminderUpdates.length > 0 && reminderUpdates.every(match => match[0].includes("account_deletion_locks")), "every reminder scheduler update must be race-safe for locked accounts");
-  const promotion = source.slice(source.indexOf("async function promoteResident"), source.indexOf("async function demoteManager"));
-  const demotion = source.slice(source.indexOf("async function demoteManager"), source.indexOf("async function applyManagerChange"));
+  const administration = await readTerritoryAdministrationSource();
+  const promotion = administration.slice(administration.indexOf("async function promoteResident"), administration.indexOf("async function demoteManager"));
+  const demotion = administration.slice(administration.indexOf("async function demoteManager"), administration.indexOf("async function updateTerritoryOwner"));
   assert.ok(promotion.includes("account_deletion_locks WHERE telegram_id IN (?,?)"));
   assert.ok(demotion.includes("account_deletion_locks WHERE telegram_id IN (?,?)"));
   const invite = source.slice(source.indexOf("async function inviteResident"), source.indexOf("async function sendResidentInvite"));
