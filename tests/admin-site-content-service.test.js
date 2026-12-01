@@ -271,8 +271,8 @@ test("home feature button saves the bounded configuration to its existing app_se
 });
 
 test("Worker keeps the existing public/private route split and delegates to the content service", () => {
-  const app = readFileSync(new URL("../bot/src/worker.js", import.meta.url), "utf8");
-  const appShell = app.slice(app.indexOf("export default {"));
+  const app = readFileSync(new URL("../bot/src/http/router.js", import.meta.url), "utf8");
+  const appShell = app;
   const service = readFileSync(new URL("../bot/src/features/admin-tools/site-content.js", import.meta.url), "utf8");
 
   assert.ok(appShell.includes("return getFaq(env, { ensureMapSettingsTable, json })"));
