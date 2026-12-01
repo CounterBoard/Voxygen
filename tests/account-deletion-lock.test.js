@@ -28,6 +28,10 @@ async function readUserManagementSource() {
   return readFile(new URL("../bot/src/features/users/management-service.js", import.meta.url), "utf8");
 }
 
+async function readUserRegistrationSource() {
+  return readFile(new URL("../bot/src/features/users/registration-service.js", import.meta.url), "utf8");
+}
+
 async function readTerritoryAdministrationSource() {
   return readFile(new URL("../bot/src/features/territories/administration-service.js", import.meta.url), "utf8");
 }
@@ -109,8 +113,8 @@ test("registration, pre-registration claims and profile edits reject deletion-lo
   assert.ok(update.includes("await env.DB.batch(statements)"), "pre-registration claim must atomically create user/directory and hide the source row");
   assert.ok(update.includes("targetId===currentId") && update.includes("await env.DB.batch(["));
   assert.ok(update.includes("return json({ok:false,error:'Аккаунт находится в процессе удаления'},409)"));
-  const source = await readBackendSource();
-  const claim = source.slice(source.indexOf("async function claimNickname"), source.indexOf("async function calculateTerritoryScores"));
+  const registration = await readUserRegistrationSource();
+  const claim = registration.slice(registration.indexOf("async function claimNickname"), registration.indexOf("async function handleNicknameCallback"));
   assert.ok(claim.includes("account_deletion_locks WHERE telegram_id=? LIMIT 1"));
   assert.ok(claim.includes("Аккаунт находится в процессе удаления"));
 });
@@ -120,7 +124,8 @@ test("directory rebuild and Telegram nickname moderation cannot resurrect locked
   const source = await readBackendSource();
   const directorySync = userManagement.slice(userManagement.indexOf("async function syncUserDirectory"), userManagement.indexOf("async function listManagedUsers"));
   assert.ok(directorySync.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=u.telegram_id)"), "directory sync must skip locked users");
-  const moderation = source.slice(source.indexOf("async function handleNicknameCallback"), source.indexOf("async function startTerritoryApproval"));
+  const registration = await readUserRegistrationSource();
+  const moderation = registration.slice(registration.indexOf("async function handleNicknameCallback"), registration.indexOf("  return {"));
   assert.ok(moderation.includes("account deletion in progress"));
   assert.ok(moderation.includes("Аккаунт находится в процессе удаления"));
 });
