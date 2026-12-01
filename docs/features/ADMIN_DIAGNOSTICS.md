@@ -1,7 +1,7 @@
 # Main inspector D1 diagnostics
 
 **Status:** current implementation  
-**Updated:** 2026-11-26  
+**Updated:** 2026-12-01  
 **UI source:** `src/features/admin-tools/D1DiagnosticsPanel.jsx`  
 **API route:** `bot/src/worker.js` — `GET /api/admin/diagnostics/d1`  
 **Read-only report service:** `bot/src/features/admin-tools/d1-diagnostics.js` — `getD1Diagnostics`, `sqlIdentifier`
@@ -38,3 +38,14 @@ The report is not a database backup and must not be treated as one. Before any c
 ## Regression coverage
 
 `tests/admin-diagnostics-ui.test.js` checks the component boundary, the explicit read-only response contract, the absence of mutation methods, JSON inspection, clipboard handling and manual fallback. `tests/d1-diagnostics-service.test.js` checks authorization-before-D1, missing-binding behavior, SQL identifier escaping and that the report issues only `SELECT` / `PRAGMA` statements.
+
+
+## Public system health endpoint
+
+The Worker also exposes `GET /api/health` for deployment/runtime monitoring. This endpoint is separate from the main-inspector D1 inventory and does not require Telegram Web App user authorization.
+
+`bot/src/features/diagnostics/health-service.js` owns the health response. It checks the Worker process, runs three read-only D1 queries (`SELECT 1`, territory count and user count), and calls Telegram `getMe` only when `BOT_TOKEN` is configured. The existing response shape and HTTP status behavior are preserved: HTTP 200 requires both D1 and Telegram checks to succeed; otherwise the endpoint returns HTTP 503 with per-component statuses.
+
+The health service receives only the existing `telegram` and `json` helpers from Worker. It does not initialize tables, run migrations, or write to D1. Worker retains the `GET /api/health` route declaration.
+
+`tests/health-service.test.js` covers the successful response, missing Telegram configuration, independent D1/Telegram failures and the read-only boundary.
