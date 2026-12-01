@@ -6,7 +6,7 @@
 
 ## Responsibility
 
-This service owns the HTTP business handlers for four territory-management operations:
+This service owns the HTTP business handlers for five territory-management operations:
 
 - Resident promotion to founder/mayor, including immediate application when no other voter exists or initiation of a 24-hour manager vote.
 - Founder/mayor demotion, including the minimum-manager safeguard and vote initiation.
@@ -16,6 +16,12 @@ This service owns the HTTP business handlers for four territory-management opera
 The Worker retains URL dispatch. The service receives authorization, D1 initialization, manager-change application, manager lookup, notifications, Telegram, recruitment cleanup, marker initialization and achievement evaluation through injected dependencies.
 
 ## Invariants preserved
+
+### Territory deletion
+
+- Only the main inspector can delete a territory.
+- Deletion remains one D1 batch, ordered to remove manager votes/requests and approval sessions before memberships, manager roles, pending invitations, city items/customization and finally the territory row.
+- A missing territory returns the existing 404 response; a successful deletion returns the existing `{ ok: true }` payload.
 
 ### Resident promotion and manager demotion
 
