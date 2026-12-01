@@ -19,6 +19,10 @@ async function readBackendSource() {
   return `${worker}\n${accountCleanupService}\n${worldMigration}\n${databaseInitialization}\n${telegramWebhook}\n${eventsService}\n${inventorySource}\n${purchaseService}\n${membershipService}\n${inspectorsService}\n${userSettingsService}`.replace(/\s+/g, " ");
 }
 
+async function readIdentityTransferSource() {
+  return readFile(new URL("../bot/src/features/users/identity-transfer-service.js", import.meta.url), "utf8");
+}
+
 test("account deletion lock is durable and guards account resurrection writes", async () => {
   const source = await readBackendSource();
   assert.ok(source.includes("CREATE TABLE IF NOT EXISTS account_deletion_locks ( telegram_id INTEGER PRIMARY KEY, locked_at INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT 'managed_delete' )"));
@@ -75,8 +79,7 @@ test("inspector personal inventory grants use a non-throwing atomic deletion-loc
 });
 
 test("managed Telegram ID rekey rejects either side of an active deletion lock", async () => {
-  const source = await readBackendSource();
-  const rekey = source.slice(source.indexOf("async function rekeyManagedUserId"), source.indexOf("function buildOrphanedOwnerRepairStatement"));
+  const rekey = await readIdentityTransferSource();
   assert.ok(rekey.includes("SELECT telegram_id FROM account_deletion_locks WHERE telegram_id IN (?,?)"));
   assert.ok(rekey.includes(".bind(oldTid,newTid)"));
   assert.ok(rekey.includes("Нельзя изменить Telegram ID: один из аккаунтов находится в процессе удаления"));
@@ -202,8 +205,7 @@ test("event publishing, reminders and manager workflows reject deletion races", 
 
 
 test("Telegram ID rekey transfers personal settings and event state atomically", async () => {
-  const source = await readBackendSource();
-  const rekey = source.slice(source.indexOf("async function rekeyManagedUserId"), source.indexOf("function buildOrphanedOwnerRepairStatement"));
+  const rekey = await readIdentityTransferSource();
   for (const table of ["user_preferences","territory_notification_preferences","event_reminders","event_create_requests"]) {
     assert.ok(rekey.includes("DELETE FROM "+table+" WHERE telegram_id=?"), "stale destination state must be removed from "+table);
     assert.ok(rekey.includes("UPDATE "+table+" SET telegram_id=? WHERE telegram_id=?"), "source state must follow the new Telegram ID in "+table);
