@@ -17,6 +17,12 @@ The Worker retains URL dispatch. The service receives authorization, D1 initiali
 
 ## Invariants preserved
 
+### Territory deletion
+
+- Only the main inspector can delete a territory.
+- Deletion remains one D1 batch, ordered to remove manager votes/requests and approval sessions before memberships, manager roles, pending invitations, city items/customization and finally the territory row.
+- A missing territory returns the existing 404 response; a successful deletion returns the existing `{ ok: true }` payload.
+
 ### Resident promotion and manager demotion
 
 - Both initiator and target are checked against `account_deletion_locks` before role changes.
