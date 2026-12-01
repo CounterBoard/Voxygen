@@ -95,11 +95,12 @@ test("public territory and profile award responses include each saved sticker th
 
 test("one sticker endpoint resolves either a pack sticker or an issued award; AnimatedEmojies is removed",()=>{
   const worker=readFileSync(new URL("../bot/src/worker.js",import.meta.url),"utf8");
+  const router=readFileSync(new URL("../bot/src/http/router.js",import.meta.url),"utf8");
   const stickerDelivery=readFileSync(new URL("../bot/src/features/awards/sticker-delivery.js",import.meta.url),"utf8");
   assert.match(stickerDelivery,/SELECT file_id,format,thumbnail_file_id FROM telegram_award_pack_stickers WHERE id=\?/);
   assert.match(stickerDelivery,/SELECT sticker_file_id AS file_id,sticker_format AS format,sticker_thumbnail_file_id AS thumbnail_file_id FROM territory_awards WHERE id=\?/);
-  assert.match(worker,/if \(url\.pathname === "\/api\/telegram-sticker" && request\.method === "GET"\)/);
-  assert.match(worker,/return serveTelegramAwardSticker\(request, env, \{ TELEGRAM_API, withCors, ensureWorldTables, telegram \}\)/);
+  assert.match(router,/if \(url\.pathname === "\/api\/telegram-sticker" && request\.method === "GET"\)/);
+  assert.match(router,/return serveTelegramAwardSticker\(request, env, \{ TELEGRAM_API, withCors, ensureWorldTables, telegram \}\)/);
   assert.doesNotMatch(worker,/serveTelegramEmoji|\/api\/telegram-emoji|AnimatedEmojies/);
 });
 
