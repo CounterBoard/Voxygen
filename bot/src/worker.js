@@ -41,6 +41,8 @@ import { createTerritoryScreenshotsService } from './features/territories/screen
 import { createTerritoryMembershipService } from './features/territories/membership-service.js';
 import { createTerritoryRecruitmentService } from './features/territories/recruitment-service.js';
 import { createTerritoryReadService } from './features/territories/read-service.js';
+import { createTerritoryManagerReadService } from './features/territories/manager-read-service.js';
+import { createTerritoryMetricsService } from './features/territories/metrics-service.js';
 import { createTerritorySettingsService } from './features/territories/settings-service.js';
 import { createTerritoryCreationService } from './features/territories/creation-service.js';
 import { createManagerChangeVotingService } from './features/territories/manager-change-voting-service.js';
@@ -131,6 +133,13 @@ const escapeHtml = escapeTelegramHtml;
 
 const { health } = createHealthService({ telegram, json });
 
+const {
+  getTerritoryManagerRows,
+  getTreasuryManagerCities,
+} = createTerritoryManagerReadService({ skinUrlFromTexture });
+
+const { calculateTerritoryScores } = createTerritoryMetricsService();
+
 function formatTerritoryCoords(raw) {
   const value=String(raw??'').trim().replace(/−/g,'-');
   const parsed=parseRequestCoords(value);
@@ -143,40 +152,6 @@ function normalizeUsername(username) {
   const value = String(username || "").trim().replace(/^@+/, "");
   return value ? `@${value}` : "";
 }
-
-async function getTerritoryManagerRows(env, territoryId) {
-  const tid=String(territoryId||'').trim();
-  if(!tid)return [];
-  const territory=await env.DB.prepare(`SELECT id,owner_telegram_id,owner_telegram_username FROM territories WHERE id=? AND status='approved'`).bind(tid).first();
-  if(!territory)return [];
-  const rows=await env.DB.prepare(`
-    SELECT tm.telegram_id,tm.granted_by,tm.granted_at,u.telegram_username,u.mc_nickname,u.xuid,u.skin_texture_id
-    FROM territory_managers tm LEFT JOIN users u ON u.telegram_id=tm.telegram_id
-    WHERE tm.territory_id=? ORDER BY tm.granted_at ASC
-  `).bind(tid).all();
-  const result=[];
-  if(territory.owner_telegram_id){
-    const owner=await env.DB.prepare(`SELECT telegram_username,mc_nickname,xuid,skin_texture_id FROM users WHERE telegram_id=?`).bind(Number(territory.owner_telegram_id)).first();
-    result.push({telegram_id:Number(territory.owner_telegram_id),telegram_username:owner?.telegram_username||territory.owner_telegram_username||null,mc_nickname:owner?.mc_nickname||null,xuid:owner?.xuid||null,skin_texture_id:owner?.skin_texture_id||null,skin_url:skinUrlFromTexture(owner?.skin_texture_id,owner?.mc_nickname),role:'founder'});
-  }
-  for(const r of rows.results||[]) if(!result.some(x=>String(x.telegram_id)===String(r.telegram_id))) result.push({...r,skin_url:skinUrlFromTexture(r.skin_texture_id,r.mc_nickname),role:'founder'});
-  return result;
-}
-
-const {
-  shouldReceiveTerritoryNotification,
-  sendTerritoryNotificationToUser,
-  notifyTerritoryManagers,
-  notifyTerritoryManagersDirect,
-  notifyBankerOfPurchase,
-} = createTelegramNotificationsService({
-  ensureUserPreferenceTables,
-  isTerritoryManager,
-  getTerritoryManagerRows,
-  telegram,
-  escapeHtml,
-  formatTelegramNickname,
-});
 
 function normalizeUserTimezone(value) {
   const raw = String(value ?? '').replace(/[\u0000-\u001F\u007F]/g, '').trim().toUpperCase();
@@ -205,17 +180,6 @@ function formatEventTimeForUser(timestamp, timezoneOffset) {
     timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   });
-}
-
-
-async function getTreasuryManagerCities(env, telegramId) {
-  const uid=Number(telegramId||0); if(!uid)return [];
-  const rows=await env.DB.prepare(`
-    SELECT t.id,t.name FROM territories t
-    WHERE t.status='approved' AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?))
-    ORDER BY t.created_at ASC
-  `).bind(uid,uid).all();
-  return rows.results||[];
 }
 
 
@@ -260,62 +224,6 @@ const { getTerritories } = createTerritoryReadService({
   visualHasTag,
   worldCoordinateToPercent,
 });
-
-async function calculateTerritoryScores(env, territoryId) {
-  const [players, inspectors] = await Promise.all([
-    env.DB.prepare(`SELECT integrity,comfort,atmosphere,detail,role,created_at,id FROM ratings WHERE territory_id=? ORDER BY created_at DESC,id DESC`).bind(territoryId).all(),
-    env.DB.prepare(`SELECT integrity,comfort,atmosphere,detail,created_at,id FROM inspector_ratings WHERE territory_id=? ORDER BY created_at DESC,id DESC`).bind(territoryId).all(),
-  ]);
-  const avg = rows => {
-    if (!rows.length) return 0;
-    let scoreSum = 0, weightSum = 0;
-    for (const r of rows) {
-      const weight = String(r.role||'user')==='resident' ? (1/3) : 1;
-      const score = (Number(r.integrity||0)+Number(r.comfort||0)+Number(r.atmosphere||0)+Number(r.detail||0))*0.5;
-      scoreSum += score * weight;
-      weightSum += weight;
-    }
-    return weightSum ? scoreSum / weightSum : 0;
-  };
-  const weighted = (rows, recentCount) => {
-    if (!rows.length) return 0;
-    const recent = rows.slice(0, recentCount);
-    const old = rows.slice(recentCount);
-    const recentAvg = avg(recent);
-    if (!old.length) return recentAvg;
-    return recentAvg * 0.5 + avg(old) * 0.5;
-  };
-  return { curator: weighted(inspectors.results||[], 2), community: weighted(players.results||[], 5), votes: (players.results||[]).length };
-}
-
-
-async function deleteTerritory(request, env) {
-  const auth=await requireMainInspector(request,env);
-  if(auth.error)return auth.error;
-  let body={};
-  try{body=await request.json()}catch{}
-  const territoryId=String(body?.territoryId||'').trim();
-  if(!territoryId)return json({ok:false,error:'territoryId is required'},400);
-
-  await ensureWorldTables(env);
-  await ensureApprovalSessionsTable(env);
-  const deleted=await env.DB.batch([
-    env.DB.prepare(`DELETE FROM manager_change_votes WHERE request_id IN
-      (SELECT id FROM manager_change_requests WHERE territory_id=?)`).bind(territoryId),
-    env.DB.prepare(`DELETE FROM manager_change_requests WHERE territory_id=?`).bind(territoryId),
-    env.DB.prepare(`DELETE FROM territory_approval_sessions WHERE territory_id=?`).bind(territoryId),
-    env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=?`).bind(territoryId),
-    env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=?`).bind(territoryId),
-    env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=?,notification_claimed_at=NULL
-      WHERE territory_id=? AND status='pending'`).bind(Date.now(),territoryId),
-    env.DB.prepare(`DELETE FROM city_items WHERE territory_id=?`).bind(territoryId),
-    env.DB.prepare(`DELETE FROM city_customization WHERE territory_id=?`).bind(territoryId),
-    env.DB.prepare(`DELETE FROM territories WHERE id=?`).bind(territoryId),
-  ]);
-  if(!deleted[deleted.length-1]?.meta?.changes)return json({ok:false,error:'City not found'},404);
-  return json({ok:true});
-}
-
 
 function formatCoordinatePair(x, z) {
   const fmt = (value) => Number.isInteger(value) ? String(value) : String(Number(value.toFixed(6)));
@@ -752,6 +660,7 @@ const {
 });
 
 const {
+  deleteTerritory,
   promoteResident,
   demoteManager,
   updateTerritoryOwner,
@@ -761,6 +670,7 @@ const {
   requireMainInspector,
   ensureWorldTables,
   ensureManagerChangeTables,
+  ensureApprovalSessionsTable,
   isTerritoryManager,
   getTerritoryManagerRows,
   applyManagerChange,
