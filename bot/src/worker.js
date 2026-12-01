@@ -140,6 +140,21 @@ const {
 
 const { calculateTerritoryScores } = createTerritoryMetricsService();
 
+const {
+  shouldReceiveTerritoryNotification,
+  sendTerritoryNotificationToUser,
+  notifyTerritoryManagers,
+  notifyTerritoryManagersDirect,
+  notifyBankerOfPurchase,
+} = createTelegramNotificationsService({
+  ensureUserPreferenceTables,
+  isTerritoryManager,
+  getTerritoryManagerRows,
+  telegram,
+  escapeHtml,
+  formatTelegramNickname,
+});
+
 function formatTerritoryCoords(raw) {
   const value=String(raw??'').trim().replace(/−/g,'-');
   const parsed=parseRequestCoords(value);
