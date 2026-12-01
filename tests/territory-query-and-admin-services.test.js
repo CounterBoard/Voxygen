@@ -26,7 +26,7 @@ test("territory score calculation preserves resident weighting and recent-histor
 
 test("territory deletion remains an inspector-only atomic batch with complete relation cleanup", () => {
   const start = administration.indexOf("async function deleteTerritory");
-  const end = administration.indexOf("async function promoteResident", start);
+  const end = administration.indexOf("  return {", start);
   const handler = administration.slice(start, end);
   assert.ok(start >= 0 && end > start);
   for (const statement of [
