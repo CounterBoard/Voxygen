@@ -3,6 +3,7 @@ export function createTerritoryAdministrationService({
   requireMainInspector,
   ensureWorldTables,
   ensureManagerChangeTables,
+  ensureApprovalSessionsTable,
   isTerritoryManager,
   getTerritoryManagerRows,
   applyManagerChange,
@@ -213,7 +214,35 @@ async function updateTerritoryManager(request, env) {
   return json({ok:true,changed:true,managers:freshManagers});
 }
 
+async function deleteTerritory(request, env) {
+  const auth=await requireMainInspector(request,env);
+  if(auth.error)return auth.error;
+  let body={};
+  try{body=await request.json()}catch{}
+  const territoryId=String(body?.territoryId||'').trim();
+  if(!territoryId)return json({ok:false,error:'territoryId is required'},400);
+
+  await ensureWorldTables(env);
+  await ensureApprovalSessionsTable(env);
+  const deleted=await env.DB.batch([
+    env.DB.prepare(`DELETE FROM manager_change_votes WHERE request_id IN
+      (SELECT id FROM manager_change_requests WHERE territory_id=?)`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM manager_change_requests WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM territory_approval_sessions WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=?,notification_claimed_at=NULL
+      WHERE territory_id=? AND status='pending'`).bind(Date.now(),territoryId),
+    env.DB.prepare(`DELETE FROM city_items WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM city_customization WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM territories WHERE id=?`).bind(territoryId),
+  ]);
+  if(!deleted[deleted.length-1]?.meta?.changes)return json({ok:false,error:'City not found'},404);
+  return json({ok:true});
+}
+
   return {
+    deleteTerritory,
     promoteResident,
     demoteManager,
     updateTerritoryOwner,
