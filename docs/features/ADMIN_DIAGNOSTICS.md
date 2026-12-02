@@ -46,6 +46,6 @@ The Worker also exposes `GET /api/health` for deployment/runtime monitoring. Thi
 
 `bot/src/features/diagnostics/health-service.js` owns the health response. It checks the Worker process, runs three read-only D1 queries (`SELECT 1`, territory count and user count), and calls Telegram `getMe` only when `BOT_TOKEN` is configured. The existing response shape and HTTP status behavior are preserved: HTTP 200 requires both D1 and Telegram checks to succeed; otherwise the endpoint returns HTTP 503 with per-component statuses.
 
-The health service receives only the existing `telegram` and `json` helpers from Worker. It does not initialize tables, run migrations, or write to D1. Worker retains the `GET /api/health` route declaration.
+The health service receives only the existing `telegram` and `json` helpers from Worker. It does not initialize tables, run migrations, or write to D1. `bot/src/http/router.js` retains the `GET /api/health` route declaration; Worker composes and injects the health handler.
 
 `tests/health-service.test.js` covers the successful response, missing Telegram configuration, independent D1/Telegram failures and the read-only boundary.
