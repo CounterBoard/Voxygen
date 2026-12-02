@@ -92,7 +92,7 @@ All Telegram award files are served through **`GET /api/telegram-sticker`**. Exa
 
 Providing neither selector or providing both returns HTTP 400.
 
-The Worker loads the record from the corresponding table and resolves its Telegram file ID with `getFile`. Telegram may return a `file_path` without a filename suffix (for example, `stickers/file_344`). The Worker validates the path itself and checks a filename extension against the saved sticker format only when a suffix is present; without a suffix, the format stored in D1 remains authoritative for decoding and the response content type. For preview requests, `preview=1` selects the saved thumbnail. For a static `image` sticker without a separate thumbnail, the full image file may serve as its own preview. A TGS/WEBM preview request without a stored thumbnail returns 404; callers must check thumbnail availability before requesting that path.
+The sticker-delivery handler, composed by Worker and dispatched by `bot/src/http/router.js`, loads the record from the corresponding table and resolves its Telegram file ID with `getFile`. Telegram may return a `file_path` without a filename suffix (for example, `stickers/file_344`). The Worker validates the path itself and checks a filename extension against the saved sticker format only when a suffix is present; without a suffix, the format stored in D1 remains authoritative for decoding and the response content type. For preview requests, `preview=1` selects the saved thumbnail. For a static `image` sticker without a separate thumbnail, the full image file may serve as its own preview. A TGS/WEBM preview request without a stored thumbnail returns 404; callers must check thumbnail availability before requesting that path.
 
 | Request | Response |
 | --- | --- |
