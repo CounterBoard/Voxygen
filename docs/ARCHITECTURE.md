@@ -1,6 +1,6 @@
 # Voxygen architecture map
 
-**Updated:** 2026-12-02
+**Updated:** 2026-12-03
 
 This document is the entry point for understanding the repository. Use the [Developer Guide](./DEVELOPMENT_GUIDE.md) for step-by-step instructions and code patterns; use the relevant [feature document](./features/) for behavior, API contracts and invariants. This page is the architecture map: it explains where responsibilities live.
 
