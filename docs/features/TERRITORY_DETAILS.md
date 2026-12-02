@@ -1,10 +1,10 @@
 # Territory detail screen
 
 **Status:** current implementation  
-**Updated:** 2026-11-26  
+**Updated:** 2026-12-03  
 **UI source:** `src/features/territory-details/TerritoryDetail.jsx`  
 **Child features:** `TerritoryScreenshotsPanel.jsx`, `TerritoryFeedbackPanel.jsx`  
-**API source:** `bot/src/worker.js` — territory detail, ratings, comments and screenshot routes
+**API dispatch:** `bot/src/http/router.js` — territory, rating, comment and screenshot routes; **backend handlers:** `bot/src/features/territories/read-service.js`, `feedback-service.js` and `screenshots-service.js`
 
 ## Purpose
 
@@ -41,4 +41,4 @@ The request is cancelled on cleanup so an old selected territory cannot update t
 - `tests/territory-screenshots-ui.test.js` protects screenshot upload/delete behavior and confirms the extracted detail screen owns the lightbox.
 - `tests/territory-feedback-ui.test.js` protects rating and review behavior and confirms the extracted detail screen composes the feedback panel.
 
-This is a structural extraction. It does not change Worker routes, authorization, database schema, rating rules, screenshot policy, territory data shape or the screen's intended visual behavior.
+The HTTP router owns method/path matching; Worker constructs and injects the handlers. This is a structural boundary only: it does not change routes, authorization, database schema, rating rules, screenshot policy, territory data shape or intended visual behavior.

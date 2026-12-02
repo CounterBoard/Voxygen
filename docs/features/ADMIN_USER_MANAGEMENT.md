@@ -1,9 +1,9 @@
 # Main inspector user administration
 
 **Status:** current implementation  
-**Updated:** 2026-11-26  
+**Updated:** 2026-12-03  
 **UI source:** `src/features/admin-tools/ManagedUsersPanel.jsx`  
-**API source:** `bot/src/worker.js` — `/api/admin/users` routes
+**API service:** `bot/src/features/users/management-service.js`; **API dispatch:** `bot/src/http/router.js` — `/api/admin/users` routes
 
 ## Purpose
 
@@ -28,7 +28,7 @@ Errors and success notices are forwarded to the same `MainInspectorPanel` feedba
 
 ## Invariants
 
-- The component only calls the existing admin user endpoints; no Worker route, schema, authorization or persistence behavior is changed by this extraction.
+- The component calls the existing admin user endpoints. Route matching lives in `http/router.js`; Worker injects the existing handlers. This UI extraction does not change schema, authorization or persistence behavior.
 - The panel stays in its original position between world-map upload and the FAQ editor.
 - The empty state, usernames, Minecraft nickname, Telegram ID, validation messages, operation labels and success/error feedback are retained.
 

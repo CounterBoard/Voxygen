@@ -1,14 +1,14 @@
 # FAQ and home feature button content
 
 **Status:** current implementation  
-**Updated:** 2026-11-26  
+**Updated:** 2026-12-03  
 **Backend service:** `bot/src/features/admin-tools/site-content.js`  
-**HTTP routes:** `bot/src/worker.js` — `/api/faq`, `/api/home-feature-button`  
+**HTTP routes:** `bot/src/http/router.js` — `/api/faq`, `/api/home-feature-button`  
 **Storage:** D1 `app_settings` keys `faq_text` and `home_feature_button`
 
 ## Responsibilities and access rules
 
-The service owns default FAQ content, FAQ read/write validation and home feature button normalization/read/write behavior. The Worker remains responsible for route dispatch and supplies its existing authorization and D1-table helpers.
+The service owns default FAQ content, FAQ read/write validation and home feature button normalization/read/write behavior. The HTTP router owns route dispatch. Worker composes the service and injects its existing authorization and D1-table helpers.
 
 | Method | Route | Access | Behavior |
 | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ The service receives only the existing functions needed by each handler:
 - `getRoleByTelegramId` for the hidden-button exception;
 - `ensureMapSettingsTable` and, for home-button reads, `ensureWorldTables`.
 
-It does not import `worker.js` and does not own router dispatch.
+It does not import `worker.js` and does not own router dispatch; method/path matching is in `bot/src/http/router.js`.
 
 ## Regression coverage
 

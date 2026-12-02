@@ -1,6 +1,6 @@
 # События, скидки на визуалы, баннеры и награды территорий
 
-Эта заметка фиксирует актуальное поведение ограничений ивентов, скидок на визуалы, баннеров и наград территорий. Источники реализации — `src/App.jsx`, `bot/src/features/customization/telegram-discounts.js`, `bot/src/features/treasury/telegram-bank.js`, миграции D1 и UI-контрактные тесты.
+Эта заметка фиксирует актуальное поведение ограничений ивентов, скидок на визуалы, баннеров и наград территорий. Источники реализации: UI-модули событий/территориального управления, `bot/src/features/events/`, `bot/src/features/customization/telegram-discounts.js`, `bot/src/features/treasury/telegram-bank.js`, `bot/src/features/customization/` и DB migration modules.
 
 ## 1. Ограничение даты ивента
 
@@ -62,7 +62,7 @@
 - Backend заново читает действующую скидку непосредственно при покупке и списывает рассчитанную цену. Это работает для личного баланса и покупки из казны территории.
 - Цена округляется до целого количества самоцветов через `Math.round`; значение не может быть отрицательным. Скидка 100% означает нулевую цену.
 
-Точки кода: `parseVisualDiscountCommand` и `handleVisualDiscountMessage` в `bot/src/features/customization/telegram-discounts.js`; маршрутизация из `bot/src/features/treasury/telegram-bank.js`; `getCustomization`, `purchaseCustomizationItem`, `calculateDiscountedPrice` и каталог визуалов в `src/App.jsx`.
+Точки кода: `parseVisualDiscountCommand` и `handleVisualDiscountMessage` в `bot/src/features/customization/telegram-discounts.js`; маршрутизация из `bot/src/features/treasury/telegram-bank.js`; `getCustomization` и `purchaseCustomizationItem` находятся в `bot/src/features/customization/catalog-service.js` и `purchase-service.js`; функция расчёта цены передаётся в эти сервисы через композицию Worker. HTTP dispatch находится в `bot/src/http/router.js`.
 
 ## 4. Баннер территории и отказ от обложек территорий
 
@@ -74,7 +74,7 @@
 - Под «Меткой» размещён полноценный раздел «Награды». Выдача и удаление выполняются банкиром через команды из раздела 7; основатель/мэр выбирает размещённые награды в инвентаре; публичное отображение и окно сведений описаны в разделе 7. Пустой инвентарь показывает «Наград пока нет».
 - Изображения-обложки в формах самих ивентов — отдельная функция; они не удалялись.
 
-Точки кода: профиль территории в `src/App.jsx`, `getCustomization`, `updateCityCustomization`, `city_customization` в `bot/src/worker.js`.
+Точки кода: профиль территории в `src/features/territory-management/CityManagementProfile.jsx`, `getCityCustomizationData` и `updateCityCustomization` в `bot/src/features/customization/city-appearance-service.js`, а схема `city_customization` — в `bot/src/db/migrations/world-schema.js`.
 
 ## 5. Проверки и ограничения подтверждения
 
@@ -102,7 +102,7 @@
 - Контур выбранного цвета теперь mint (`#6EE7B7`) вместо белого.
 - Диагональ в кружке «Без цвета» центрирована, увеличена до 17 px, а размер кружка увеличен до 26 px для сохранения отступа от внешней окружности.
 
-Точка кода: `shared/customization-visuals.js`, `src/App.jsx`, `bot/src/worker.js`.
+Точка кода: `shared/customization-visuals.js`, `src/features/territory-management/CityManagementProfile.jsx`, `src/features/customization/`, `bot/src/features/customization/` и `bot/src/db/migrations/world-schema.js`.
 Тесты: `tests/customization-visuals.test.js`.
 
 

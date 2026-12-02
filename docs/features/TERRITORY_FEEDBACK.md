@@ -1,9 +1,9 @@
 # Territory ratings and reviews
 
 **Status:** current implementation  
-**Updated:** 2026-11-28  
+**Updated:** 2026-12-03  
 **UI source:** `src/features/territory-details/TerritoryFeedbackPanel.jsx`  
-**API source:** `bot/src/features/territories/feedback-service.js` (composed by `bot/src/worker.js`)
+**Backend service:** `bot/src/features/territories/feedback-service.js`; **API dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`
 
 ## Purpose
 
@@ -23,14 +23,14 @@ The territory detail page embeds a feedback panel for rating territories and man
 | Edit reply | `PATCH /api/comments/reply` with `{ initData, commentId, text }` |
 | Delete reply | `DELETE /api/comments/reply` with `{ initData, commentId }` |
 
-Worker keeps every public route and delegates to `createTerritoryFeedbackService`. Route paths, methods, request/response payloads and status codes are unchanged.
+`http/router.js` owns every public route declaration and delegates to handlers composed by Worker from `createTerritoryFeedbackService`. Route paths, methods, request/response payloads and status codes are unchanged.
 
 ## Module boundaries and dependencies
 
 - `feedback-service.js` owns the authenticated rating/review handlers and review/score-related persistence.
 - Worker injects authentication, role/manager checks, D1 initialization, score calculation, Telegram notifications, achievement evaluation, formatting and JSON response helpers.
 - `calculateTerritoryScores` remains in Worker for now because the achievement service also consumes it; the feedback service receives the same function through dependency injection.
-- `requestInspectorRating` remains in Worker because it is an inspector-notification workflow, not a user rating write.
+- `requestInspectorRating` is also exported by the feedback service; the router delegates the endpoint to the injected handler. It remains a distinct inspector-notification workflow rather than a user rating write.
 - Screenshot upload, listing, moderation, deletion and image delivery are owned by `bot/src/features/territories/screenshots-service.js` and are intentionally kept separate from ratings and reviews.
 
 ## Invariants

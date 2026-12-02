@@ -1,13 +1,13 @@
 # Territory recruitment backend
 
 **Status:** current implementation  
-**Updated:** 2026-11-29  
+**Updated:** 2026-12-03  
 **Backend source:** `bot/src/features/territories/recruitment-service.js`  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`
 
 ## Responsibilities
 
-The recruitment service owns authenticated writes to a territory's recruitment advert and its selected contact manager. It also owns the cleanup helper used when a manager/contact relationship is removed or changed. Worker retains HTTP route dispatch and the existing recruitment GET behavior.
+The recruitment service owns authenticated writes to a territory's recruitment advert and its selected contact manager. It also owns the cleanup helper used when a manager/contact relationship is removed or changed. `bot/src/http/router.js` owns HTTP route dispatch. The POST write/contact handlers are injected from `recruitment-service.js`. A legacy GET `/api/recruitment` branch exists in the router but `getRecruitment` is not currently injected by Worker; the active territory read payload includes recruitment fields, so do not treat that standalone GET branch as a working contract until its handler is wired.
 
 ## API contracts
 

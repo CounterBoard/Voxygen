@@ -1,9 +1,9 @@
 # Administrative global settings service
 
 **Status:** current implementation  
-**Updated:** 2026-11-28  
+**Updated:** 2026-12-03  
 **Backend service:** `bot/src/features/admin-tools/global-settings.js`  
-**HTTP routes:** `bot/src/worker.js` — `GET/POST /api/admin/global-settings`  
+**HTTP routes:** `bot/src/http/router.js` — `GET/POST /api/admin/global-settings`  
 **D1 tables:** `global_setting_overrides`, `theme_access_settings`
 
 ## Purpose and access
@@ -30,7 +30,7 @@ Save handlers continue to refresh and return the complete current GET response a
 
 ## D1 ownership and migration boundary
 
-`ensureGlobalSettingsTable` deliberately remains in `bot/src/worker.js`. It owns the existing WeakMap initialization cache and the two `CREATE TABLE IF NOT EXISTS` statements for `global_setting_overrides` and `theme_access_settings`.
+`ensureGlobalSettingsTable` is created by `createGlobalSettingsInitializer()` in `bot/src/db/initializers/global-settings.js` and exposed through `bot/src/db/initialization.js`. The initializer module owns the existing per-environment WeakMap promise cache and the two `CREATE TABLE IF NOT EXISTS` statements for `global_setting_overrides` and `theme_access_settings`; Worker only composes and injects it.
 
 `readGlobalSettingOverrides` is owned by `bot/src/features/settings/service.js`, alongside the personal GET/POST handlers. Both settings services share the exported `GLOBAL_SETTING_KEYS` Set, keeping the allowed key list in one place.
 
@@ -43,7 +43,7 @@ The Worker injects:
 - `ensureGlobalSettingsTable` for table readiness;
 - `json` for the existing response contract.
 
-Theme and zoom normalization are imported from the canonical shared modules. The service does not import `worker.js` and does not own route dispatch or user preference table migrations.
+Theme and zoom normalization are imported from the canonical shared modules. The service does not import `worker.js` and does not own route dispatch or user preference table migrations. Route matching belongs to `http/router.js`; schema setup belongs to the DB initializer modules.
 
 ## Regression coverage
 

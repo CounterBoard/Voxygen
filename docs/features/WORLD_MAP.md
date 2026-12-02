@@ -1,7 +1,7 @@
 # World map viewport
 
 **Status:** current implementation  
-**Updated:** 2026-11-26
+**Updated:** 2026-12-03
 
 ## Module boundary
 
@@ -58,7 +58,7 @@ This extraction is structural: it does not change map upload/publication routes,
 
 ## Backend map read boundary
 
-`GET /api/map` and `HEAD /api/map` are served by `bot/src/features/world-map/read-service.js`. The service owns the existing 30-second per-isolate D1 settings cache, the one-time cleanup of obsolete map-storage keys, GitHub asset retrieval, stale-URL refresh, response headers, versioned cache policy and HEAD body suppression. Worker retains route dispatch and the upload handler; after a successful upload it invalidates the read service's cache.
+`GET /api/map` and `HEAD /api/map` are served by `bot/src/features/world-map/read-service.js`. The service owns the existing 30-second per-isolate D1 settings cache, the one-time cleanup of obsolete map-storage keys, GitHub asset retrieval, stale-URL refresh, response headers, versioned cache policy and HEAD body suppression. `http/router.js` owns `GET/HEAD /api/map` and `POST /api/map` dispatch. Worker composes the read and publish services and injects cache invalidation; after successful metadata persistence, the publish service invalidates the read-service cache.
 
 The read path keeps its existing behavior: a missing map returns the same 404 response (with an empty CORS HEAD response), upstream failures may trigger one D1 refresh before a 502, and successful responses preserve content type inference, ETag/content length forwarding, `X-Map-Version`, cache headers and `Server-Timing`. The service does not upload assets, dispatch workflows or write map URLs to D1; its only D1 mutation remains the pre-existing cleanup of obsolete legacy keys.
 
