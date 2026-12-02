@@ -248,12 +248,14 @@ test("database initializer owns table creation while Worker delegates admin rout
   const worker = readFileSync(new URL("../bot/src/worker.js", import.meta.url), "utf8");
   const router = readFileSync(new URL("../bot/src/http/router.js", import.meta.url), "utf8");
   const databaseInitialization = readFileSync(new URL("../bot/src/db/initialization.js", import.meta.url), "utf8");
+  const globalSettingsInitializer = readFileSync(new URL("../bot/src/db/initializers/global-settings.js", import.meta.url), "utf8");
   const service = readFileSync(new URL("../bot/src/features/admin-tools/global-settings.js", import.meta.url), "utf8");
   const userSettingsService = readFileSync(new URL("../bot/src/features/settings/service.js", import.meta.url), "utf8");
   const workerShell = router;
 
-  assert.match(databaseInitialization, /async function ensureGlobalSettingsTable\(env\)/);
-  assert.match(databaseInitialization, /globalSettingsInitCache/);
+  assert.match(databaseInitialization, /createGlobalSettingsInitializer/);
+  assert.match(globalSettingsInitializer, /async function ensureGlobalSettingsTable\(env\)/);
+  assert.match(globalSettingsInitializer, /globalSettingsInitCache/);
   assert.match(worker, /ensureGlobalSettingsTable,/);
   assert.doesNotMatch(worker, /async function readGlobalSettingOverrides\(env/);
   assert.match(userSettingsService, /async function readGlobalSettingOverrides\(env/);
