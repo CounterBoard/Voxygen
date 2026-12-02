@@ -1,7 +1,7 @@
 # Main inspector D1 diagnostics
 
 **Status:** current implementation  
-**Updated:** 2026-12-01  
+**Updated:** 2026-12-03  
 **UI source:** `src/features/admin-tools/D1DiagnosticsPanel.jsx`  
 **API route:** `bot/src/http/router.js` — `GET /api/admin/diagnostics/d1`  
 **Read-only report service:** `bot/src/features/diagnostics/d1-diagnostics.js` — `getD1Diagnostics`, `sqlIdentifier`
