@@ -1,7 +1,7 @@
 # Territory detail screen
 
 **Status:** current implementation  
-**Updated:** 2026-11-26  
+**Updated:** 2026-12-03  
 **UI source:** `src/features/territory-details/TerritoryDetail.jsx`  
 **Child features:** `TerritoryScreenshotsPanel.jsx`, `TerritoryFeedbackPanel.jsx`  
 **API dispatch:** `bot/src/http/router.js` — territory, rating, comment and screenshot routes; **backend handlers:** `bot/src/features/territories/read-service.js`, `feedback-service.js` and `screenshots-service.js`
