@@ -4,7 +4,7 @@
 **Updated:** 2026-11-27  
 **UI source:** `src/features/customization/CustomizationScreen.jsx`  
 **Shared palette:** `src/features/customization/VisualColorPicker.jsx`  
-**API source:** `bot/src/worker.js` composes `bot/src/features/customization/catalog-service.js`, `admin-service.js`, `achievements.js`, `purchase-service.js`, `city-appearance-service.js`, `image-service.js`, `visual-equipment-service.js` and the shared `category-maintenance.js` helper; Telegram discount and inventory handling live in their respective customization feature modules.
+**Backend composition:** `bot/src/worker.js` constructs `bot/src/features/customization/catalog-service.js`, `admin-service.js`, `achievements.js`, `purchase-service.js`, `city-appearance-service.js`, `image-service.js`, `visual-equipment-service.js` and the shared `category-maintenance.js` helper. **HTTP dispatch:** `bot/src/http/router.js`. Telegram discount and inventory handling live in their respective customization feature modules.
 
 ## Purpose
 
@@ -24,17 +24,17 @@ The customization screen displays the visual catalog and inventory, allows users
 - `bot/src/features/customization/category-maintenance.js` exports `cleanupCustomizationCategories`, the shared D1 maintenance helper used by world-schema initialization, catalog reads and admin writes. It removes tags that no active visual references by comma-separated category tag or `category_id`, then compacts the remaining `sort_order` values while preserving the database-defined order.
 - `bot/src/features/customization/image-service.js` owns the image response handler for `GET /api/customization/items/:id/image`. It reads stored `data:image/...;base64,...` content, returns decoded bytes with the original image MIME type, bounded cache headers, `nosniff`, timing metadata and CORS. It deliberately does not hide an image only because a visual is inactive or hidden from the catalogue: a territory may still be using an already-selected item.
 - `bot/src/features/customization/city-appearance-service.js` owns the authenticated `GET` and `POST /api/customization/city` handlers. It assembles territory marker/banner data and available marker inventory, and validates manager changes to markers, banner colors and gradients. Authorization, D1 initialization, the shared `visualHasTag` helper, manager rows and JSON responses are injected from Worker.
-- `bot/src/features/customization/purchase-service.js` owns the authenticated visual purchase endpoint, discounted purchase-price snapshot, personal/territory debit, inventory grant, `gem_spend_log` write, banker/manager receipts and post-purchase marker/achievement checks. The marker initializer is supplied by `visual-equipment-service.js` through Worker composition; the API route and `ctx.waitUntil` contract remain in Worker.
+- `bot/src/features/customization/purchase-service.js` owns the authenticated visual purchase endpoint, discounted purchase-price snapshot, personal/territory debit, inventory grant, `gem_spend_log` write, banker/manager receipts and post-purchase marker/achievement checks. The marker initializer is supplied by `visual-equipment-service.js` through Worker composition; the API route is dispatched by `http/router.js`; Worker supplies the `ctx.waitUntil` runtime contract.
 - The app shell supplies `apiErrorMessage`, `safeCaughtError`, `useAnimatedClose`, `IconButton`, `Field`, `readImageData`, `GemHex` and `MinecraftText` through the `ui` adapter. Root navigation still owns screen selection and supplies `initData`, profile, role, territory list and global toast callback.
 
 ## API and event contracts
 
-The catalog read is implemented by `bot/src/features/customization/catalog-service.js`; Worker preserves the route and injects authorization, treasury scope, role, category maintenance and pricing dependencies.
+The catalog read is implemented by `bot/src/features/customization/catalog-service.js`; `http/router.js` owns route dispatch, while Worker injects authorization, treasury scope, role, category maintenance and pricing dependencies.
 
 The module retains the existing API operations:
 - `GET /api/customization?account=...` for the full inventory/catalog view;
 - `GET /api/customization?lite=1&account=...` to refresh only account balance after `voxygen:currency-changed`;
-- `GET /api/customization/items/:id/image` to serve an existing visual image. Worker retains the route and delegates image validation/decoding and response headers to `image-service.js`;
+- `GET /api/customization/items/:id/image` to serve an existing visual image. `http/router.js` retains the route and delegates image validation/decoding and response headers to `image-service.js`;
 - `POST /api/achievements/recheck` for the main inspector;
 - `POST /api/customization/items` to create a visual;
 - `PATCH /api/customization/items/:id` to edit a visual;
@@ -46,7 +46,7 @@ The module retains the existing API operations:
 
 ## Visual image delivery
 
-- The Worker keeps the route matcher for `GET /api/customization/items/:id/image`; `image-service.js` owns the response handler and receives the shared CORS wrapper from Worker.
+- `http/router.js` keeps the route matcher for `GET /api/customization/items/:id/image`; `image-service.js` owns the response handler and receives the shared CORS wrapper through Worker composition.
 - The item ID is trimmed and limited to 160 characters before querying D1. The handler reads the stored `image_data` and accepts only base64 data URIs with an `image/*` media type.
 - Valid content is decoded to bytes and returned with its stored MIME type, `X-Content-Type-Options: nosniff`, a five-minute public cache and `Server-Timing`.
 - Missing items/images return 404, unsupported data-URI formats return 415, and unexpected D1/decoding failures return a generic 500 response. Failure responses use `Cache-Control: no-store` and expose only a bounded diagnostic code in Worker logs.
