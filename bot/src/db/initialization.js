@@ -9,8 +9,6 @@ import { initializeEventsTables } from './initializers/events-schema.js';
 export function createDatabaseInitialization({
   cleanupCustomizationCategories,
 } = {}) {
-  const userPreferenceTablesInitCache = new WeakMap();
-  const globalSettingsInitCache = new WeakMap();
 
   const worldTableInitPromises = new WeakMap();
 
