@@ -210,7 +210,7 @@ The main inspector's issued-award list is owned by `src/features/territory-award
 
 ## 12. Backend award-management boundary
 
-The main-inspector award catalog and grant lifecycle is implemented in `bot/src/features/territory-awards/award-management.js`:
+The main-inspector award catalog and grant lifecycle is implemented in `bot/src/features/awards/award-management.js`:
 - `getAdminAwards` loads the issued-award list and source-pack catalog;
 - `addTelegramAwardPack` validates the public Telegram custom-emoji URL, imports the pack metadata and stores sticker rows;
 - `deleteTelegramAwardPack` removes a source pack and its sticker rows;
@@ -219,25 +219,25 @@ The main-inspector award catalog and grant lifecycle is implemented in `bot/src/
 
 The API router keeps route matching and delegates to the award-management handlers composed by Worker. Worker injects the existing main-inspector authorization helper, D1 initialization, JSON response helper, Telegram API helper, notification helper and small formatting/validation functions. The service does not own HTTP routing, authentication implementation, shared D1 schema initialization, or the public sticker-file delivery endpoint.
 
-User-facing award placement is implemented separately in `bot/src/features/awards/placement-service.js`. It owns the authenticated territory-manager equip/unequip operation and receives user authorization, D1 initialization, the territory-manager check and JSON response creation from Worker. The route remains `POST /api/customization/city/award`; Worker retains route dispatch.
+User-facing award placement is implemented separately in `bot/src/features/awards/placement-service.js`. It owns the authenticated territory-manager equip/unequip operation and receives user authorization, D1 initialization, the territory-manager check and JSON response creation from Worker. The route remains `POST /api/customization/city/award`; `bot/src/http/router.js` retains route dispatch.
 
 ### Territory-manager award placement
 
 - `POST /api/customization/city/award` requires an authenticated user, an approved non-government territory and territory-manager permissions.
 - The selected award must belong to the requested territory. An equipped award is removed from its slot and later slots are compacted in one D1 batch.
 - Equipping uses a conditional update that assigns the next slot only while fewer than four awards are equipped. A concurrent request that already equipped the same award returns its current slot; a fifth distinct award receives HTTP 409.
-- The placement service is separate from main-inspector pack/grant administration. The Worker keeps the route and injects its existing authorization and database helpers.
+- The placement service is separate from main-inspector pack/grant administration. `http/router.js` keeps the route and receives the existing authorization and database helpers through Worker composition.
 
 ## 13. Source map
 
 | Responsibility | File / symbol |
 | --- | --- |
 | Award sticker rendering and loading state | `src/features/territory-awards/TelegramSticker.jsx` — `TelegramSticker`, `TerritoryAwardIcon`, `AwardEmoji` |
-| Award placement and screen integration | `src/App.jsx` — inspector, inventory, territory banner and modal call sites |
-| TGS player lifecycle | `src/App.jsx` — `cloneTelegramStickerAnimationData` and the Lottie effect in `TelegramSticker` |
+| Award placement and screen integration | `src/App.jsx` — application-level composition of inspector, inventory, territory banner and award modal |
+| TGS player lifecycle | `src/features/territory-awards/TelegramSticker.jsx` — TGS animation decoding/player lifecycle |
 | Pack catalog and grant lifecycle | `bot/src/features/territory-awards/award-management.js` — `getAdminAwards`, `addTelegramAwardPack`, `deleteTelegramAwardPack`, `grantTerritoryAward`, `deleteTerritoryAwardById` |
-| Award placement | `bot/src/features/awards/placement-service.js` — `toggleTerritoryAwardPlacement`; `bot/src/worker.js` retains `POST /api/customization/city/award` dispatch |
-| File delivery | `bot/src/features/territory-awards/sticker-delivery.js` — `serveTelegramAwardSticker`; `bot/src/worker.js` owns the route and injects CORS, Telegram and D1 bootstrap dependencies |
+| Award placement | `bot/src/features/awards/placement-service.js` — `toggleTerritoryAwardPlacement`; `bot/src/http/router.js` retains `POST /api/customization/city/award` dispatch |
+| File delivery | `bot/src/features/awards/sticker-delivery.js` — `serveTelegramAwardSticker`; `bot/src/http/router.js` owns the route; Worker injects CORS, Telegram and D1 bootstrap dependencies |
 | TGS safety and Telegram file format validation | `bot/src/features/territory-awards/sticker-delivery.js` — `isSafeTelegramTgsAnimation`, pack URL validation, sticker format/path helpers |
 | Territory public response | `bot/src/features/territories/read-service.js` — `getTerritories` (composed by Worker; dispatched by the API router) |
 | Profile/customization response | `bot/src/features/customization/catalog-service.js` — `getCustomization` (composed by Worker; dispatched by the API router) |
