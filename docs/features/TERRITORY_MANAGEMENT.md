@@ -75,7 +75,7 @@ The confirmation dialog is the final confirmation for a two-manager city: the ta
 ## Recruitment backend ownership
 
 - `bot/src/features/territories/recruitment-service.js` owns the authenticated POST handlers for saving an advert and changing its contact manager, plus the shared cleanup helper that disables an enabled advert when its selected contact is no longer a manager or loses the matching Telegram username.
-- The service receives authentication, recruitment-table initialization, manager authorization/listing, username normalization and JSON response helpers from Worker. `http/router.js` owns the GET route declaration and all HTTP route dispatch; Worker injects the handler dependencies.
+- The service receives authentication, recruitment-table initialization, manager authorization/listing, username normalization and JSON response helpers from Worker. `http/router.js` owns the route table. Its legacy GET `/api/recruitment` branch currently has no `getRecruitment` handler injected by Worker; the active advert data is included in the territory read payload. Do not rely on that standalone GET branch until it is wired.
 - The save handler preserves selected-contact validation and fallback to the first manager with a Telegram username. The contact-change handler continues to require both the requesting user and selected contact to be managers, a Telegram username on the selected account, and an existing advert.
 - Contact cleanup remains best-effort at its existing call sites; owner/manager transitions and account cleanup retain their existing ordering and error handling.
 - Regression coverage lives in `tests/territory-recruitment-service.test.js`; existing UI and route-auth tests continue to protect the public endpoint contracts.
@@ -84,5 +84,5 @@ The confirmation dialog is the final confirmation for a two-manager city: the ta
 ## Inspector rating request backend ownership
 
 - `bot/src/features/territories/feedback-service.js` owns the authenticated `POST /api/request-inspector-rating` handler and sends the existing request to the configured inspector chat plus every inspector account, de-duplicating recipients.
-- Worker retains the HTTP route and injects user authorization, Telegram delivery, username/HTML formatting and coordinate parsing/formatting helpers.
+- `http/router.js` retains the HTTP route and delegates to the feedback handler composed by Worker, which injects user authorization, Telegram delivery, username/HTML formatting and coordinate parsing/formatting helpers.
 - The handler continues to require an approved territory and a current founder/mayor, uses the selected recruitment contact when available, and reports partial Telegram delivery counts. It does not write to D1 or alter rating data.
