@@ -200,11 +200,11 @@ test("event publishing, reminders and manager workflows reject deletion races", 
   assert.ok(createEvent.includes("account_deletion_locks WHERE telegram_id=? LIMIT 1"));
   assert.ok(createEvent.includes("await env.DB.batch(["));
   assert.ok(createEvent.includes("Аккаунт находится в процессе удаления"));
-  const reminders = (await readFile(new URL("../bot/src/features/events/reminders-service.js", import.meta.url), "utf8")).replace(/\\s+/g, " ");
+  const reminders = (await readFile(new URL("../bot/src/features/events/reminders-service.js", import.meta.url), "utf8")).replace(/\s+/g, " ");
   const saveReminder = reminders.slice(reminders.indexOf("async function saveEventReminder"), reminders.indexOf("async function deliverEventReminders"));
   assert.ok(saveReminder.includes("account_deletion_locks WHERE telegram_id=? LIMIT 1"));
   const deliveryStart = reminders.indexOf("async function deliverEventReminders");
-  const deliveryEnd = reminders.indexOf("\\n\\n  return {", deliveryStart);
+  const deliveryEnd = reminders.indexOf("\n\n  return {", deliveryStart);
   const reminderDelivery = reminders.slice(deliveryStart, deliveryEnd);
   assert.ok(reminderDelivery.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=r.telegram_id)"));
   const reminderUpdates = [...reminderDelivery.matchAll(/UPDATE event_reminders SET[\s\S]*?\.run\(\)/g)];
