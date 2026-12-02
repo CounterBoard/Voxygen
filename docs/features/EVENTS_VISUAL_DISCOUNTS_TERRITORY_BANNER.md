@@ -62,7 +62,7 @@
 - Backend заново читает действующую скидку непосредственно при покупке и списывает рассчитанную цену. Это работает для личного баланса и покупки из казны территории.
 - Цена округляется до целого количества самоцветов через `Math.round`; значение не может быть отрицательным. Скидка 100% означает нулевую цену.
 
-Точки кода: `parseVisualDiscountCommand` и `handleVisualDiscountMessage` в `bot/src/features/customization/telegram-discounts.js`; маршрутизация из `bot/src/features/treasury/telegram-bank.js`; `getCustomization` в `bot/src/features/customization/catalog-service.js`, `purchaseCustomizationItem` в `purchase-service.js`, `calculateDiscountedPrice` в `bot/src/features/events/rules.js` (event pricing) / customization pricing helper as injected; HTTP dispatch is in `bot/src/http/router.js`.
+Точки кода: `parseVisualDiscountCommand` и `handleVisualDiscountMessage` в `bot/src/features/customization/telegram-discounts.js`; маршрутизация из `bot/src/features/treasury/telegram-bank.js`; `getCustomization` и `purchaseCustomizationItem` находятся в `bot/src/features/customization/catalog-service.js` и `purchase-service.js`; функция расчёта цены передаётся в эти сервисы через композицию Worker. HTTP dispatch находится в `bot/src/http/router.js`.
 
 ## 4. Баннер территории и отказ от обложек территорий
 
