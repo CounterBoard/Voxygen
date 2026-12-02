@@ -1,7 +1,7 @@
 # User profile and Telegram identity synchronization
 
 **Status:** current implementation  
-**Updated:** 2026-12-02  
+**Updated:** 2026-12-03  
 **Runtime:** `bot/src/features/users/profile-service.js`
 
 ## Responsibility
