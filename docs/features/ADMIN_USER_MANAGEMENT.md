@@ -1,7 +1,7 @@
 # Main inspector user administration
 
 **Status:** current implementation  
-**Updated:** 2026-11-26  
+**Updated:** 2026-12-03  
 **UI source:** `src/features/admin-tools/ManagedUsersPanel.jsx`  
 **API service:** `bot/src/features/users/management-service.js`; **API dispatch:** `bot/src/http/router.js` — `/api/admin/users` routes
 
