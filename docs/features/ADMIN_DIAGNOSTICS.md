@@ -3,8 +3,8 @@
 **Status:** current implementation  
 **Updated:** 2026-12-01  
 **UI source:** `src/features/admin-tools/D1DiagnosticsPanel.jsx`  
-**API route:** `bot/src/worker.js` — `GET /api/admin/diagnostics/d1`  
-**Read-only report service:** `bot/src/features/admin-tools/d1-diagnostics.js` — `getD1Diagnostics`, `sqlIdentifier`
+**API route:** `bot/src/http/router.js` — `GET /api/admin/diagnostics/d1`  
+**Read-only report service:** `bot/src/features/diagnostics/d1-diagnostics.js` — `getD1Diagnostics`, `sqlIdentifier`
 
 ## Purpose
 
@@ -33,7 +33,7 @@ The report is not a database backup and must not be treated as one. Before any c
 
 ## Module boundary
 
-`MainInspectorD1DiagnosticsPanel` owns its loading, error, report and copy-fallback state. The app shell supplies the Telegram init data and the shared `parseApiResponse` / `safeCaughtError` helpers through the `ui` adapter. The panel does not own authorization rules, SQL or repair logic. The Worker router keeps the main-inspector authorization dependency and injects it into `getD1Diagnostics`; the feature service owns the read-only SQL inventory and report shaping. The service deliberately does not call `ensureWorldTables`, so it cannot trigger schema creation or migrations.
+`MainInspectorD1DiagnosticsPanel` owns its loading, error, report and copy-fallback state. The app shell supplies the Telegram init data and the shared `parseApiResponse` / `safeCaughtError` helpers through the `ui` adapter. The panel does not own authorization rules, SQL or repair logic. The API router passes the main-inspector authorization dependency into `getD1Diagnostics`; Worker composes the service and router. The feature service owns the read-only SQL inventory and report shaping. The service deliberately does not call `ensureWorldTables`, so it cannot trigger schema creation or migrations.
 
 ## Regression coverage
 
