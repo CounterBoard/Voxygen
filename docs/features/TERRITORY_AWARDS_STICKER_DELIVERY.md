@@ -235,10 +235,10 @@ User-facing award placement is implemented separately in `bot/src/features/award
 | Award sticker rendering and loading state | `src/features/territory-awards/TelegramSticker.jsx` — `TelegramSticker`, `TerritoryAwardIcon`, `AwardEmoji` |
 | Award placement and screen integration | `src/App.jsx` — application-level composition of inspector, inventory, territory banner and award modal |
 | TGS player lifecycle | `src/features/territory-awards/TelegramSticker.jsx` — TGS animation decoding/player lifecycle |
-| Pack catalog and grant lifecycle | `bot/src/features/territory-awards/award-management.js` — `getAdminAwards`, `addTelegramAwardPack`, `deleteTelegramAwardPack`, `grantTerritoryAward`, `deleteTerritoryAwardById` |
+| Pack catalog and grant lifecycle | `bot/src/features/awards/award-management.js` — `getAdminAwards`, `addTelegramAwardPack`, `deleteTelegramAwardPack`, `grantTerritoryAward`, `deleteTerritoryAwardById` |
 | Award placement | `bot/src/features/awards/placement-service.js` — `toggleTerritoryAwardPlacement`; `bot/src/http/router.js` retains `POST /api/customization/city/award` dispatch |
 | File delivery | `bot/src/features/awards/sticker-delivery.js` — `serveTelegramAwardSticker`; `bot/src/http/router.js` owns the route; Worker injects CORS, Telegram and D1 bootstrap dependencies |
-| TGS safety and Telegram file format validation | `bot/src/features/territory-awards/sticker-delivery.js` — `isSafeTelegramTgsAnimation`, pack URL validation, sticker format/path helpers |
+| TGS safety and Telegram file format validation | `bot/src/features/awards/sticker-delivery.js` — `isSafeTelegramTgsAnimation`, pack URL validation, sticker format/path helpers |
 | Territory public response | `bot/src/features/territories/read-service.js` — `getTerritories` (composed by Worker; dispatched by the API router) |
 | Profile/customization response | `bot/src/features/customization/catalog-service.js` — `getCustomization` (composed by Worker; dispatched by the API router) |
 | D1 schema and idempotent additions | `bot/src/db/migrations/world-schema.js` — versioned world schema; `bot/src/db/initialization.js` — public initializer composition |
