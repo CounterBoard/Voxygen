@@ -217,7 +217,7 @@ The main-inspector award catalog and grant lifecycle is implemented in `bot/src/
 - `grantTerritoryAward` validates the selected approved territory and sticker, snapshots Telegram metadata into `territory_awards`, and notifies territory managers;
 - `deleteTerritoryAwardById` removes an issued award and compacts the remaining equipped slots.
 
-The Worker keeps route matching and injects the existing main-inspector authorization helper, D1 initialization, JSON response helper, Telegram API helper, notification helper and small formatting/validation functions. The service does not own HTTP routing, authentication implementation, shared D1 schema initialization, or the public sticker-file delivery endpoint.
+The API router keeps route matching and delegates to the award-management handlers composed by Worker. Worker injects the existing main-inspector authorization helper, D1 initialization, JSON response helper, Telegram API helper, notification helper and small formatting/validation functions. The service does not own HTTP routing, authentication implementation, shared D1 schema initialization, or the public sticker-file delivery endpoint.
 
 User-facing award placement is implemented separately in `bot/src/features/awards/placement-service.js`. It owns the authenticated territory-manager equip/unequip operation and receives user authorization, D1 initialization, the territory-manager check and JSON response creation from Worker. The route remains `POST /api/customization/city/award`; Worker retains route dispatch.
 
@@ -239,6 +239,6 @@ User-facing award placement is implemented separately in `bot/src/features/award
 | Award placement | `bot/src/features/awards/placement-service.js` — `toggleTerritoryAwardPlacement`; `bot/src/worker.js` retains `POST /api/customization/city/award` dispatch |
 | File delivery | `bot/src/features/territory-awards/sticker-delivery.js` — `serveTelegramAwardSticker`; `bot/src/worker.js` owns the route and injects CORS, Telegram and D1 bootstrap dependencies |
 | TGS safety and Telegram file format validation | `bot/src/features/territory-awards/sticker-delivery.js` — `isSafeTelegramTgsAnimation`, pack URL validation, sticker format/path helpers |
-| Territory public response | `bot/src/worker.js` — `getTerritories` |
-| Profile/customization response | `bot/src/worker.js` — `getCustomization` |
-| D1 schema and idempotent additions | `bot/src/worker.js` — `ensureWorldTables` |
+| Territory public response | `bot/src/features/territories/read-service.js` — `getTerritories` (composed by Worker; dispatched by the API router) |
+| Profile/customization response | `bot/src/features/customization/catalog-service.js` — `getCustomization` (composed by Worker; dispatched by the API router) |
+| D1 schema and idempotent additions | `bot/src/db/migrations/world-schema.js` — versioned world schema; `bot/src/db/initialization.js` — public initializer composition |
