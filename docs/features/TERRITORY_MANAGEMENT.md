@@ -1,7 +1,7 @@
 # Territory management screen
 
 **Status:** current implementation  
-**Updated:** 2026-11-30  
+**Updated:** 2026-12-03  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`  
 **Related editor:** `RecruitmentManagement` (same module)  
 **API dispatch:** `bot/src/http/router.js`; **composition root:** `bot/src/worker.js`; **backend handlers:** `creation-service.js`, `read-service.js`, `recruitment-service.js`, `membership-service.js`, `administration-service.js`, `manager-change-service.js` and `manager-change-voting-service.js` under `bot/src/features/territories/`
