@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 async function readBackendSource() {
-  const [worker, accountCleanupService, worldMigration, databaseInitialization, telegramWebhook, eventsService, inventorySource, purchaseService, membershipService, inspectorsService, userSettingsService, administrationService] = await Promise.all([
+  const [worker, accountCleanupService, worldMigration, databaseInitialization, accountTerritoryInitializer, userPreferencesInitializer, eventsSchemaInitializer, telegramWebhook, eventsService, inventorySource, purchaseService, membershipService, inspectorsService, userSettingsService, administrationService] = await Promise.all([
     readFile(new URL("../bot/src/worker.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/features/admin-tools/account-cleanup-service.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/db/migrations/world-schema.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/db/initialization.js", import.meta.url), "utf8"),
+    readFile(new URL("../bot/src/db/initializers/account-and-territory.js", import.meta.url), "utf8"),
+    readFile(new URL("../bot/src/db/initializers/user-preferences.js", import.meta.url), "utf8"),
+    readFile(new URL("../bot/src/db/initializers/events-schema.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/telegram/webhook.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/features/events/service.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/features/customization/telegram-inventory.js", import.meta.url), "utf8"),
@@ -17,7 +20,7 @@ async function readBackendSource() {
     readFile(new URL("../bot/src/features/settings/service.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/features/territories/administration-service.js", import.meta.url), "utf8"),
   ]);
-  return `${worker}\n${accountCleanupService}\n${worldMigration}\n${databaseInitialization}\n${telegramWebhook}\n${eventsService}\n${inventorySource}\n${purchaseService}\n${membershipService}\n${inspectorsService}\n${userSettingsService}\n${administrationService}`.replace(/\s+/g, " ");
+  return `${worker}\n${accountCleanupService}\n${worldMigration}\n${databaseInitialization}\n${accountTerritoryInitializer}\n${userPreferencesInitializer}\n${eventsSchemaInitializer}\n${telegramWebhook}\n${eventsService}\n${inventorySource}\n${purchaseService}\n${membershipService}\n${inspectorsService}\n${userSettingsService}\n${administrationService}`.replace(/\s+/g, " ");
 }
 
 async function readIdentityTransferSource() {
