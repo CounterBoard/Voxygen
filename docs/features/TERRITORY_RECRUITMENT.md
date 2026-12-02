@@ -1,7 +1,7 @@
 # Territory recruitment backend
 
 **Status:** current implementation  
-**Updated:** 2026-11-29  
+**Updated:** 2026-12-03  
 **Backend source:** `bot/src/features/territories/recruitment-service.js`  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`
 
