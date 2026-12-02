@@ -3,7 +3,7 @@
 **Status:** current implementation  
 **Updated:** 2026-11-26  
 **UI/data hook:** `src/features/territories/useTerritories.js`  
-**API source:** `bot/src/worker.js` — `GET /api/territories?view=summary`
+**API dispatch:** `bot/src/http/router.js` — `GET /api/territories`; **backend read handler:** `bot/src/features/territories/read-service.js` — summary/detail response assembly
 
 ## Purpose and ownership
 
@@ -27,7 +27,7 @@ Every summary row is normalized into the common fields consumed by the frontend:
 
 Coordinates are validated through the shared `finiteCoordinate` helper. Missing map positions use the existing deterministic fallback based on row index. Relative screenshot URLs are resolved against `API_BASE`; absolute URLs are left unchanged.
 
-When the API reports `degradedAreas`, the hook preserves the previous value only for fields owned by those unavailable areas and only when a previous row for the same territory exists. Other fields continue to use the new response. Keep this per-area mapping aligned with Worker response metadata: it prevents partial backend failures from erasing valid client-side data.
+When the API reports `degradedAreas`, the hook preserves the previous value only for fields owned by those unavailable areas and only when a previous row for the same territory exists. Other fields continue to use the new response. Keep this per-area mapping aligned with the metadata assembled by `bot/src/features/territories/read-service.js`: it prevents partial backend failures from erasing valid client-side data.
 
 ## Refresh lifecycle
 
@@ -47,4 +47,4 @@ The hook imports `API_BASE` directly and receives the API error formatters and c
 
 `tests/territories-loading-ui.test.js` protects the request/auth/cache contract, normalized summary fields, degraded-area preservation, request coalescing, visibility/polling and marker readiness. `tests/profile-loading-ui.test.js` verifies that a confirmed Telegram identity change is forwarded to the territory hook's reset callback.
 
-This extraction does not change Worker routes, response shape, authorization, persistence, territory ranking or map interaction behavior.
+The API router matches the public route and delegates to `getTerritories`, which is composed in Worker from `createTerritoryReadService`. The hook does not own backend behavior. This boundary does not change the route, response shape, authorization, persistence, territory ranking or map interaction behavior.
