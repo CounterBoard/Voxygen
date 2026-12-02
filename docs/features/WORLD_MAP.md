@@ -1,7 +1,7 @@
 # World map viewport
 
 **Status:** current implementation  
-**Updated:** 2026-11-26
+**Updated:** 2026-12-03
 
 ## Module boundary
 
