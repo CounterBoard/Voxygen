@@ -1,7 +1,7 @@
 # FAQ and home feature button content
 
 **Status:** current implementation  
-**Updated:** 2026-11-26  
+**Updated:** 2026-12-03  
 **Backend service:** `bot/src/features/admin-tools/site-content.js`  
 **HTTP routes:** `bot/src/http/router.js` — `/api/faq`, `/api/home-feature-button`  
 **Storage:** D1 `app_settings` keys `faq_text` and `home_feature_button`
