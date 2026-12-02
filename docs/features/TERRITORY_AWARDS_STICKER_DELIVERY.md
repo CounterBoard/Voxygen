@@ -1,7 +1,7 @@
 # Territory award sticker delivery
 
 **Status:** current implementation  
-**Updated:** 2026-11-27  
+**Updated:** 2026-12-03  
 **Source of truth:** `src/features/territory-awards/TelegramSticker.jsx`, `src/features/territory-awards/MainInspectorAwardManager.jsx`, `src/features/territory-awards/IssuedAwardsPanel.jsx`, their integration in `src/App.jsx`, `bot/src/worker.js`, and the D1 tables created by `ensureWorldTables()`.
 
 This document describes the current award-sticker path after removing the abandoned `AnimatedEmojies` integration. It supersedes earlier notes that describe `GET /api/telegram-emoji` as an active part of award rendering.
