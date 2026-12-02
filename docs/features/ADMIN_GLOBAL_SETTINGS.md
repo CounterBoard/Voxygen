@@ -1,7 +1,7 @@
 # Administrative global settings service
 
 **Status:** current implementation  
-**Updated:** 2026-11-28  
+**Updated:** 2026-12-03  
 **Backend service:** `bot/src/features/admin-tools/global-settings.js`  
 **HTTP routes:** `bot/src/http/router.js` — `GET/POST /api/admin/global-settings`  
 **D1 tables:** `global_setting_overrides`, `theme_access_settings`
