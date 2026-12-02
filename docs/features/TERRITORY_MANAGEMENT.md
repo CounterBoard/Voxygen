@@ -4,7 +4,7 @@
 **Updated:** 2026-11-30  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`  
 **Related editor:** `RecruitmentManagement` (same module)  
-**API source:** `bot/src/worker.js` — HTTP route dispatch and customization routes; `bot/src/features/territories/creation-service.js` owns territory creation requests; `bot/src/features/territories/read-service.js` owns the approved-territory summary/detail read payload; `bot/src/features/territories/recruitment-service.js` owns recruitment writes and contact cleanup, `membership-service.js` owns resident and invitation workflows, `manager-change-service.js` applies approved role transitions, and `manager-change-voting-service.js` owns vote recording/finalization
+**API dispatch:** `bot/src/http/router.js`; **composition root:** `bot/src/worker.js`; **backend handlers:** `creation-service.js`, `read-service.js`, `recruitment-service.js`, `membership-service.js`, `administration-service.js`, `manager-change-service.js` and `manager-change-voting-service.js` under `bot/src/features/territories/`
 
 ## Purpose
 
@@ -46,7 +46,7 @@ The module reports successful management changes through `onChanged`, allowing t
 - Award slot changes update the local inventory and success/removal notification immediately. Requests are serialized in click order so rapid clicks are not discarded or applied out of order; the inventory is reconciled from the server after the queue completes.
 - If a save fails, the authoritative inventory is reloaded and the error is shown. A server-side 409 still surfaces the four-award limit.
 - Recruitment description visibility and publish/hide actions keep their original read-only behavior.
-- Public HTTP paths and payloads, authorization rules, database tables and persistence contracts remain unchanged; Worker retains route dispatch.
+- Public HTTP paths and payloads, authorization rules, database tables and persistence contracts remain unchanged; `http/router.js` retains route dispatch and Worker supplies the composed handlers.
 
 ## Regression coverage
 
@@ -58,7 +58,7 @@ The module reports successful management changes through `onChanged`, allowing t
 - `bot/src/features/territories/creation-service.js` owns the authenticated `POST /api/territories` handler. It preserves Telegram initData verification, the verified Minecraft profile requirement for non-main-inspector users, owner lookup, coordinate/name validation, pending request persistence, inspector notification and cleanup on Telegram delivery failure. Main inspectors still create approved territories directly. Worker retains HTTP route dispatch and injects the existing auth, role, validation, Telegram, formatting and achievement helpers.
 
 - `bot/src/features/territories/settings-service.js` owns the authenticated **renameTerritory**, **saveCityAdditionalInfo** and **updateTerritoryCoords** handlers. The Worker retains the existing HTTP routes and injects user/main-inspector authorization, world-schema initialization, manager checks, coordinate validation and JSON responses.
-- **demoteManager** and the existing promotion/manager-vote initiation routes stay in bot/src/worker.js. They retain request validation, initiator permissions, eligible-voter counting and creation of pending requests.
+- The manager promotion/demotion initiation handlers are composed in `bot/src/worker.js` and passed to `http/router.js`; the router owns the public method/path declarations. The administration service owns the resident promotion/demotion workflows and the voting service owns vote recording/finalization. Check the current handler wiring before extending these flows.
 - bot/src/features/territories/manager-change-service.js owns **applyManagerChange(env, { territoryId, targetId, action, initiatorId })**. Worker creates the service with Telegram delivery, HTML escaping, recruitment-contact cleanup, manager notifications and achievement evaluation injected.
 - bot/src/features/territories/manager-change-voting-service.js owns vote eligibility, guarded vote recording, exclusive/stale finalization leases, majority/expiry decisions, application of the approved change, cron expiry sweeps and Telegram vote callbacks. It receives table initialization, **applyManagerChange**, Telegram delivery, territory-manager authorization, formatting and JSON response creation from Worker.
 - bot/src/features/territories/membership-service.js owns invitation creation/delivery, pending nickname binding and retry, management-data reads, invitation cancellation, resident removal/leave and resident invite callbacks. Worker injects authentication, world-table initialization, Telegram/JSON helpers, manager lookup, and recruitment/equipment/achievement side effects; Worker keeps HTTP path dispatch and webhook/scheduled orchestration.
