@@ -4,7 +4,7 @@
 **Updated:** 2026-11-28  
 **UI/state hook:** `src/features/settings/useUserSettings.js`  
 **API service:** `bot/src/features/settings/service.js` — `GET/POST /api/user-settings`  
-**Route dispatch:** `bot/src/worker.js`  
+**Route dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`  
 **Related UI:** `GlobalSettingsPanel.jsx`, `Events.jsx`
 
 ## Purpose and ownership
@@ -40,7 +40,7 @@ Profile settings saves call `applyUserSettings` and trigger a retry refresh. `Gl
 
 The backend service owns the authenticated GET/POST handlers and the effective-settings calculation. It receives the existing authentication, table-readiness, role lookup, timezone normalization and JSON response helpers from the Worker. It does not own D1 schema initialization or route dispatch.
 
-The service preserves the legacy response aliases (defaultTheme and theme), retired allNotifications compatibility field, per-territory preference defaults, global theme/map-zoom override precedence and opt-out markers. ensureUserPreferenceTables and ensureGlobalSettingsTable remain in the database initialization module and are injected unchanged.
+The service preserves the legacy response aliases (defaultTheme and theme), retired allNotifications compatibility field, per-territory preference defaults, global theme/map-zoom override precedence and opt-out markers. `ensureUserPreferenceTables` and `ensureGlobalSettingsTable` are exposed by `bot/src/db/initialization.js`; their DDL and per-environment initialization caches live in `bot/src/db/initializers/user-preferences.js` and `global-settings.js`.
 
 ## Dependency boundary
 
