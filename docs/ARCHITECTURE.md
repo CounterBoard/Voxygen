@@ -2,7 +2,21 @@
 
 **Updated:** 2026-12-02
 
-This document is the entry point for understanding the repository. Feature-level behavior and invariants belong in the corresponding file under `docs/features/`; this page explains where responsibilities live.
+This document is the entry point for understanding the repository. Use the [Developer Guide](./DEVELOPMENT_GUIDE.md) for step-by-step instructions and code patterns; use the relevant [feature document](./features/) for behavior, API contracts and invariants. This page is the architecture map: it explains where responsibilities live.
+
+## Start here
+
+| If you need to… | Read |
+| --- | --- |
+| Understand where a change belongs | [This architecture map](./ARCHITECTURE.md) |
+| Add a frontend feature or hook | [Developer Guide — frontend feature](./DEVELOPMENT_GUIDE.md#2-add-a-frontend-feature) |
+| Add a backend service and inject it | [Developer Guide — backend service and Worker composition](./DEVELOPMENT_GUIDE.md#3-add-a-backend-feature-service) |
+| Register or change an API route | [Developer Guide — HTTP router](./DEVELOPMENT_GUIDE.md#5-register-an-http-api-route) |
+| Add/change D1 schema | [Database initialization](./features/DATABASE_INITIALIZATION.md) and [Developer Guide — migrations](./DEVELOPMENT_GUIDE.md#6-add-or-change-a-database-migration) |
+| Choose tests and run checks | [Developer Guide — tests](./DEVELOPMENT_GUIDE.md#7-add-tests-at-the-right-layer) |
+| Understand a feature's behavior | The matching document in [docs/features](./features/) |
+| Review chronological implementation notes | [docs/changes](./changes/) |
+| Work on visual tokens/components | [docs/design-system](./design-system/) |
 
 ## Frontend
 
@@ -107,17 +121,19 @@ This document is the entry point for understanding the repository. Feature-level
 
 ## Tests and documentation
 
-- `tests/` contains API/business-rule tests and frontend contract tests.
-- `docs/features/` documents feature boundaries, data flow and behavior that must remain stable.
+- `tests/` contains Node test-runner API/service tests, security/route-auth tests and frontend contract tests. See the [Developer Guide](./DEVELOPMENT_GUIDE.md#7-add-tests-at-the-right-layer) for which layer to test.
+- `docs/DEVELOPMENT_GUIDE.md` is the practical, step-by-step guide for adding features, services, routes, migrations and tests.
+- `docs/features/` documents feature boundaries, public contracts, data flow and behavior that must remain stable.
 - `docs/changes/` records implementation changes in chronological order; update it alongside feature documentation for behavior changes.
 - `docs/design-system/` contains design tokens, component rules and QA guidance.
 
 ## Safe change workflow
 
-1. Read the relevant feature document and inspect its callers before editing.
-2. Keep API payloads, permissions, persistence and UI behavior unchanged unless the task explicitly requires a product change.
-3. Add or update focused tests alongside the implementation.
-4. Run the full test suite and production build through CI.
-5. Update this architecture map when module ownership or dependencies change, and update the feature document and changelog in the same commit.
+1. Start with the [Developer Guide](./DEVELOPMENT_GUIDE.md) and the relevant feature document.
+2. Inspect the implementation, callers and tests; verify paths against the current source.
+3. Put the change in the layer that owns it: feature UI/service, HTTP router, Worker composition, DB initializer/migration, webhook or scheduler.
+4. Preserve public API contracts, authorization order, persistence, transaction/idempotency behavior, side-effect order and UI behavior unless the task explicitly requires a product change.
+5. Add focused tests alongside the implementation; run the full suite and build and verify Worker bundling in CI.
+6. Update feature documentation, this map and the dated changelog when behavior or ownership changes.
 
 Feature modules should own cohesive UI/behavior. Shared primitives should be extracted only when there are multiple real consumers; avoid moving app-wide state or backend behavior into a visual component.
