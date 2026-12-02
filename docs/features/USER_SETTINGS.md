@@ -1,7 +1,7 @@
 # User settings lifecycle
 
 **Status:** current implementation  
-**Updated:** 2026-11-28  
+**Updated:** 2026-12-03  
 **UI/state hook:** `src/features/settings/useUserSettings.js`  
 **API service:** `bot/src/features/settings/service.js` — `GET/POST /api/user-settings`  
 **Route dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`  
