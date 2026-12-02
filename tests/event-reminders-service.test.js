@@ -26,7 +26,7 @@ test("reminder removal remains authenticated and deletes only the current user's
     ensureEventsTables: async () => { initialized += 1; },
     json: value => value,
   });
-  const response = await service.saveEventReminder(new Request("https://example.test/api/events/reminder", { method: "DELETE", body: JSON.stringify({ eventId: "event-1" }) }), { DB });
+  const response = await service.saveEventReminder(new Request("https://example.test/api/events/reminder", { method: "DELETE", body: JSON.stringify({ eventId: "event-1" }) }), { DB }, true);
   assert.deepEqual(response, { ok: true, removed: true });
   assert.equal(initialized, 1);
   assert.match(statements[0].sql, /DELETE FROM event_reminders WHERE event_id=\? AND telegram_id=\?/);
