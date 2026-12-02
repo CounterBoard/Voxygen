@@ -1,7 +1,7 @@
 # Territory summary data lifecycle
 
 **Status:** current implementation  
-**Updated:** 2026-11-26  
+**Updated:** 2026-12-03  
 **UI/data hook:** `src/features/territories/useTerritories.js`  
 **API dispatch:** `bot/src/http/router.js` — `GET /api/territories`; **backend read handler:** `bot/src/features/territories/read-service.js` — summary/detail response assembly
 
