@@ -1,7 +1,7 @@
 # Events and calendar modules
 
 **Status:** current implementation  
-**Updated:** 2026-11-26
+**Updated:** 2026-12-02
 
 ## Module boundaries
 
@@ -13,7 +13,7 @@ The first extraction isolates reusable date/time rules and the visual date/time 
 | Scroll-wheel calendar and date/time fields | `src/features/events/DateTimeFields.jsx` |
 | Image preparation shared by event and home-feature forms | `src/shared/image-utils.js` — `readEventImage` |
 | Event listing, reminders, create/edit forms and inspector management | `src/features/events/Events.jsx` — `EventsScreen`, `ProfileEventCreateForm`, `EventInlineEditor`, `EventManagementPanel` |
-| Backend routes and persistence | `bot/src/worker.js` — event/reminder routes and tables |
+| Event HTTP handlers and persistence | `bot/src/features/events/service.js` — event listing, creation, editing and deletion; Worker/router keep the HTTP dispatch contract |\n| Event validation and date rules | `bot/src/features/events/rules.js` — payload normalization, field validation, UTC calendar-month limits and discounted-price calculation |\n| Reminder lifecycle | `bot/src/features/events/reminders-service.js` — reminder create/remove, atomic expiry cleanup, lease recovery, retry/backoff, Telegram delivery and status transitions |
 
 The screen and forms now live in `Events.jsx`. Their shared app-wide UI primitives (fields, toast, Minecraft text, error mapping and image preparation) are injected from the application shell through one stable `ui` object. This avoids circular imports and duplicate components while keeping the feature module independent from the app shell.
 
@@ -31,3 +31,13 @@ The screen and forms now live in `Events.jsx`. Their shared app-wide UI primitiv
 `tests/events-date-time.test.js` covers offset normalization, fixed-offset and IANA zone conversion, wall-clock round-tripping, calendar validation, end-of-month arithmetic, event date labels, coordinate cleanup and Russian reminder pluralization. It also checks the scroll-wheel calendar's interaction contract.
 
 `npm test` and the GitHub Actions workflow validate the existing UI contracts and production build. This extraction does not change the event API, payload shape, permissions or database schema.
+
+## Backend service boundaries
+
+The backend event feature is split into three cohesive modules:
+
+- `service.js` owns event reads and create/edit/delete workflows, including authorization, territory eligibility, idempotent creation reservations and new-event announcements.
+- `rules.js` owns reusable event payload validation and pure calendar/price rules. It receives timezone normalization as a dependency and does not access D1 or Telegram.
+- `reminders-service.js` owns reminder persistence and delivery lifecycle, including account-deletion-lock guards, atomic expiry cleanup, stale-claim recovery, claim tokens, retry backoff and Telegram delivery. The event service composes it and preserves the existing handler names returned to Worker.
+
+This split does not change event routes, payloads, database schema, cron order or reminder state semantics.
