@@ -2,7 +2,7 @@
 
 **Status:** current implementation  
 **Updated:** 2026-11-28  
-**API source:** `bot/src/features/vox-grid/service.js` (composed by `bot/src/worker.js`)  
+**Backend service:** `bot/src/features/vox-grid/service.js`; **API dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`  
 **UI source:** `src/` (Vox grid panel and its API client)
 
 ## Purpose
