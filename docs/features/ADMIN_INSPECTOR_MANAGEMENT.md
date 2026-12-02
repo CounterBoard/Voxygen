@@ -1,7 +1,7 @@
 # Inspector management in the main inspector
 
 **Status:** current implementation  
-**Updated:** 2026-11-28  
+**Updated:** 2026-12-03  
 **UI source:** `src/features/admin-tools/ManagedInspectorsPanel.jsx`  
 **Backend service:** `bot/src/features/admin-tools/inspectors-service.js`; **API dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`
 
