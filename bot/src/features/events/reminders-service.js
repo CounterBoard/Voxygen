@@ -127,6 +127,8 @@ export function createEventRemindersService({
         console.error(JSON.stringify({event:'event_reminder_send_failed',reminderId:item.id,attempts,code:'TELEGRAM_SEND_FAILED',message:String(error?.message||error).slice(0,180)}));
       }
     }
+    return { processed: (due.results || []).length };
+  }
 
   return { purgeExpiredEvents, saveEventReminder, deliverEventReminders };
 }

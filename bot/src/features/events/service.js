@@ -255,8 +255,6 @@ export function createEventsService({
 
   
 
-    return { processed: (due.results || []).length };
-  }
 
   return {
     purgeExpiredEvents,
