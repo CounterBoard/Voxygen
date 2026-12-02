@@ -17,7 +17,7 @@ async function readBackendSource() {
     readFile(new URL("../bot/src/features/settings/service.js", import.meta.url), "utf8"),
     readFile(new URL("../bot/src/features/territories/administration-service.js", import.meta.url), "utf8"),
   ]);
-  return `${worker}\n${accountCleanupService}\n${worldMigration}\n${databaseInitialization}\n${telegramWebhook}\n${eventsService}\n${inventorySource}\n${purchaseService}\n${membershipService}\n${inspectorsService}\n${userSettingsService}\n${administrationService}`.replace(/\s+/g, " ");
+  return `${worker}\n${accountCleanupService}\n${worldMigration}\n${databaseInitialization}\n${accountTerritoryInitializer}\n${userPreferencesInitializer}\n${eventsSchemaInitializer}\n${telegramWebhook}\n${eventsService}\n${inventorySource}\n${purchaseService}\n${membershipService}\n${inspectorsService}\n${userSettingsService}\n${administrationService}`.replace(/\s+/g, " ");
 }
 
 async function readIdentityTransferSource() {
