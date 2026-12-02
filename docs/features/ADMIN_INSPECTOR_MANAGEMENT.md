@@ -3,7 +3,7 @@
 **Status:** current implementation  
 **Updated:** 2026-11-28  
 **UI source:** `src/features/admin-tools/ManagedInspectorsPanel.jsx`  
-**API source:** `bot/src/features/admin-tools/inspectors-service.js` (composed by `bot/src/worker.js`)
+**Backend service:** `bot/src/features/admin-tools/inspectors-service.js`; **API dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`
 
 ## Purpose
 
@@ -29,7 +29,7 @@ Errors and notices are forwarded to the shared `MainInspectorPanel` feedback are
 ## Invariants
 
 - Existing endpoint paths, HTTP methods, headers, JSON body fields and no-store behavior remain unchanged.
-- Main-inspector authorization, inspector lookup and persistence are owned by `inspectors-service.js`; Worker retains only route dispatch.
+- Main-inspector authorization, inspector lookup and persistence are owned by `inspectors-service.js`; `http/router.js` owns method/path dispatch and Worker injects the composed handlers.
 - Existing copy, count, username display, Telegram ID display, confirmation text and disabled add-button behavior are retained.
 
 ## Regression coverage
