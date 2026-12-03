@@ -41,7 +41,7 @@ export function WorldMapUploadPanel({ initData, onMapSaved, onError, onNotice, s
           const manifest = await response.json();
           const source = manifest?.source;
           if (manifest?.mapVersion === expectedVersion && source?.type === 'deepzoom') {
-            if ((!Number.isFinite(Number(source.width)) || !Number.isFinite(Number(source.height)) || Number(source.width) < 1 || Number(source.height) < 1)) {
+            if (!Number.isFinite(Number(source.width)) || !Number.isFinite(Number(source.height)) || Number(source.width) < 1 || Number(source.height) < 1) {
               throw new Error('Манифест содержит некорректные размеры растровой карты.');
             }
             if (!coordinateGeometryMatchesManifest(source.coordinateSystem)) {
