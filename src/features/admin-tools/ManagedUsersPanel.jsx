@@ -105,8 +105,16 @@ export function ManagedUsersPanel({ initData, onError, onNotice, ui = {} }) {
     }
   }
 
+  async function confirmDeleteUser() {
+    const webApp = window.Telegram?.WebApp;
+    if (typeof webApp?.showConfirm === 'function') {
+      return new Promise(resolve => webApp.showConfirm('Удалить пользователя из списка?', confirmed => resolve(Boolean(confirmed))));
+    }
+    return window.confirm('Удалить пользователя из списка?');
+  }
+
   async function deleteUser(id) {
-    if (!window.confirm('Удалить пользователя из списка?')) return;
+    if (!(await confirmDeleteUser())) return;
     try {
       setUserSaving(true);
       onError?.('');

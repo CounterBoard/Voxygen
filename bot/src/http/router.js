@@ -74,6 +74,7 @@ export function createApiRouter(handlers = {}) {
     treasuryDonate,
     treasuryWithdraw,
     getCustomization,
+    serveCustomizationItemImage,
     recheckAchievements,
     createCustomizationItem,
     setCustomizationItemVisibility,
@@ -291,6 +292,10 @@ export function createApiRouter(handlers = {}) {
         if (url.pathname === '/api/treasury/withdraw' && request.method === 'POST') return treasuryWithdraw(request, env);
         if (url.pathname === '/api/customization' && request.method === 'GET') {
           return getCustomization(request, env);
+        }
+        if (request.method === 'GET' && /^\/api\/customization\/items\/[^/]+\/image$/.test(url.pathname)) {
+          const itemId = decodeURIComponent(url.pathname.split('/').slice(-2, -1)[0] || '');
+          return serveCustomizationItemImage(request, env, itemId);
         }
         if (url.pathname === '/api/achievements/recheck' && request.method === 'POST') {
           return recheckAchievements(request, env);
