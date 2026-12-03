@@ -27,6 +27,8 @@ test('managed users preserve list, create and update API contracts', () => {
 });
 
 test('managed user deletion keeps its confirmation, endpoint and shared feedback', () => {
+  assert.match(panel, /webApp\?\.showConfirm/);
+  assert.match(panel, /confirmed => resolve\(Boolean\(confirmed\)\)/);
   assert.match(panel, /window\.confirm\('Удалить пользователя из списка\?'\)/);
   assert.match(panel, /\/api\/admin\/users\/delete\/\$\{encodeURIComponent\(id\)\}/);
   assert.match(panel, /JSON\.stringify\(\{ initData \}\)/);
