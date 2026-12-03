@@ -11,7 +11,7 @@
 - two-pointer pinch zoom and wheel zoom;
 - transform clamping and synchronization with the parent view state;
 - reset handling, resize handling and animation-frame painting;
-- visible tile selection for `deepzoom` and `url-grid` map sources;
+- visible tile selection for the `deepzoom` map source;
 - map image and tile rendering;
 - territory marker placement and marker click forwarding.
 
@@ -44,7 +44,7 @@ The upload UI lives in `src/features/world-map/MapUploadPanel.jsx`; the applicat
 1. The browser accepts PNG, JPEG or WebP up to 90 MB, reads image dimensions and rejects non-square files. The raster resolution itself is unrestricted.
 2. The browser sends the original binary file to `POST /api/map` using XHR. The request carries `Content-Type`, `X-Telegram-Init-Data` and `X-Map-Size`; upload progress is shown while the browser streams the request.
 3. The Worker authorizes the main inspector, validates the declared size and MIME type, and streams the body into an asset in the `world-map` GitHub Release. It dispatches `publish-map.yml` in `CounterBoard/Voxygen-map-assets` with the immutable source URL and map version, then stores the source URL and content type in D1. Existing source assets are retained for 48 hours to protect queued processing jobs.
-4. The frontend polls `world-map/manifest.json` until it sees the exact uploaded `mapVersion`. It accepts `deepzoom` and `url-grid` sources, validates deep-zoom dimensions and the canonical world coordinate geometry, then decodes the preview image before switching the active map.
+4. The frontend polls `world-map/manifest.json` until it sees the exact uploaded `mapVersion`. It accepts only `deepzoom` sources, validates raster dimensions and the canonical world coordinate geometry, then decodes the preview image before switching the active map.
 5. The pending version is stored under `voxygen:map-publication-pending`. If the app closes while tiles are being generated, the inspector panel resumes polling on the next open. A successful publication clears the pending marker.
 
 The Worker, GitHub Actions pipeline, D1 keys, manifest shape and tile-generation implementation are intentionally outside this frontend component boundary. Keep their contracts unchanged when refactoring the upload UI.
