@@ -27,10 +27,10 @@ export function useWorldMap({ safeCaughtError }) {
         if (!isCurrent()) return;
 
         const source = manifest?.source;
-        if (!manifest?.mapVersion || !source || !['deepzoom', 'url-grid'].includes(source.type)) {
+        if (!manifest?.mapVersion || source?.type !== 'deepzoom') {
           throw new Error('Опубликованная карта имеет неподдерживаемый формат.');
         }
-        if (source.type === 'deepzoom' && (!Number.isFinite(Number(source.width)) || !Number.isFinite(Number(source.height)) || Number(source.width) < 1 || Number(source.height) < 1)) {
+        if ((!Number.isFinite(Number(source.width)) || !Number.isFinite(Number(source.height)) || Number(source.width) < 1 || Number(source.height) < 1)) {
           throw new Error('Манифест содержит некорректные размеры растровой карты.');
         }
         if (!coordinateGeometryMatchesManifest(source.coordinateSystem)) {
