@@ -770,6 +770,10 @@ export default {
         try {
           return await apiRouter(request, env, ctx, requestId);
         } catch (error) {
+          const errorMessage = String(error?.message || error || "Unknown error")
+            .replace(/[\r\n\t]+/g, " ")
+            .replace(/\b\d{8,}:[A-Za-z0-9_-]{20,}\b/g, "[redacted]")
+            .slice(0, 240);
           console.error(JSON.stringify({
             event: "worker_request_failed",
             requestId,
@@ -777,6 +781,7 @@ export default {
             method: request.method,
             code: "INTERNAL_ERROR",
             errorType: String(error?.name || "Error").slice(0, 40),
+            errorMessage,
           }));
           return json({ ok: false, error: "Сервер временно недоступен. Повторите попытку.", code: "INTERNAL_ERROR" }, 500);
         }
