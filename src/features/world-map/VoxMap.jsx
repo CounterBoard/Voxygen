@@ -72,7 +72,7 @@ export function VoxMap({ image, source = null, territories, onSelect, resetSigna
           .replaceAll('{y}', String(y));
         if (!tilePath) continue;
         let url = tilePath;
-        try { url = /^https?:\/\/\//i.test(tilePath) ? tilePath : new URL(tilePath, tileAssetBase).href; } catch {}
+        try { url = /^https?:\/\//i.test(tilePath) ? tilePath : new URL(tilePath, tileAssetBase).href; } catch {}
         const tileWidth = Math.min(tileSize, levelWidth - x * tileSize);
         const tileHeight = Math.min(tileSize, levelHeight - y * tileSize);
         tiles.push({
