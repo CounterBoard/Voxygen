@@ -23,7 +23,7 @@ The territory detail page embeds a feedback panel for rating territories and man
 | Edit reply | `PATCH /api/comments/reply` with `{ initData, commentId, text }` |
 | Delete reply | `DELETE /api/comments/reply` with `{ initData, commentId }` |
 
-`http/router.js` owns every public route declaration and delegates to handlers composed by Worker from `createTerritoryFeedbackService`. Route paths, methods, request/response payloads and status codes are unchanged.
+`http/router.js` owns the supported route declarations and delegates to handlers composed by Worker from `createTerritoryFeedbackService`. The frontend receives aggregate scores and the current viewer's own rating through `GET /api/territories`; it does not need a separate list of individual ratings. The unused `GET /api/ratings` route has been removed. `POST /api/ratings` remains the write endpoint.
 
 ## Module boundaries and dependencies
 
@@ -42,7 +42,7 @@ The territory detail page embeds a feedback panel for rating territories and man
 - Review creation still enforces the five-review per-user/per-territory quota in the INSERT statement, then notifies managers and evaluates achievements.
 - Only the review author or main inspector can delete a review; a review with a manager reply cannot be edited.
 - Only territory managers can create, edit or delete replies. The first reply still notifies the review author.
-- Existing approved-territory filtering, response field names and reply normalization are preserved.
+- Existing approved-territory filtering, response field names and reply normalization are preserved. Individual rating rows are no longer exposed through a separate unauthenticated list endpoint; aggregate scores and the viewer's own rating continue to be returned by `GET /api/territories`.
 
 ## Regression coverage
 
