@@ -81,3 +81,11 @@ test('the hook effect remains after profile refresh and its documented boundary 
   assert.match(doc, /globalOverrides/);
   assert.match(doc, /GlobalSettingsPanel/);
 });
+
+test('settings failures retain HTTP status, API code and request ID for diagnosis', () => {
+  assert.ok(hook.includes('response.headers?.get?.(\'X-Request-ID\')'));
+  assert.ok(hook.includes('diagnostic.code = String(data?.code'));
+  assert.ok(hook.includes('message: String(error?.message || error || \'Unknown error\').slice(0, 240)'));
+  assert.ok(hook.includes('...diagnostic'));
+  assert.ok(hook.indexOf('const data = await response.json().catch(() => null)') < hook.indexOf('if (!response.ok || !data?.ok || !data?.settings)'));
+});
