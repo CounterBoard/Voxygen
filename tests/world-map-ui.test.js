@@ -17,7 +17,7 @@ test('world map preserves gesture and visible-tile performance contracts', () =>
   for (const token of [
     'onPointerDown={down}', 'onPointerMove={move}', 'onPointerUp={up}',
     'onWheel={wheel}', 'requestAnimationFrame', 'ResizeObserver',
-    "['deepzoom', 'url-grid']", 'scheduleTileRefresh',
+    "source?.type === 'deepzoom'", 'scheduleTileRefresh',
     '--vox-marker-inverse-scale', 'onViewStateChange',
   ]) assert.ok(map.includes(token), `missing map interaction contract: ${token}`);
 });
