@@ -27,6 +27,7 @@ import { WorldMapUploadPanel } from './features/world-map/MapUploadPanel.jsx';
 import { createPortal } from 'react-dom';
 import { THEME_CATALOG, normalizeThemeId } from '../shared/theme-catalog.js';
 import { getBannerGradient } from '../shared/customization-visuals.js';
+import { stripMinecraftFormatting as stripMinecraftCodes } from '../shared/minecraft-formatting.js';
 import { WORLD_MAP_GEOMETRY, worldCoordinateToPercent, isValidWorldCoordinate, normalizeMapZoomPercent } from '../shared/world-map-coordinates.js';
 import {
   Map as MapIcon, List as ListIcon, MessageCircle, X, ChevronLeft, ChevronRight, Camera,
@@ -78,7 +79,6 @@ function clearFinancialOperationToken(token) {
 
 const MINECRAFT_OBFUSCATION = '!#$%&()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz';
 function obfuscateMinecraftText(value) { return [...String(value)].map((ch, i) => /\s/.test(ch) ? ch : MINECRAFT_OBFUSCATION[(ch.charCodeAt(0) + i * 17) % MINECRAFT_OBFUSCATION.length]).join(''); }
-function stripMinecraftCodes(value) { return String(value ?? '').replace(/§x(?:§[0-9a-fA-F]){6}/gi, '').replace(/§(?:#[0-9a-fA-F]{6}|[0-9a-fA-Fk-oK-OrR])/g, ''); }
 const MINECRAFT_COLORS = {
   '0':'#000000','1':'#0000AA','2':'#00AA00','3':'#00AAAA','4':'#AA0000','5':'#AA00AA','6':'#FFAA00','7':'#AAAAAA',
   '8':'#555555','9':'#5555FF','a':'#55FF55','b':'#55FFFF','c':'#FF5555','d':'#FF55FF','e':'#FFFF55','f':'#FFFFFF'
