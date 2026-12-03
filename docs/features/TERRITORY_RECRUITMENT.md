@@ -1,7 +1,7 @@
 # Territory recruitment backend
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-04  
 **Backend source:** `bot/src/features/territories/recruitment-service.js`  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`
 
@@ -13,7 +13,6 @@ The recruitment service owns authenticated writes to a territory's recruitment a
 
 - `POST /api/recruitment`: save description, enabled state and selected manager contact. The selected contact is normalized and must match a current manager; if it does not, the existing fallback to the first manager with a Telegram username is preserved.
 - `POST /api/recruitment/contact`: change the contact to another current manager. Both the requesting user and selected user must be managers; the selected user must have a Telegram username and the advert must already exist.
-- `GET /api/recruitment`: remains in Worker and is unchanged.
 
 ## Contact cleanup
 
@@ -21,7 +20,7 @@ The recruitment service owns authenticated writes to a territory's recruitment a
 
 ## Invariants
 
-- The supported recruitment API consists of the two POST routes below; recruitment reads continue through `GET /api/territories`. The previously declared standalone `GET /api/recruitment` was nonfunctional and has been removed.\n- Existing POST request and response shapes, HTTP statuses, authorization, table initialization and D1 schema remain unchanged.
+- The supported recruitment API consists of the two POST routes below; recruitment reads continue through `GET /api/territories`. The previously declared standalone `GET /api/recruitment` was nonfunctional and has been removed (PR #147). Existing POST request and response shapes, HTTP statuses, authorization, table initialization and D1 schema remain unchanged.
 - Saving an advert still initializes the recruitment table after authentication and before parsing JSON.
 - The selected contact fallback and normalization semantics remain unchanged.
 - No new Telegram notifications or changes to owner/manager transition behavior are introduced.

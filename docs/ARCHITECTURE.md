@@ -1,6 +1,6 @@
 # Voxygen architecture map
 
-**Updated:** 2026-12-03
+**Updated:** 2026-12-04
 
 This document is the entry point for understanding the repository. Use the [Developer Guide](./DEVELOPMENT_GUIDE.md) for step-by-step instructions and code patterns; use the relevant [feature document](./features/) for behavior, API contracts and invariants. This page is the architecture map: it explains where responsibilities live.
 
@@ -26,7 +26,7 @@ This document is the entry point for understanding the repository. Use the [Deve
 | Telegram profile lifecycle | `src/features/profile/useTelegramProfile.js` | Profile refresh, session-aware request cancellation/deduplication, role/status state and nickname claims |
 | User skin resolution | `bot/src/features/users/skin-service.js` | Resolves and caches Minecraft Bedrock/Xbox skins through GeyserMC, then Java/Mojang profile lookup with PlayerDB and Ashcon as external fallbacks, then MCProfiles as a final source that accepts only matching current or explicitly archived Java profiles; validates texture IDs, builds safe avatar URLs and emits structured lookup diagnostics without logging player identifiers |
 | World map upload and publication UI | `src/features/world-map/MapUploadPanel.jsx` | Square-image validation, binary upload progress, manifest polling and recoverable publication status |
-| World map viewport | `src/features/world-map/VoxMap.jsx` | Pan, pinch and wheel gestures, transform synchronization, visible deep-zoom / URL-grid tile selection, and territory marker rendering |
+| World map viewport | `src/features/world-map/VoxMap.jsx` | Pan, pinch and wheel gestures, transform synchronization, visible Deep Zoom tile selection, and territory marker rendering |
 | World map asset loader | `src/features/world-map/useWorldMap.js` | Manifest/preview loading, legacy image fallback, retry and stale-request protection |
 | Event/calendar feature | `src/features/events/` | Event screens and forms, date/time conversion and calendar controls |
 | Territory award rendering and admin manager | `src/features/territory-awards/` | Telegram sticker rendering, award icons, source-pack gallery, award grants and issued-award administration |
@@ -49,7 +49,7 @@ This document is the entry point for understanding the repository. Use the [Deve
 
 | Area | Location | Responsibility |
 | --- | --- | --- |
-| Shared backend utilities | `bot/src/shared/identity.js`, `bot/src/features/territories/formatting.js`, `bot/src/features/events/time-formatting.js`, `bot/src/telegram/formatting.js` | Pure Telegram/Minecraft identity normalization, territory coordinate display, event timezone conversion and Telegram command-text normalization; imported directly by feature composition rather than defined in Worker |
+| Shared backend utilities | `bot/src/shared/identity.js`, `bot/src/features/territories/formatting.js`, `shared/timezone.js`, `shared/minecraft-formatting.js`, `bot/src/features/events/time-formatting.js`, `bot/src/telegram/formatting.js` | Pure identity normalization, territory coordinate display, shared UTC-offset normalization, Minecraft formatting-code removal and Telegram command-text normalization; cross-layer pure helpers live in the root `shared/` directory and are imported by frontend/backend feature modules |
 | Cloudflare Worker runtime/composition root | `bot/src/worker.js` | Composes auth, DB, Telegram and feature services; assigns request IDs, applies response timing/error diagnostics and delegates API path/method matching to the HTTP router and cron work to the scheduled-task coordinator |
 | HTTP API router | `bot/src/http/router.js` | Owns the ordered method/path dispatch table, endpoint-specific dependency arguments, CORS preflight, root descriptor and not-found response; feature handlers remain in their domain modules |
 | Scheduled task coordinator | `bot/src/scheduler.js` | Runs event reminders, expired-event cleanup, manager-change expiry and pending-invitation retries in the existing order; continues remaining tasks after an error and rethrows the first failure |
