@@ -1,6 +1,6 @@
 VOXYGEN — FUNCTIONAL SYSTEM
 Полная техническая и функциональная документация проекта
-Редакция: 26 ноября 2026 года
+Редакция: 4 декабря 2026 года
 Основной репозиторий: CounterBoard/Voxygen
 Документ описывает состояние исходного кода в main на момент подготовки этой редакции.
 
@@ -564,7 +564,6 @@ recruitment
 Публичный список объявлений формируется из включённых записей с непустым описанием. В интерфейсе объявления сортируются по рейтингу территории.
 
 Основные маршруты:
-- GET /api/recruitment
 - POST /api/recruitment
 - POST /api/recruitment/contact
 
@@ -929,9 +928,8 @@ GET https://voxygen-map-assets.counterboard.workers.dev/world-map/manifest.json
 - совместимость coordinateSystem;
 - наличие previewUrl.
 
-Поддерживаемые клиентские типы:
-- deepzoom;
-- url-grid.
+Поддерживаемый клиентский тип:
+- deepzoom.
 
 Если manifest корректен, клиент загружает preview, декодирует его и устанавливает как базовое изображение. Затем VoxMap использует параметры источника для подгрузки тайлов.
 
@@ -1234,7 +1232,6 @@ public/world-map/manifest.json
 - tileUrlTemplate;
 - previewUrl;
 - число сгенерированных тайлов;
-- описание будущего источника url-grid.
 
 Текущий source.type:
 deepzoom
@@ -1245,16 +1242,7 @@ deepzoom
 Превью:
  /world-map/versions/<version>/preview.webp
 
-17.2. Будущий url-grid
-
-В manifest предусмотрен будущий формат:
-- rows = 12;
-- columns = 12;
-- urls = массив из 144 ссылок.
-
-Сейчас генератор записывает пустой массив urls. Это задел для будущего источника, а не активная схема публикации.
-
-17.3. Атомарная запись manifest
+17.2. Атомарная запись manifest
 
 Сначала записывается:
 manifest.json.tmp
@@ -1264,7 +1252,7 @@ manifest.json
 
 Так уменьшается вероятность публикации частично записанного manifest.
 
-17.4. Worker статических ресурсов
+17.3. Worker статических ресурсов
 
 Репозиторий:
 CounterBoard/Voxygen-map-assets
@@ -1282,7 +1270,7 @@ wrangler.jsonc
 
 Существующие статические файлы обслуживаются Workers Static Assets. src/index.js — резервный обработчик отсутствующих маршрутов и возвращает 404.
 
-17.5. Публикация
+17.4. Публикация
 
 Workflow устанавливает Node.js 22 и запускает:
 npx --yes wrangler@latest deploy
@@ -1557,7 +1545,7 @@ Worker отправляет сообщения пользователям и и�
 24. API: ПОЛНЫЙ СПИСОК ОСНОВНЫХ МАРШРУТОВ
 ======================================================================
 
-Методы и маршруты ниже извлечены из маршрутизатора bot/src/worker.js. Доступность конкретной операции зависит от метода, авторизации и проверок роли.
+Методы и маршруты ниже сверены с bot/src/http/router.js; Worker сохраняет composition и передачу зависимостей. Доступность конкретной операции зависит от метода, авторизации и проверок роли.
 
 Системные:
 GET  /api/health
@@ -1570,14 +1558,11 @@ GET  /api/territories
 POST /api/territories
 POST /api/me
 POST /api/profile/claim
-POST /api/territories/claim-owner
 POST /api/city/additional-info
 
 Администрирование пользователей и инспекторов:
 GET    /api/admin/users
 POST   /api/admin/users
-PATCH  /api/admin/users/{id}
-DELETE /api/admin/users/{id}
 POST   /api/admin/users/update/{id}
 POST   /api/admin/users/delete/{id}
 POST   /api/inspectors/list
@@ -1585,15 +1570,12 @@ POST   /api/inspectors
 DELETE /api/inspectors/{id}
 
 Оценки:
-GET  /api/ratings
 POST /api/ratings
 POST /api/request-inspector-rating
 
 Комментарии и ответы:
 GET    /api/comments
 POST   /api/comments
-PATCH  /api/comments
-DELETE /api/comments
 POST   /api/comments/update
 POST   /api/comments/delete
 POST   /api/comments/reply
@@ -1632,11 +1614,6 @@ GET  /api/home-feature-button
 POST /api/home-feature-button
 
 Маршруты FAQ и главной информационной кнопки делегируются в `bot/src/features/admin-tools/site-content.js`. Worker сохраняет маршрутизацию, проверки `requireMainInspector` / `requireUser` и передачу D1 helper-функций; данные остаются в `app_settings`.
-
-VOX Grid:
-GET  /api/vox-grid
-POST /api/vox-grid
-POST /api/vox-grid/reset
 
 Казна:
 GET  /api/treasury
@@ -1677,7 +1654,6 @@ POST   /api/events/reminder
 DELETE /api/events/reminder
 
 Объявления:
-GET  /api/recruitment
 POST /api/recruitment
 POST /api/recruitment/contact
 
@@ -1734,15 +1710,14 @@ POST /api/recruitment/contact
 Прочие подсистемы:
 - app_settings — настройки приложения, включая ссылку на исходную карту;
 - global_setting_overrides — глобальные переопределения настроек;
-- vox_grid — состояние ячеек VOX Grid;
 - bank_transactions — обработанные Telegram-банковские операции;
 - voxygen_schema_meta — версии схем и миграций.
 
 Важное свойство схемы:
 Worker выполняет ленивые миграции. Таблицы и колонки могут создаваться/добавляться при первом обращении к соответствующей подсистеме. Версия основной схемы в текущем исходном коде:
-2026-11-v28
+2026-12-v42
 
-В v28 добавлены поля city_invites.notification_sent_at и city_invites.notification_claimed_at, выполняется очистка существующих дубликатов активных приглашений и создаются частичные уникальные индексы для активных приглашений по Telegram ID и по Minecraft nickname в пределах одной территории.
+В исторической миграции v28 были добавлены поля city_invites.notification_sent_at и city_invites.notification_claimed_at, выполнялась очистка существующих дубликатов активных приглашений и создавались частичные уникальные индексы для активных приглашений по Telegram ID и по Minecraft nickname в пределах одной территории.
 
 ======================================================================
 26. НАСТРОЙКИ И РАЗВЁРТЫВАНИЕ
@@ -1911,17 +1886,15 @@ GET /api/admin/diagnostics/d1
 
 8. Текущий генератор карты требует квадратный исходник и использует фиксированную геометрию игрового мира.
 
-9. url-grid предусмотрен в контракте, но фактически текущий pipeline публикует Deep Zoom; массив 12×12 ссылок пуст.
+9. Legacy fallback /api/map используется клиентом при отсутствии manifest (404), а не при любом сбое manifest.
 
-10. Legacy fallback /api/map используется клиентом при отсутствии manifest (404), а не при любом сбое manifest.
+10. Worker выполняет миграции D1. Ручное изменение таблиц без учёта миграций может привести к несовместимости.
 
-11. Worker выполняет миграции D1. Ручное изменение таблиц без учёта миграций может привести к несовместимости.
+11. Тема в текущем backend ограничена значением vox. Поддержка других тем в UI/данных пока не подтверждена.
 
-12. Тема в текущем backend ограничена значением vox. Поддержка других тем в UI/данных пока не подтверждена.
+12. Общий старый флаг уведомлений сохранён ради совместимости, но актуальные настройки уведомлений разделены по событиям и территориям.
 
-13. Общий старый флаг уведомлений сохранён ради совместимости, но актуальные настройки уведомлений разделены по событиям и территориям.
-
-14. В текущей реализации загрузчик Deep Zoom обновляет список отображаемых тайлов по viewport. Отдельной принудительной отмены каждого уже начатого запроса изображения не реализовано.
+13. В текущей реализации загрузчик Deep Zoom обновляет список отображаемых тайлов по viewport. Отдельной принудительной отмены каждого уже начатого запроса изображения не реализовано.
 
 15. Ошибка авторизации API должна возвращаться как настоящий объект Response (auth.error), а не как внутренняя обёртка { error: Response }. В конечных API-обработчиках это правило соблюдается; requireVerifiedUser и requireMainInspector сохраняют внутреннюю форму результата для вызывающих функций.
 
@@ -2378,7 +2351,7 @@ URL ресурсов содержат версию:
 
 Версия в пути делает содержимое конкретного preview/тайла неизменяемым. Manifest, наоборот, должен оставаться без кэша, чтобы клиент мог обнаружить новую публикацию.
 
-futureSources.urlGrid зарезервирован для 12×12 сетки и 144 URL. В текущем генераторе urls остаётся пустым. Клиентская ветка url-grid есть, но действующий pipeline создаёт только Deep Zoom.
+Текущий manifest и клиентский загрузчик поддерживают только Deep Zoom; резервный формат сетки удалён из генератора и frontend.
 
 33.8. Загрузка manifest и preview в клиенте
 
@@ -2403,7 +2376,7 @@ Fallback:
 
 33.9. Выбор тайлов и обработка viewport
 
-VoxMap() поддерживает source.type deepzoom и url-grid.
+VoxMap() поддерживает только source.type deepzoom.
 
 Для Deep Zoom:
 - viewport dimensions берутся из DOM;
@@ -2418,12 +2391,6 @@ VoxMap() поддерживает source.type deepzoom и url-grid.
 - placeholder level/x/y подставляются в tileUrlTemplate;
 - относительный URL разрешается относительно assetBase;
 - CSS-позиция и размер тайла рассчитываются в процентах от полного изображения уровня.
-
-Для url-grid:
-- используется rows/columns;
-- URL выбирается из urls[y * columns + x];
-- URL может быть абсолютным или относительным к assetBase;
-- непустые URL превращаются в прямоугольники сетки.
 
 Производительность:
 - pointer gesture напрямую меняет transform существующего DOM-слоя;
@@ -2673,13 +2640,11 @@ INSPECTOR_CHAT_ID и BANKER_TELEGRAM_ID удалены из публичного
 - /api/health и /;
 - /api/territories — только утверждённые территории;
 - /api/events — активные события и события в пределах последнего 24-часового окна; параметр manage=1 требует главного инспектора;
-- /api/ratings и /api/comments — чтение по territoryId;
+- /api/comments — публичное чтение по territoryId; агрегированные оценки и оценка текущего пользователя возвращаются через GET /api/territories;
 - /api/screenshots — только approved;
 - /api/screenshots/{id} — только approved;
 - /api/faq;
-- /api/recruitment;
 - /api/map — резервная выдача исходной карты;
-- /api/vox-grid — публичное чтение сетки; поле canEdit рассчитывается отдельно;
 - /api/customization/items/{id}/image — выдача изображения визуала по ID.
 
 Записи и административные изменения должны проходить серверные проверки:
@@ -2690,7 +2655,7 @@ INSPECTOR_CHAT_ID и BANKER_TELEGRAM_ID удалены из публичного
 
 Webhook выделен отдельно: он не использует Telegram Init Data, поэтому для него обязательна проверка X-Telegram-Bot-Api-Secret-Token, описанная в 34.6.
 
-Публичный read-only маршрут не следует считать доступом к приватным данным автоматически: например, список скриншотов и выдача файла ограничены статусом approved. Для ratings/comments доступность определяется наличием territoryId и данными таблиц; эти маршруты не требуют авторизации.
+Публичный read-only маршрут не следует считать доступом к приватным данным автоматически: например, список скриншотов и выдача файла ограничены статусом approved. Для comments доступность определяется наличием territoryId и связью с утверждённой территорией; маршрут не требует авторизации. Публичный GET /api/ratings удалён в PR #148; POST /api/ratings сохранён для отправки оценок.
 
 34.8. Замечания CI и сборки frontend
 
@@ -2838,7 +2803,7 @@ Manifest нельзя кешировать надолго, поскольку о
 | Event create | authenticated user; для выбранной территории member/manager; main_inspector имеет отдельный обход ограничений |
 | Event update/delete | создатель или main_inspector; update также проверяет время события и право на новую территорию |
 | Event reminder | authenticated user, reminder привязан к Telegram ID пользователя |
-| Users/inspectors/global settings/map/FAQ/grid/customization administration | main_inspector |
+| Users/inspectors/global settings/map/FAQ/customization administration | main_inspector |
 | Personal settings | authenticated user, запись привязана к его Telegram ID |
 
 Главный инспектор не считается автоматически управляющим каждой территорией в функциях, использующих isTerritoryManager(); административные обходы реализованы отдельно в тех операциях, где они предусмотрены. Инспектор (без main_inspector) не эквивалентен главному инспектору.
@@ -3839,7 +3804,6 @@ WORLD_SCHEMA_VERSION повышен до 2026-11-v37. Добавлены:
 
 Оставшиеся поля attribution не являются обычными пользовательскими write paths:
 - global_setting_overrides.updated_by — запись через saveAdminGlobalSetting с requireMainInspector;
-- vox_grid.updated_by — resetVoxGrid/saveVoxCell с requireMainInspector;
 - customization_categories.created_by и customization_items.created_by — создание через административный маршрут с requireMainInspector;
 - territory_approval_sessions.inspector_chat_id — внутренний идентификатор административной сессии, создаваемой основным инспектором.
 Главный инспектор защищён от удаления в deleteManagedUser. Эти поля поэтому не требуют пользовательского rekey/delete trigger.
