@@ -11,6 +11,7 @@ const router = createApiRouter({
   saveRating: async () => json({ ok: true, route: "rating-save" }),
   updateManagedUser: async (_request, _env, id) => json({ ok: true, route: "user-update", id }),
   deleteManagedUser: async (_request, _env, id) => json({ ok: true, route: "user-delete", id }),
+  serveCustomizationItemImage: async (_request, _env, id) => json({ ok: true, route: "customization-image", id }),
   updateComment: async () => json({ ok: true, route: "comment-update" }),
   deleteComment: async () => json({ ok: true, route: "comment-delete" }),
   saveRecruitment: async () => json({ ok: true, route: "recruitment-save" }),
@@ -73,7 +74,6 @@ test("API router removes obsolete endpoints and REST aliases while preserving th
     ["GET", "/api/vox-grid"],
     ["POST", "/api/vox-grid"],
     ["POST", "/api/vox-grid/reset"],
-    ["GET", "/api/customization/items/item-1/image"],
     ["PATCH", "/api/admin/users/123"],
     ["DELETE", "/api/admin/users/123"],
     ["PATCH", "/api/comments"],
@@ -92,4 +92,7 @@ test("API router removes obsolete endpoints and REST aliases while preserving th
   assert.deepEqual(await commentUpdate.json(), { ok: true, route: "comment-update" });
   const commentDelete = await router(new Request("https://voxygen.test/api/comments/delete", { method: "POST" }), {}, {}, "canonical-comment-delete");
   assert.deepEqual(await commentDelete.json(), { ok: true, route: "comment-delete" });
+  const markerImage = await router(new Request("https://voxygen.test/api/customization/items/marker-1/image"), {}, {}, "marker-image");
+  assert.deepEqual(await markerImage.json(), { ok: true, route: "customization-image", id: "marker-1" });
+
 });
