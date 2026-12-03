@@ -2426,16 +2426,22 @@ src/index.js — fallback Worker для пути, не найденного ср
 - GitHub asset id 735988411;
 - SHA-256 digest 4b2d19ca4d56d05ec2c2e7d4a62c7b28ce0192620b5463433ccea50db7d5ab67.
 
-Последний доступный успешный workflow Process and publish world map:
+Последний подтверждённый успешный production deployment через GitHub Actions:
+- workflow: Process and publish world map;
 - run id 43049895080;
-- дата 11 ноября 2026 года;
-- checkout commit pipeline 535d080478bebff27584c6ed897b963720699105;
+- дата: 11 ноября 2026 года;
+- checkout commit: `535d080478bebff27584c6ed897b963720699105`;
 - генератор вывел 6001×6001;
-- создано 203 тайла;
-- уровни 0–13;
+- создано 203 тайла, уровни 0–13;
 - скачивание исходника, генерация, Wrangler deploy и завершение workflow прошли успешно.
 
-Важное ограничение: этот успешный deployment относится к commit pipeline от 11 ноября. Сравнение deploy commit `535d080478bebff27584c6ed897b963720699105` с текущим `main` map-assets (`6855ec64e394e15381ecf897079f3d9441b6fb29`) показывает, что `main` опережает deploy commit на 27 коммитов. После него изменялись `publish-map.yml`, `tools/build_map.py`, загрузчик Release Asset и `public/_headers`; добавлены отдельный CI и тесты. Следовательно, последний зафиксированный deployment не содержит эти последующие изменения. Если вне GitHub Actions не выполнялся отдельный ручной deploy, production Worker продолжает обслуживать предыдущую версию статических ресурсов и заголовков. Успешный CI #35 подтверждает тестирование исходников, но не обновление production.
+Состояние на 4 декабря 2026 года:
+- текущий `main` репозитория `CounterBoard/Voxygen-map-assets`: `209e6078fc4428ffdc3bb7d010ffbaa3e9c492a5`;
+- сравнение с commit последней публикации показывает, что `main` опережает production deploy commit на 32 коммита;
+- последняя проверка исходников — validation workflow run #37, id `47205048614`, успешный; этот workflow запускает тесты и проверки, но не выполняет production deploy;
+- `publish-map.yml` запускается по `workflow_dispatch`; в истории GitHub Actions последний такой запуск остаётся от 11 ноября.
+
+Следовательно, по истории GitHub Actions новая версия статических ресурсов после 11 ноября не публиковалась. Возможный ручной deploy вне GitHub Actions этим аудитом не проверен. Нельзя утверждать, что production Worker обновлён до текущего `main`, и нельзя делать вывод о доступности manifest/preview/tiles без прямой runtime-проверки. Production deploy в рамках этого аудита не выполнялся.
 
 Проверка текущего публичного manifest через доступный внешний просмотрщик не завершилась подтверждённым HTTP-ответом. Нельзя делать вывод о текущей доступности production manifest, preview и тайлов только по наличию кода или старого успешного workflow. Для полной runtime-проверки нужны прямые HTTP GET/HEAD к:
 - https://voxygen-map-assets.counterboard.workers.dev/world-map/manifest.json;
