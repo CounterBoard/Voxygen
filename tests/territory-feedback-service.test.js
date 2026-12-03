@@ -25,7 +25,6 @@ function harness(overrides = {}) {
         },
         async all() {
           calls.sql.push({ method: "all", sql: this.sql, values: this.values });
-          if (this.sql.includes("FROM ratings r JOIN territories")) return { results: overrides.ratings || [] };
           if (this.sql.includes("FROM comments c JOIN territories")) return { results: overrides.comments || [] };
           return { results: [] };
         },

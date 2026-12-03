@@ -8,6 +8,7 @@ const router = createApiRouter({
   withCors,
   health: async () => json({ ok: true, route: "health" }),
   getTerritories: async () => json({ ok: true, route: "territories" }),
+  saveRating: async () => json({ ok: true, route: "rating-save" }),
   saveRecruitment: async () => json({ ok: true, route: "recruitment-save" }),
   setRecruitmentContact: async () => json({ ok: true, route: "recruitment-contact" }),
 });
@@ -48,4 +49,15 @@ test("API router removes the unwired recruitment GET while preserving recruitmen
   const contact = await router(new Request("https://voxygen.test/api/recruitment/contact", { method: "POST" }), {}, {}, "req-8");
   assert.equal(contact.status, 200);
   assert.deepEqual(await contact.json(), { ok: true, route: "recruitment-contact" });
+});
+
+
+test("API router removes the unused individual ratings listing and preserves rating writes", async () => {
+  const missing = await router(new Request("https://voxygen.test/api/ratings?territoryId=city-1"), {}, {}, "req-9");
+  assert.equal(missing.status, 404);
+  assert.equal((await missing.json()).error, "Route not found");
+
+  const save = await router(new Request("https://voxygen.test/api/ratings", { method: "POST" }), {}, {}, "req-10");
+  assert.equal(save.status, 200);
+  assert.deepEqual(await save.json(), { ok: true, route: "rating-save" });
 });

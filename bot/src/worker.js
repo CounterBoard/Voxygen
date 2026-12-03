@@ -364,7 +364,6 @@ const { createTerritory } = createTerritoryCreationService({
 const {
   saveRating,
   requestInspectorRating,
-  getRatings,
   addComment,
   updateComment,
   deleteComment,
@@ -704,7 +703,6 @@ const apiRouter = createApiRouter({
   addInspector,
   removeInspector,
   saveRating,
-  getRatings,
   addComment,
   getComments,
   updateComment,

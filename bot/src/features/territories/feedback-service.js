@@ -82,20 +82,6 @@ async function saveRating(request, env) {
   await evaluateAchievementsForTerritory(env, territoryId).catch(error=>console.error('Achievement evaluation after rating:',error));
   return json({ok:true,community:after.community,curator:after.curator,votes:after.votes,next_at:now+twentyHours,values:{integrity:scores[0],comfort:scores[1],atmosphere:scores[2],detail:scores[3]}});
 }
-async function getRatings(request, env, url) {
-  await ensureWorldTables(env);
-  const territoryId = url.searchParams.get("territoryId");
-  if (!territoryId) return json({ ok: false, error: "territoryId is required" }, 400);
-
-  const rows = await env.DB.prepare(`
-    SELECT r.id, r.telegram_id, r.role, r.integrity, r.comfort, r.atmosphere, r.detail, r.created_at
-    FROM ratings r JOIN territories t ON t.id=r.territory_id AND t.status='approved'
-    WHERE r.territory_id = ? ORDER BY r.created_at DESC
-  `).bind(territoryId).all();
-
-  return json({ ok: true, ratings: rows.results || [] });
-}
-
 async function addComment(request, env) {
   const auth = await requireVerifiedUser(request, env); if (auth.error) return auth.error;
   let body; try { body = await request.json(); } catch { return json({ ok:false,error:'Invalid JSON' },400); }
@@ -209,7 +195,6 @@ async function getComments(request, env, url) {
   return {
     saveRating,
     requestInspectorRating,
-    getRatings,
     addComment,
     updateComment,
     deleteComment,

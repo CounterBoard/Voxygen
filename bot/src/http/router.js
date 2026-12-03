@@ -38,7 +38,6 @@ export function createApiRouter(handlers = {}) {
     addInspector,
     removeInspector,
     saveRating,
-    getRatings,
     addComment,
     getComments,
     updateComment,
@@ -192,10 +191,6 @@ export function createApiRouter(handlers = {}) {
     
         if (url.pathname === "/api/ratings" && request.method === "POST") {
           return saveRating(request, env);
-        }
-    
-        if (url.pathname === "/api/ratings" && request.method === "GET") {
-          return getRatings(request, env, url);
         }
     
         if (url.pathname === "/api/comments" && request.method === "POST") {
