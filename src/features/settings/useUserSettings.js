@@ -61,16 +61,25 @@ export function useUserSettings({ setVoxView, ui = {} }) {
       const controller = new AbortController();
       settingsController = controller;
       const requestTimeout = window.setTimeout(() => controller.abort(), 15000);
+      let diagnostic = { status: 0, code: 'NETWORK_OR_RESPONSE_ERROR', requestId: '' };
       try {
         const response = await fetch(`${API_BASE}/api/user-settings`, {
           headers: { 'X-Telegram-Init-Data': initData },
           cache: 'no-store',
           signal: controller.signal,
         });
-        if (!response.ok) throw new Error(`Settings fetch failed (HTTP ${response.status})`);
+        diagnostic = {
+          status: Number(response.status || 0),
+          code: '',
+          requestId: response.headers?.get?.('X-Request-ID') || '',
+        };
         const data = await response.json().catch(() => null);
+        diagnostic.code = String(data?.code || (data?.ok === false ? 'API_REJECTED' : ''));
         if (cancelled || requestVersion !== settingsRequestVersion) return;
-        if (!response.ok || !data?.ok || !data?.settings) throw new Error(apiErrorMessage(response, data, 'Settings fetch failed'));
+        if (!response.ok || !data?.ok || !data?.settings) {
+          if (!diagnostic.code) diagnostic.code = data ? 'INVALID_SETTINGS_RESPONSE' : 'INVALID_JSON_RESPONSE';
+          throw new Error(apiErrorMessage(response, data, 'Settings fetch failed'));
+        }
         const value = data.settings;
         applyUserSettings(value, { markTimezoneReady: true, clearTimezoneError: true });
         if (expiryTimer !== null) window.clearTimeout(expiryTimer);
@@ -81,7 +90,11 @@ export function useUserSettings({ setVoxView, ui = {} }) {
         }
       } catch (error) {
         if (cancelled || requestVersion !== settingsRequestVersion) return;
-        console.warn('Voxygen settings load failed', error);
+        console.warn('Voxygen settings load failed', {
+          name: String(error?.name || 'Error'),
+          message: String(error?.message || error || 'Unknown error').slice(0, 240),
+          ...diagnostic,
+        });
         const message = error?.name === 'AbortError'
           ? 'Сервер не ответил за 15 секунд. Повторите загрузку настроек.'
           : 'Не удалось загрузить ваши настройки. Создание и редактирование ивентов временно недоступно.';
