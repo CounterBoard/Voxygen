@@ -1,7 +1,7 @@
 # World map publication
 
 **Status:** current implementation  
-**Updated:** 2026-12-02  
+**Updated:** 2026-12-04  
 **Runtime:** `bot/src/features/world-map/publish-service.js`
 
 ## Responsibility
@@ -30,6 +30,19 @@ The Worker retains `POST /api/map` routing. The service receives authorization, 
 - Recent source assets are retained for 48 hours so queued Actions jobs can download immutable inputs. Cleanup failures are logged and do not undo publication.
 - The read cache is invalidated only after the new source metadata is persisted and cleanup has been attempted.
 - Diagnostic event names, request ID, stage tracking, response payloads and status codes are unchanged.
+
+
+## Deployment lifecycle and verified status
+
+The publication workflow `.github/workflows/publish-map.yml` is triggered by `workflow_dispatch`. The main Voxygen Worker dispatches it after an authorized map upload. The separate `validate-map-pipeline.yml` workflow runs on pushes and pull requests to validate source code, tests and map generation; it does **not** deploy the production map-assets Worker.
+
+As of 2026-12-04:
+- The latest successful publication workflow run is #43049895080 from 2026-11-11, using map-assets commit `535d080478bebff27584c6ed897b963720699105`.
+- Current map-assets `main` is `209e6078fc4428ffdc3bb7d010ffbaa3e9c492a5`, 32 commits ahead of that deployment.
+- The latest validation workflow run is #37 (run id `47205048614`) and succeeded, but it did not deploy production.
+- No later `workflow_dispatch` publication run appears in GitHub Actions history. A manual deployment outside GitHub Actions was not verified.
+
+Therefore, CI success must not be treated as proof that production serves the latest map-assets code. This audit did not trigger a production deployment. Confirm live availability separately with HTTP checks for the current manifest, its preview and representative tiles.
 
 ## Regression coverage
 
