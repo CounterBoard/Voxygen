@@ -29,7 +29,6 @@ export function createApiRouter(handlers = {}) {
     saveCityAdditionalInfo,
     getMe,
     claimNickname,
-    claimTerritoryOwner,
     listManagedUsers,
     addManagedUser,
     updateManagedUser,
@@ -70,9 +69,6 @@ export function createApiRouter(handlers = {}) {
     getRoleByTelegramId,
     saveHomeFeatureButton,
     requestInspectorRating,
-    getVoxGridResponse,
-    saveVoxCell,
-    resetVoxGrid,
     getTreasury,
     treasuryDeposit,
     treasuryDonate,
@@ -81,7 +77,6 @@ export function createApiRouter(handlers = {}) {
     recheckAchievements,
     createCustomizationItem,
     setCustomizationItemVisibility,
-    serveCustomizationItemImage,
     updateCustomizationItem,
     deleteCustomizationItem,
     reorderCustomizationItems,
@@ -154,21 +149,11 @@ export function createApiRouter(handlers = {}) {
           return claimNickname(request, env);
         }
     
-        if (url.pathname === "/api/territories/claim-owner" && request.method === "POST") {
-          return claimTerritoryOwner(request, env);
-        }
-    
         if (url.pathname === "/api/admin/users" && request.method === "GET") {
           return listManagedUsers(request, env);
         }
         if (url.pathname === "/api/admin/users" && request.method === "POST") {
           return addManagedUser(request, env);
-        }
-        if (url.pathname.startsWith("/api/admin/users/") && request.method === "PATCH") {
-          return updateManagedUser(request, env, url.pathname.split("/").pop());
-        }
-        if (url.pathname.startsWith("/api/admin/users/") && request.method === "DELETE") {
-          return deleteManagedUser(request, env, url.pathname.split("/").pop());
         }
         if (url.pathname.startsWith("/api/admin/users/update/") && request.method === "POST") {
           return updateManagedUser(request, env, url.pathname.split("/").pop());
@@ -201,13 +186,6 @@ export function createApiRouter(handlers = {}) {
           return getComments(request, env, url);
         }
     
-        if (url.pathname === "/api/comments" && request.method === "PATCH") {
-          return updateComment(request, env);
-        }
-    
-        if (url.pathname === "/api/comments" && request.method === "DELETE") {
-          return deleteComment(request, env);
-        }
         if (url.pathname === "/api/comments/update" && request.method === "POST") {
           return updateComment(request, env);
         }
@@ -307,15 +285,6 @@ export function createApiRouter(handlers = {}) {
           return requestInspectorRating(request, env);
         }
     
-        if (url.pathname === '/api/vox-grid' && request.method === 'GET') {
-          return getVoxGridResponse(request, env);
-        }
-        if (url.pathname === '/api/vox-grid' && request.method === 'POST') {
-          return saveVoxCell(request, env);
-        }
-        if (url.pathname === '/api/vox-grid/reset' && request.method === 'POST') {
-          return resetVoxGrid(request, env);
-        }
         if (url.pathname === '/api/treasury' && request.method === 'GET') return getTreasury(request, env);
         if (url.pathname === '/api/treasury/deposit' && request.method === 'POST') return treasuryDeposit(request, env);
         if (url.pathname === '/api/treasury/donate' && request.method === 'POST') return treasuryDonate(request, env);
@@ -331,10 +300,6 @@ export function createApiRouter(handlers = {}) {
         }
         if (url.pathname === '/api/customization/items/visibility' && request.method === 'POST') {
           return setCustomizationItemVisibility(request, env);
-        }
-        if (request.method === 'GET' && /^\/api\/customization\/items\/[^/]+\/image$/.test(url.pathname)) {
-          const itemId = decodeURIComponent(url.pathname.split('/').slice(-2, -1)[0] || '');
-          return serveCustomizationItemImage(request, env, itemId);
         }
         if (url.pathname.startsWith('/api/customization/items/') && request.method === 'PATCH') {
           return updateCustomizationItem(request, env, url.pathname.split('/').pop());

@@ -132,7 +132,7 @@ test("failed recruitment initialization clears its cache so a retry can succeed"
 test("world schema initialization is cached and skips a recorded current version", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-11-v41" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v42" });
   const env = { DB: db.DB };
 
   await Promise.all([
@@ -158,6 +158,7 @@ test("world schema migration keeps its dependent cleanup/bootstrap steps and wri
   const runSql = db.calls.filter(call => call.method === "run").map(call => call.sql);
   assert.ok(runSql.some(query => query.includes("CREATE TABLE IF NOT EXISTS account_deletion_locks")));
   assert.ok(runSql.some(query => query.includes("CREATE TABLE IF NOT EXISTS user_directory")));
+  assert.ok(runSql.some(query => query.includes("DROP TABLE IF EXISTS vox_grid")));
   const lastRun = db.calls.filter(call => call.method === "run").at(-1);
   assert.match(lastRun.sql, /world_schema_version/);
 });
@@ -165,7 +166,7 @@ test("world schema migration keeps its dependent cleanup/bootstrap steps and wri
 test("failed world schema initialization clears its cache so a retry can succeed", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-11-v41", failRunCount: 1 });
+  const db = createDb({ worldSchemaVersion: "2026-12-v42", failRunCount: 1 });
   const env = { DB: db.DB };
 
   await assert.rejects(initialization.ensureWorldTables(env), /simulated D1 failure/);
@@ -178,7 +179,7 @@ test("failed world schema initialization clears its cache so a retry can succeed
 test("event tables initialize after world schema and share one cached promise", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-11-v41" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v42" });
   const env = { DB: db.DB };
 
   await Promise.all([
@@ -200,7 +201,7 @@ test("event tables initialize after world schema and share one cached promise", 
 test("failed event table initialization clears its cache so a retry can succeed", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-11-v41",
+    worldSchemaVersion: "2026-12-v42",
     failRunCount: 1,
     failSql: "CREATE TABLE IF NOT EXISTS events",
   });
@@ -216,7 +217,7 @@ test("failed event table initialization clears its cache so a retry can succeed"
 test("user preference initializer is world-first, cached and migrates missing columns", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-11-v41",
+    worldSchemaVersion: "2026-12-v42",
     userPreferenceColumns: ["telegram_id", "default_theme", "timezone", "all_notifications", "event_notifications", "map_zoom_percent", "updated_at"],
   });
   const env = { DB: db.DB };
@@ -236,7 +237,7 @@ test("user preference initializer is world-first, cached and migrates missing co
 test("failed user preference initialization clears its cache for retry", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-11-v41",
+    worldSchemaVersion: "2026-12-v42",
     failRunCount: 1,
     failSql: "CREATE TABLE IF NOT EXISTS user_preferences",
   });

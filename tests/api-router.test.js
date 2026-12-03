@@ -9,6 +9,10 @@ const router = createApiRouter({
   health: async () => json({ ok: true, route: "health" }),
   getTerritories: async () => json({ ok: true, route: "territories" }),
   saveRating: async () => json({ ok: true, route: "rating-save" }),
+  updateManagedUser: async (_request, _env, id) => json({ ok: true, route: "user-update", id }),
+  deleteManagedUser: async (_request, _env, id) => json({ ok: true, route: "user-delete", id }),
+  updateComment: async () => json({ ok: true, route: "comment-update" }),
+  deleteComment: async () => json({ ok: true, route: "comment-delete" }),
   saveRecruitment: async () => json({ ok: true, route: "recruitment-save" }),
   setRecruitmentContact: async () => json({ ok: true, route: "recruitment-contact" }),
 });
@@ -60,4 +64,32 @@ test("API router removes the unused individual ratings listing and preserves rat
   const save = await router(new Request("https://voxygen.test/api/ratings", { method: "POST" }), {}, {}, "req-10");
   assert.equal(save.status, 200);
   assert.deepEqual(await save.json(), { ok: true, route: "rating-save" });
+});
+
+
+test("API router removes obsolete endpoints and REST aliases while preserving the active POST contracts", async () => {
+  const removed = [
+    ["POST", "/api/territories/claim-owner"],
+    ["GET", "/api/vox-grid"],
+    ["POST", "/api/vox-grid"],
+    ["POST", "/api/vox-grid/reset"],
+    ["GET", "/api/customization/items/item-1/image"],
+    ["PATCH", "/api/admin/users/123"],
+    ["DELETE", "/api/admin/users/123"],
+    ["PATCH", "/api/comments"],
+    ["DELETE", "/api/comments"],
+  ];
+  for (const [method, path] of removed) {
+    const response = await router(new Request(`https://voxygen.test${path}`, { method }), {}, {}, `removed-${method}-${path}`);
+    assert.equal(response.status, 404, `${method} ${path}`);
+  }
+
+  const userUpdate = await router(new Request("https://voxygen.test/api/admin/users/update/123", { method: "POST" }), {}, {}, "canonical-user-update");
+  assert.deepEqual(await userUpdate.json(), { ok: true, route: "user-update", id: "123" });
+  const userDelete = await router(new Request("https://voxygen.test/api/admin/users/delete/123", { method: "POST" }), {}, {}, "canonical-user-delete");
+  assert.deepEqual(await userDelete.json(), { ok: true, route: "user-delete", id: "123" });
+  const commentUpdate = await router(new Request("https://voxygen.test/api/comments/update", { method: "POST" }), {}, {}, "canonical-comment-update");
+  assert.deepEqual(await commentUpdate.json(), { ok: true, route: "comment-update" });
+  const commentDelete = await router(new Request("https://voxygen.test/api/comments/delete", { method: "POST" }), {}, {}, "canonical-comment-delete");
+  assert.deepEqual(await commentDelete.json(), { ok: true, route: "comment-delete" });
 });

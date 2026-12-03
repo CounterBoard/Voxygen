@@ -1,17 +1,14 @@
-# Territory ownership recovery and founder claims
+# Territory ownership recovery
 
 **Status:** current implementation  
-**Updated:** 2026-12-02  
+**Updated:** 2026-12-03  
 **Runtime:** `bot/src/features/territories/ownership-service.js`
 
 ## Responsibility
 
-This service owns two related paths for resolving a territory's founder identity:
+This service owns automatic repair when an approved territory still points to a stale Telegram ID, or has no Telegram owner but retains the original `owner_input`. The repair routine is invoked during profile synchronization; it is not exposed as a separate HTTP endpoint.
 
-1. Background repair when an approved territory still points to a stale Telegram ID, or has no Telegram owner but retains the original `owner_input`.
-2. Explicit claim through `POST /api/territories/claim-owner` when a verified user proves that the stored nickname or Telegram username refers to them.
-
-The Worker retains HTTP route dispatch. The service receives authentication, lazy schema initialization, JSON responses, visual-equipment reconciliation and achievement evaluation through injected dependencies.
+The service receives visual-equipment reconciliation and achievement evaluation through injected dependencies.
 
 ## Background repair invariants
 
@@ -24,18 +21,7 @@ The Worker retains HTTP route dispatch. The service receives authentication, laz
 - On successful delayed binding, duplicate membership and manager rows for the new owner are removed in the same batch, then achievement evaluation is attempted best-effort.
 - The background repair routine continues processing multiple matching territories sequentially, preserving its existing ordering and per-territory batch boundaries.
 
-## Explicit founder claim invariants
-
-- The endpoint requires an authenticated user and an approved territory.
-- Repeating a claim by the current owner returns `{ ok: true, changed: false }`. A territory already owned by someone else is rejected.
-- The claimant must be verified and have a non-empty Minecraft nickname. The stored `owner_input` must match that nickname or the claimant's Telegram username (case-insensitive, optional leading @).
-- The claim UPDATE rechecks that the territory is still unclaimed and that the same live user row remains verified with a non-empty nickname and matching identity.
-- Ownership assignment, removal of duplicate membership and manager rows, and conditional cleanup are kept in one D1 batch.
-- If the conditional update loses a race, the service rereads the owner: a claim already completed by this user is idempotent success; a different owner produces HTTP 409.
-- Achievement evaluation runs only after a successful claim and remains best-effort, preserving the existing response behavior.
-
 ## Regression coverage
 
 - `tests/orphaned-owner-repair.test.js` verifies stale-owner conditional revalidation, uniqueness checks and exact SQL bindings for both stale and unclaimed repairs.
-- `tests/claim-territory-owner.test.js` verifies live verified-user revalidation and that owner identity fields are read from the same user row validated by the UPDATE.
 - `tests/account-owner-handoff.test.js` and `tests/rekey-owner-handoff.test.js` continue to cover the separate account-deletion and Telegram-ID-transfer ownership handoff paths.
