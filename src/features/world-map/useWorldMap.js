@@ -30,7 +30,7 @@ export function useWorldMap({ safeCaughtError }) {
         if (!manifest?.mapVersion || source?.type !== 'deepzoom') {
           throw new Error('Опубликованная карта имеет неподдерживаемый формат.');
         }
-        if ((!Number.isFinite(Number(source.width)) || !Number.isFinite(Number(source.height)) || Number(source.width) < 1 || Number(source.height) < 1)) {
+        if (!Number.isFinite(Number(source.width)) || !Number.isFinite(Number(source.height)) || Number(source.width) < 1 || Number(source.height) < 1) {
           throw new Error('Манифест содержит некорректные размеры растровой карты.');
         }
         if (!coordinateGeometryMatchesManifest(source.coordinateSystem)) {
