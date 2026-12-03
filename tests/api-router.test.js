@@ -8,6 +8,8 @@ const router = createApiRouter({
   withCors,
   health: async () => json({ ok: true, route: "health" }),
   getTerritories: async () => json({ ok: true, route: "territories" }),
+  saveRecruitment: async () => json({ ok: true, route: "recruitment-save" }),
+  setRecruitmentContact: async () => json({ ok: true, route: "recruitment-contact" }),
 });
 
 test("API router preserves OPTIONS and health dispatch", async () => {
@@ -31,4 +33,19 @@ test("API router keeps the root service descriptor", async () => {
   const body = await response.json();
   assert.equal(body.worker, "voxygen");
   assert.equal(body.endpoints.webhook, "/api/webhook");
+});
+
+
+test("API router removes the unwired recruitment GET while preserving recruitment writes", async () => {
+  const missing = await router(new Request("https://voxygen.test/api/recruitment"), {}, {}, "req-6");
+  assert.equal(missing.status, 404);
+  assert.equal((await missing.json()).error, "Route not found");
+
+  const save = await router(new Request("https://voxygen.test/api/recruitment", { method: "POST" }), {}, {}, "req-7");
+  assert.equal(save.status, 200);
+  assert.deepEqual(await save.json(), { ok: true, route: "recruitment-save" });
+
+  const contact = await router(new Request("https://voxygen.test/api/recruitment/contact", { method: "POST" }), {}, {}, "req-8");
+  assert.equal(contact.status, 200);
+  assert.deepEqual(await contact.json(), { ok: true, route: "recruitment-contact" });
 });

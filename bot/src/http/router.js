@@ -98,7 +98,6 @@ export function createApiRouter(handlers = {}) {
     promoteResident,
     demoteManager,
     getCityManagement,
-    getRecruitment,
     saveRecruitment,
     setRecruitmentContact,
     webhook,
@@ -379,10 +378,6 @@ export function createApiRouter(handlers = {}) {
         if (url.pathname === '/api/city/management' && request.method === 'GET') {
           return getCityManagement(request, env, url);
         }
-        if (url.pathname === "/api/recruitment" && request.method === "GET") {
-          return getRecruitment(env);
-        }
-    
         if (url.pathname === "/api/recruitment" && request.method === "POST") { return saveRecruitment(request, env); }
         if (url.pathname === "/api/recruitment/contact" && request.method === "POST") { return setRecruitmentContact(request, env); }
     
