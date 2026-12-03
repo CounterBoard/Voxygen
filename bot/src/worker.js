@@ -790,8 +790,9 @@ export default {
       // Route handlers often return promises. A rejection from one of those
       // promises reaches this outer catch, so retain its safe diagnostic details.
       const errorMessage = String(error?.message || error || "Unknown error")
-        .replace(/[\\r\\n\\t]+/g, " ")
-        .slice(0, 300);
+        .replace(/[\r\n\t]+/g, " ")
+        .replace(/\b\d{8,}:[A-Za-z0-9_-]{20,}\b/g, "[redacted]")
+        .slice(0, 240);
       console.error(JSON.stringify({
         event: "worker_response_failed",
         requestId,
