@@ -20,7 +20,8 @@ test('world map asset loading state is isolated behind the world map feature hoo
 test('published manifest loading validates source, geometry and a decoded preview before switching maps', () => {
   assert.match(loader, /world-map\/manifest\.json\?check=/);
   assert.match(loader, /manifest\?\.mapVersion/);
-  assert.match(loader, /\['deepzoom', 'url-grid'\]/);
+  assert.match(loader, /source\?\.type !== 'deepzoom'/);
+  assert.doesNotMatch(loader, /url-grid/);
   assert.match(loader, /coordinateGeometryMatchesManifest\(source\.coordinateSystem\)/);
   assert.match(loader, /source\.previewUrl \|\| manifest\.previewUrl/);
   assert.match(loader, /await preloadImage\.decode\(\)/);
