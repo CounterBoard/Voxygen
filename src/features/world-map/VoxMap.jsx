@@ -6,8 +6,8 @@ import { MAP_ZOOM_MAX_SCALE, mapZoomPercentToScale } from '../../../shared/world
  * Interactive world-map viewport.
  *
  * Pan/pinch/wheel gestures update the transformed map layer directly so
- * markers are not re-rendered on every pointer frame. Deep-zoom and URL-grid
- * sources request only tiles intersecting the current viewport.
+ * markers are not re-rendered on every pointer frame. Deep Zoom sources
+ * request only tiles intersecting the current viewport.
  *
  * App-owned territory formatting/coordinate helpers are injected via
  * mapUtils to keep this view independent from the application shell.
@@ -32,7 +32,7 @@ export function VoxMap({ image, source = null, territories, onSelect, resetSigna
   function buildVisibleTiles() {
     const src = sourceRef.current;
     const viewport = viewportRef.current;
-    if (!src || !viewport || !['deepzoom', 'url-grid'].includes(src.type)) return [];
+    if (!src || !viewport || src.type !== 'deepzoom') return [];
     const width = Math.max(1, viewport.clientWidth);
     const height = Math.max(1, viewport.clientHeight);
     const t = transformRef.current;
@@ -44,77 +44,49 @@ export function VoxMap({ image, source = null, territories, onSelect, resetSigna
     const bottom = clamp01(0.5 + (height / 2 - t.y) / (scale * height));
     const tiles = [];
 
-    if (src.type === 'deepzoom') {
-      const mapWidth = Math.max(1, Number(src.width) || 1);
-      const mapHeight = Math.max(1, Number(src.height) || 1);
-      const tileSize = Math.max(64, Number(src.tileSize) || 512);
-      const minLevel = Math.max(0, Number(src.minLevel) || 0);
-      const maxLevel = Math.max(minLevel, Number(src.maxLevel) || minLevel);
-      const dpr = Math.max(1, Math.min(3, Number(window.devicePixelRatio) || 1));
-      const targetPixels = Math.max(width, height) * dpr * scale;
-      const idealLevel = maxLevel + Math.log2(targetPixels / Math.max(mapWidth, mapHeight));
-      const level = Math.max(minLevel, Math.min(maxLevel, Math.ceil(idealLevel)));
-      const reduction = 2 ** (maxLevel - level);
-      const levelWidth = Math.max(1, Math.ceil(mapWidth / reduction));
-      const levelHeight = Math.max(1, Math.ceil(mapHeight / reduction));
-      const columns = Math.ceil(levelWidth / tileSize);
-      const rows = Math.ceil(levelHeight / tileSize);
-      const xStart = Math.max(0, Math.floor(left * levelWidth / tileSize) - 1);
-      const xEnd = Math.min(columns - 1, Math.floor(Math.max(0, right * levelWidth - 1) / tileSize) + 1);
-      const yStart = Math.max(0, Math.floor(top * levelHeight / tileSize) - 1);
-      const yEnd = Math.min(rows - 1, Math.floor(Math.max(0, bottom * levelHeight - 1) / tileSize) + 1);
-      const template = String(src.tileUrlTemplate || '');
-      const tileAssetBase = String(src.assetBase || assetBase);
-      for (let y = yStart; y <= yEnd; y += 1) {
-        for (let x = xStart; x <= xEnd; x += 1) {
-          const tilePath = template
-            .replaceAll('{level}', String(level))
-            .replaceAll('{x}', String(x))
-            .replaceAll('{y}', String(y));
-          if (!tilePath) continue;
-          let url = tilePath;
-          try { url = /^https?:\/\//i.test(tilePath) ? tilePath : new URL(tilePath, tileAssetBase).href; } catch {}
-          const tileWidth = Math.min(tileSize, levelWidth - x * tileSize);
-          const tileHeight = Math.min(tileSize, levelHeight - y * tileSize);
-          tiles.push({
-            key: url,
-            src: url,
-            left: x * tileSize / levelWidth * 100,
-            top: y * tileSize / levelHeight * 100,
-            width: tileWidth / levelWidth * 100,
-            height: tileHeight / levelHeight * 100,
-          });
-        }
-      }
-      return tiles;
-    }
-
-    const columns = Math.max(1, Number(src.columns) || 12);
-    const rows = Math.max(1, Number(src.rows) || 12);
-    const urls = Array.isArray(src.urls) ? src.urls : [];
-    const xStart = Math.max(0, Math.floor(left * columns) - 1);
-    const xEnd = Math.min(columns - 1, Math.floor(Math.max(0, right - 0.000001) * columns) + 1);
-    const yStart = Math.max(0, Math.floor(top * rows) - 1);
-    const yEnd = Math.min(rows - 1, Math.floor(Math.max(0, bottom - 0.000001) * rows) + 1);
+    const mapWidth = Math.max(1, Number(src.width) || 1);
+    const mapHeight = Math.max(1, Number(src.height) || 1);
+    const tileSize = Math.max(64, Number(src.tileSize) || 512);
+    const minLevel = Math.max(0, Number(src.minLevel) || 0);
+    const maxLevel = Math.max(minLevel, Number(src.maxLevel) || minLevel);
+    const dpr = Math.max(1, Math.min(3, Number(window.devicePixelRatio) || 1));
+    const targetPixels = Math.max(width, height) * dpr * scale;
+    const idealLevel = maxLevel + Math.log2(targetPixels / Math.max(mapWidth, mapHeight));
+    const level = Math.max(minLevel, Math.min(maxLevel, Math.ceil(idealLevel)));
+    const reduction = 2 ** (maxLevel - level);
+    const levelWidth = Math.max(1, Math.ceil(mapWidth / reduction));
+    const levelHeight = Math.max(1, Math.ceil(mapHeight / reduction));
+    const columns = Math.ceil(levelWidth / tileSize);
+    const rows = Math.ceil(levelHeight / tileSize);
+    const xStart = Math.max(0, Math.floor(left * levelWidth / tileSize) - 1);
+    const xEnd = Math.min(columns - 1, Math.floor(Math.max(0, right * levelWidth - 1) / tileSize) + 1);
+    const yStart = Math.max(0, Math.floor(top * levelHeight / tileSize) - 1);
+    const yEnd = Math.min(rows - 1, Math.floor(Math.max(0, bottom * levelHeight - 1) / tileSize) + 1);
+    const template = String(src.tileUrlTemplate || '');
+    const tileAssetBase = String(src.assetBase || assetBase);
     for (let y = yStart; y <= yEnd; y += 1) {
       for (let x = xStart; x <= xEnd; x += 1) {
-        const url = urls[y * columns + x];
-        if (typeof url !== 'string' || !url.trim()) continue;
-        let resolvedUrl = url.trim();
-        try { resolvedUrl = /^https?:\/\//i.test(resolvedUrl) ? resolvedUrl : new URL(resolvedUrl, String(src.assetBase || MAP_ASSETS_BASE)).href; } catch {}
+        const tilePath = template
+          .replaceAll('{level}', String(level))
+          .replaceAll('{x}', String(x))
+          .replaceAll('{y}', String(y));
+        if (!tilePath) continue;
+        let url = tilePath;
+        try { url = /^https?:\\/\\//i.test(tilePath) ? tilePath : new URL(tilePath, tileAssetBase).href; } catch {}
+        const tileWidth = Math.min(tileSize, levelWidth - x * tileSize);
+        const tileHeight = Math.min(tileSize, levelHeight - y * tileSize);
         tiles.push({
-          key: resolvedUrl,
-          src: resolvedUrl,
-          left: x / columns * 100,
-          top: y / rows * 100,
-          width: 100 / columns,
-          height: 100 / rows,
+          key: url,
+          src: url,
+          left: x * tileSize / levelWidth * 100,
+          top: y * tileSize / levelHeight * 100,
+          width: tileWidth / levelWidth * 100,
+          height: tileHeight / levelHeight * 100,
         });
       }
     }
     return tiles;
   }
-
   function refreshTilesNow() {
     const next = buildVisibleTiles();
     const signature = next.map(tile => tile.key).join('|');
@@ -369,7 +341,7 @@ export function VoxMap({ image, source = null, territories, onSelect, resetSigna
       transformOrigin: 'center center',
       '--vox-marker-inverse-scale': String(1 / initialTransform.scale),
     }}>
-      {source && ['deepzoom', 'url-grid'].includes(source.type) ? <>
+      {source?.type === 'deepzoom' ? <>
         <img src={image} alt="Карта мира" draggable={false} decoding="async" fetchPriority="high" style={{
           position: 'absolute', inset: 0, width: '100%', height: '100%',
           objectFit: 'fill', pointerEvents: 'none',
