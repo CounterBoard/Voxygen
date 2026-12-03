@@ -42,9 +42,12 @@ The module retains the existing API operations:
 - `POST /api/customization/city` to update the territory marker, banner color or banner gradient. Both routes delegate to `bot/src/features/customization/city-appearance-service.js`.
 - `POST /api/customization/purchase` to purchase an item. The route delegates to `bot/src/features/customization/purchase-service.js`.
 
-## Image data delivery
+## Image delivery
 
-The authenticated catalog response includes each visual's stored `image_data` data URI. The frontend renders that data directly, so a separate image-serving HTTP endpoint is unnecessary. The obsolete `/api/customization/items/:id/image` route and its service have been removed.
+- The authenticated catalog response includes `image_data` data URIs for catalogue and inventory rendering.
+- Territory map markers use `GET /api/customization/items/:id/image`. The territory read service returns this URL as `marker_url`; the image service intentionally serves already-equipped visuals even when their catalogue entry is hidden or inactive.
+- The image route is public because marker images are embedded in the public territory/map payload. It validates stored data URIs, decodes the bytes and applies CORS, content-type and cache headers.
+- Do not remove this route while territory read responses continue to reference it.
 
 ## Category maintenance
 
@@ -109,7 +112,7 @@ Existing Telegram init-data headers, payloads, role-dependent controls, account-
 - A slower response for an old account scope cannot replace data for the newly selected scope.
 - The `voxygen:currency-changed` event refreshes only the currently selected account balance.
 - Color palette values, color-dot dimensions and visual editor field semantics remain unchanged.
-- Visual images continue to be delivered as `image_data` data URIs in the catalog response; there is no separate image-serving route.
+- Catalogue images remain embedded as `image_data` data URIs; map markers load through the dedicated image route, including already-equipped hidden/inactive visuals.
 
 ## Regression coverage
 
