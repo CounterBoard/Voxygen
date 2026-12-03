@@ -1252,7 +1252,7 @@ manifest.json
 
 Так уменьшается вероятность публикации частично записанного manifest.
 
-17.4. Worker статических ресурсов
+17.3. Worker статических ресурсов
 
 Репозиторий:
 CounterBoard/Voxygen-map-assets
@@ -1270,7 +1270,7 @@ wrangler.jsonc
 
 Существующие статические файлы обслуживаются Workers Static Assets. src/index.js — резервный обработчик отсутствующих маршрутов и возвращает 404.
 
-17.5. Публикация
+17.4. Публикация
 
 Workflow устанавливает Node.js 22 и запускает:
 npx --yes wrangler@latest deploy
@@ -2803,7 +2803,7 @@ Manifest нельзя кешировать надолго, поскольку о
 | Event create | authenticated user; для выбранной территории member/manager; main_inspector имеет отдельный обход ограничений |
 | Event update/delete | создатель или main_inspector; update также проверяет время события и право на новую территорию |
 | Event reminder | authenticated user, reminder привязан к Telegram ID пользователя |
-| Users/inspectors/global settings/map/FAQ/grid/customization administration | main_inspector |
+| Users/inspectors/global settings/map/FAQ/customization administration | main_inspector |
 | Personal settings | authenticated user, запись привязана к его Telegram ID |
 
 Главный инспектор не считается автоматически управляющим каждой территорией в функциях, использующих isTerritoryManager(); административные обходы реализованы отдельно в тех операциях, где они предусмотрены. Инспектор (без main_inspector) не эквивалентен главному инспектору.
