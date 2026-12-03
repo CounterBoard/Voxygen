@@ -27,7 +27,7 @@ test('map uploads preserve file validation, request headers and progress feedbac
 test('publication waits for the uploaded version and persists recovery across reloads', () => {
   for (const token of [
     'voxygen:map-publication-pending', 'manifest?.mapVersion === expectedVersion',
-    "['deepzoom', 'url-grid']", 'coordinateGeometryMatchesManifest(source.coordinateSystem)',
+    "source?.type === 'deepzoom'", 'coordinateGeometryMatchesManifest(source.coordinateSystem)',
     'preview.decode()', 'localStorage.removeItem(MAP_PUBLICATION_STORAGE_KEY)',
     'localStorage.setItem(MAP_PUBLICATION_STORAGE_KEY',
     'publicationGenerationRef.current += 1',
