@@ -7,7 +7,7 @@
 
 ## Responsibilities
 
-The recruitment service owns authenticated writes to a territory's recruitment advert and its selected contact manager. It also owns the cleanup helper used when a manager/contact relationship is removed or changed. `bot/src/http/router.js` owns HTTP route dispatch. The POST write/contact handlers are injected from `recruitment-service.js`. A legacy GET `/api/recruitment` branch exists in the router but `getRecruitment` is not currently injected by Worker; the active territory read payload includes recruitment fields, so do not treat that standalone GET branch as a working contract until its handler is wired.
+The recruitment service owns authenticated writes to a territory's recruitment advert and its selected contact manager. It also owns the cleanup helper used when a manager/contact relationship is removed or changed. `bot/src/http/router.js` owns HTTP route dispatch. The POST write/contact handlers are injected from `recruitment-service.js`. Recruitment data is read as part of the territory payload returned by `GET /api/territories`; there is no separate recruitment GET endpoint.
 
 ## API contracts
 
@@ -21,11 +21,11 @@ The recruitment service owns authenticated writes to a territory's recruitment a
 
 ## Invariants
 
-- Existing routes, request and response shapes, HTTP statuses, authorization, table initialization and D1 schema remain unchanged.
+- The supported recruitment API consists of the two POST routes below; recruitment reads continue through `GET /api/territories`. The previously declared standalone `GET /api/recruitment` was nonfunctional and has been removed.\n- Existing POST request and response shapes, HTTP statuses, authorization, table initialization and D1 schema remain unchanged.
 - Saving an advert still initializes the recruitment table after authentication and before parsing JSON.
 - The selected contact fallback and normalization semantics remain unchanged.
 - No new Telegram notifications or changes to owner/manager transition behavior are introduced.
 
 ## Regression coverage
 
-`tests/territory-recruitment-service.test.js` covers authentication ordering, validation, selected-contact selection/fallback, manager authorization, contact update requirements and conditional lost-contact cleanup. Existing territory-management UI and route-auth tests continue to protect the frontend and public route contracts.
+`tests/territory-recruitment-service.test.js` covers authentication ordering, validation, selected-contact selection/fallback, manager authorization, contact update requirements and conditional lost-contact cleanup. `tests/api-router.test.js` verifies that the unsupported standalone GET returns the standard 404 response while both POST routes remain dispatched. Existing territory-management UI and route-auth tests continue to protect the frontend and public route contracts.
