@@ -18,22 +18,20 @@ import { CityManagementProfile } from './features/territory-management/CityManag
 import { TerritoryDetail } from './features/territory-details/TerritoryDetail.jsx';
 
 import {
-  defaultGlobalExpiryDateParts, globalExpiryDatePartsFromTimestamp,
-  globalExpiryPartsTimestamp, normalizeTimezoneOffset,
+  normalizeTimezoneOffset,
 } from './features/events/date-time.js';
 import { EventsScreen } from './features/events/Events.jsx';
 import { readEventImage } from './shared/image-utils.js';
-import { EventDateTimeFields } from './features/events/DateTimeFields.jsx';
 import { VoxMap } from './features/world-map/VoxMap.jsx';
 import { WorldMapUploadPanel } from './features/world-map/MapUploadPanel.jsx';
 import { createPortal } from 'react-dom';
 import { THEME_CATALOG, normalizeThemeId } from '../shared/theme-catalog.js';
 import { getBannerGradient } from '../shared/customization-visuals.js';
-import { WORLD_MAP_GEOMETRY, worldCoordinateToPercent, isValidWorldCoordinate, MAP_ZOOM_MAX_SCALE, normalizeMapZoomPercent } from '../shared/world-map-coordinates.js';
+import { WORLD_MAP_GEOMETRY, worldCoordinateToPercent, isValidWorldCoordinate, normalizeMapZoomPercent } from '../shared/world-map-coordinates.js';
 import {
-  Map as MapIcon, List as ListIcon, Users, MessageCircle, ThumbsUp, ThumbsDown,
-  Flag, X, ChevronLeft, ChevronRight, Camera, Check, Plus, Star, Heart,
-  User, Send, Sparkles, UserPlus, Trash2, Pencil, ShieldCheck, Clock, ChevronUp, ChevronDown, CalendarDays, Bell, MapPin, ExternalLink, Eye, EyeOff, ImagePlus, Settings
+  Map as MapIcon, List as ListIcon, MessageCircle, X, ChevronLeft, ChevronRight, Camera,
+  Plus, Star, User, Sparkles, UserPlus, Trash2, Pencil, ShieldCheck, Clock,
+  CalendarDays, ImagePlus, Settings
 } from 'lucide-react';
 
 const EVENT_UI = { MinecraftText, FixedToast, Field, TextAreaField, apiErrorMessage, safeCaughtError, stripMinecraftCodes, readEventImage };

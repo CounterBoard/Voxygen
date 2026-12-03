@@ -1,5 +1,3 @@
-import React from 'react';
-
 export const VISUAL_COLORS=[['none','none'],['red','#EF4444'],['orange','#F97316'],['yellow','#FACC15'],['green','#22C55E'],['turquoise','#14B8A6'],['blue','#3B82F6'],['purple','#8B5CF6'],['magenta','#EC4899'],['white','#F5F5F5']];
 export function ColorDot({value,selected,onClick,small=false,title,disabled=false}) {
   const isNone=value==='none';
