@@ -21,7 +21,6 @@ import { createUserRegistrationService } from './features/users/registration-ser
 import { createTerritoryApprovalService } from './features/territories/approval-service.js';
 import { createTerritoryOwnershipService } from './features/territories/ownership-service.js';
 import { createTerritoryAdministrationService } from './features/territories/administration-service.js';
-import { createVoxGridService } from './features/vox-grid/service.js';
 import { TELEGRAM_API, telegram } from './telegram/api.js';
 import { escapeTelegramHtml, formatTelegramNickname, stripMinecraftFormatting, normalizeVisualCommandText } from './telegram/formatting.js';
 import { normalizeUsername, normalizeMcNickname } from './shared/identity.js';
@@ -36,7 +35,6 @@ import { createCustomizationAdminService } from './features/customization/admin-
 import { createCustomizationCatalogService } from './features/customization/catalog-service.js';
 import { createCityAppearanceService } from './features/customization/city-appearance-service.js';
 import { createVisualEquipmentService, visualHasTag } from './features/customization/visual-equipment-service.js';
-import { createCustomizationImageService } from './features/customization/image-service.js';
 import { cleanupCustomizationCategories } from './features/customization/category-maintenance.js';
 import { createManagerChangeService } from './features/territories/manager-change-service.js';
 import { createTerritoryFeedbackService } from './features/territories/feedback-service.js';
@@ -64,7 +62,7 @@ import { createWorldMapReadService } from './features/world-map/read-service.js'
 import { createWorldMapPublishService } from './features/world-map/publish-service.js';
 import { getAdminGlobalSettings, saveAdminGlobalSetting } from './features/admin-tools/global-settings.js';
 import { createUserSettingsService } from './features/settings/service.js';
-import { isValidSkinTextureId, isValidJavaNickname, syncGeyserSkinForUser, skinUrlFromTexture } from './features/users/skin-service.js';
+import { isValidSkinTextureId, syncGeyserSkinForUser, skinUrlFromTexture } from './features/users/skin-service.js';
 import {
   getFaq,
   saveFaq,
@@ -122,14 +120,6 @@ const {
 
 const { listInspectors, addInspector, removeInspector } = createInspectorManagementService({
   requireMainInspector,
-  ensureWorldTables,
-  json,
-});
-
-const { getVoxGridResponse, resetVoxGrid, saveVoxCell } = createVoxGridService({
-  requireMainInspector,
-  requireUser,
-  getRoleByTelegramId,
   ensureWorldTables,
   json,
 });
@@ -319,12 +309,7 @@ const {
   repairOrphanedTerritoryOwnersForUser,
   buildOrphanedOwnerRepairStatement,
   buildUnclaimedOwnerRepairStatement,
-  claimTerritoryOwner,
-  buildFounderClaimStatement,
 } = createTerritoryOwnershipService({
-  requireUser,
-  ensureWorldTables,
-  json,
   reconcileTerritoryVisualEquipment,
   evaluateAchievementsForTerritory,
 });
@@ -460,7 +445,6 @@ const { toggleTerritoryAwardPlacement } = createTerritoryAwardPlacementService({
   isTerritoryManager,
   json,
 });
-const { serveCustomizationItemImage } = createCustomizationImageService({ withCors });
 const { getCityCustomizationData, updateCityCustomization } = createCityAppearanceService({
   requireUser,
   ensureWorldTables,
@@ -694,7 +678,6 @@ const apiRouter = createApiRouter({
   saveCityAdditionalInfo,
   getMe,
   claimNickname,
-  claimTerritoryOwner,
   listManagedUsers,
   addManagedUser,
   updateManagedUser,
@@ -735,9 +718,6 @@ const apiRouter = createApiRouter({
   getRoleByTelegramId,
   saveHomeFeatureButton,
   requestInspectorRating,
-  getVoxGridResponse,
-  saveVoxCell,
-  resetVoxGrid,
   getTreasury,
   treasuryDeposit,
   treasuryDonate,
@@ -746,7 +726,6 @@ const apiRouter = createApiRouter({
   recheckAchievements,
   createCustomizationItem,
   setCustomizationItemVisibility,
-  serveCustomizationItemImage,
   updateCustomizationItem,
   deleteCustomizationItem,
   reorderCustomizationItems,
@@ -841,4 +820,4 @@ export default {
   },
 };
 
-export { formatGemWithdrawalBankerNotification, applyManagerChange, verifyInitData, parseGemWithdrawalCommand, parseBankCommand, parseVisualDiscountCommand,  eventDateExceedsTwoMonths, addUtcCalendarMonths, calculateDiscountedPrice, parseVisualInventoryCandidates, isPrivateBankerMessage, applyBankBalanceChange, executeIdempotentFinancialTransfer, isTerritoryManager, isEligibleManagerChangeVoter, territoryCanUseVisual, completeRequiredAccountCleanup, claimManagerChangeFinalization, recordManagerChangeVote, transferTerritoryOwnerAfterAccountRemoval, buildStaleDestinationOwnerTransferStatements, preserveAccountHistoryAuthor, buildFounderClaimStatement, buildOrphanedOwnerRepairStatement, buildUnclaimedOwnerRepairStatement };
+export { formatGemWithdrawalBankerNotification, applyManagerChange, verifyInitData, parseGemWithdrawalCommand, parseBankCommand, parseVisualDiscountCommand,  eventDateExceedsTwoMonths, addUtcCalendarMonths, calculateDiscountedPrice, parseVisualInventoryCandidates, isPrivateBankerMessage, applyBankBalanceChange, executeIdempotentFinancialTransfer, isTerritoryManager, isEligibleManagerChangeVoter, territoryCanUseVisual, completeRequiredAccountCleanup, claimManagerChangeFinalization, recordManagerChangeVote, transferTerritoryOwnerAfterAccountRemoval, buildStaleDestinationOwnerTransferStatements, preserveAccountHistoryAuthor, buildOrphanedOwnerRepairStatement, buildUnclaimedOwnerRepairStatement };

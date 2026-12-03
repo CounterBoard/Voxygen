@@ -14,7 +14,6 @@ The territory detail page embeds a feedback panel for rating territories and man
 | Action | Request |
 | --- | --- |
 | Save rating | `POST /api/ratings` with `{ initData, territoryId, integrity, comfort, atmosphere, detail }` |
-| List ratings | `GET /api/ratings?territoryId=...` |
 | Add review | `POST /api/comments` with `{ initData, territoryId, text }` |
 | Refresh reviews after create | `GET /api/comments?territoryId=...` |
 | Add manager reply | `POST /api/comments/reply` with `{ initData, commentId, text }` |

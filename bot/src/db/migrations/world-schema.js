@@ -1,4 +1,4 @@
-const WORLD_SCHEMA_VERSION = '2026-11-v41';
+const WORLD_SCHEMA_VERSION = '2026-12-v42';
 
 export async function initializeWorldTables(env, {
   ensureManagerChangeTables,
@@ -310,17 +310,7 @@ export async function initializeWorldTables(env, {
     )
   `).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_city_items_territory ON city_items(territory_id)`).run();
-  await env.DB.prepare(`UPDATE vox_grid SET state='' WHERE state='?' AND COALESCE(updated_by,0)=0`).run().catch(()=>{});
-  await env.DB.prepare(`
-    CREATE TABLE IF NOT EXISTS vox_grid (
-      row_index INTEGER NOT NULL,
-      col_index INTEGER NOT NULL,
-      state TEXT NOT NULL DEFAULT '',
-      updated_by INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      PRIMARY KEY (row_index, col_index)
-    )
-  `).run();
+  await env.DB.prepare(`DROP TABLE IF EXISTS vox_grid`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_city_memberships_territory ON city_memberships(territory_id)`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_city_invites_target ON city_invites(target_telegram_id, status)`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_city_invites_city ON city_invites(territory_id, status)`).run();

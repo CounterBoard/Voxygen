@@ -1,11 +1,11 @@
 # Database initialization and schema migrations
 
-**Updated:** 2026-12-02
+**Updated:** 2026-12-03
 
 ## Responsibility boundaries
 
 - `bot/src/db/initialization.js` is the coordinator. It exposes the existing initializer methods, owns world/recruitment/map/events caches, and preserves retry-after-failure semantics and dependency ordering.
-- `bot/src/db/migrations/world-schema.js` owns the versioned world schema migration `2026-11-v41`.
+- `bot/src/db/migrations/world-schema.js` owns the versioned world schema migration `2026-12-v42`.
 - `bot/src/db/migrations/recruitment-schema.js` owns the versioned recruitment schema migration `2026-10-v25`.
 - `bot/src/db/initializers/account-and-territory.js` owns manager-change, approval-session and user-directory table setup.
 - `bot/src/db/initializers/user-preferences.js` owns user and territory-notification preferences, additive column reconciliation and deletion-lock triggers.
@@ -15,7 +15,7 @@
 
 ## Compatibility invariants
 
-The extraction is organizational only. Do not reorder DDL or dependent initializer calls. Keep the existing schema versions, table and column definitions, indexes, trigger names and predicates, data cleanup SQL, and duplicate-column handling. Keep manager-change, approval-session and user-directory setup repeatable as before. Preserve separate per-environment WeakMap promise caches, in-flight promise reuse, and cache deletion after rejected initialization for the initializers that were cached before extraction.
+The extraction is organizational only. Do not reorder DDL or dependent initializer calls. Keep the existing table and column definitions, indexes, trigger names and predicates, and duplicate-column handling. The `2026-12-v42` world migration intentionally drops the obsolete `vox_grid` table and its data with `DROP TABLE IF EXISTS`; do not recreate it in future schema initialization. Keep manager-change, approval-session and user-directory setup repeatable as before. Preserve separate per-environment WeakMap promise caches, in-flight promise reuse, and cache deletion after rejected initialization for the initializers that were cached before extraction.
 
 The world schema migration still invokes manager-change setup before the relevant dependent guards and user-directory setup in its original position. Event initialization still awaits world schema initialization before creating event tables. User-preference initialization still awaits world schema initialization first.
 
