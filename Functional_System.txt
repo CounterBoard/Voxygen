@@ -13,9 +13,10 @@ VOXYGEN — FUNCTIONAL SYSTEM
 Документ составлен по текущим исходным файлам репозиториев, а не только по ранее подготовленному описанию карты. Если поведение интерфейса, настройки инфраструктуры или внешние секреты нельзя подтвердить чтением репозитория, это отдельно отмечается. Наличие имени секрета в коде не означает, что его значение или работоспособность настройки были проверены.
 
 Главные исходные файлы:
-- CounterBoard/Voxygen/src/App.jsx — пользовательское приложение и большая часть клиентской логики.
-- CounterBoard/Voxygen/src/main.jsx — запуск React-приложения и инициализация Telegram Web App.
-- CounterBoard/Voxygen/bot/src/worker.js — основной backend Worker, маршрутизация API, общая авторизация, CORS, Telegram/D1-инфраструктура, webhook, scheduled-задачи и межмодульная координация.
+- CounterBoard/Voxygen/src/main.jsx — точка входа React-приложения и инициализация Telegram Web App.
+- CounterBoard/Voxygen/src/App.jsx — корневая композиция экранов, app-level state и межфункциональная координация; компоненты и hooks функциональных областей находятся в src/features/.
+- CounterBoard/Voxygen/bot/src/worker.js — точка входа и composition root backend Worker: связывает auth, D1, Telegram и feature services, обрабатывает lifecycle, webhook и scheduled-задачи.
+- CounterBoard/Voxygen/bot/src/http/router.js — таблица HTTP-маршрутов и делегирование запросов внедрённым handler-функциям.
 - CounterBoard/Voxygen/bot/src/features/ — специализированные backend-модули, выделяемые из Worker по предметным областям; их зависимости передаются через явный контракт.
 - CounterBoard/Voxygen/bot/schema.sql — базовая схема D1; фактическая схема шире и дополняется миграциями Worker.
 - CounterBoard/Voxygen/shared/world-map-coordinates.js — общая геометрия мира и функции координат/масштаба.
@@ -24,7 +25,7 @@ VOXYGEN — FUNCTIONAL SYSTEM
 - CounterBoard/Voxygen-map-assets/public/_headers — HTTP-заголовки статических ресурсов.
 - CounterBoard/Voxygen-map-assets/wrangler.jsonc — конфигурация Worker статических ресурсов.
 
-Документация описывает именно текущую архитектуру. Она не является инструкцией по восстановлению секретов и не содержит секретных значений.
+Документация описывает именно текущее поведение системы. Она не является инструкцией по восстановлению секретов и не содержит секретных значений. Центральный каталог документации: docs/README.md; архитектурная карта: docs/ARCHITECTURE.md; пошаговое руководство разработчика: docs/DEVELOPMENT_GUIDE.md. При расхождении обзорных материалов с кодом проверяйте актуальный main и обновляйте соответствующий профильный документ.
 
 ======================================================================
 1. ОБЩАЯ АРХИТЕКТУРА
@@ -173,8 +174,10 @@ src/main.jsx
 
 Она сообщает Telegram Web App, что приложение готово, вызывает expand() и монтирует React-компонент приложения.
 
-Основная реализация интерфейса находится в одном крупном файле:
+Корневая композиция интерфейса и часть app-level orchestration находятся в:
 src/App.jsx
+
+Функциональные компоненты и hooks уже выделены в src/features/ по областям: admin-tools, customization, events, profile, settings, territories, territory-awards, territory-details, territory-management и world-map. App.jsx остаётся крупной точкой композиции и содержит часть состояния/логики приложения; новую самостоятельную функциональность следует по возможности размещать в соответствующей feature. Текущие границы и правила расширения описаны в docs/ARCHITECTURE.md и docs/DEVELOPMENT_GUIDE.md.
 
 2.2. Адреса backend и карты
 
