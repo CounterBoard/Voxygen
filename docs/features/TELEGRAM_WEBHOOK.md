@@ -21,7 +21,7 @@ The handler applies checks in this order:
 
 The secret comparison first rejects unequal lengths and then accumulates character differences across the configured value. Never log the secret or full Telegram update payload.
 
-The configured secret must match the `secret_token` used when registering the Telegram webhook. Store the Worker value as a secret; do not place it in source control, docs or logs. Registration itself is an external Telegram configuration step and is not performed by the request handler.
+The configured secret must match the `secret_token` used when registering the Telegram webhook. Store the Worker value as a secret; do not place it in source control, docs or logs. Registration itself is an external Telegram configuration step and is not performed by the request handler. See the [operations guide](../OPERATIONS_GUIDE.md) for the initial registration and secret-rotation procedure.
 
 ## Callback query dispatch
 

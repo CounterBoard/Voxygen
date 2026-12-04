@@ -58,7 +58,21 @@
 
 Значения секретов не должны попадать в документацию, исходный код, PR, скриншоты или логи. Не путайте `GITHUB_TOKEN` и `MAP_PIPELINE_GITHUB_TOKEN`: они обслуживают разные GitHub-операции и разные репозитории.
 
-Telegram webhook должен быть зарегистрирован с тем же `TELEGRAM_WEBHOOK_SECRET`, который установлен в Worker. Если секрет отсутствует, webhook работает fail-closed и возвращает 503; не отключайте эту проверку ради восстановления.
+Telegram webhook должен быть зарегистрирован с тем же `TELEGRAM_WEBHOOK_SECRET`, который установлен в Worker. Если секрет отсутствует или некорректен, webhook работает fail-closed и возвращает 503; не отключайте эту проверку ради восстановления.
+
+#### Регистрация и проверка Telegram webhook
+
+Выполняйте эти действия только при первоначальной настройке или осознанной ротации секрета:
+
+1. Установите Worker secret в конфигурации backend Worker. Wrangler запросит значение интерактивно:
+   ```bash
+   npx --yes wrangler@4.162.0 secret put TELEGRAM_WEBHOOK_SECRET --config bot/wrangler.toml
+   ```
+2. Вызовите Telegram Bot API `setWebhook` для URL `https://voxygen.counterboard.workers.dev/api/webhook`, передав параметр `secret_token` с тем же значением. Используйте доверенный секретный инструмент/терминал: токен бота передаётся в пути Bot API, а `secret_token` — в параметрах запроса. Не публикуйте и не логируйте полный URL/запрос или значения параметров.
+3. Проверьте конфигурацию через Telegram Bot API `getWebhookInfo`: поле `url` должно совпадать с backend URL выше. При наличии `last_error_message` разберите ошибку доставки.
+4. При ротации согласуйте новый Worker secret и новый Telegram `secret_token`. Пока значения не совпадают, входящие запросы будут отклоняться с HTTP 403.
+
+Не вызывайте `deleteWebhook` как способ обхода ошибки авторизации. Сначала проверьте наличие Worker secret, совпадение `secret_token`, URL и доступность backend Worker.
 
 ### Map-assets Worker и GitHub Actions
 
