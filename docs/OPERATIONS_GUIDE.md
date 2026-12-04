@@ -81,7 +81,7 @@ Workflow `.github/workflows/validate.yml` запускается на PR в `mai
 
 Frontend (из корня Voxygen):
 ```bash
-npm ci
+npm install
 npm run build
 npx --yes wrangler@4.162.0 deploy --config wrangler.jsonc
 ```
