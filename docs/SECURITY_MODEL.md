@@ -48,7 +48,30 @@
 
 Роль главного инспектора не выводится из клиентского payload. `INSPECTOR_CHAT_ID` может задаваться Telegram ID либо username; фактическое значение хранится в Cloudflare Worker secret.
 
-## 4. Telegram webhook ingress
+## 4. Публичные маршруты и отдельная защита webhook
+
+Следующие method/path комбинации не входят в Telegram Init Data route-auth matrix и доступны как публичные read/asset endpoints:
+
+| Method / path | Ограничение выдачи |
+|---|---|
+| `GET /` | Публичный root descriptor |
+| `GET /api/health` | Health response; D1 и Telegram component status |
+| `GET /api/territories` | Только утверждённые территории и связанный публичный payload |
+| `GET /api/comments` | Комментарии только для утверждённой территории |
+| `GET /api/screenshots` | Только approved screenshots утверждённых территорий |
+| `GET /api/screenshots/{id}` | Выдача только при approved screenshot и approved parent territory |
+| `GET /api/map`, `HEAD /api/map` | Legacy image fallback; основной map loader использует публичный map-assets manifest/tiles |
+| `GET /api/faq` | Публичный текст FAQ |
+| `GET /api/customization/items/{id}/image` | Публичный image asset визуала |
+| `GET /api/telegram-sticker` | Публичная выдача сохранённого Telegram sticker/award asset |
+
+Публичность этих read/asset routes намеренная. Она не означает публичность административных write endpoints и не должна расширяться на сырые пользовательские списки. В частности, отдельный `GET /api/ratings` удалён; `POST /api/ratings` остаётся защищённым write endpoint.
+
+`POST /api/webhook` также не использует Telegram Web App Init Data: это отдельный server-to-server ingress, который проверяет `X-Telegram-Bot-Api-Secret-Token` до разбора update. Его защита описана ниже.
+
+`tests/route-auth-matrix.test.js` содержит 72 защищённые method/path комбинации и проверяет, что запрос без Init Data отклоняется с 401 до protected work. Матрица не включает перечисленные публичные routes и webhook secret guard; она также не доказывает положительные права каждой авторизованной роли.
+
+## 5. Telegram webhook ingress
 
 Реализация: `bot/src/telegram/webhook.js`.
 
