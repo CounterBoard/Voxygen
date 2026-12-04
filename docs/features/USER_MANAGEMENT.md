@@ -15,7 +15,7 @@ This service owns the managed-user directory and the administrative account life
 - Purging legacy `removed` accounts under the durable deletion lock.
 - Deleting managed verified or pre-registered accounts.
 
-The API router retains HTTP method/path dispatch. Worker composes the service and injects the existing identity-transfer, territory-ownership-recovery and account-cleanup services through the handler dependencies. The service composes the existing identity-transfer, territory-ownership-recovery and account-cleanup services through injected functions; it does not duplicate their transaction logic.
+The API router owns HTTP method/path dispatch. Worker composes this service and injects the identity-transfer, territory-ownership-recovery and account-cleanup services; the management service delegates to them rather than duplicating their transaction logic.
 
 ## Invariants preserved
 
