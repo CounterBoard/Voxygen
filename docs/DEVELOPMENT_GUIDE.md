@@ -12,7 +12,7 @@ Start here for every task:
 ## 1. Repository layers at a glance
 
 | Layer | Location | Owns | Must not own |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | Frontend application shell | `src/App.jsx` | Navigation, app-wide state, screen composition, shared UI primitives and cross-feature orchestration | Feature-specific business logic that belongs in a feature module |
 | Frontend feature | `src/features/<feature>/` | Screen/component state, feature requests, local interactions and feature-specific presentation | Imports from `App.jsx`, duplicated global primitives or backend rules |
 | Shared frontend code | `src/shared/`, `shared/` | Small, stable helpers with multiple real consumers; canonical cross-app definitions | One-feature-only behavior |
@@ -75,8 +75,6 @@ export function createExampleService({ requireUser, ensureWorldTables, json } = 
   return { getExample };
 }
 ```
-
-This is a pattern illustration, not a request to create this example feature or table verbatim.
 
 ## 4. Connect the service in Worker
 
@@ -154,7 +152,7 @@ npm run build
 ## 7. Add tests at the right layer
 
 | Change | Minimum focused coverage |
-| --- | --- |
+|---|---|
 | Frontend component/hook | UI contract test: URL, method, headers, payload, response handling, role/state behavior and stale-request protection where relevant |
 | Backend service | Service test: authorization ordering, validation, D1 statements/bindings, response shape and side effects |
 | HTTP route | Router test: exact path + method, delegation and not-found/preflight behavior |
@@ -178,8 +176,8 @@ The CI workflow also bundles the Worker with Wrangler in dry-run mode. Use CI as
 
 - Outbound Bot API calls use `bot/src/telegram/api.js`; do not create ad-hoc token handling or fetch wrappers in features.
 - Shared preference-aware territory broadcasts and manager/banker notices use `bot/src/telegram/notifications.js`.
-- Incoming webhook validation and dispatch order live in `bot/src/telegram/webhook.js`. Add a feature handler through Worker injection rather than dispatching arbitrary Telegram updates from a service.
-- Scheduled task order lives in `bot/src/scheduler.js`. Add a task as an injected handler and explicitly decide its failure semantics; current coordinator attempts all tasks and rethrows the first failure after the sequence.
+- Incoming webhook validation and dispatch order live in `bot/src/telegram/webhook.js`. Read [the Telegram webhook contract](./features/TELEGRAM_WEBHOOK.md) before changing callback prefixes, command ordering, deletion-lock behavior or the secret-token guard. Add a feature handler through Worker injection rather than dispatching arbitrary Telegram updates from a service.
+- Scheduled tasks are configured in `bot/wrangler.toml` and orchestrated by `bot/src/scheduler.js`. The current cron runs once per minute. Add a task as an injected handler and explicitly decide its failure semantics; current coordinator attempts all tasks and rethrows the first failure after the sequence.
 
 ## 9. Update documentation with every behavior/ownership change
 
