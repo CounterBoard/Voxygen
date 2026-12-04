@@ -38,11 +38,11 @@ The [publication workflow](https://github.com/CounterBoard/Voxygen-map-assets/bl
 
 As of 2026-12-04, based on GitHub Actions history:
 - The latest successful GitHub Actions publication run is #3 (run id `43049895080`) from 2026-11-11, using map-assets commit `535d080478bebff27584c6ed897b963720699105`.
-- Current map-assets `main` is `bbc7de19bb658e9871d635455563892cd5f4af5d`. The latest change after the last recorded publication is documentation-only (PR #5); it does not update the deployed Worker code.
-- The latest validation run is #39 (run id `47333765677`) on 2026-12-04 and succeeded, but it did not deploy production.
+- Current map-assets `main` is `67b3c58debee2ee0a0ffd0f556024b817ab9a024`. PR #5 and PR #6 since the last recorded publication changed documentation only; neither updates the deployed Worker code.
+- The latest validation run is #41 (run id `47338277445`) on 2026-12-04 and succeeded, but it did not deploy production.
 - No later `workflow_dispatch` publication run appears in GitHub Actions history. A manual deployment outside GitHub Actions was not verified.
 
-Therefore, CI success must not be treated as proof that production serves the latest map-assets code. The documentation review and PR #5 did not trigger a production deployment. Confirm live availability separately with HTTP checks for the current manifest, its preview and representative tiles.
+Therefore, CI success must not be treated as proof that production serves the latest map-assets code. PR #5 and PR #6 did not trigger a production deployment. Confirm live availability separately with HTTP checks for the current manifest, its preview and representative tiles.
 
 ## Regression coverage
 
