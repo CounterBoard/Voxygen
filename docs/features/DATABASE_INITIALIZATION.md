@@ -19,6 +19,8 @@ The extraction is organizational only. Do not reorder DDL or dependent initializ
 
 The world schema migration still invokes manager-change setup before the relevant dependent guards and user-directory setup in its original position. Event initialization still awaits world schema initialization before creating event tables. User-preference initialization still awaits world schema initialization first.
 
+The legacy membership-table conversion uses a temporary staging name `city_memberships_multi`: the migration copies rows into it and then renames it to the persistent `city_memberships` table. `city_memberships_multi` is therefore not a final D1 table and must not be added to the application table inventory.
+
 ## Verification
 
 Run the full test suite and production build, then check all new initializer modules and bundle the Worker with Wrangler. Manual verification should include event/reminder flows, profile settings, global settings, recruitment, map settings, approval sessions and manager-change workflows.
