@@ -30,4 +30,4 @@ The Worker injects lazy table initializers, username normalization and territory
 
 - `tests/rekey-owner-handoff.test.js` verifies the conditional stale-destination owner handoff SQL and deterministic manager ordering.
 - `tests/account-deletion-lock.test.js` verifies both-side deletion-lock rejection and atomic transfer of personal settings and event state.
-- `tests/orphaned-owner-repair.test.js` and `tests/claim-territory-owner.test.js` continue to cover the separate territory owner-recovery and founder-claim paths, which remain outside this extraction.
+- `tests/orphaned-owner-repair.test.js` covers both stale-owner recovery and delayed binding of an approved ownerless territory when a verified nickname/username uniquely matches `owner_input`; these ownership-repair flows remain outside this identity-transfer extraction.
