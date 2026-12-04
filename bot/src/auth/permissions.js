@@ -7,7 +7,7 @@ export function createPermissions({ getCurrentUser, json, ensureWorldTables } = 
     const id = String(telegramId);
     const username = String(telegramUsername || "").replace(/^@+/, "").trim().toLowerCase();
     const main = String(env.INSPECTOR_CHAT_ID || "").trim();
-    if (main && (id === main || (!/^[-]?\d+$/.test(main) && main.replace(/^@+/, "").toLowerCase() === username))) return "main_inspector";
+    if (main && (id === main || (!/^[-]?\\d+$/.test(main) && main.replace(/^@+/, "").toLowerCase() === username))) return "main_inspector";
 
     const row = await env.DB.prepare(
       "SELECT telegram_id FROM inspectors WHERE telegram_id = ?"
@@ -19,6 +19,19 @@ export function createPermissions({ getCurrentUser, json, ensureWorldTables } = 
   async function requireUser(request, env) {
     const user = await getCurrentUser(request, env);
     if (!user) return { error: json({ ok: false, error: "Unauthorized" }, 401) };
+    await ensureWorldTables(env);
+    const deletionLock = await env.DB.prepare(
+      "SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id = ? LIMIT 1"
+    ).bind(Number(user.id)).first();
+    if (deletionLock) {
+      return {
+        error: json({
+          ok: false,
+          code: "ACCOUNT_DELETION_IN_PROGRESS",
+          error: "Аккаунт находится в процессе удаления",
+        }, 409),
+      };
+    }
     return { user };
   }
 
@@ -39,7 +52,7 @@ export function createPermissions({ getCurrentUser, json, ensureWorldTables } = 
     const main = String(env.INSPECTOR_CHAT_ID || "").trim();
     const userName = String(auth.user.username || "").replace(/^@+/, "").trim().toLowerCase();
     const mainName = main.replace(/^@+/, "").trim().toLowerCase();
-    const allowed = main && (String(auth.user.id) === main || (!/^[-]?\d+$/.test(main) && mainName === userName));
+    const allowed = main && (String(auth.user.id) === main || (!/^[-]?\\d+$/.test(main) && mainName === userName));
     if (!allowed) {
       return { error: json({ ok: false, error: "Forbidden" }, 403) };
     }
