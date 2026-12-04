@@ -1,6 +1,6 @@
 # Treasury and gem withdrawals
 
-**Updated:** 2026-11-27
+**Updated:** 2026-12-04
 
 ## Module boundaries
 
@@ -8,7 +8,7 @@
 - `bot/src/features/treasury/telegram-withdrawal.js` owns Telegram personal and territory treasury withdrawal commands, their parsing, normalized territory lookup and banker notification formatting.
 - `bot/src/features/treasury/telegram-bank.js` owns configured-banker message validation, bank command parsing, player/territory resolution, atomic balance updates and the `bank_transactions` ledger. Visual-discount messages are delegated to the customization feature through injected parser/handler callbacks.
 - `bot/src/telegram/formatting.js` removes Minecraft color/style codes from dynamic text before Telegram HTML escaping and provides clean, escaped, copyable inline-code formatting for Minecraft nicknames.
-- `bot/src/worker.js` composes these modules with D1 initialization, permissions, Telegram delivery and the HTTP router.
+- `bot/src/worker.js` composes these modules with D1 initialization, permissions and Telegram delivery; `bot/src/http/router.js` owns HTTP method/path dispatch and receives the composed handlers.
 - `bot/src/telegram/webhook.js` keeps the Telegram message dispatch order and calls the injected withdrawal handler before the injected banker handler and inspector commands. Banker balance transfers are handled by the treasury module; visual discounts are delegated to `bot/src/features/customization/telegram-discounts.js`.
 
 ## Telegram withdrawal behavior
