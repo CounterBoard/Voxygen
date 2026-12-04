@@ -64,6 +64,7 @@
 | [EVENTS_VISUAL_DISCOUNTS_TERRITORY_BANNER.md](features/EVENTS_VISUAL_DISCOUNTS_TERRITORY_BANNER.md) | Ограничения событий, скидки на визуалы, баннеры и связанные правила |
 | [TREASURY.md](features/TREASURY.md) | Личные и территориальные балансы, переводы и банковские команды |
 | [TELEGRAM_NOTIFICATIONS.md](features/TELEGRAM_NOTIFICATIONS.md) | Доставка Telegram-уведомлений и предпочтения получателей |
+| [TELEGRAM_WEBHOOK.md](features/TELEGRAM_WEBHOOK.md) | Защищённый вход Telegram updates, callback/message dispatch и порядок обработки |
 | [TERRITORY_AWARDS_STICKER_DELIVERY.md](features/TERRITORY_AWARDS_STICKER_DELIVERY.md) | Telegram custom emoji / sticker delivery для наград территорий |
 
 ### Администрирование и системные настройки

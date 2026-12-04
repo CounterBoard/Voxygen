@@ -178,8 +178,8 @@ The CI workflow also bundles the Worker with Wrangler in dry-run mode. Use CI as
 
 - Outbound Bot API calls use `bot/src/telegram/api.js`; do not create ad-hoc token handling or fetch wrappers in features.
 - Shared preference-aware territory broadcasts and manager/banker notices use `bot/src/telegram/notifications.js`.
-- Incoming webhook validation and dispatch order live in `bot/src/telegram/webhook.js`. Add a feature handler through Worker injection rather than dispatching arbitrary Telegram updates from a service.
-- Scheduled task order lives in `bot/src/scheduler.js`. Add a task as an injected handler and explicitly decide its failure semantics; current coordinator attempts all tasks and rethrows the first failure after the sequence.
+- Incoming webhook validation and dispatch order live in `bot/src/telegram/webhook.js`. Read [the Telegram webhook contract](./features/TELEGRAM_WEBHOOK.md) before changing callback prefixes, command ordering, deletion-lock behavior or the secret-token guard. Add a feature handler through Worker injection rather than dispatching arbitrary Telegram updates from a service.
+- Scheduled tasks are configured in `bot/wrangler.toml` and orchestrated by `bot/src/scheduler.js`. The current cron runs once per minute. Add a task as an injected handler and explicitly decide its failure semantics; current coordinator attempts all tasks and rethrows the first failure after the sequence.
 
 ## 9. Update documentation with every behavior/ownership change
 
