@@ -44,3 +44,111 @@ test("world map upload reports missing GitHub pipeline configuration before stre
   const response = await saveMapSettings(request, {});
   assert.equal(response.status, 503);
 });
+
+
+async function runMapPublishScenario({ dispatchStatus = 204, failD1Batch = false } = {}) {
+  const events = [];
+  const originalFetch = globalThis.fetch;
+  const originalFixedLengthStream = globalThis.FixedLengthStream;
+  globalThis.FixedLengthStream = class TestFixedLengthStream {
+    constructor() {
+      const stream = new TransformStream();
+      this.readable = stream.readable;
+      this.writable = stream.writable;
+    }
+  };
+
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target.includes("/releases/tags/")) {
+      events.push("release_lookup");
+      return new Response(JSON.stringify({
+        id: 42,
+        upload_url: "https://uploads.github.com/repos/CounterBoard/Voxygen-map-storage/releases/42/assets{?name,label}",
+        assets: [],
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (target.startsWith("https://uploads.github.com/")) {
+      events.push("asset_upload");
+      await new Response(options.body).arrayBuffer();
+      return new Response(JSON.stringify({
+        id: 99,
+        browser_download_url: "https://github.com/CounterBoard/Voxygen-map-storage/releases/download/world-map/source.png",
+        content_type: "image/png",
+      }), { status: 201, headers: { "Content-Type": "application/json" } });
+    }
+    if (target.includes("/actions/workflows/publish-map.yml/dispatches")) {
+      events.push("pipeline_dispatch");
+      return dispatchStatus === 204
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify({ message: "Forbidden" }), { status: dispatchStatus, headers: { "Content-Type": "application/json" } });
+    }
+    throw new Error(`Unexpected mocked fetch: ${target}`);
+  };
+
+  const { saveMapSettings } = createWorldMapPublishService({
+    requireMainInspector: async () => ({}),
+    cleanupLegacyMapStorage: async () => {},
+    json,
+    invalidateMapSettingsCache: () => events.push("cache_invalidation"),
+  });
+  const env = {
+    GITHUB_TOKEN: "test-github-token",
+    MAP_PIPELINE_GITHUB_TOKEN: "test-pipeline-token",
+    GITHUB_OWNER: "CounterBoard",
+    GITHUB_REPO: "Voxygen-map-storage",
+    GITHUB_RELEASE_TAG: "world-map",
+    DB: {
+      prepare: (sql) => ({ bind: (...values) => ({ sql, values }) }),
+      batch: async () => {
+        events.push("d1_batch");
+        if (failD1Batch) throw new Error("simulated D1 batch failure");
+      },
+    },
+  };
+  const request = new Request("https://voxygen.test/api/map", {
+    method: "POST",
+    headers: { "Content-Type": "image/png", "X-Map-Size": "3" },
+    body: "map",
+  });
+
+  try {
+    const response = await saveMapSettings(request, env, "test-request-id");
+    return { response, events };
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalFixedLengthStream === undefined) delete globalThis.FixedLengthStream;
+    else globalThis.FixedLengthStream = originalFixedLengthStream;
+  }
+}
+
+test("world map publication dispatches the pipeline before persisting its D1 pointer", async () => {
+  const { response, events } = await runMapPublishScenario();
+  assert.equal(response.status, 200);
+  assert.deepEqual(events, [
+    "release_lookup",
+    "asset_upload",
+    "pipeline_dispatch",
+    "d1_batch",
+    "cache_invalidation",
+  ]);
+  const body = await response.json();
+  assert.equal(body.processing, "queued");
+});
+
+test("world map dispatch failure does not update the D1 pointer", async () => {
+  const { response, events } = await runMapPublishScenario({ dispatchStatus: 403 });
+  assert.equal(response.status, 502);
+  assert.deepEqual(events, ["release_lookup", "asset_upload", "pipeline_dispatch"]);
+});
+
+test("accepted map dispatch can outlive a subsequent D1 persistence failure", async () => {
+  const { response, events } = await runMapPublishScenario({ failD1Batch: true });
+  assert.equal(response.status, 500);
+  assert.deepEqual(events, [
+    "release_lookup",
+    "asset_upload",
+    "pipeline_dispatch",
+    "d1_batch",
+  ]);
+});
