@@ -152,6 +152,7 @@ Map-assets ресурсы публичны и используют CORS для �
 Ключевые проверки:
 - `tests/telegram-auth.test.js` — проверка Telegram Init Data;
 - `tests/webhook-security.test.js` — fail-closed webhook secret и отказ неверных запросов;
+- `tests/telegram-webhook-dispatch.test.js` — порядок message/callback dispatch, deletion-lock short-circuit и role gate административных callback;
 - `tests/route-auth-matrix.test.js` — отклонение неаутентифицированных запросов на защищённых маршрутах;
 - `tests/territory-rbac.test.js` — область действия прав владельца/управляющего;
 - `tests/account-deletion-lock.test.js` и `tests/account-deletion-api-guard.test.js` — lock и защита от повторного создания связей;
