@@ -23,6 +23,14 @@ A request version prevents an older response from updating state after a newer r
 
 If no Telegram init data is available, timezone and map readiness are marked complete without attempting a request. On failure, the hook exposes the existing user-facing error text and gives the map a default viewport only when no viewport is already present.
 
+## Failure state and event-screen behavior
+
+If the initial authenticated settings request fails, the hook leaves `timezoneReady` false and exposes `timezoneLoadError`. `EventsScreen` shows the error banner and Retry action; creating events and editing existing events are disabled until settings load successfully. The event list and reminder actions remain available. In the main-inspector management panel, editing is disabled but deletion remains available.
+
+This is a user-settings failure, not an `/api/events` failure. The browser console emits a bounded `Voxygen settings load failed` diagnostic with the HTTP `status`, response `code` and `X-Request-ID` when available. Use the request ID to correlate the failed `GET /api/user-settings` with Worker logs; never copy Telegram Init Data or secret values into a report. The Retry action starts a fresh request, and the mounted hook also polls every 15 seconds and reloads when the WebView becomes visible.
+
+After a successful initial load, a later background refresh failure does not discard the last known settings or clear readiness; the current timezone remains usable until a successful refresh updates it. A successful response clears the error. If no Telegram Init Data is available, the hook marks readiness complete without a network request and uses the normalized default timezone.
+
 ## Effective settings and refresh
 
 The shared `applyUserSettings` method:
