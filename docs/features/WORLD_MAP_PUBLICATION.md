@@ -44,7 +44,7 @@ As of 2026-12-05, based on GitHub Actions history:
 - The latest validation run is #45 (run id `47434384618`) on 2026-12-04 and succeeded, but it did not deploy production.
 - No later `workflow_dispatch` publication run appears in the repository's Actions history. A manual deployment outside GitHub Actions was not verified.
 
-Therefore, CI success must not be treated as proof that production serves the latest map-assets code. PR #5 and PR #6 did not trigger a production deployment. Confirm live availability separately with HTTP checks for the current manifest, its preview and representative tiles.
+Therefore, CI success must not be treated as proof that production serves the latest map-assets code. PRs #5–#8 did not trigger a production deployment. Confirm live availability separately with HTTP checks for the current manifest, its preview and representative tiles.
 
 ## Regression coverage
 
