@@ -1,7 +1,7 @@
 # User and account management
 
 **Status:** current implementation  
-**Updated:** 2026-12-02  
+**Updated:** 2026-12-04  
 **Runtime:** `bot/src/features/users/management-service.js`
 
 ## Responsibility
@@ -15,7 +15,7 @@ This service owns the managed-user directory and the administrative account life
 - Purging legacy `removed` accounts under the durable deletion lock.
 - Deleting managed verified or pre-registered accounts.
 
-The Worker retains HTTP route dispatch. The service composes the existing identity-transfer, territory-ownership-recovery and account-cleanup services through injected functions; it does not duplicate their transaction logic.
+The API router owns HTTP method/path dispatch. Worker composes this service and injects the identity-transfer, territory-ownership-recovery and account-cleanup services; the management service delegates to them rather than duplicating their transaction logic.
 
 ## Invariants preserved
 

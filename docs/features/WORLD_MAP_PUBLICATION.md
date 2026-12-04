@@ -15,7 +15,7 @@ This service owns the main-inspector map upload and publication pipeline:
 5. Retain recent source assets for queued processing jobs and remove expired old image assets.
 6. Invalidate the read-service cache and return the existing upload response.
 
-The Worker retains `POST /api/map` routing. The service receives authorization, JSON response, legacy-storage cleanup and cache invalidation dependencies from Worker/read service.
+The API router owns `POST /api/map` method/path dispatch. Worker composes the publish handler; the service receives authorization, JSON response, legacy-storage cleanup and cache invalidation dependencies from Worker/read service.
 
 ## Invariants preserved
 

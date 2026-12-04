@@ -1,12 +1,12 @@
 # Admin account cleanup lifecycle
 
 **Status:** current implementation  
-**Updated:** 2026-12-01  
+**Updated:** 2026-12-04  
 **Runtime:** `bot/src/features/admin-tools/account-cleanup-service.js`
 
 ## Purpose
 
-This service owns the destructive relation-cleanup phase of main-inspector account removal. The Worker remains responsible for the HTTP endpoint, authorization, durable deletion-lock lifecycle, deletion of the primary `users` and `user_directory` rows, and release of the lock after successful completion.
+This service owns the destructive relation-cleanup phase of main-inspector account removal. The API router owns HTTP method/path dispatch. Worker composes the deletion handler and remains responsible for authorization, durable deletion-lock lifecycle, deletion of the primary `users` and `user_directory` rows, and release of the lock after successful completion.
 
 ## Safety invariants
 
