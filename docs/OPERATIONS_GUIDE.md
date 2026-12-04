@@ -68,7 +68,7 @@ Telegram webhook должен быть зарегистрирован с тем 
    ```bash
    npx --yes wrangler@4.162.0 secret put TELEGRAM_WEBHOOK_SECRET --config bot/wrangler.toml
    ```
-2. Вызовите Telegram Bot API `setWebhook` для URL `https://voxygen.counterboard.workers.dev/api/webhook`, передав параметр `secret_token` с тем же значением. Используйте доверенный секретный инструмент/терминал; не помещайте токен бота или значение секрета в URL, issue, PR или историю команд.
+2. Вызовите Telegram Bot API `setWebhook` для URL `https://voxygen.counterboard.workers.dev/api/webhook`, передав параметр `secret_token` с тем же значением. Используйте доверенный секретный инструмент/терминал: токен бота передаётся в пути Bot API, а `secret_token` — в параметрах запроса. Не публикуйте и не логируйте полный URL/запрос или значения параметров.
 3. Проверьте конфигурацию через Telegram Bot API `getWebhookInfo`: поле `url` должно совпадать с backend URL выше. При наличии `last_error_message` разберите ошибку доставки.
 4. При ротации согласуйте новый Worker secret и новый Telegram `secret_token`. Пока значения не совпадают, входящие запросы будут отклоняться с HTTP 403.
 
