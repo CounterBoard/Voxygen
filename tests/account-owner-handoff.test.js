@@ -31,7 +31,7 @@ test("owner handoff is conditional on the territory still belonging to the remov
   const db = new OwnerTransferD1(0, 22);
   await transferTerritoryOwnerAfterAccountRemoval({ DB: db }, "territory-1", 11);
   assert.equal(db.calls.length, 1);
-  assert.match(db.calls[0].sql, /owner_telegram_id=\?\s+RETURNING owner_telegram_id$/);
+  assert.match(db.calls[0].sql, /owner_telegram_id=\(SELECT tm\.telegram_id/);
   assert.deepEqual(db.calls[0].values, [11, 11, 11, "territory-1", 11]);
 });
 
