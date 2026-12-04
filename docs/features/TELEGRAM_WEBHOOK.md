@@ -70,7 +70,7 @@ Each stage is attempted even if an earlier stage fails; the first captured error
 ## Tests and verification boundaries
 
 - `tests/webhook-security.test.js` verifies fail-closed configuration, rejection of missing/incorrect secrets, malformed secret configuration and acceptance of a correctly authenticated empty update.
+- `tests/telegram-webhook-dispatch.test.js` verifies the message handler order, that withdrawal/bank handlers run before the main-inspector gate, deletion-lock short-circuiting (including edited messages), callback prefix dispatch and the territory callback role gate.
 - `tests/scheduler.test.js` verifies scheduled task order and continue-then-rethrow failure behavior.
-- The webhook security test does not assert the complete callback/message dispatch sequence. When changing that sequence, add or update a focused handler-level order test alongside the relevant domain tests.
 
 These tests do not prove that the production webhook is registered with the matching secret, that Telegram can reach the deployed Worker, or that all real Bot API operations succeed. Verify those separately in the authorized Cloudflare/Telegram environments.
