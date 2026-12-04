@@ -1,6 +1,6 @@
 # Voxygen architecture map
 
-**Updated:** 2026-12-04
+**Updated:** 2026-12-05
 
 This document is the entry point for understanding the repository. Use the [Developer Guide](./DEVELOPMENT_GUIDE.md) for step-by-step instructions and code patterns; use the relevant [feature document](./features/) for behavior, API contracts and invariants. This page is the architecture map: it explains where responsibilities live.
 
@@ -44,9 +44,11 @@ flowchart LR
 
 ## Frontend
 
+The frontend is partially modularized. The root composition and remaining legacy screens are described in [APP_SHELL.md](./features/APP_SHELL.md); new feature-specific behavior belongs in the corresponding `src/features/` module.
+
 | Area | Location | Responsibility |
 | --- | --- | --- |
-| Application shell and screen composition | `src/App.jsx` | App-wide state, navigation, screen composition, shared UI primitives and cross-feature orchestration |
+| Application shell and screen composition | `src/App.jsx`; [APP_SHELL.md](./features/APP_SHELL.md) | App-wide state, navigation and cross-feature composition; the file still contains legacy screens and shared primitives, so it is not yet a pure shell |
 | Telegram profile lifecycle | `src/features/profile/useTelegramProfile.js` | Profile refresh, session-aware request cancellation/deduplication, role/status state and nickname claims |
 | User skin resolution | `bot/src/features/users/skin-service.js` | Resolves and caches Minecraft Bedrock/Xbox skins through GeyserMC, then Java/Mojang profile lookup with PlayerDB and Ashcon as external fallbacks, then MCProfiles as a final source that accepts only matching current or explicitly archived Java profiles; validates texture IDs, builds safe avatar URLs and emits structured lookup diagnostics without logging player identifiers |
 | World map upload and publication UI | `src/features/world-map/MapUploadPanel.jsx` | Square-image validation, binary upload progress, manifest polling and recoverable publication status |
@@ -138,7 +140,7 @@ flowchart LR
 | App settings initializer | `bot/src/db/initializers/map-settings.js` | Map publication `app_settings` table setup; coordinator retains the original cache and retry semantics |
 | Recruitment schema migration | `bot/src/db/migrations/recruitment-schema.js` | Versioned recruitment table migration `2026-10-v25`; coordinator retains its original environment-scoped cache |
 | Versioned world schema migration | `bot/src/db/migrations/world-schema.js` | World database schema migration `2026-12-v42`; owns table/column/index/trigger DDL and calls manager-change and user-directory helpers provided by DB initialization plus the injected `category-maintenance.js` cleanup helper |
-| Database schema | `bot/schema.sql` | D1 tables and indexes |
+| Base D1 schema | `bot/schema.sql` | Small bootstrap schema only; runtime tables, indexes, triggers and upgrades are owned by `bot/src/db/initializers/` and `migrations/` |
 | Worker configuration | `bot/wrangler.toml` | Cloudflare deployment configuration |
 | Shared world geometry | `shared/world-map-coordinates.js` | Canonical world coordinate bounds and coordinate conversion |
 

@@ -30,6 +30,7 @@
 
 | Документ | Область |
 |---|---|
+| [APP_SHELL.md](features/APP_SHELL.md) | Корневое состояние, навигация, композиция экранов и границы текущей модульности frontend |
 | [APP_SHELL_ASSETS.md](features/APP_SHELL_ASSETS.md) | Оболочка приложения, общие стили и статические ресурсы |
 | [FRONTEND_STATIC_ASSETS.md](features/FRONTEND_STATIC_ASSETS.md) | Владение frontend-ресурсами и правила их подключения |
 | [PROFILE_LOADING.md](features/PROFILE_LOADING.md) | Загрузка и обновление Telegram-профиля |
