@@ -1,13 +1,13 @@
 # Territory screenshots
 
 **Status:** current implementation  
-**Updated:** 2026-11-28  
+**Updated:** 2026-12-04  
 **UI source:** `src/features/territory-details/TerritoryScreenshotsPanel.jsx`  
 **API source:** `bot/src/features/territories/screenshots-service.js` (composed by `bot/src/worker.js`)
 
 ## Purpose
 
-The territory detail page lets verified users upload screenshots, displays approved screenshots, and lets authorized managers or the main inspector moderate or delete them. The service owns screenshot upload, persistence, moderation, listing, deletion and image delivery. The Worker retains HTTP route matching and Telegram webhook dispatch.
+The territory detail page lets verified users upload screenshots, displays approved screenshots, and lets authorized managers or the main inspector moderate or delete them. The service owns screenshot upload, persistence, moderation, listing, deletion and image delivery. The API router owns HTTP method/path matching; Worker composes the service and retains Telegram webhook dispatch.
 
 ## API contracts
 
@@ -28,7 +28,7 @@ The route paths, methods, multipart fields, response shapes and status codes rem
 - Government-territory screenshots are stored directly as approved images, without Telegram moderation. The post-compression binary limit remains 900 KB.
 - Ordinary user screenshots are sent to territory managers for Telegram moderation; inspector and main-inspector uploads follow the existing direct-approval path.
 - Telegram file IDs remain the primary image reference. A bounded base64 cache is stored when Telegram file retrieval succeeds; image delivery prefers that cache and otherwise fetches the image from Telegram.
-- Only approved screenshots appear in gallery listing or image delivery. Rejected and pending screenshots remain inaccessible through the public image route.
+- Only approved screenshots from approved territories appear in gallery listing or image delivery. Both the screenshot and its parent territory must be approved; rejected/pending screenshots and screenshots belonging to unapproved territories remain inaccessible through the public image route.
 - The main inspector can moderate or delete screenshots. Territory managers can moderate pending screenshots and delete approved screenshots on their own non-government territories. Government screenshot deletion remains main-inspector-only.
 - Moderation updates are conditional on `status='pending'`, preventing a second approval/rejection from overwriting the first decision.
 - Approving a screenshot through the HTTP moderation route still triggers territory achievement evaluation. Telegram callback moderation retains its existing callback acknowledgements and button cleanup behavior.
@@ -37,5 +37,5 @@ The route paths, methods, multipart fields, response shapes and status codes rem
 ## Module boundary
 
 - `screenshots-service.js` receives authorization, D1 initialization, role/manager lookup, Telegram API access, achievement evaluation, CORS and JSON helpers through dependency injection.
-- Worker keeps public route dispatch and passes `handleScreenshotCallback` to the Telegram webhook dispatcher.
+- `bot/src/http/router.js` keeps HTTP route dispatch; Worker passes `handleScreenshotCallback` to the Telegram webhook dispatcher.
 - Frontend compression, upload progress, gallery state and lightbox remain in `TerritoryScreenshotsPanel.jsx` and `TerritoryDetail.jsx`.
