@@ -13,9 +13,10 @@ VOXYGEN — FUNCTIONAL SYSTEM
 Документ составлен по текущим исходным файлам репозиториев, а не только по ранее подготовленному описанию карты. Если поведение интерфейса, настройки инфраструктуры или внешние секреты нельзя подтвердить чтением репозитория, это отдельно отмечается. Наличие имени секрета в коде не означает, что его значение или работоспособность настройки были проверены.
 
 Главные исходные файлы:
-- CounterBoard/Voxygen/src/App.jsx — пользовательское приложение и большая часть клиентской логики.
-- CounterBoard/Voxygen/src/main.jsx — запуск React-приложения и инициализация Telegram Web App.
-- CounterBoard/Voxygen/bot/src/worker.js — основной backend Worker, маршрутизация API, общая авторизация, CORS, Telegram/D1-инфраструктура, webhook, scheduled-задачи и межмодульная координация.
+- CounterBoard/Voxygen/src/main.jsx — точка входа React-приложения и инициализация Telegram Web App.
+- CounterBoard/Voxygen/src/App.jsx — корневая композиция экранов, app-level state и межфункциональная координация; компоненты и hooks функциональных областей находятся в src/features/.
+- CounterBoard/Voxygen/bot/src/worker.js — точка входа и composition root backend Worker: связывает auth, D1, Telegram и feature services, обрабатывает lifecycle, webhook и scheduled-задачи.
+- CounterBoard/Voxygen/bot/src/http/router.js — таблица HTTP-маршрутов и делегирование запросов внедрённым handler-функциям.
 - CounterBoard/Voxygen/bot/src/features/ — специализированные backend-модули, выделяемые из Worker по предметным областям; их зависимости передаются через явный контракт.
 - CounterBoard/Voxygen/bot/schema.sql — базовая схема D1; фактическая схема шире и дополняется миграциями Worker.
 - CounterBoard/Voxygen/shared/world-map-coordinates.js — общая геометрия мира и функции координат/масштаба.
