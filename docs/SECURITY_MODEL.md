@@ -48,7 +48,30 @@
 
 Роль главного инспектора не выводится из клиентского payload. `INSPECTOR_CHAT_ID` может задаваться Telegram ID либо username; фактическое значение хранится в Cloudflare Worker secret.
 
-## 4. Telegram webhook ingress
+## 4. Публичные маршруты и отдельная защита webhook
+
+Следующие method/path комбинации не входят в Telegram Init Data route-auth matrix и доступны как публичные read/asset endpoints:
+
+| Method / path | Ограничение выдачи |
+|---|---|
+| `GET /` | Публичный root descriptor |
+| `GET /api/health` | Health response; D1 и Telegram component status |
+| `GET /api/territories` | Только утверждённые территории и связанный публичный payload |
+| `GET /api/comments` | Комментарии только для утверждённой территории |
+| `GET /api/screenshots` | Только approved screenshots утверждённых территорий |
+| `GET /api/screenshots/{id}` | Выдача только при approved screenshot и approved parent territory |
+| `GET /api/map`, `HEAD /api/map` | Legacy image fallback; основной map loader использует публичный map-assets manifest/tiles |
+| `GET /api/faq` | Публичный текст FAQ |
+| `GET /api/customization/items/{id}/image` | Публичный image asset визуала |
+| `GET /api/telegram-sticker` | Публичная выдача сохранённого Telegram sticker/award asset |
+
+Публичность этих read/asset routes намеренная. Она не означает публичность административных write endpoints и не должна расширяться на сырые пользовательские списки. В частности, отдельный `GET /api/ratings` удалён; `POST /api/ratings` остаётся защищённым write endpoint.
+
+`POST /api/webhook` также не использует Telegram Web App Init Data: это отдельный server-to-server ingress, который проверяет `X-Telegram-Bot-Api-Secret-Token` до разбора update. Его защита описана ниже.
+
+`tests/route-auth-matrix.test.js` содержит 72 защищённые method/path комбинации и проверяет, что запрос без Init Data отклоняется с 401 до protected work. Матрица не включает перечисленные публичные routes и webhook secret guard; она также не доказывает положительные права каждой авторизованной роли.
+
+## 5. Telegram webhook ingress
 
 Реализация: `bot/src/telegram/webhook.js`.
 
@@ -60,7 +83,7 @@
 
 Webhook secret должен совпадать с `secret_token`, установленным при регистрации Telegram webhook. Не отключайте ingress guard для «временного» восстановления.
 
-## 5. Защита жизненного цикла аккаунта
+## 6. Защита жизненного цикла аккаунта
 
 Основной механизм — `account_deletion_locks` в D1.
 
@@ -75,7 +98,7 @@ Webhook secret должен совпадать с `secret_token`, установ
 
 Профильная спецификация: [ADMIN_ACCOUNT_LIFECYCLE.md](./features/ADMIN_ACCOUNT_LIFECYCLE.md). Подробный перечень триггеров и тестовых инвариантов — `tests/account-deletion-lock.test.js`.
 
-## 6. D1, атомарность и финансовые операции
+## 7. D1, атомарность и финансовые операции
 
 - D1 SQL должен использовать bound parameters; не конкатенируйте пользовательские значения в SQL.
 - Изменения владельцев, управляющих, членства и identity выполняются через условные SQL-предикаты и/или D1 batch там, где это требуется инвариантом.
@@ -85,7 +108,7 @@ Webhook secret должен совпадать с `secret_token`, установ
 
 Не изменяйте таблицы или schema version вручную для обхода миграции. См. [DATABASE_INITIALIZATION.md](./features/DATABASE_INITIALIZATION.md) и [TREASURY.md](./features/TREASURY.md).
 
-## 7. Загрузка файлов и внешние ресурсы
+## 8. Загрузка файлов и внешние ресурсы
 
 ### Исходная карта
 
@@ -116,7 +139,7 @@ Map-assets ресурсы публичны и используют CORS для �
 
 Подробности: [WORLD_MAP_PUBLICATION.md](./features/WORLD_MAP_PUBLICATION.md), [TERRITORY_AWARDS_STICKER_DELIVERY.md](./features/TERRITORY_AWARDS_STICKER_DELIVERY.md) и [контракт map loader](https://github.com/CounterBoard/Voxygen-map-assets/blob/main/MAP_LOADER_CONTRACT_RU.md).
 
-## 8. Логи и диагностика
+## 9. Логи и диагностика
 
 - Backend назначает request ID и возвращает его в `X-Request-ID`; диагностические события должны связывать этап операции с request ID.
 - В логах нельзя сохранять BOT_TOKEN, webhook secret, GitHub tokens, полное Telegram Init Data или приватные payloads.
@@ -124,7 +147,7 @@ Map-assets ресурсы публичны и используют CORS для �
 - Для triage используйте безопасный error code, HTTP status, request ID, workflow run ID, этап pipeline и mapVersion.
 - Read-only diagnostics не заменяют резервное копирование и контролируемую миграцию/исправление данных.
 
-## 9. Автоматизированная проверка и её пределы
+## 10. Автоматизированная проверка и её пределы
 
 Ключевые проверки:
 - `tests/telegram-auth.test.js` — проверка Telegram Init Data;
