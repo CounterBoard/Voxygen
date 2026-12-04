@@ -1,10 +1,10 @@
 # Global settings overlay
 
 **Status:** current implementation  
-**Updated:** 2026-11-28  
+**Updated:** 2026-12-04  
 **UI source:** `src/features/settings/GlobalSettingsPanel.jsx`  
 **API services:** `bot/src/features/admin-tools/global-settings.js` and `bot/src/features/settings/service.js`  
-**Route dispatch:** `bot/src/worker.js`
+**Route dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`
 
 ## Purpose
 
