@@ -864,9 +864,9 @@ Backend handlers `getAdminGlobalSettings` и `saveAdminGlobalSetting` наход
 VoxMap
 
 Расположен в:
-src/App.jsx
+src/features/world-map/VoxMap.jsx
 
-Карта отображается во вкладке «Карта» раздела «Территории».
+Компонент монтируется корневой композицией из src/App.jsx. Карта отображается во вкладке «Карта» раздела «Территории».
 
 Внешняя область карты квадратная. Изображение карты служит базовым слоем, поверх него размещаются детальные тайлы и маркеры территорий.
 
@@ -1276,7 +1276,7 @@ wrangler.jsonc
 17.4. Публикация
 
 Workflow устанавливает Node.js 22 и запускает:
-npx --yes wrangler@latest deploy
+npx --yes wrangler@4.162.0 deploy
 
 GitHub Actions secrets:
 - CLOUDFLARE_API_TOKEN;
@@ -1873,7 +1873,7 @@ X-Request-ID
 Маршрут:
 GET /api/admin/diagnostics/d1
 
-Предназначен для административной диагностики базы. Доступ ограничивается серверной проверкой прав `requireMainInspector` в Worker. Реализация read-only отчёта вынесена в `bot/src/features/admin-tools/d1-diagnostics.js`; Worker передаёт ей проверку доступа и JSON-ответчик. Сервис использует только SELECT/PRAGMA, не вызывает `ensureWorldTables` и не выполняет миграции или исправление данных.
+Предназначен для административной диагностики базы. Доступ ограничивается серверной проверкой прав `requireMainInspector` в Worker. Реализация read-only отчёта вынесена в `bot/src/features/diagnostics/d1-diagnostics.js`; Worker передаёт ей проверку доступа и JSON-ответчик. Сервис использует только SELECT/PRAGMA, не вызывает `ensureWorldTables` и не выполняет миграции или исправление данных.
 
 27.4. Карта
 
@@ -2145,11 +2145,10 @@ CustomizationScreen отслеживает состав доступных сч�
 Картографическая подсистема состоит из следующих независимых частей:
 
 1. Frontend:
-   - src/App.jsx;
-   - административная функция saveMap() в панели главного инспектора;
-   - waitForPublishedMap();
-   - loadWorldMap();
-   - компонент VoxMap;
+   - src/App.jsx — корневая композиция и подключение map feature;
+   - src/features/world-map/MapUploadPanel.jsx — saveMap() и waitForPublishedMap();
+   - src/features/world-map/useWorldMap.js — loadWorldMap() и lifecycle загрузки;
+   - src/features/world-map/VoxMap.jsx — отображение карты, viewport и выбор Deep Zoom tiles;
    - shared/world-map-coordinates.js.
 
 2. Основной backend:
@@ -2739,7 +2738,7 @@ public/_headers определяет две разные политики:
 
 Manifest нельзя кешировать надолго, поскольку он является указателем на текущую mapVersion. Версионные preview и tiles не меняются внутри version path и безопасны для долгого immutable cache.
 
-Добавлен tests/test_static_headers.py:
+В репозитории Voxygen-map-assets добавлен tests/test_static_headers.py:
 - проверяет CORS и no-store manifest;
 - проверяет CORS, nosniff и immutable cache для versioned assets.
 
@@ -3458,7 +3457,7 @@ applyBankBalanceChange() и parseBankCommand().
 - UPDATE по-прежнему требует approved-территорию с owner_telegram_id IS NULL. Удаление membership/manager выполняется только при фактическом назначении этого ID владельцем.
 
 Регрессионные тесты:
-- tests/claim-territory-owner.test.js проверяет SQL guard для текущего verified-пользователя, актуального никнейма и username.
+- Актуальное покрытие находится в tests/orphaned-owner-repair.test.js: тест проверяет SQL guard для текущего verified-пользователя, актуального никнейма и username при delayed binding ownerless territory; прежний отдельный тестовый файл был заменён этим тестом.
 - Проверяется, что поля владельца читаются из той же строки users, которая проверяется EXISTS.
 - Тесты проверяют сформированный SQL и bindings через mock D1; они не воспроизводят конкурентные транзакции Cloudflare D1.
 
@@ -5588,12 +5587,12 @@ Telegram/D1/Cloudflare runtime-проверки требуют отдельно�
   Telegram-паков и не является частью интеграции AnimatedEmojies.
 
 Код и проверка:
-- интерфейс: src/App.jsx — AwardEmoji, TelegramSticker, TerritoryAwardIcon;
-- backend: `bot/src/features/territory-awards/award-management.js` —
+- интерфейс: src/features/territory-awards/TelegramSticker.jsx — AwardEmoji, TelegramSticker, TerritoryAwardIcon; src/App.jsx импортирует и использует TerritoryAwardIcon;
+- backend: `bot/src/features/awards/award-management.js` —
   getAdminAwards, addTelegramAwardPack, deleteTelegramAwardPack,
   grantTerritoryAward и deleteTerritoryAwardById; модуль получает от Worker
   авторизацию главного инспектора, JSON/D1/Telegram helpers и уведомления;
-  `bot/src/features/territory-awards/sticker-delivery.js` —
+  `bot/src/features/awards/sticker-delivery.js` —
   serveTelegramAwardSticker, isSafeTelegramTgsAnimation и проверки Telegram-путей/форматов;
 - `bot/src/worker.js` сохраняет маршрутизацию и общие инфраструктурные
   зависимости; `bot/src/features/awards/placement-service.js` отвечает за
