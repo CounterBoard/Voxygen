@@ -262,7 +262,7 @@ async function deleteManagedUser(request, env, userDirectoryId) {
       const errorMessage=String(error?.message||error);
       const cleanupStage=errorMessage.match(/account_cleanup_stage:([a-z_]+)/)?.[1]||deletionStage;
       const requestId=request.headers.get('cf-ray')||request.headers.get('x-request-id')||null;
-      console.error(JSON.stringify({event:'managed_account_deletion_failed',telegram_id:tid,cleanup_stage:cleanupStage,request_id:requestId,error:errorMessage}));
+      console.error('Managed account deletion blocked; lock retained:',JSON.stringify({event:'managed_account_deletion_failed',telegram_id:tid,cleanup_stage:cleanupStage,request_id:requestId,error:errorMessage}));
       return json({ok:false,code:'ACCOUNT_DELETION_INCOMPLETE',error:'Удаление не завершено; аккаунт временно заблокирован для повторных назначений. Повторите операцию.',cleanupStage,requestId},500);
     }
   }
