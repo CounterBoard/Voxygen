@@ -1548,12 +1548,12 @@ Worker отправляет сообщения пользователям и и�
 24. API: ПОЛНЫЙ СПИСОК ОСНОВНЫХ МАРШРУТОВ
 ======================================================================
 
-Методы и маршруты ниже сверены с bot/src/http/router.js; Worker сохраняет composition и передачу зависимостей. Доступность конкретной операции зависит от метода, авторизации и проверок роли.
+Методы и маршруты ниже сверены с bot/src/http/router.js; Worker сохраняет composition и передачу зависимостей. Доступность конкретной операции зависит от метода, авторизации и проверок роли. Параметры в фигурных скобках — части пути, а не буквальные значения.
 
 Системные:
+GET  /
 GET  /api/health
 GET  /api/admin/diagnostics/d1
-GET  /
 POST /api/webhook
 
 Территории и профиль:
@@ -1616,8 +1616,6 @@ POST /api/faq
 GET  /api/home-feature-button
 POST /api/home-feature-button
 
-Маршруты FAQ и главной информационной кнопки делегируются в `bot/src/features/admin-tools/site-content.js`. Worker сохраняет маршрутизацию, проверки `requireMainInspector` / `requireUser` и передачу D1 helper-функций; данные остаются в `app_settings`.
-
 Казна:
 GET  /api/treasury
 POST /api/treasury/deposit
@@ -1629,15 +1627,23 @@ GET    /api/customization
 POST   /api/achievements/recheck
 POST   /api/customization/items
 GET    /api/customization/items/{id}/image
-    Source: bot/src/features/customization/image-service.js; Worker retains route dispatch.
 PATCH  /api/customization/items/{id}
 DELETE /api/customization/items/{id}
 POST   /api/customization/items/visibility
 POST   /api/customization/items/reorder
 POST   /api/customization/tags/reorder
 POST   /api/customization/purchase
-POST   /api/customization/city
 GET    /api/customization/city
+POST   /api/customization/city
+POST   /api/customization/city/award
+
+Награды территорий и Telegram-стикеры:
+GET    /api/admin/awards
+POST   /api/admin/awards
+DELETE /api/admin/awards/{id}
+POST   /api/admin/award-packs
+DELETE /api/admin/award-packs/{id}
+GET    /api/telegram-sticker
 
 Городское управление:
 POST /api/city/invite
@@ -1660,6 +1666,12 @@ DELETE /api/events/reminder
 POST /api/recruitment
 POST /api/recruitment/contact
 
+Маршрут GET /api/recruitment намеренно отсутствует: соответствующая ветка была удалена, а данные активного набора возвращаются в составе payload территории. Не следует считать наличие recruitment-service признаком отдельного GET endpoint.
+
+Маршруты FAQ и главной информационной кнопки делегируются в bot/src/features/admin-tools/site-content.js. Worker сохраняет маршрутизацию, проверки доступа и передачу D1 helper-функций; данные остаются в app_settings.
+
+Маршруты наград используют отдельные сервисы bot/src/features/awards/: award-management.js обслуживает каталог/выдачу и импорт Telegram packs, sticker-delivery.js выдаёт безопасно обработанные файлы Telegram stickers. /api/telegram-sticker является публичным read endpoint для отображения; административные операции защищены проверкой главного инспектора.
+
 ======================================================================
 25. СТРУКТУРА И НАЗНАЧЕНИЕ ОСНОВНЫХ ТАБЛИЦ D1
 ======================================================================
@@ -1674,7 +1686,9 @@ POST /api/recruitment/contact
 - pre_registered_users — предварительно зарегистрированные связки username и Minecraft-ника;
 - inspectors — список инспекторов;
 - user_preferences — персональные настройки;
-- territory_notification_preferences — индивидуальные настройки уведомлений по территориям.
+- theme_access_settings — доступность тем интерфейса для отдельных пользователей;
+- territory_notification_preferences — индивидуальные настройки уведомлений по территориям;
+- account_deletion_locks — блокировки аккаунта на время безопасного удаления и связанных операций;
 
 Территории и управление:
 - territories — основные сведения о территориях, координаты, статус, владелец и показатели;
@@ -1699,10 +1713,15 @@ POST /api/recruitment/contact
 - user_currency — личные балансы;
 - city_treasury — балансы казны;
 - financial_operations — идемпотентные финансовые операции;
+- customization_discounts — активные скидки на визуальные предметы;
+- visual_discount_operations — журнал/ключи идемпотентности применения скидок;
 - user_items — приобретённые пользователями предметы;
 - city_items — предметы, связанные с территориями;
 - city_customization — выбранное оформление города;
-- achievement_awards — выданные награды;
+- achievement_awards — выданные награды за достижения;
+- territory_awards — выданные награды территорий;
+- telegram_award_packs — импортированные Telegram-наборы наград;
+- telegram_award_pack_stickers — снимки метаданных стикеров из наборов;
 - gem_spend_log — журнал операций расходования самоцветов.
 
 События и уведомления:
