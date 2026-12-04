@@ -18,6 +18,7 @@
 | [README.md](../README.md) | Краткий обзор проекта, быстрый запуск и основные ограничения |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Архитектура системы, репозитории, Workers, модули и границы ответственности |
 | [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) | Практические инструкции по frontend, backend services, Worker composition, HTTP routes, D1 migrations и tests |
+| [OPERATIONS_GUIDE.md](OPERATIONS_GUIDE.md) | Runtime-конфигурация, секреты, deployment, D1, публикация карты, диагностика и восстановление |
 | [Functional_System.txt](../Functional_System.txt) | Подробное функциональное и техническое описание: продукт, API, D1, Telegram, карта, настройки и история важных изменений |
 
 ## Функциональные спецификации
