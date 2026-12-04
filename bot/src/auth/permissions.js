@@ -19,6 +19,19 @@ export function createPermissions({ getCurrentUser, json, ensureWorldTables } = 
   async function requireUser(request, env) {
     const user = await getCurrentUser(request, env);
     if (!user) return { error: json({ ok: false, error: "Unauthorized" }, 401) };
+    await ensureWorldTables(env);
+    const deletionLock = await env.DB.prepare(
+      "SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id = ? LIMIT 1"
+    ).bind(Number(user.id)).first();
+    if (deletionLock) {
+      return {
+        error: json({
+          ok: false,
+          code: "ACCOUNT_DELETION_IN_PROGRESS",
+          error: "Аккаунт находится в процессе удаления",
+        }, 409),
+      };
+    }
     return { user };
   }
 

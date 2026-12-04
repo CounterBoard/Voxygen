@@ -248,15 +248,22 @@ async function deleteManagedUser(request, env, userDirectoryId) {
     const tid=Number(existing.telegram_id);
     if(String(tid)===String(env.INSPECTOR_CHAT_ID||'').trim())return json({ok:false,error:'Главного инспектора удалить нельзя'},403);
     await env.DB.prepare(`INSERT OR IGNORE INTO account_deletion_locks(telegram_id,locked_at,reason) VALUES(?,?,'managed_delete')`).bind(tid,Date.now()).run();
+    let deletionStage='relation_cleanup';
     try {
       await removeManagedUserRelations(env,tid);
+      deletionStage='delete_user_profile';
       await env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(tid).run();
+      deletionStage='delete_user_directory';
       await env.DB.prepare(`DELETE FROM user_directory WHERE id=?`).bind(userDirectoryId).run();
+      deletionStage='release_deletion_lock';
       await env.DB.prepare(`DELETE FROM account_deletion_locks WHERE telegram_id=?`).bind(tid).run();
       return json({ok:true,telegram_id:tid});
     } catch(error) {
-      console.error('Managed account deletion blocked; lock retained:',tid,error);
-      return json({ok:false,error:'Удаление не завершено; аккаунт временно заблокирован для повторных назначений. Повторите операцию.',details:String(error)},500);
+      const errorMessage=String(error?.message||error);
+      const cleanupStage=errorMessage.match(/account_cleanup_stage:([a-z_]+)/)?.[1]||deletionStage;
+      const requestId=request.headers.get('cf-ray')||request.headers.get('x-request-id')||null;
+      console.error('Managed account deletion blocked; lock retained:',JSON.stringify({event:'managed_account_deletion_failed',telegram_id:tid,cleanup_stage:cleanupStage,request_id:requestId,error:errorMessage}));
+      return json({ok:false,code:'ACCOUNT_DELETION_INCOMPLETE',error:'Удаление не завершено; аккаунт временно заблокирован для повторных назначений. Повторите операцию.',cleanupStage,requestId},500);
     }
   }
   const pre=await env.DB.prepare(`SELECT id FROM pre_registered_users WHERE id=? AND hidden=0 LIMIT 1`).bind(userDirectoryId).first();

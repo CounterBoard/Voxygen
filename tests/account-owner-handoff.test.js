@@ -40,6 +40,8 @@ test("new manager role is removed only for the owner returned by a successful tr
   await transferTerritoryOwnerAfterAccountRemoval({ DB: db }, "territory-1", 11);
   assert.equal(db.calls.length, 2);
   assert.match(db.calls[0].sql, /ORDER BY tm\.granted_at ASC,tm\.telegram_id ASC LIMIT 1/);
+  assert.match(db.calls[0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks dl WHERE dl\.telegram_id=tm\.telegram_id\)/);
+  assert.equal((db.calls[0].sql.match(/NOT EXISTS\(SELECT 1 FROM account_deletion_locks/g)||[]).length, 3);
   assert.match(db.calls[1].sql, /EXISTS\(SELECT 1 FROM territories WHERE id=\? AND owner_telegram_id=\?\)/);
   assert.deepEqual(db.calls[1].values, ["territory-1", 22, "territory-1", 22]);
 });
