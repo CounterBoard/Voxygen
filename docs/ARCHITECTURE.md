@@ -24,13 +24,13 @@ The main user journey and the map publication path cross three repositories and 
 
 ```mermaid
 flowchart LR
-    TG[Telegram Mini App] --> FE[Frontend Worker\nvoxygenebot]
-    FE -->|API_BASE| BE[Backend Worker\nvoxygen]
-    FE -->|MAP_ASSETS_BASE| MAP[Map-assets Worker\nstatic manifest / preview / tiles]
+    TG[Telegram Mini App] --> FE[Frontend Worker voxygenebot]
+    FE -->|API_BASE| BE[Backend Worker voxygen]
+    FE -->|MAP_ASSETS_BASE| MAP[Map-assets Worker static manifest / preview / tiles]
     TG -->|Webhook secret header| BE
     BE <--> D1[(Cloudflare D1)]
     BE <--> BOT[Telegram Bot API]
-    BE -->|Upload original| STORE[(Voxygen-map-storage\nGitHub Release)]
+    BE -->|Upload original| STORE[(Voxygen-map-storage GitHub Release)]
     BE -->|workflow_dispatch| PIPE[Map-assets Actions pipeline]
     STORE -->|Download original| PIPE
     PIPE -->|Publish versioned assets| MAP
