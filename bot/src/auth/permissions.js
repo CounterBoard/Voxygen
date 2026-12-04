@@ -7,7 +7,7 @@ export function createPermissions({ getCurrentUser, json, ensureWorldTables } = 
     const id = String(telegramId);
     const username = String(telegramUsername || "").replace(/^@+/, "").trim().toLowerCase();
     const main = String(env.INSPECTOR_CHAT_ID || "").trim();
-    if (main && (id === main || (!/^[-]?\\d+$/.test(main) && main.replace(/^@+/, "").toLowerCase() === username))) return "main_inspector";
+    if (main && (id === main || (!/^[-]?\d+$/.test(main) && main.replace(/^@+/, "").toLowerCase() === username))) return "main_inspector";
 
     const row = await env.DB.prepare(
       "SELECT telegram_id FROM inspectors WHERE telegram_id = ?"
@@ -52,7 +52,7 @@ export function createPermissions({ getCurrentUser, json, ensureWorldTables } = 
     const main = String(env.INSPECTOR_CHAT_ID || "").trim();
     const userName = String(auth.user.username || "").replace(/^@+/, "").trim().toLowerCase();
     const mainName = main.replace(/^@+/, "").trim().toLowerCase();
-    const allowed = main && (String(auth.user.id) === main || (!/^[-]?\\d+$/.test(main) && mainName === userName));
+    const allowed = main && (String(auth.user.id) === main || (!/^[-]?\d+$/.test(main) && mainName === userName));
     if (!allowed) {
       return { error: json({ ok: false, error: "Forbidden" }, 403) };
     }
