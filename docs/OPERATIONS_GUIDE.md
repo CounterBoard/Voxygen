@@ -84,7 +84,7 @@ Workflow `.github/workflows/validate.yml` запускается на PR в `mai
 
 Этот workflow **не выполняет production deployment**. Он не проверяет Telegram WebView, реальные D1 permissions/concurrency, Telegram Bot API или Cloudflare edge.
 
-В основном репозитории нет отдельного GitHub Actions deploy workflow. Публикация frontend/backend может быть настроена через Cloudflare Git integration либо выполняться оператором через Wrangler. Перед слиянием или push в `main` проверьте фактические production triggers в Cloudflare: не считайте документационный PR автоматически безопасным для production, если настроена публикация по push.
+В основном репозитории нет отдельного GitHub Actions deploy workflow. По подтверждённой сопровождающим конфигурации, новые commits в `main` автоматически запускают публикацию через Cloudflare Git integration. Поэтому merge/push в `main` следует считать потенциально production-impacting, даже если GitHub Actions `Validate Voxygen` выполняет только тесты и dry-run. GitHub CI и Cloudflare deployment — независимые процессы: успешный CI не подтверждает завершение deployment. Точные привязки репозитория к Workers, build-команды и результат последней публикации проверяются в Cloudflare Dashboard; их нельзя вывести только из `validate.yml` или Wrangler-конфигурации.
 
 ### Ручная публикация Workers
 
@@ -142,7 +142,7 @@ Dry-run не обновляет production Worker и не доказывает �
 
 1. Главный инспектор загружает квадратное изображение PNG/JPEG/WebP через основной backend.
 2. Backend проверяет роль, MIME/размер и потоково загружает исходник в Release `world-map` репозитория `Voxygen-map-storage`.
-3. Backend сохраняет URL и MIME в D1, формирует `mapVersion` и запускает `workflow_dispatch` в `Voxygen-map-assets`.
+3. Backend формирует `mapVersion` и запускает `workflow_dispatch` в `Voxygen-map-assets` с URL исходного Release Asset. Только после ответа GitHub `204` backend сохраняет URL и MIME в D1 одной batch-операцией.
 4. Pipeline скачивает Release Asset, проверяет URL/redirect/размер и строит Deep Zoom.
 5. Pipeline публикует manifest, preview и versioned WebP tiles в map-assets Worker.
 6. Frontend опрашивает manifest и считает публикацию готовой только после совпадения ожидаемого `mapVersion` и успешной загрузки/декодирования preview.
@@ -157,7 +157,7 @@ Dry-run не обновляет production Worker и не доказывает �
 - тайлы и preview публикуются по версионным URL и кэшируются как immutable;
 - manifest имеет `Cache-Control: no-store`.
 
-Исходные Release Assets старше 48 часов очищаются основным Worker после принятия нового upload и dispatch. Не удаляйте вручную недавний исходник, пока workflow может ещё скачивать его. Удаление исходника не удаляет уже опубликованные версии tiles.
+Порядок важен для восстановления. Если upload прошёл, но dispatch не получил `204`, D1 pointer не обновляется, а новый source asset может остаться в Release. Если GitHub принял dispatch (`204`), но следующая D1 batch-запись завершилась ошибкой, pipeline уже может продолжить работу независимо от ответа основного Worker; в таком случае проверяйте GitHub Actions по `mapVersion` и не считайте dispatch отменённым. Старые assets удаляются только после успешной записи метаданных; очистка выбирает image assets старше 48 часов. Не удаляйте вручную недавний исходник, пока workflow может ещё скачивать его. Удаление исходника не удаляет уже опубликованные версии tiles.
 
 Подробный контракт — README и [MAP_LOADER_CONTRACT_RU.md](https://github.com/CounterBoard/Voxygen-map-assets/blob/main/MAP_LOADER_CONTRACT_RU.md), а также [WORLD_MAP_PUBLICATION.md](./features/WORLD_MAP_PUBLICATION.md).
 
