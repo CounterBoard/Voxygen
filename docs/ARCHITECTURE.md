@@ -18,6 +18,29 @@ This document is the entry point for understanding the repository. Use the [Deve
 | Review chronological implementation notes | [docs/changes](./changes/) |
 | Work on visual tokens/components | [docs/design-system](./design-system/) |
 
+## System context
+
+The main user journey and the map publication path cross three repositories and separate runtime boundaries:
+
+```mermaid
+flowchart LR
+    TG[Telegram Mini App] --> FE[Frontend Worker voxygenebot]
+    FE -->|API_BASE| BE[Backend Worker voxygen]
+    FE -->|MAP_ASSETS_BASE| MAP[Map-assets Worker static manifest / preview / tiles]
+    TG -->|Webhook secret header| BE
+    BE <--> D1[(Cloudflare D1)]
+    BE <--> BOT[Telegram Bot API]
+    BE -->|Upload original| STORE[(Voxygen-map-storage GitHub Release)]
+    BE -->|workflow_dispatch| PIPE[Map-assets Actions pipeline]
+    STORE -->|Download original| PIPE
+    PIPE -->|Publish versioned assets| MAP
+```
+
+- Frontend Worker serves the built `dist/`; the browser does not receive D1 credentials or GitHub tokens.
+- Backend Worker is the trust boundary for Telegram authentication, roles, business operations and D1 writes.
+- Original map files and published map assets are separate: the source Release is temporary handoff storage, while the map-assets Worker serves generated public artifacts.
+- Telegram webhook requests enter the backend through the separate webhook-secret guard; scheduled work is invoked by the backend Worker's cron trigger.
+
 ## Frontend
 
 | Area | Location | Responsibility |
@@ -93,11 +116,11 @@ This document is the entry point for understanding the repository. Use the [Deve
 | Territory read service | `bot/src/features/territories/read-service.js` | Reads approved territories and assembles summary/detail payloads, related residents/reviews/screenshots/awards, ratings and viewer-specific rating state; the API router owns GET dispatch while Worker injects D1 initialization, identity/role lookup and visual helpers |
 | Territory settings service | `bot/src/features/territories/settings-service.js` | Owns authenticated territory rename, additional-information and coordinate update handlers; the API router owns HTTP dispatch and Worker injects authorization, schema, manager and coordinate-validation dependencies |
 | Territory creation service | `bot/src/features/territories/creation-service.js` | Owns authenticated territory creation, verified-profile checks, pending-request persistence, inspector notification and direct main-inspector approval; the API router owns the `POST /api/territories` route and Worker injects authentication, role, validation, Telegram and achievement dependencies |
-| Territory feedback service | `bot/src/features/territories/feedback-service.js` | Owns authenticated ratings, review workflows, inspector-rating requests, score-change notifications, review quota and manager replies; route dispatch is owned by the API router, score aggregation by the territory metrics service and coordinate display by territory formatting helpers |
-| Territory screenshots service | `bot/src/features/territories/screenshots-service.js` | Owns screenshot upload, approved listing, moderation, deletion, image delivery and Telegram moderation callbacks; the API router and Telegram webhook dispatcher retain HTTP and callback dispatch |
+| Territory feedback service | `bot/src/features/territories/feedback-service.js` | Owns public approved-territory comment reads plus authenticated rating/review writes, inspector-rating requests, score-change notifications, review quota and manager replies; route dispatch is owned by the API router, score aggregation by the territory metrics service and coordinate display by territory formatting helpers |
+| Territory screenshots service | `bot/src/features/territories/screenshots-service.js` | Owns screenshot upload, moderation, deletion, image delivery and Telegram moderation callbacks; public listing/image delivery requires both an approved screenshot and approved parent territory; the API router and Telegram webhook dispatcher retain HTTP and callback dispatch |
 | D1 diagnostics service | `bot/src/features/diagnostics/d1-diagnostics.js` | Main-inspector-only, read-only database inventory, orphan/FK checks and data-volume report; receives auth and JSON helpers from the Worker and never initializes schema |
 | World map publish service | `bot/src/features/world-map/publish-service.js` | Owns main-inspector upload validation, streamed GitHub Release asset upload, GitHub Actions processing dispatch, D1 publication metadata update, old source-asset retention cleanup and map-cache invalidation; `bot/src/http/router.js` owns `POST /api/map` dispatch; Worker composes the publish service and injects read-cache/schema helpers |
-| World map read service | `bot/src/features/world-map/read-service.js` | Serves the published GitHub Release map asset for GET/HEAD, owns the 30-second per-isolate URL cache and one-time legacy-storage cleanup; upload orchestration lives in the publish service |
+| World map read service | `bot/src/features/world-map/read-service.js` | Serves the legacy GitHub Release map asset for GET/HEAD fallback, owns the 30-second per-isolate URL cache and one-time legacy-storage cleanup; the primary map loader uses the separate map-assets Worker manifest/preview/tiles, while upload orchestration lives in the publish service |
 | System health service | `bot/src/features/diagnostics/health-service.js` | Public `GET /api/health` status check for Worker, read-only D1 connectivity and Telegram Bot API; receives Telegram and JSON helpers from Worker and never initializes or mutates schema |
 | Admin site content service | `bot/src/features/admin-tools/site-content.js` | FAQ and home feature button defaults, normalization, role-aware reads and authenticated writes using existing `app_settings` table helpers |
 | Personal user settings service | `bot/src/features/settings/service.js` | Authenticated user theme, timezone, map-zoom and notification preferences, effective global overrides, theme availability and per-territory notification preferences; the API router owns HTTP dispatch and Worker injects database/auth helpers |
