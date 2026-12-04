@@ -12,7 +12,7 @@ Start here for every task:
 ## 1. Repository layers at a glance
 
 | Layer | Location | Owns | Must not own |
-| --- | --- | --- | --- | --- |
+| --- | --- | --- | --- |
 | Frontend application shell | `src/App.jsx` | Navigation, app-wide state, screen composition, shared UI primitives and cross-feature orchestration | Feature-specific business logic that belongs in a feature module |
 | Frontend feature | `src/features/<feature>/` | Screen/component state, feature requests, local interactions and feature-specific presentation | Imports from `App.jsx`, duplicated global primitives or backend rules |
 | Shared frontend code | `src/shared/`, `shared/` | Small, stable helpers with multiple real consumers; canonical cross-app definitions | One-feature-only behavior |
