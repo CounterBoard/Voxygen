@@ -28,21 +28,26 @@ async function transferTerritoryOwnerAfterAccountRemoval(env,territoryId,oldTele
     ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1`;
   const transfer=await env.DB.prepare(`UPDATE territories SET
     owner_telegram_id=(${eligibleManager}),
-    owner_telegram_username=(SELECT u.telegram_username FROM territory_managers tm
+    owner_telegram_username=COALESCE((SELECT u.telegram_username FROM territory_managers tm
       JOIN users u ON u.telegram_id=tm.telegram_id AND u.status='verified'
       WHERE tm.territory_id=territories.id AND tm.telegram_id<>?
         AND trim(COALESCE(u.mc_nickname,''))<>''
         AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=tm.telegram_id)
-      ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1),
-    owner_input=(SELECT u.mc_nickname FROM territory_managers tm
+      ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1),''),
+    owner_input=COALESCE((SELECT u.mc_nickname FROM territory_managers tm
       JOIN users u ON u.telegram_id=tm.telegram_id AND u.status='verified'
       WHERE tm.territory_id=territories.id AND tm.telegram_id<>?
         AND trim(COALESCE(u.mc_nickname,''))<>''
         AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=tm.telegram_id)
-      ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1)
+      ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1),'')
     WHERE id=? AND status='approved' AND owner_telegram_id=?
     RETURNING owner_telegram_id`)
     .bind(oldTid,oldTid,oldTid,territoryId,oldTid).first();
+
+  // A territory may legitimately become unowned when its founder is removed and
+  // there is no eligible manager to inherit it. Empty owner_input prevents the
+  // delayed-claim flow from assigning it automatically; only an inspector can
+  // appoint the next owner. The NOT NULL owner_input contract is preserved.
   if(!transfer||!transfer.owner_telegram_id)return;
   const newOwnerId=Number(transfer.owner_telegram_id);
   await env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=? AND telegram_id=?
