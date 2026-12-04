@@ -74,3 +74,28 @@ test("unlocked users retain the existing authentication contract", async () => {
   assert.deepEqual(result.user, { id: 42, username: "viewer" });
   assert.equal(result.error, undefined);
 });
+
+test("profile and settings endpoints return the deletion conflict before any profile or preference writes", async () => {
+  const { createUserProfileService } = await import("../bot/src/features/users/profile-service.js");
+  const { createUserSettingsService } = await import("../bot/src/features/settings/service.js");
+  const conflict = json({
+    ok: false,
+    code: "ACCOUNT_DELETION_IN_PROGRESS",
+    error: "Аккаунт находится в процессе удаления",
+  }, 409);
+  const requireUser = async () => ({ error: conflict });
+  const profile = createUserProfileService({ requireUser });
+  const settings = createUserSettingsService({ requireUser });
+  const env = {
+    DB: {
+      prepare() { throw new Error("locked account must not reach profile/settings D1 operations"); },
+    },
+  };
+  assert.equal(await profile.getMe(new Request("https://voxygen.test/api/me"), env), conflict);
+  assert.equal(await settings.getUserSettings(new Request("https://voxygen.test/api/user-settings"), env), conflict);
+  assert.equal(await settings.saveUserSettings(new Request("https://voxygen.test/api/user-settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ eventNotifications: true }),
+  }), env), conflict);
+});
