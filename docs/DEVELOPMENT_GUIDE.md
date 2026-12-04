@@ -25,6 +25,8 @@ Start here for every task:
 
 ## 2. Add a frontend feature
 
+Before changing root-level UI, read [the application shell contract](./features/APP_SHELL.md). The current `src/App.jsx` still contains legacy screens and shared primitives alongside the composition root; it is not a pure shell yet. Add new feature behavior under `src/features/<feature>/`, and extract legacy code only incrementally when its ownership and tests are clear.
+
 1. Find the closest existing feature under `src/features/`. Read its feature document and inspect how `App.jsx` mounts it.
 2. Create the screen/component and feature-local hooks beside it. Keep navigation and global state in `App.jsx`; keep local drafts, loading, errors, dialogs and request lifecycle in the feature.
 3. Pass app-shell dependencies through explicit props/adapters (usually a `ui` object or callbacks). Do not import `App.jsx` from a feature: that reverses the dependency direction and can create circular imports.
