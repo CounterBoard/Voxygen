@@ -27,9 +27,10 @@ flowchart LR
     TG[Telegram Mini App] --> FE[Frontend Worker voxygenebot]
     FE -->|API_BASE| BE[Backend Worker voxygen]
     FE -->|MAP_ASSETS_BASE| MAP[Map-assets Worker static manifest / preview / tiles]
-    TG -->|Webhook secret header| BE
+    TGA[Telegram Bot API] -->|Webhook secret header| BE
+    BE -->|Bot API requests| TGA
     BE <--> D1[(Cloudflare D1)]
-    BE <--> BOT[Telegram Bot API]
+    CRON[Cloudflare Cron Trigger] --> BE
     BE -->|Upload original| STORE[(Voxygen-map-storage GitHub Release)]
     BE -->|workflow_dispatch| PIPE[Map-assets Actions pipeline]
     STORE -->|Download original| PIPE
