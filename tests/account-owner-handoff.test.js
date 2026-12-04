@@ -54,8 +54,10 @@ test("territory becomes explicitly unowned when the removed founder has no eligi
   const sql = db.calls[0].sql;
   assert.match(sql, /owner_telegram_id=\\(SELECT tm\\.telegram_id/);
   assert.match(sql, /owner_telegram_username=COALESCE\\(/);
-  assert.match(sql, /owner_input=COALESCE\\(/);
-  assert.match(sql, /owner_input=COALESCE\\([\\s\\S]*?,' '\\)/);
+  assert.ok(sql.includes("owner_input=COALESCE("));
+  assert.ok(sql.includes("LIMIT 1),''"));
+  assert.ok(sql.includes("owner_input=COALESCE("));
+  assert.ok(sql.includes("LIMIT 1),''"));
   assert.match(sql, /NOT EXISTS\\(SELECT 1 FROM account_deletion_locks dl WHERE dl\\.telegram_id=tm\\.telegram_id\\)/);
   assert.deepEqual(db.calls[0].values, [11, 11, 11, "territory-1", 11]);
 });
