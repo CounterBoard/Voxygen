@@ -9,6 +9,18 @@ Start here for every task:
 4. Make the smallest cohesive change in the layer that owns the behavior.
 5. Add/update tests and documentation in the same change.
 
+## Local development and runtime boundary
+
+`npm run dev` starts the Vite frontend only. The current `src/config/api.js` exports fixed public production URLs for both `API_BASE` and `MAP_ASSETS_BASE`; `vite.config.js` does not define a development proxy, and the API module has no Vite environment override. Therefore:
+
+- A locally served frontend still sends API requests to the production backend Worker and its D1 database.
+- Map manifest, preview and tile requests still target the production map-assets Worker.
+- `npm run build` also embeds those same fixed URLs unless the source configuration is deliberately changed.
+- Do not use the local Vite UI for test writes, admin workflows, account deletion, treasury operations or destructive checks unless you explicitly intend to modify production data.
+- The repository does not currently provide a one-command isolated frontend + local Worker + local D1 stack. Starting a Worker locally does not redirect the frontend automatically.
+
+If a safe local integration environment is added later, make the API/map base URLs explicit Vite environment settings, provide a documented local D1 bootstrap path and test that production defaults remain unchanged. Do not add secrets to `VITE_*` variables: Vite exposes them to browser code.
+
 ## 1. Repository layers at a glance
 
 | Layer | Location | Owns | Must not own |
