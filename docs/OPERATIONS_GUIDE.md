@@ -22,6 +22,17 @@
 
 Подробная карта модулей находится в [ARCHITECTURE.md](./ARCHITECTURE.md), продуктовые контракты — в [Functional_System.txt](../Functional_System.txt).
 
+### Публичные адреса frontend-клиента
+
+Фронтенд использует два публичных адреса, заданных константами в `src/config/api.js`:
+
+| Константа | Текущий адрес | Назначение |
+|---|---|---|
+| `API_BASE` | `https://voxygen.counterboard.workers.dev` | Backend Worker: Telegram auth, API, D1 и Bot API orchestration |
+| `MAP_ASSETS_BASE` | `https://voxygen-map-assets.counterboard.workers.dev` | Public manifest, preview и Deep Zoom tiles |
+
+Это не секреты и не Cloudflare Worker variables: значения встроены в frontend bundle. При смене домена/Worker hostname нужно обновить `src/config/api.js`, выполнить frontend build и опубликовать frontend Worker. Одного изменения `wrangler.jsonc` backend или map-assets Worker недостаточно.
+
 ## 2. Конфигурация и секреты
 
 ### Backend Worker
