@@ -1,7 +1,7 @@
 # World map viewport
 
 **Status:** current implementation  
-**Updated:** 2026-12-03
+**Updated:** 2026-12-04
 
 ## Module boundary
 
@@ -22,6 +22,8 @@ The asset-loading state machine is owned by `src/features/world-map/useWorldMap.
 `useWorldMap` returns the current image URL, optional manifest source, loading/error state, a loader callback, a retry callback and `onMapSaved`. The publication callback invalidates any in-flight load before adopting the newly published map, so an older request cannot overwrite the just-saved image.
 
 The loader keeps the legacy `/api/map` HEAD/GET bridge strictly for the no-manifest case. A present but invalid manifest must fail visibly instead of silently falling back to the legacy image. Both manifest preview and legacy image are decoded before being committed to component state.
+
+For `source.coordinateSystem`, the client uses Voxygen's fixed X/Z block bounds (-3008…3007 on both axes), independent of raster dimensions. Older manifests that omit this object remain accepted for compatibility and use those fixed bounds. When metadata is present, the client accepts `minecraft-world-block-centers` (the type emitted by the current generator) and the legacy alias `minecraft-block-pixel-centers`, but only with the exact four fixed bounds; unknown types or different bounds are rejected. The current map-assets generator always emits the canonical type and complete bounds.
 
 ## Dependency contract
 
