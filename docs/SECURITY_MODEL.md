@@ -83,7 +83,7 @@
 
 Webhook secret должен совпадать с `secret_token`, установленным при регистрации Telegram webhook. Не отключайте ingress guard для «временного» восстановления.
 
-## 5. Защита жизненного цикла аккаунта
+## 6. Защита жизненного цикла аккаунта
 
 Основной механизм — `account_deletion_locks` в D1.
 
@@ -98,7 +98,7 @@ Webhook secret должен совпадать с `secret_token`, установ
 
 Профильная спецификация: [ADMIN_ACCOUNT_LIFECYCLE.md](./features/ADMIN_ACCOUNT_LIFECYCLE.md). Подробный перечень триггеров и тестовых инвариантов — `tests/account-deletion-lock.test.js`.
 
-## 6. D1, атомарность и финансовые операции
+## 7. D1, атомарность и финансовые операции
 
 - D1 SQL должен использовать bound parameters; не конкатенируйте пользовательские значения в SQL.
 - Изменения владельцев, управляющих, членства и identity выполняются через условные SQL-предикаты и/или D1 batch там, где это требуется инвариантом.
@@ -108,7 +108,7 @@ Webhook secret должен совпадать с `secret_token`, установ
 
 Не изменяйте таблицы или schema version вручную для обхода миграции. См. [DATABASE_INITIALIZATION.md](./features/DATABASE_INITIALIZATION.md) и [TREASURY.md](./features/TREASURY.md).
 
-## 7. Загрузка файлов и внешние ресурсы
+## 8. Загрузка файлов и внешние ресурсы
 
 ### Исходная карта
 
@@ -139,7 +139,7 @@ Map-assets ресурсы публичны и используют CORS для �
 
 Подробности: [WORLD_MAP_PUBLICATION.md](./features/WORLD_MAP_PUBLICATION.md), [TERRITORY_AWARDS_STICKER_DELIVERY.md](./features/TERRITORY_AWARDS_STICKER_DELIVERY.md) и [контракт map loader](https://github.com/CounterBoard/Voxygen-map-assets/blob/main/MAP_LOADER_CONTRACT_RU.md).
 
-## 8. Логи и диагностика
+## 9. Логи и диагностика
 
 - Backend назначает request ID и возвращает его в `X-Request-ID`; диагностические события должны связывать этап операции с request ID.
 - В логах нельзя сохранять BOT_TOKEN, webhook secret, GitHub tokens, полное Telegram Init Data или приватные payloads.
@@ -147,7 +147,7 @@ Map-assets ресурсы публичны и используют CORS для �
 - Для triage используйте безопасный error code, HTTP status, request ID, workflow run ID, этап pipeline и mapVersion.
 - Read-only diagnostics не заменяют резервное копирование и контролируемую миграцию/исправление данных.
 
-## 9. Автоматизированная проверка и её пределы
+## 10. Автоматизированная проверка и её пределы
 
 Ключевые проверки:
 - `tests/telegram-auth.test.js` — проверка Telegram Init Data;
