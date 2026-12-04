@@ -1,14 +1,14 @@
 # User registration and nickname moderation
 
 **Status:** current implementation  
-**Updated:** 2026-12-02  
+**Updated:** 2026-12-04  
 **Runtime:** `bot/src/features/users/registration-service.js`
 
 ## Responsibility
 
 This service owns the user-facing Minecraft nickname claim endpoint and the inspector Telegram callback that approves or rejects a pending nickname.
 
-The Worker retains `POST /api/profile/claim` routing and injects authentication, database initialization, JSON responses, Telegram formatting/client, role lookup, skin synchronization and pending-invitation delivery.
+The API router owns `POST /api/profile/claim` method/path dispatch. Worker composes the registration handler and injects authentication, database initialization, JSON responses, Telegram formatting/client, role lookup, skin synchronization and pending-invitation delivery.
 
 ## Invariants preserved
 
