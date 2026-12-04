@@ -1,7 +1,7 @@
 # Territory administration
 
 **Status:** current implementation  
-**Updated:** 2026-12-02  
+**Updated:** 2026-12-04  
 **Runtime:** `bot/src/features/territories/administration-service.js`
 
 ## Responsibility
@@ -13,7 +13,7 @@ This service owns the HTTP business handlers for five territory-management opera
 - Main-inspector reassignment of a territory's primary founder.
 - Main-inspector addition/removal/replacement of founder and mayor roles by Telegram username, including primary-owner handoff.
 
-The Worker retains URL dispatch. The service receives authorization, D1 initialization, manager-change application, manager lookup, notifications, Telegram, recruitment cleanup, marker initialization and achievement evaluation through injected dependencies.
+The API router retains HTTP method/path dispatch; Worker composes the service handlers and injects dependencies. The service receives authorization, D1 initialization, manager-change application, manager lookup, notifications, Telegram, recruitment cleanup, marker initialization and achievement evaluation through injected dependencies.
 
 ## Invariants preserved
 
