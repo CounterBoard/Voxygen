@@ -5516,7 +5516,7 @@ Telegram/D1/Cloudflare runtime-проверки требуют отдельно�
   удалять уже выданные награды и не требует повторного поиска в паке;
 - slot_index=NULL означает, что награда находится в инвентаре, но не показана
   на баннере; экипированные награды используют последовательные слоты 0..3;
-- только основатель/мэр управляет размещением; одновременно можно показать
+- размещением управляет владелец/основатель или назначенный управляющий утверждённой территории; одновременно можно показать
   не более четырёх наград.
 
 Хранение и выдача:
@@ -5596,8 +5596,9 @@ Telegram/D1/Cloudflare runtime-проверки требуют отдельно�
   авторизацию главного инспектора, JSON/D1/Telegram helpers и уведомления;
   `bot/src/features/awards/sticker-delivery.js` —
   serveTelegramAwardSticker, isSafeTelegramTgsAnimation и проверки Telegram-путей/форматов;
-- `bot/src/worker.js` сохраняет маршрутизацию и общие инфраструктурные
-  зависимости; `bot/src/features/awards/placement-service.js` отвечает за
+- `bot/src/http/router.js` владеет HTTP method/path dispatch; `bot/src/worker.js`
+  композирует handlers и передаёт общие инфраструктурные зависимости;
+  `bot/src/features/awards/placement-service.js` отвечает за
   toggleTerritoryAwardPlacement — пользовательское размещение наград,
   проверку менеджера, атомарное снятие/сжатие слотов и лимит в четыре награды;
 - регрессионные тесты: tests/territory-awards-ui.test.js и
@@ -5610,7 +5611,7 @@ Telegram/D1/Cloudflare runtime-проверки требуют отдельно�
 
 Backend ownership:
 - bot/src/features/territories/manager-change-service.js contains applyManagerChange(env, { territoryId, targetId, action, initiatorId }) — application of an approved manager promotion/demotion.
-- bot/src/worker.js retains HTTP handlers for vote initiation, eligible-voter counting, scheduled/webhook dispatch and exports applyManagerChange plus the three voting helper functions for compatibility.
+- bot/src/http/router.js owns method/path dispatch for vote initiation and eligible-voter reads. bot/src/worker.js retains the composed handler functions, scheduled/webhook dispatch and compatibility exports for applyManagerChange plus the three voting helper functions.
 - bot/src/features/territories/manager-change-voting-service.js owns vote recording, Telegram vote callbacks, atomic/stale finalization leases, majority/expiry decisions and cron expiry sweeps.
 - The service receives Telegram delivery, HTML escaping, recruitment-contact cleanup, manager notifications and achievement evaluation from Worker.
 
@@ -5625,7 +5626,7 @@ Invariants:
 
 Backend ownership:
 - bot/src/features/territories/manager-change-voting-service.js содержит createManagerChangeVotingService и управляет голосованием после создания pending-запроса.
-- bot/src/worker.js сохраняет HTTP-маршруты создания голосований, подсчёт доступных голосующих, scheduled-вызов expireManagerChangeRequests и передачу Telegram callback в сервис.
+- bot/src/http/router.js owns HTTP method/path dispatch for vote creation and eligible-voter counting. bot/src/worker.js composes those handlers and retains the scheduled expireManagerChangeRequests call plus Telegram callback wiring.
 - Worker продолжает экспортировать claimManagerChangeFinalization, recordManagerChangeVote и isEligibleManagerChangeVoter; их реализация находится в новом модуле.
 - Модуль получает из Worker ensureManagerChangeTables, applyManagerChange, telegram, escapeHtml, formatTelegramNickname, isTerritoryManager и json.
 
@@ -5645,8 +5646,8 @@ Backend ownership:
 
 Backend ownership:
 - bot/src/features/territories/membership-service.js contains createTerritoryMembershipService and owns invitation creation/delivery, pending nickname binding and invite delivery retries, management-data reads, invitation cancellation, resident removal/leave, Telegram invite callbacks and pending-invite notification scans.
-- bot/src/worker.js retains the public HTTP route paths and dispatch, Telegram webhook wiring and scheduled delivery dispatch. It composes the membership service with authentication, world-table initialization, JSON/Telegram helpers, manager lookup, recruitment cleanup, visual-equipment reconciliation, first-marker setup and achievement evaluation.
-- Manager promotion/demotion initiation remains in Worker; applying an approved manager-role transition remains in manager-change-service.js, while vote recording and finalization remain in manager-change-voting-service.js.
+- bot/src/http/router.js owns the public HTTP method/path dispatch. bot/src/worker.js composes the membership service with authentication, world-table initialization, JSON/Telegram helpers, manager lookup, recruitment cleanup, visual-equipment reconciliation, first-marker setup and achievement evaluation; it also retains Telegram webhook wiring and scheduled delivery dispatch.
+- Manager promotion/demotion initiation handler logic remains composed in Worker and is dispatched by bot/src/http/router.js; applying an approved manager-role transition remains in manager-change-service.js, while vote recording and finalization remain in manager-change-voting-service.js.
 
 Compatibility and invariants:
 - Existing /api/city/invite, /api/city/management, /api/city/invite/cancel, /api/city/remove-resident and /api/city/leave routes keep their request/response contracts and permission checks.
