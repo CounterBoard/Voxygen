@@ -206,6 +206,27 @@ test("edited message actors are checked against deletion locks but are not dispa
   ]);
 });
 
+test("edited messages without a deletion lock are acknowledged but not dispatched as commands", async () => {
+  const { handler, env, request, calls } = createHarness({
+    update: {
+      edited_message: {
+        from: { id: 450, username: "resident" },
+        chat: { id: 450 },
+        text: "/bank",
+      },
+    },
+  });
+
+  const response = await handler(request, env);
+
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).ignored, true);
+  assert.deepEqual(calls, [
+    "ensure-world",
+    "lock-check",
+  ]);
+});
+
 test("callback prefixes dispatch to their dedicated handlers", async (t) => {
   const cases = [
     { data: "nickname_ok:123", expected: "nickname:true" },
