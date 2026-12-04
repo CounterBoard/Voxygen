@@ -2552,8 +2552,8 @@ Workflow Process and publish world map остаётся отдельным workf
 Основной репозиторий имеет workflow Validate Voxygen: npm test, npm run build, node --check bot/src/worker.js и Wrangler deploy --dry-run.
 
 Последний успешный CI основного репозитория на момент редакции:
-- GitHub Actions run #1479 (run id 47334868132);
-- commit 45d410d187ab94e7d545a5b0d179af8b169bb7bb;
+- GitHub Actions run #1481 (run id 47335942174);
+- commit 4dc743fd18d6194ccd40a4b52e6f0b675348bc29;
 - conclusion: success.
 
 Workflow успешно завершил установку зависимостей, `npm test` (включая theme:check), `npm run build`, проверку синтаксиса `bot/src/worker.js` и Wrangler 4.162.0 deploy --dry-run для `bot/wrangler.toml`. Это проверка исходного кода и сборки, но не deployment.
