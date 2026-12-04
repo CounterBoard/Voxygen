@@ -26,6 +26,7 @@ The screen and forms now live in `Events.jsx`. Their shared app-wide UI primitiv
 - Calendar conversion helpers also accept IANA time-zone names such as `Europe/Moscow`; `Intl.DateTimeFormat` resolves daylight-saving rules for those names.
 - `eventDatePartsTimestamp` converts chosen day/month/hour/minute wall-clock values into a future timestamp and rejects invalid dates or nonexistent wall-clock times.
 - `globalExpiryPartsTimestamp` uses an explicit year and validates both date and future time.
+- The screen receives the effective offset/readiness from `useUserSettings`. If the initial settings request fails, the event screen displays the settings error and retry action and disables event creation/editing until the timezone is ready; listing events and managing reminders remain available. See [USER_SETTINGS.md](./USER_SETTINGS.md) for request diagnostics and recovery behavior.
 - The event creation window uses UTC calendar-month arithmetic with end-of-month clamping.
 
 ## Validation
