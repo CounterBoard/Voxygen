@@ -116,7 +116,7 @@ Webhook secret должен совпадать с `secret_token`, установ
 - допускает загрузку только от главного инспектора;
 - проверяет PNG/JPEG/WebP MIME и размер до 90 000 000 байт;
 - использует потоковую передачу в GitHub Release, а не буферизацию полного файла в памяти Worker;
-- сохраняет source URL и MIME в D1, затем запускает map-assets workflow.
+- загружает source asset, запускает `workflow_dispatch` и принимает его только при HTTP 204; после этого одной D1 batch-операцией сохраняет source URL/MIME и очищает legacy keys; старые assets удаляются только после успешной записи.
 
 Map-assets downloader:
 - принимает только plain HTTPS Release Asset URL из `CounterBoard/Voxygen-map-storage`;
