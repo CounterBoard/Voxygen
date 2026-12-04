@@ -1,0 +1,144 @@
+# Модель безопасности Voxygen
+
+**Назначение:** зафиксировать границы доверия, серверные проверки доступа, защиту Telegram ingress, барьеры удаления аккаунтов, целостность D1 и обработку загружаемых файлов.
+
+Это описание текущих механизмов, а не сертификат безопасности или результат полноценного penetration test. Источник истины — код и конфигурация актуального `main`; production account settings, реальные Cloudflare secrets, Telegram webhook registration и production D1 в рамках этого source review не проверялись.
+
+## 1. Границы доверия
+
+| Зона | Считается доверенной? | Правило |
+|---|---|---|
+| React Mini App / Telegram WebView | Нет | Клиентские роли, скрытые кнопки и присланные поля не подтверждают право на операцию |
+| Backend Worker | Да, в пределах настроенной среды | Повторно проверяет Telegram identity, роль, статус и ограничения операции |
+| Cloudflare D1 | Постоянный источник структурированных данных | SQL guards, constraints, batches и migration lifecycle должны сохранять бизнес-инварианты |
+| Telegram Bot API / webhook | Внешняя система | Outbound token и inbound webhook secret хранятся только в Worker secrets |
+| GitHub Releases / Actions | Внешняя система хранения и pipeline | URL, формат, размер, redirect и dispatch проверяются перед использованием |
+| Map-assets Worker | Публичная выдача статических ресурсов | Manifest/tiles публичны; не размещать в них приватные пользовательские данные |
+
+Любые данные из браузера, Telegram callback payload, HTTP body, URL и внешних API должны считаться входными данными и валидироваться на backend.
+
+## 2. Telegram Web App authentication
+
+Реализация: `bot/src/auth/telegram.js`.
+
+1. Клиент передаёт Telegram Web App Init Data; предпочтительный транспорт — заголовок `X-Telegram-Init-Data`. Для совместимости backend также принимает `initData` из JSON body и query string.
+2. Worker получает `BOT_TOKEN` из Cloudflare secret.
+3. Backend извлекает `hash`, сортирует оставшиеся параметры и формирует Telegram data-check-string.
+4. Подпись проверяется через HMAC-SHA-256 по алгоритму Telegram Web Apps.
+5. Проверяется `auth_date`: данные не старше 24 часов и не более чем на 60 секунд из будущего.
+6. Только после успешной проверки разбирается JSON-поле `user`.
+
+Отсутствующая подпись, отсутствующий/некорректный `auth_date`, устаревшая подпись, неверная подпись или некорректный user приводят к отказу в аутентификации.
+
+**Запрещено** записывать в логи, PR, issue или диагностические отчёты полное Init Data, его hash, bot token или другие credential values. Для диагностики используйте request ID и безопасный код ошибки.
+
+## 3. Серверная авторизация и роли
+
+Реализация: `bot/src/auth/permissions.js`.
+
+| Проверка | Что подтверждает |
+|---|---|
+| `requireUser` | Валидную Telegram identity и отсутствие активной блокировки удаления аккаунта |
+| `requireVerifiedUser` | Дополнительно статус `verified` и непустой Minecraft nickname |
+| `requireMainInspector` | Telegram ID или username, заданный через `INSPECTOR_CHAT_ID` |
+| `isInspector` | Роль инспектора из D1 или главного инспектора из конфигурации |
+| `isTerritoryManager` | Владелец или управляющий именно этой территории, причём территория должна быть approved |
+
+Критические проверки выполняются на сервере. UI может скрывать недоступные действия для удобства, но это не security boundary.
+
+Роль главного инспектора не выводится из клиентского payload. `INSPECTOR_CHAT_ID` может задаваться Telegram ID либо username; фактическое значение хранится в Cloudflare Worker secret.
+
+## 4. Telegram webhook ingress
+
+Реализация: `bot/src/telegram/webhook.js`.
+
+- Webhook принимает только запрос с корректным `X-Telegram-Bot-Api-Secret-Token`.
+- `TELEGRAM_WEBHOOK_SECRET` должен быть настроен и соответствовать допустимому формату. При отсутствии/некорректной конфигурации Worker возвращает 503 (fail-closed).
+- При отсутствии или неверном заголовке возвращается 403 до разбора update.
+- Для actor с активным `account_deletion_locks` webhook прекращает обработку до синхронизации пользователя, банковских команд и callback handlers.
+- Callback-и с административными префиксами дополнительно проверяют роль; бизнес-операции повторно проверяют права внутри соответствующих сервисов.
+
+Webhook secret должен совпадать с `secret_token`, установленным при регистрации Telegram webhook. Не отключайте ingress guard для «временного» восстановления.
+
+## 5. Защита жизненного цикла аккаунта
+
+Основной механизм — `account_deletion_locks` в D1.
+
+- Lock устанавливается до очистки связанных записей.
+- `requireUser` возвращает 409 с кодом `ACCOUNT_DELETION_IN_PROGRESS` для заблокированного аккаунта.
+- Telegram webhook игнорирует действия заблокированного actor до побочных операций.
+- D1 triggers блокируют повторное создание или изменение выбранных связей для locked identity: users, user_directory, inspectors, memberships, manager roles, territory ownership, currency, inventory, financial operations, invitations, manager workflows, ratings, comments, screenshots, event state и других защищённых записей.
+- Cleanup выполняется поэтапно. Если обязательный этап падает, lock сохраняется; повторная административная попытка продолжает идемпотентную очистку.
+- Lock снимается только после успешного завершения удаления пользователя и каталожной записи.
+
+Не удаляйте lock вручную и не обходите его через SQL/админский UI. Для восстановления используйте штатный повторный cleanup после устранения причины ошибки.
+
+Профильная спецификация: [ADMIN_ACCOUNT_LIFECYCLE.md](./features/ADMIN_ACCOUNT_LIFECYCLE.md). Подробный перечень триггеров и тестовых инвариантов — `tests/account-deletion-lock.test.js`.
+
+## 6. D1, атомарность и финансовые операции
+
+- D1 SQL должен использовать bound parameters; не конкатенируйте пользовательские значения в SQL.
+- Изменения владельцев, управляющих, членства и identity выполняются через условные SQL-предикаты и/или D1 batch там, где это требуется инвариантом.
+- Для финансовых и повторяемых операций используются ledger/idempotency records, включая `financial_operations`, `bank_transactions`, `visual_discount_operations`, `gem_spend_log` и `event_create_requests`.
+- Уведомления и другие внешние side effects должны сохранять установленный порядок относительно commit. Best-effort уведомление не должно отменять уже зафиксированную операцию, если таков контракт сервиса.
+- Диагностика D1 `GET /api/admin/diagnostics/d1` ограничена главным инспектором и выполняет read-only inventory/checks; это не endpoint для исправления данных.
+
+Не изменяйте таблицы или schema version вручную для обхода миграции. См. [DATABASE_INITIALIZATION.md](./features/DATABASE_INITIALIZATION.md) и [TREASURY.md](./features/TREASURY.md).
+
+## 7. Загрузка файлов и внешние ресурсы
+
+### Исходная карта
+
+Основной backend:
+- допускает загрузку только от главного инспектора;
+- проверяет PNG/JPEG/WebP MIME и размер до 90 000 000 байт;
+- использует потоковую передачу в GitHub Release, а не буферизацию полного файла в памяти Worker;
+- сохраняет source URL и MIME в D1, затем запускает map-assets workflow.
+
+Map-assets downloader:
+- принимает только plain HTTPS Release Asset URL из `CounterBoard/Voxygen-map-storage`;
+- проверяет путь и расширение;
+- ограничивает размер скачивания 90 000 000 байт;
+- разрешает redirect только на allowlist GitHub asset hosts, запрещает дополнительный redirect;
+- не пересылает GitHub API token на signed asset host.
+
+Генератор:
+- проверяет фактический формат через Pillow;
+- требует квадратный растр;
+- ограничивает каждую сторону 8944 px и pixel budget 80 000 000;
+- создаёт versioned WebP preview/tiles и manifest.
+
+### Telegram stickers
+
+Сервис доставки наград проверяет Telegram file path и формат. Для TGS применяются ограничения сжатого размера, распакованного JSON, векторных размеров и внешних asset URL. Не добавляйте произвольную загрузку удалённых файлов или доверие к расширению, присланному клиентом.
+
+Map-assets ресурсы публичны и используют CORS для чтения Mini App. Не помещайте туда приватные пользовательские файлы, идентификаторы аккаунтов или закрытые данные.
+
+Подробности: [WORLD_MAP_PUBLICATION.md](./features/WORLD_MAP_PUBLICATION.md), [TERRITORY_AWARDS_STICKER_DELIVERY.md](./features/TERRITORY_AWARDS_STICKER_DELIVERY.md) и [контракт map loader](https://github.com/CounterBoard/Voxygen-map-assets/blob/main/MAP_LOADER_CONTRACT_RU.md).
+
+## 8. Логи и диагностика
+
+- Backend назначает request ID и возвращает его в `X-Request-ID`; диагностические события должны связывать этап операции с request ID.
+- В логах нельзя сохранять BOT_TOKEN, webhook secret, GitHub tokens, полное Telegram Init Data или приватные payloads.
+- Не копируйте в issue/PR сырые D1 dumps, личные данные и signed Release URLs с query-параметрами.
+- Для triage используйте безопасный error code, HTTP status, request ID, workflow run ID, этап pipeline и mapVersion.
+- Read-only diagnostics не заменяют резервное копирование и контролируемую миграцию/исправление данных.
+
+## 9. Автоматизированная проверка и её пределы
+
+Ключевые проверки:
+- `tests/telegram-auth.test.js` — проверка Telegram Init Data;
+- `tests/webhook-security.test.js` — fail-closed webhook secret и отказ неверных запросов;
+- `tests/route-auth-matrix.test.js` — отклонение неаутентифицированных запросов на защищённых маршрутах;
+- `tests/territory-rbac.test.js` — область действия прав владельца/управляющего;
+- `tests/account-deletion-lock.test.js` и `tests/account-deletion-api-guard.test.js` — lock и защита от повторного создания связей;
+- `tests/treasury-service.test.js`, `tests/telegram-bank-handler.test.js` и `tests/telegram-award-sticker-service.test.js` — финансовые/Telegram сервисы;
+- Python tests в `Voxygen-map-assets/tests/` — source URL, redirect, размер и image pipeline.
+
+Важно:
+- Route-auth matrix проверяет прежде всего отказ неаутентифицированному запросу; она не является полной положительной матрицей всех сочетаний ролей.
+- Положительные права и бизнес-инварианты проверяются специализированными service tests.
+- Успешный CI не подтверждает настройки production secrets, регистрацию webhook, Cloudflare edge behavior, D1 concurrency в production или работу реального Telegram Android WebView.
+- Этот документ не утверждает, что выполнен внешний security audit или penetration test.
+
+При изменении auth, permissions, webhook, D1 triggers, file upload или external integrations обновляйте эту модель и соответствующие feature specs в том же PR.
