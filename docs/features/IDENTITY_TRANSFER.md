@@ -1,12 +1,12 @@
 # User identity transfer
 
 **Status:** current implementation  
-**Updated:** 2026-12-02  
+**Updated:** 2026-12-04  
 **Runtime:** `bot/src/features/users/identity-transfer-service.js`
 
 ## Purpose
 
-This service owns the database transaction that changes a managed user's Telegram identity from one Telegram ID to another. The Worker retains the admin endpoint, authorization, account-directory lookup and update flow, API responses, and the post-transfer Minecraft skin refresh.
+This service owns the database transaction that changes a managed user's Telegram identity from one Telegram ID to another. The API router owns method/path dispatch for the admin endpoint. Worker composes the handler, supplies authorization and account-directory dependencies, shapes API responses, and schedules post-transfer Minecraft skin refresh.
 
 ## Safety invariants
 
