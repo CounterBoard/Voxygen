@@ -40,10 +40,10 @@ The territory detail page embeds a feedback panel for rating territories and man
 - A successful rating still notifies managers when the displayed score changes and triggers territory achievement evaluation.
 - Review creation still enforces the five-review per-user/per-territory quota in the INSERT statement, then notifies managers and evaluates achievements.
 - Only the review author or main inspector can delete a review; a review with a manager reply cannot be edited.
-- Only territory managers can create, edit or delete replies. The first reply still notifies the review author.
+- Only territory managers can create, edit or delete replies. The first reply still notifies the review author. Each reply INSERT/UPDATE/DELETE also rechecks the actor's verified owner/manager relationship and approved-territory status inside the write statement, so a role revoked after the initial check cannot persist a reply.
 - Existing approved-territory filtering, response field names and reply normalization are preserved. Individual rating rows are no longer exposed through a separate unauthenticated list endpoint; aggregate scores and the viewer's own rating continue to be returned by `GET /api/territories`.
 
 ## Regression coverage
 
-- `tests/territory-feedback-service.test.js` covers rating permissions/side effects, review quota atomicity, reply-protected review editing and review-list response shape.
+- `tests/territory-feedback-service.test.js` covers rating permissions/side effects, review quota atomicity, reply-protected review editing, write-time manager authorization for replies and review-list response shape.
 - `tests/territory-feedback-ui.test.js` continues to cover frontend routes, payloads, cooldown behavior and role-specific controls.
