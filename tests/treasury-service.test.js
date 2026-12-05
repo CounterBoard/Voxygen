@@ -228,7 +228,8 @@ test("treasury deposit rechecks current membership or manager role and deletion 
   assert.match(debit.sql, /EXISTS\(SELECT 1 FROM territory_managers WHERE territory_id=\? AND telegram_id=\?\)/);
   assert.deepEqual(debit.values.slice(-4), ["territory-1", 1001, "territory-1", 1001]);
   assert.match(debit.sql, /EXISTS\(SELECT 1 FROM city_memberships WHERE territory_id=\? AND telegram_id=\?\)/);
-  assert.deepEqual(debit.values.slice(5), ["territory-1", 1001, "territory-1", 1001, "territory-1", 1001]);
+  assert.equal(debit.values[4], 1001);
+  assert.deepEqual(debit.values.slice(6), ["territory-1", 1001, "territory-1", 1001, "territory-1", 1001]);
 });
 
 test("treasury donation rechecks an active non-government territory and its manager list atomically", async () => {
@@ -239,6 +240,7 @@ test("treasury donation rechecks an active non-government territory and its mana
   assert.match(debit.sql, /status='approved' AND COALESCE\(is_government,0\)<>1/);
   assert.match(debit.sql, /t.owner_telegram_id IS NOT NULL OR EXISTS\(/);
   assert.match(debit.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.equal(debit.values[4], 1001);
   assert.equal(debit.values.at(-1), "territory-1");
 });
 
