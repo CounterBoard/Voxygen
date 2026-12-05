@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTerritoryScreenshotsService } from "../bot/src/features/territories/screenshots-service.js";
 
 function harness(overrides = {}) {
-  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], ensured: 0 };
+  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], ensured: 0 };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -40,7 +40,7 @@ function harness(overrides = {}) {
     requireUser: async () => overrides.auth ?? { user: { id: 44, username: "reviewer" } },
     requireVerifiedUser: async () => overrides.auth ?? { user: { id: 44, username: "reviewer" } },
     ensureWorldTables: async () => { calls.ensured += 1; },
-    getRoleByTelegramId: async () => overrides.role ?? "user",
+    getRoleByTelegramId: async (...args) => { calls.roleLookups.push(args); return overrides.role ?? "user"; },
     getTerritoryManagerRows: async () => overrides.managers ?? [{ telegram_id: 9001 }],
     normalizeUsername: value => value ? `@${String(value).replace(/^@+/, "")}` : "",
     isTerritoryManager: async () => typeof overrides.isManager === "function" ? overrides.isManager() : overrides.isManager ?? true,
@@ -164,6 +164,7 @@ test("main inspector screenshot moderation keeps its configured role branch", as
   assert.ok(update);
   assert.match(update.sql, /\?=1 OR EXISTS/);
   assert.equal(update.values[4], 1);
+  assert.deepEqual(h.calls.roleLookups[0], [h.env, 44, "reviewer"]);
 });
 
 test("approved screenshot deletion rechecks the current verified manager role", async () => {
@@ -208,4 +209,5 @@ test("Telegram screenshot moderation rechecks manager rights in the callback upd
   assert.ok(update);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(update.values.slice(3), ["shot-1", 0, "44", 44]);
+  assert.deepEqual(h.calls.roleLookups[0], [h.env, "44", ""]);
 });
