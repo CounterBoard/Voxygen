@@ -62,9 +62,11 @@ export function createTreasuryService({
       operationId:body?.operationId,telegramId:userId,operationType:'treasury_deposit',targetId:territoryId,amount,
       debitStatement:env.DB.prepare(`UPDATE user_currency SET balance=balance-? WHERE telegram_id=? AND balance>=? AND changes()=1
         AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+        AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
         AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved')
-        AND (EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
-          OR EXISTS(SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=?))`).bind(amount,userId,amount,userId,territoryId,territoryId,userId,territoryId,userId),
+        AND (EXISTS(SELECT 1 FROM territories WHERE id=? AND owner_telegram_id=?)
+          OR EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
+          OR EXISTS(SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=?))`).bind(amount,userId,amount,userId,userId,territoryId,territoryId,userId,territoryId,userId,territoryId,userId),
       creditStatement:env.DB.prepare(`INSERT INTO city_treasury(territory_id,balance,updated_at) SELECT ?,?,? WHERE changes()=1 ON CONFLICT(territory_id) DO UPDATE SET balance=city_treasury.balance+excluded.balance,updated_at=excluded.updated_at`).bind(territoryId,amount,Date.now())
     });
     if(transfer.error)return json({ok:false,error:transfer.error},transfer.status||500);
@@ -96,8 +98,10 @@ export function createTreasuryService({
       operationId:body?.operationId,telegramId:userId,operationType:'treasury_donate',targetId:territoryId,amount,
       debitStatement:env.DB.prepare(`UPDATE user_currency SET balance=balance-? WHERE telegram_id=? AND balance>=? AND changes()=1
         AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+        AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
         AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved' AND COALESCE(is_government,0)<>1)
-        AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=?)`).bind(amount,userId,amount,userId,territoryId,territoryId),
+        AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND (t.owner_telegram_id IS NOT NULL OR EXISTS(
+          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id)))`).bind(amount,userId,amount,userId,userId,territoryId,territoryId),
       creditStatement:env.DB.prepare(`INSERT INTO city_treasury(territory_id,balance,updated_at) SELECT ?,?,? WHERE changes()=1 ON CONFLICT(territory_id) DO UPDATE SET balance=city_treasury.balance+excluded.balance,updated_at=excluded.updated_at`).bind(territoryId,amount,Date.now())
     });
     if(transfer.error)return json({ok:false,error:transfer.error},transfer.status||500);
@@ -123,8 +127,10 @@ export function createTreasuryService({
       operationId:body?.operationId,telegramId:userId,operationType:'treasury_withdraw',targetId:territoryId,amount,
       debitStatement:env.DB.prepare(`UPDATE city_treasury SET balance=balance-?,updated_at=? WHERE territory_id=? AND balance>=? AND changes()=1
         AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+        AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
         AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved')
-        AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)`).bind(amount,Date.now(),territoryId,amount,userId,territoryId,territoryId,userId),
+        AND (EXISTS(SELECT 1 FROM territories WHERE id=? AND owner_telegram_id=?)
+          OR EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?))`).bind(amount,Date.now(),territoryId,amount,userId,userId,territoryId,territoryId,userId,territoryId,userId),
       creditStatement:env.DB.prepare(`INSERT INTO user_currency(telegram_id,balance) SELECT ?,? WHERE changes()=1 ON CONFLICT(telegram_id) DO UPDATE SET balance=user_currency.balance+excluded.balance`).bind(userId,amount)
     });
     if(transfer.error)return json({ok:false,error:transfer.error},transfer.status||500);
