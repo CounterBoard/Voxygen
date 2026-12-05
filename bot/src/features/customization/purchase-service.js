@@ -18,8 +18,10 @@ export function createCustomizationPurchaseService({
     await ensureWorldTables(env);
     const userId=Number(auth.user.id); let body; try{body=await request.json()}catch{return json({ok:false,error:'Invalid JSON'},400)}
     const itemId=String(body?.itemId||'').trim(),requested=String(body?.accountScope||'personal').toLowerCase();
-    const managerCities=await getTreasuryManagerCities(env,userId); const territoryId=requested.startsWith('treasury:')?requested.slice(9):'';
-    const accountCity=managerCities.find(c=>String(c.id)===territoryId)||null; const accountScope=accountCity?`treasury:${accountCity.id}`:'personal';
+    const managerCities=await getTreasuryManagerCities(env,userId); const requestedTreasury=requested.startsWith('treasury:'); const territoryId=requestedTreasury?requested.slice(9):'';
+    const accountCity=managerCities.find(c=>String(c.id)===territoryId)||null;
+    if(requestedTreasury&&!accountCity)return json({ok:false,error:'Нет доступа к казне этой территории'},403);
+    const accountScope=accountCity?`treasury:${accountCity.id}`:'personal';
     if(accountCity) await env.DB.prepare(`INSERT OR IGNORE INTO city_treasury(territory_id,balance,updated_at) VALUES(?,?,?)`).bind(accountCity.id,0,Date.now()).run();
     const item=await env.DB.prepare('SELECT id,name,price,government_marker,hidden_from_users FROM customization_items WHERE id=? AND active=1').bind(itemId).first(); if(!item)return json({ok:false,error:'Товар не найден'},404); if(!Number.isSafeInteger(Number(item.price))||Number(item.price)<0)return json({ok:false,error:'У товара некорректная цена'},500); if(Number(item.government_marker||0)===1)return json({ok:false,error:'Этот визуал недоступен для покупки'},403); const buyerRole=await getRoleByTelegramId(env,Number(auth.user.id),auth.user.username||''); if(Number(item.hidden_from_users||0)===1 && buyerRole!=='main_inspector')return json({ok:false,error:'Этот визуал недоступен для покупки'},403);
     const purchaseNow=Date.now();
@@ -45,7 +47,10 @@ export function createCustomizationPurchaseService({
     try {
       purchaseBatch=accountCity
       ?await env.DB.batch([
-        env.DB.prepare(`UPDATE city_treasury SET balance=balance-?,updated_at=? WHERE territory_id=? AND balance>=? AND NOT EXISTS (SELECT 1 FROM city_items WHERE territory_id=? AND item_id=?) AND NOT EXISTS (SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(purchasePrice,acquiredAt,accountCity.id,purchasePrice,accountCity.id,itemId,userId),
+        env.DB.prepare(`UPDATE city_treasury SET balance=balance-?,updated_at=? WHERE territory_id=? AND balance>=? AND NOT EXISTS (SELECT 1 FROM city_items WHERE territory_id=? AND item_id=?) AND NOT EXISTS (SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+          AND EXISTS (SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+            WHERE t.id=? AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id
+              OR EXISTS (SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(purchasePrice,acquiredAt,accountCity.id,purchasePrice,accountCity.id,itemId,userId,userId,accountCity.id),
         env.DB.prepare(`INSERT INTO city_items (territory_id,item_id,acquired_at,source) SELECT ?,?,?,'treasury_purchase' WHERE changes()=1`).bind(accountCity.id,itemId,acquiredAt),
         spendLogStatement,
       ])
