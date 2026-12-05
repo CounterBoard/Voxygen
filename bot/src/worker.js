@@ -115,7 +115,6 @@ const {
   requireUser,
   requireVerifiedUser,
   requireMainInspector,
-  isInspector,
   isTerritoryManager,
 } = createPermissions({ getCurrentUser, json, ensureWorldTables });
 

@@ -59,11 +59,6 @@ export function createPermissions({ getCurrentUser, json, ensureWorldTables } = 
     return auth;
   }
 
-  async function isInspector(env, telegramId) {
-    const role = await getRoleByTelegramId(env, telegramId);
-    return role === "inspector" || role === "main_inspector";
-  }
-
   async function isTerritoryManager(env, territoryId, telegramId) {
     const tid=String(territoryId||'').trim(), uid=Number(telegramId||0);
     if(!tid||!uid)return false;
@@ -78,7 +73,6 @@ export function createPermissions({ getCurrentUser, json, ensureWorldTables } = 
     requireUser,
     requireVerifiedUser,
     requireMainInspector,
-    isInspector,
     isTerritoryManager,
   };
 }

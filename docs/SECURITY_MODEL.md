@@ -41,7 +41,6 @@
 | `requireUser` | Валидную Telegram identity и отсутствие активной блокировки удаления аккаунта |
 | `requireVerifiedUser` | Дополнительно статус `verified` и непустой Minecraft nickname |
 | `requireMainInspector` | Telegram ID или username, заданный через `INSPECTOR_CHAT_ID` |
-| `isInspector` | Роль инспектора из D1 или главного инспектора из конфигурации |
 | `isTerritoryManager` | Владелец или управляющий именно этой территории, причём территория должна быть approved |
 
 Критические проверки выполняются на сервере. UI может скрывать недоступные действия для удобства, но это не security boundary.
