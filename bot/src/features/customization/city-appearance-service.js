@@ -53,7 +53,17 @@ export function createCityAppearanceService({
       columns.push('banner_gradient');values.push('?');binds.push(bannerGradient);updates.push('banner_gradient=excluded.banner_gradient');
     }
     columns.push('updated_at');values.push('?');binds.push(Date.now());updates.push('updated_at=excluded.updated_at');
-    await env.DB.prepare(`INSERT INTO city_customization(${columns.join(',')}) VALUES(${values.join(',')}) ON CONFLICT(territory_id) DO UPDATE SET ${updates.join(',')}`).bind(...binds).run();
+    const userId=Number(auth.user.id);
+    const persisted=await env.DB.prepare(`INSERT INTO city_customization(${columns.join(',')})
+      SELECT ${values.join(',')} WHERE EXISTS (
+        SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
+          AND trim(COALESCE(u.mc_nickname,''))<>''
+        WHERE t.id=? AND t.status='approved' AND COALESCE(t.is_government,0)<>1
+          AND (t.owner_telegram_id=u.telegram_id OR EXISTS (
+            SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id
+          ))
+      ) ON CONFLICT(territory_id) DO UPDATE SET ${updates.join(',')}`).bind(...binds,userId,territoryId).run();
+    if(!persisted.meta?.changes)return json({ok:false,error:'Права управления изменились. Обновите страницу.'},403);
     return json({ok:true,...(hasMarkerField?{markerItemId}:{}),...(hasBannerColorField?{bannerColor}:{}),...((hasBannerGradientField||hasBannerColorField)?{bannerGradient}:{})});
   }catch(error){return json({ok:false,error:error?.message||'Не удалось обновить оформление'},400)}
 }

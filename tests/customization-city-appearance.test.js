@@ -19,6 +19,7 @@ function createHarness({
   recruitmentError = false,
   marker = { id: "marker-1", categories_text: "метка", category_name: null, government_marker: 0, hidden_from_users: 0 },
   markerOwned = true,
+  writeChanges = 1,
 } = {}) {
   const calls = {
     prepared: [], writes: [], managerChecks: [], ensured: 0,
@@ -52,7 +53,7 @@ function createHarness({
             },
             async run() {
               calls.writes.push(query);
-              return { meta: { changes: 1 } };
+              return { meta: { changes: writeChanges } };
             },
           };
         },
@@ -228,7 +229,12 @@ test("city appearance persists marker and banner fields together and returns the
   });
   assert.equal(h.calls.writes.length, 1);
   assert.match(h.calls.writes[0].sql, /INSERT INTO city_customization/);
+  assert.match(h.calls.writes[0].sql, /SELECT \?\,\?\,\?\,\?\,\? WHERE EXISTS/);
+  assert.match(h.calls.writes[0].sql, /u.status='verified'/);
+  assert.match(h.calls.writes[0].sql, /t.status='approved' AND COALESCE\(t.is_government,0\)<>1/);
+  assert.match(h.calls.writes[0].sql, /t.owner_telegram_id=u.telegram_id OR EXISTS/);
   assert.deepEqual(h.calls.writes[0].values.slice(0, 4), ["city-1", "marker-1", "turquoise", "crystal"]);
+  assert.deepEqual(h.calls.writes[0].values.slice(-2), [101, "city-1"]);
 });
 
 test("clearing a selected marker persists null without requiring marker ownership", async () => {
@@ -242,4 +248,18 @@ test("clearing a selected marker persists null without requiring marker ownershi
   assert.equal(h.calls.writes.length, 1);
   assert.equal(h.calls.writes[0].values[1], null);
   assert.equal(h.calls.tagChecks.length, 0);
+});
+
+
+test("city appearance rejects a write if manager rights disappear before the upsert", async () => {
+  const h = createHarness({ writeChanges: 0 });
+  const result = await h.updateCityCustomization(
+    h.postRequest({ territoryId: "city-1", bannerColor: "blue" }),
+    h.env
+  );
+
+  assert.equal(result.status, 403);
+  assert.match(result.body.error, /Права управления изменились/);
+  assert.equal(h.calls.writes.length, 1);
+  assert.match(h.calls.writes[0].sql, /territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id/);
 });

@@ -62,6 +62,7 @@ The module retains the existing API operations:
 - The write endpoint keeps the manager-only rule and rejects government territories. Banner colors and gradient presets are restricted to explicit allowlists.
 - A selected marker must be an active, non-government visual tagged `метка` and available through the territory, the requesting manager, a resident, or a territory manager. Sending an empty marker ID clears the selection.
 - Marker and banner fields are written through the existing `city_customization` upsert. Omitted fields retain the previous partial-update behavior; the route request/response contract is unchanged.
+- The upsert itself rechecks that the actor is still a verified owner/manager of the approved non-government territory. If the role is revoked between the initial authorization check and the write, the statement changes no rows and the API returns `403` rather than persisting stale authorization.
 
 ## Visual equipment lifecycle
 
