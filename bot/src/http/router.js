@@ -18,7 +18,7 @@ export function createApiRouter(handlers = {}) {
     deleteTelegramAwardPack,
     getD1Diagnostics,
     serveTelegramAwardSticker,
-    TELEGRAM_API,
+    telegramFile,
     getTerritories,
     createTerritory,
     getEvents,
@@ -123,7 +123,7 @@ export function createApiRouter(handlers = {}) {
         }
     
         if (url.pathname === "/api/telegram-sticker" && request.method === "GET") {
-          return serveTelegramAwardSticker(request, env, { TELEGRAM_API, withCors, ensureWorldTables, telegram });
+          return serveTelegramAwardSticker(request, env, { withCors, ensureWorldTables, telegram, telegramFile });
         }
     
         if (url.pathname === "/api/territories" && request.method === "GET") {
