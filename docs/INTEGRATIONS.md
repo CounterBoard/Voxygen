@@ -31,9 +31,9 @@ Telegram Bot API updates enter POST /api/webhook and are authenticated with X-Te
 
 ### Outbound Bot API
 
-Feature services use the shared client bot/src/telegram/api.js, which reads BOT_TOKEN and posts to https://api.telegram.org/bot<token>/<method>. Keep token handling centralized; do not construct Bot API URLs in feature modules.
+Feature services use the shared client `bot/src/telegram/api.js`. Its `telegram` helper sends JSON Bot API requests, `telegramMultipart` sends `FormData` without overriding the multipart boundary, and `telegramFile` downloads a validated Telegram `file_path`. All three read `BOT_TOKEN` and construct token-bearing URLs inside this module; feature services must not construct Bot API or file URLs themselves.
 
-The shared client returns the HTTP Response and parsed JSON payload; it does not implement a universal retry policy. Delivery semantics belong to the calling workflow:
+JSON and multipart helpers return the HTTP Response and parsed JSON payload; the file helper returns the raw Response for binary streaming/caching. The client does not implement a universal retry policy. Delivery semantics belong to the calling workflow:
 - notifications and post-purchase/member notices are best-effort and must not roll back a completed D1 mutation;
 - event reminders and pending invitation notifications have their own persisted claim/retry/backoff lifecycle;
 - callback handlers acknowledge failures according to the webhook contract.
@@ -93,7 +93,7 @@ These provider requests use the service's fallback sequence and catch network/re
 | Telegram Mini App bootstrap | src/main.jsx |
 | Telegram Init Data verification | bot/src/auth/telegram.js |
 | Telegram webhook guard and dispatch | bot/src/telegram/webhook.js, bot/src/http/router.js |
-| Outbound Telegram Bot API | bot/src/telegram/api.js |
+| Outbound Telegram Bot API and file transport | bot/src/telegram/api.js |
 | Telegram notifications | bot/src/telegram/notifications.js |
 | Minecraft skin providers | bot/src/features/users/skin-service.js |
 | Map upload and GitHub orchestration | bot/src/features/world-map/publish-service.js |

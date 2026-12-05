@@ -44,7 +44,7 @@ export function isTelegramStickerExtensionAllowed(responseFormat, extension) {
     : ['webp', 'png', 'jpg', 'jpeg'].includes(extension);
 }
 
-export async function serveTelegramAwardSticker(request, env, { TELEGRAM_API, withCors, ensureWorldTables, telegram }) {
+export async function serveTelegramAwardSticker(request, env, { withCors, ensureWorldTables, telegram, telegramFile }) {
   const url = new URL(request.url);
   const packStickerId = String(url.searchParams.get('stickerId') || '').trim();
   const awardId = String(url.searchParams.get('awardId') || '').trim();
@@ -104,8 +104,7 @@ export async function serveTelegramAwardSticker(request, env, { TELEGRAM_API, wi
       actualExtension: extension || null,
     });
 
-    const token = String(env.BOT_TOKEN || '').trim();
-    const upstream = await fetch(TELEGRAM_API + '/file/bot' + token + '/' + filePath);
+    const upstream = await telegramFile(env, filePath);
     if (!upstream.ok) return fail('telegram_file_http', 502);
 
     const bytes = await upstream.arrayBuffer();

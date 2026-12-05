@@ -21,7 +21,7 @@ import { createUserRegistrationService } from './features/users/registration-ser
 import { createTerritoryApprovalService } from './features/territories/approval-service.js';
 import { createTerritoryOwnershipService } from './features/territories/ownership-service.js';
 import { createTerritoryAdministrationService } from './features/territories/administration-service.js';
-import { TELEGRAM_API, telegram } from './telegram/api.js';
+import { telegram, telegramMultipart, telegramFile } from './telegram/api.js';
 import { escapeTelegramHtml, formatTelegramNickname, stripMinecraftFormatting, normalizeVisualCommandText } from './telegram/formatting.js';
 import { normalizeUsername, normalizeMcNickname } from './shared/identity.js';
 import { formatTerritoryCoords, formatCoordinatePair } from './features/territories/formatting.js';
@@ -392,7 +392,8 @@ const {
   normalizeUsername,
   isTerritoryManager,
   telegram,
-  TELEGRAM_API,
+  telegramMultipart,
+  telegramFile,
   evaluateAchievementsForTerritory,
   json,
   withCors,
@@ -669,7 +670,7 @@ const apiRouter = createApiRouter({
   deleteTelegramAwardPack,
   getD1Diagnostics,
   serveTelegramAwardSticker,
-  TELEGRAM_API,
+  telegramFile,
   getTerritories,
   createTerritory,
   getEvents,

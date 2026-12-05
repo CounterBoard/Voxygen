@@ -14,7 +14,8 @@ export function createTerritoryScreenshotsService({
   normalizeUsername,
   isTerritoryManager,
   telegram,
-  TELEGRAM_API,
+  telegramMultipart,
+  telegramFile,
   evaluateAchievementsForTerritory,
   json,
   withCors,
@@ -27,7 +28,7 @@ async function uploadScreenshot(request, env) {
   const isGovernment=Number(territory.is_government||0)===1;
   const managers=await getTerritoryManagerRows(env,territoryId); const founderId=Number(managers[0]?.telegram_id||territory.owner_telegram_id||0);
   if(role==='user'&&!founderId&&!isGovernment)return json({ok:false,error:'У города пока не привязан Telegram основателя/мэра'},409);
-  const username=normalizeUsername(user.username)||`id${user.id}`,token=String(env.BOT_TOKEN||'').trim(),screenshotId=crypto.randomUUID(),status=(isGovernment||role==='inspector'||role==='main_inspector')?'approved':'pending';
+  const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||role==='inspector'||role==='main_inspector')?'approved':'pending';
   // Government screenshots do not need Telegram moderation. Store the prepared file
   // directly so any authorized user can add them even though the territory has no owner.
   if(isGovernment){
@@ -53,8 +54,7 @@ async function uploadScreenshot(request, env) {
       try{
         const tgForm=new FormData();tgForm.append('chat_id',String(targetId));tgForm.append('photo',file,'screenshot.jpg');
         tgForm.append('caption',`📷 Новый скриншот\n\n👤 ${username}\n🏙 ${territory.name}\n\nВыберите действие:`);
-        const response=await fetch(`${TELEGRAM_API}/bot${token}/sendPhoto`,{method:'POST',body:tgForm});
-        const data=await response.json();
+        const {response,data}=await telegramMultipart(env,'sendPhoto',tgForm);
         if(response.ok&&data?.ok){
           try{await telegram(env,'editMessageReplyMarkup',{chat_id:targetId,message_id:data.result.message_id,reply_markup:{inline_keyboard:[[{text:'✅ Одобрить',callback_data:`screenshot_ok:${screenshotId}`},{text:'❌ Отклонить',callback_data:`screenshot_no:${screenshotId}`}]]}})}catch(error){console.error('Screenshot moderation buttons error:',error)}
           if(!tgData) tgData=data;
@@ -65,8 +65,7 @@ async function uploadScreenshot(request, env) {
   } else {
     const tgForm=new FormData();tgForm.append('chat_id',String(user.id));tgForm.append('photo',file,'screenshot.jpg');
     tgForm.append('caption',`📷 Скриншот добавлен\n\n🏙 ${territory.name}`);
-    const response=await fetch(`${TELEGRAM_API}/bot${token}/sendPhoto`,{method:'POST',body:tgForm});
-    const data=await response.json();
+    const {response,data}=await telegramMultipart(env,'sendPhoto',tgForm);
     if(!response.ok||!data?.ok)return json({ok:false,error:'Не удалось отправить скриншот в Telegram',details:data?.description||'Telegram API error',telegram:data},502);
     tgData=data;
   }
@@ -76,7 +75,7 @@ async function uploadScreenshot(request, env) {
     const tgFile=await telegram(env,'getFile',{file_id:photo.file_id});
     const filePath=tgFile.data?.result?.file_path;
     if(filePath){
-      const imageResponse=await fetch(`${TELEGRAM_API}/file/bot${token}/${filePath}`);
+      const imageResponse=await telegramFile(env,filePath);
       if(imageResponse.ok){
         const bytes=new Uint8Array(await imageResponse.arrayBuffer());
         if(bytes.byteLength<=850000){
@@ -190,14 +189,12 @@ async function serveScreenshot(request, env, screenshotId) {
     } catch(error) { console.error('Cached screenshot decode error:',error); }
   }
 
-  const token = String(env.BOT_TOKEN || "").trim();
   const tg = await telegram(env, "getFile", { file_id: row.file_id });
   if (!tg.data?.ok || !tg.data.result?.file_path) {
     return new Response("Telegram file not found", { status: 404 });
   }
 
-  const fileUrl = `${TELEGRAM_API}/file/bot${token}/${tg.data.result.file_path}`;
-  const response = await fetch(fileUrl);
+  const response = await telegramFile(env, tg.data.result.file_path);
   if (!response.ok) return new Response("Image not found", { status: 404 });
 
   const headers = new Headers(response.headers);
