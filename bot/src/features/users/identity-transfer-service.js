@@ -21,11 +21,11 @@ function buildStaleDestinationOwnerTransferStatements(env,territoryId,staleOwner
       WHERE tm.territory_id=territories.id AND tm.telegram_id<>?
         AND trim(COALESCE(u.mc_nickname,''))<>''
       ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1),
-    owner_input=(SELECT u.mc_nickname FROM territory_managers tm
+    owner_input=COALESCE((SELECT u.mc_nickname FROM territory_managers tm
       JOIN users u ON u.telegram_id=tm.telegram_id AND u.status='verified'
       WHERE tm.territory_id=territories.id AND tm.telegram_id<>?
         AND trim(COALESCE(u.mc_nickname,''))<>''
-      ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1)
+      ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1),'')
     WHERE id=? AND status='approved' AND owner_telegram_id=?`)
     .bind(staleId,staleId,staleId,territory,staleId);
   // Remove the manager row belonging to the resulting owner, but only while

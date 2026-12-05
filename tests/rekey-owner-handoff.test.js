@@ -42,3 +42,15 @@ test("Telegram rekey no longer needs a pre-read owner candidate", () => {
   buildStaleDestinationOwnerTransferStatements({ DB }, "territory-8", 202);
   assert.equal(DB.statements.some(({ sql }) => /^SELECT\s+tm\.telegram_id/i.test(sql.trim())), false);
 });
+
+
+test("Telegram rekey stores an empty owner input when no eligible successor exists", () => {
+  const DB = new StatementD1();
+  const statements = buildStaleDestinationOwnerTransferStatements({ DB }, "territory-9", 303);
+  const update = statements[0];
+
+  assert.match(update.sql, /owner_telegram_id=\(SELECT tm\.telegram_id/);
+  assert.match(update.sql, /owner_input=COALESCE\(\(SELECT u\.mc_nickname/);
+  assert.ok(update.sql.includes("ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1),'')"));
+  assert.deepEqual(update.values, [303, 303, 303, "territory-9", 303]);
+});
