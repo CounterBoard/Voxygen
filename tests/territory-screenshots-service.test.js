@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTerritoryScreenshotsService } from "../bot/src/features/territories/screenshots-service.js";
 
 function harness(overrides = {}) {
-  const calls = { sql: [], telegram: [], achievements: [], ensured: 0 };
+  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], ensured: 0 };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -44,8 +44,9 @@ function harness(overrides = {}) {
     getTerritoryManagerRows: async () => overrides.managers ?? [{ telegram_id: 9001 }],
     normalizeUsername: value => value ? `@${String(value).replace(/^@+/, "")}` : "",
     isTerritoryManager: async () => overrides.isManager ?? true,
-    telegram: async (...args) => { calls.telegram.push(args); return { response: { ok: true }, data: { ok: true } }; },
-    TELEGRAM_API: "https://api.telegram.org",
+    telegram: async (...args) => { calls.telegram.push(args); return { response: { ok: true }, data: { ok: true, result: { file_path: "photos/screenshot.jpg" } } }; },
+    telegramMultipart: async (...args) => { calls.multipart.push(args); return { response: { ok: true }, data: { ok: true, result: { photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
+    telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
     evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
     json: (body, status = 200) => ({ body, status }),
     withCors: response => response,
@@ -119,4 +120,24 @@ test("Telegram screenshot callback rejects unauthorized actors before moderation
   assert.equal(h.calls.telegram[0][1], "answerCallbackQuery");
   assert.equal(h.calls.telegram[0][2].show_alert, true);
   assert.equal(h.calls.sql.some(x => x.method === "run"), false);
+});
+
+ 
+test("uncached approved screenshot delivery uses the centralized Telegram file helper", async () => {
+  const h = harness({ screenshot: {
+    id: "shot-1", status: "approved", file_id: "file-1", image_data: null,
+  } });
+  const response = await h.serveScreenshot({}, h.env, "shot-1");
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "telegram-image");
+  assert.equal(h.calls.telegram[0][1], "getFile");
+  assert.equal(h.calls.files[0][1], "photos/screenshot.jpg");
+});
+
+test("screenshot feature does not construct token-bearing Telegram URLs", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../bot/src/features/territories/screenshots-service.js", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /TELEGRAM_API|api\.telegram\.org|env\.BOT_TOKEN/);
+  assert.match(source, /telegramMultipart\(env,'sendPhoto',tgForm\)/);
+  assert.match(source, /telegramFile\(env,filePath\)/);
 });
