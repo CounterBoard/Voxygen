@@ -36,7 +36,7 @@ When the API reports `degradedAreas`, the hook preserves the previous value only
 - The root app's existing effect triggers an initial load when the city list is active, refreshes on `visibilitychange`, and polls every 60 seconds while visible.
 - Successful normalization updates the list and its previous-value ref, clears or updates the error state, and marks map markers ready on the next animation frame.
 - A confirmed Telegram identity change clears both the visible list and the previous-value cache, resets the loaded flag and marker readiness, and starts a refresh using the current Telegram Init Data.
-- Every request captures an identity generation. If the account changes while a request is in flight, that response and any associated error are discarded. The queued refresh then loads data for the new identity. This prevents degraded-area preservation or a late response from carrying the previous account's territory-specific fields into the new account.
+- Every request captures an identity generation. If the account changes while a request is in flight, the hook invalidates in-flight responses from the previous generation and discards their associated errors. The queued refresh then loads data for the new identity. This prevents degraded-area preservation or a late response from carrying the previous account's territory-specific fields into the new account.
 
 The hook deliberately keeps the existing single-request/queued-refresh semantics, while the root app keeps the original scheduling effect in its previous position so startup effect ordering remains unchanged. Do not add overlapping parallel requests.
 
