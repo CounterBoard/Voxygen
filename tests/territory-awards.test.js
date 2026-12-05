@@ -101,7 +101,7 @@ test("one sticker endpoint resolves either a pack sticker or an issued award; An
   assert.match(stickerDelivery,/SELECT sticker_file_id AS file_id,sticker_format AS format,sticker_thumbnail_file_id AS thumbnail_file_id FROM territory_awards WHERE id=\?/);
   assert.match(router,/if \(url\.pathname === "\/api\/telegram-sticker" && request\.method === "GET"\)/);
   assert.match(router,/return serveTelegramAwardSticker\(request, env, \{ withCors, ensureWorldTables, telegram, telegramFile \}\)/);
-  assert.match(worker,/serveTelegramAwardSticker,[\\s\\S]*?telegramFile,/);
+  assert.match(worker,/serveTelegramAwardSticker,[\s\S]*?telegramFile,/);
   assert.doesNotMatch(worker,/serveTelegramEmoji|\/api\/telegram-emoji|AnimatedEmojies/);
 });
 
