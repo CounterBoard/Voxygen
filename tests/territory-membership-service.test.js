@@ -44,7 +44,7 @@ function createHarness({
     normalizeMcNickname: value => String(value ?? "").trim(),
     isTerritoryManager: async (...args) => {
       calls.managerChecks.push(args);
-      return manager;
+      return typeof manager === "function" ? manager(...args) : manager;
     },
     telegram: async (...args) => {
       calls.telegram.push(args);
@@ -98,7 +98,12 @@ test("an invitation for an unregistered nickname is saved without premature Tele
     message: "Приглашение сохранено. Оно будет отправлено после подтверждения этого никнейма.",
   });
   assert.equal(typeof result.body.inviteId, "string");
-  assert.ok(h.calls.runs.some(query => query.sql.includes("INSERT INTO city_invites")));
+  const insert = h.calls.runs.find(query => query.sql.includes("INSERT INTO city_invites"));
+  assert.ok(insert);
+  assert.match(insert.sql, /SELECT \?\,\?\,NULL\,\?\,\?\, 'join','pending',\? WHERE EXISTS/);
+  assert.match(insert.sql, /u.status='verified'/);
+  assert.match(insert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(insert.values.slice(-2), [7, "city-1"]);
   assert.equal(h.calls.telegram.length, 0);
 });
 
@@ -117,6 +122,11 @@ test("a verified user's invitation is delivered once and marked sent only after 
 
   assert.equal(result.body.ok, true);
   assert.equal(result.body.pendingNickname, false);
+  const insert = h.calls.runs.find(query => query.sql.includes("INSERT INTO city_invites"));
+  assert.ok(insert);
+  assert.match(insert.sql, /u.status='verified'/);
+  assert.match(insert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(insert.values.slice(-2), [7, "city-1"]);
   assert.equal(h.calls.telegram.length, 1);
   assert.equal(h.calls.telegram[0][1], "sendMessage");
   assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_claimed_at")));
@@ -168,7 +178,11 @@ test("removing a resident keeps the successful membership change even when optio
   const result = await h.removeResident(h.request({ territoryId: "city-1", telegramId: 99 }), h.env);
 
   assert.deepEqual(result.body, { ok: true });
-  assert.ok(h.calls.runs.some(query => query.sql.includes("DELETE FROM city_memberships")));
+  const deletion = h.calls.runs.find(query => query.sql.includes("DELETE FROM city_memberships"));
+  assert.ok(deletion);
+  assert.match(deletion.sql, /u.status='verified'/);
+  assert.match(deletion.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(deletion.values, ["city-1", 99, 7]);
   assert.equal(h.calls.managerNotifications.length, 1);
   assert.equal(h.calls.recruitmentCleanup.length, 1);
   assert.equal(h.calls.equipmentReconciliation.length, 1);
@@ -241,7 +255,9 @@ test("a manager can cancel only a still-pending resident invitation", async () =
   assert.equal(h.calls.managerChecks.length, 1);
   const update = h.calls.runs.find(query => query.sql.includes("SET status='cancelled'"));
   assert.ok(update);
-  assert.deepEqual(update.values.slice(1), ["invite-3"]);
+  assert.match(update.sql, /u.status='verified'/);
+  assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(update.values.slice(1), ["invite-3", 7]);
 });
 
 test("rejecting an invitation changes its status without creating membership", async () => {
@@ -287,7 +303,10 @@ test("a resident can leave a territory and triggers the existing departure maint
   const result = await h.leaveTerritory(h.request({ territoryId: "city-1" }), h.env);
 
   assert.deepEqual(result.body, { ok: true });
-  assert.ok(h.calls.runs.some(query => query.sql.includes("DELETE FROM city_memberships")));
+  const deletion = h.calls.runs.find(query => query.sql.includes("DELETE FROM city_memberships"));
+  assert.ok(deletion);
+  assert.match(deletion.sql, /NOT EXISTS\(SELECT 1 FROM territory_managers/);
+  assert.match(deletion.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.equal(h.calls.managerNotifications.length, 1);
   assert.equal(h.calls.recruitmentCleanup.length, 1);
   assert.equal(h.calls.equipmentReconciliation.length, 1);
@@ -320,4 +339,49 @@ test("a newly verified nickname receives its stored invitation exactly once", as
   assert.equal(h.calls.telegram[0][1], "sendMessage");
   assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_claimed_at")));
   assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_sent_at")));
+});
+
+
+test("resident invitation is rejected if the inviter loses manager rights before the INSERT", async () => {
+  const h = createHarness({
+    first: query => {
+      if (query.sql.includes("account_deletion_locks")) return null;
+      if (query.sql.includes("FROM territories")) return { id: "city-1", name: "Test City" };
+      return null;
+    },
+    run: query => query.sql.includes("INSERT INTO city_invites") ? { meta: { changes: 0 } } : { meta: { changes: 1 } },
+  });
+  const result = await h.inviteResident(h.request({ territoryId: "city-1", nickname: "Player" }), h.env);
+  assert.equal(result.status, 403);
+  assert.match(result.body.error, /Права управления изменились/);
+  assert.equal(h.calls.telegram.length, 0);
+});
+
+test("resident removal fails closed when manager rights are revoked before DELETE", async () => {
+  const roles = [true, false];
+  const h = createHarness({
+    manager: () => roles.shift() ?? false,
+    first: query => query.sql.includes("SELECT name FROM territories") ? { name: "Test City" }
+      : query.sql.includes("SELECT mc_nickname,telegram_username FROM users") ? { mc_nickname: "Player" } : null,
+    run: () => ({ meta: { changes: 0 } }),
+  });
+  const result = await h.removeResident(h.request({ territoryId: "city-1", telegramId: 99 }), h.env);
+  assert.equal(result.status, 403);
+  assert.match(result.body.error, /Недостаточно прав/);
+  assert.equal(h.calls.managerNotifications.length, 0);
+});
+
+test("a resident cannot leave if they become a manager before the membership DELETE", async () => {
+  const roles = [false, true];
+  const h = createHarness({
+    manager: () => roles.shift() ?? true,
+    first: query => query.sql.includes("FROM territories") ? { id: "city-1", name: "Test City" }
+      : query.sql.includes("FROM city_memberships") ? { telegram_id: 7 }
+      : query.sql.includes("SELECT mc_nickname,telegram_username FROM users") ? { mc_nickname: "Player" } : null,
+    run: () => ({ meta: { changes: 0 } }),
+  });
+  const result = await h.leaveTerritory(h.request({ territoryId: "city-1" }), h.env);
+  assert.equal(result.status, 403);
+  assert.match(result.body.error, /Основатель/мэр не может покинуть/);
+  assert.equal(h.calls.managerNotifications.length, 0);
 });
