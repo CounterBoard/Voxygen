@@ -25,7 +25,7 @@ async function claimNickname(request, env) {
     const telegramId=Number(auth.user.id);
     const deletionLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
     if(deletionLock)return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
-    await env.DB.prepare(`
+    const registration = await env.DB.prepare(`
       INSERT INTO users (telegram_id, telegram_username, mc_nickname, status, created_at)
       VALUES (?, ?, ?, 'pending', ?)
       ON CONFLICT(telegram_id) DO UPDATE SET
@@ -34,7 +34,11 @@ async function claimNickname(request, env) {
         status = 'pending',
         xuid = NULL,
         skin_texture_id = NULL
+      WHERE users.status <> 'verified'
     `).bind(telegramId, auth.user.username || null, nickname, Date.now()).run();
+    if (Number(registration.meta?.changes || 0) === 0) {
+      return json({ ok: false, error: "Аккаунт уже подтверждён" }, 409);
+    }
 
     const inspectorChatId = String(env.INSPECTOR_CHAT_ID || "").trim();
     if (!inspectorChatId) return json({ ok: false, error: "INSPECTOR_CHAT_ID is not configured" }, 500);
