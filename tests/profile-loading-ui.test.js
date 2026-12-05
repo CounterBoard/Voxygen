@@ -12,6 +12,10 @@ test('Telegram profile loading and nickname claiming are owned by a dedicated ho
   assert.match(app, /onTelegramIdentityChanged: resetForTelegramIdentity/);
   assert.doesNotMatch(app, /async function claimNickname\(|const refreshProfile = async|profileRequestVersionRef|activeTelegramIdRef/);
   assert.match(hook, /export function useTelegramProfile\(/);
+  assert.match(hook, /useEffect\(\(\) => \{/);
+  assert.match(hook, /setInterval\(refreshProfile, 60000\)/);
+  assert.doesNotMatch(app, /setInterval\(refreshProfile, 60000\)/);
+  assert.doesNotMatch(app, /document\.addEventListener\('visibilitychange', onVisible\);[\s\S]{0,100}refreshProfile\(\)/);
 });
 
 test('profile refresh preserves authenticated POST, timeout, visibility refresh and request deduplication', () => {
