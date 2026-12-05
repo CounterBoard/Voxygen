@@ -108,7 +108,8 @@ Existing Telegram init-data headers, payloads, role-dependent controls, account-
 ## Invariants
 
 - Main-inspector controls remain role-gated; ordinary users retain the same catalog and purchase flow.
-- Treasury choices are limited to territories where the viewer is owner/manager, with invalid scopes reset to personal.
+- Treasury choices are limited to territories where the viewer is owner/manager. If a request explicitly selects a treasury that is no longer available to the viewer, the API rejects it instead of silently charging the personal balance.
+- Treasury purchases recheck the buyer's verified account, current owner/manager relationship and approved-territory status inside the same D1 statement that debits the treasury; a role revoked after the initial scope lookup cannot authorize the purchase.
 - A slower response for an old account scope cannot replace data for the newly selected scope.
 - The `voxygen:currency-changed` event refreshes only the currently selected account balance.
 - Color palette values, color-dot dimensions and visual editor field semantics remain unchanged.
