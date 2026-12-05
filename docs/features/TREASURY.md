@@ -31,6 +31,8 @@ A withdrawal must be a safe positive integer and may not exceed 1,000,000,000 ge
 - The handler delegates every accepted transfer to `executeIdempotentFinancialTransfer`; it does not maintain a second transaction implementation.
 - The operation identifier remains `telegram-withdraw-<update_id>`, and the operation type distinguishes personal and territory treasury withdrawals.
 - Conditional D1 debits require sufficient funds and are guarded against active account-deletion locks.
+- API deposits recheck approved-territory status and the actor's current manager/member relation inside the debit statement; donations recheck that the territory is still approved, non-governmental and has at least one manager.
+- API and Telegram user-initiated treasury withdrawals recheck the actor's current manager relation and approved-territory status inside the same D1 statement that debits the treasury. A role revoked after the initial UI/handler check therefore cannot authorize a stale withdrawal.
 - The idempotency helper keeps the operation record, debit, credit placeholder and terminal status in one D1 batch. A completed replay must not debit again or send duplicate notifications.
 - Failed or rejected transfers retain the existing Telegram response contract; a successful operation reads the resulting balance, attempts the configured banker notification and replies to the originating chat.
 - API donations and deposits notify eligible managers and residents who enabled that territory's notifications, excluding the donor/depositor. Both messages include the `сц` suffix and are suppressed for replayed operations.
