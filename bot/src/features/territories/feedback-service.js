@@ -150,13 +150,23 @@ async function replyToComment(request, env) {
   if(!c)return json({ok:false,error:'Комментарий не найден'},404);
   if(!(await isTerritoryManager(env,c.territory_id,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
   const now=Date.now();
+  const actorId=Number(auth.user.id);
   const inserted=await env.DB.prepare(`INSERT OR IGNORE INTO comment_replies(comment_id,telegram_id,text,created_at)
-    SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM comments WHERE id=?)`).bind(commentId,Number(auth.user.id),text,now,commentId).run();
+    SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id
+      JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+      WHERE c.id=? AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+        SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(commentId,actorId,text,now,actorId,commentId).run();
   const created=Number(inserted.meta?.changes||0)>0;
   if(!created){
     const updated=await env.DB.prepare(`UPDATE comment_replies SET telegram_id=?,text=?,created_at=?
-      WHERE comment_id=? AND EXISTS(SELECT 1 FROM comments WHERE id=?)`).bind(Number(auth.user.id),text,now,commentId,commentId).run();
-    if(!Number(updated.meta?.changes||0))return json({ok:false,error:'Комментарий не найден'},404);
+      WHERE comment_id=? AND EXISTS(SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id
+        JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+        WHERE c.id=comment_replies.comment_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(actorId,text,now,commentId,actorId).run();
+    if(!Number(updated.meta?.changes||0)){
+      if(!(await isTerritoryManager(env,c.territory_id,actorId)))return json({ok:false,error:'Недостаточно прав'},403);
+      return json({ok:false,error:'Комментарий не найден'},404);
+    }
   }
   if(created&&String(c.telegram_id)!==String(auth.user.id)){
     try{
@@ -173,7 +183,14 @@ async function updateReply(request, env) {
   const commentId=String(body?.commentId||'').trim(),text=String(body?.text||'').trim();if(!commentId||!text)return json({ok:false,error:'commentId и text обязательны'},400);if(text.length>4000)return json({ok:false,error:'Reply is too long'},400);
   const row=await env.DB.prepare(`SELECT t.owner_telegram_id,t.id AS territory_id FROM comment_replies cr JOIN comments c ON c.id=cr.comment_id JOIN territories t ON t.id=c.territory_id WHERE cr.comment_id=?`).bind(commentId).first();
   if(!row)return json({ok:false,error:'Ответ не найден'},404);if(!(await isTerritoryManager(env,row.territory_id,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
-  await env.DB.prepare(`UPDATE comment_replies SET text=?,created_at=? WHERE comment_id=?`).bind(text,Date.now(),commentId).run();return json({ok:true,reply:text});
+  const updated=await env.DB.prepare(`UPDATE comment_replies SET text=?,created_at=? WHERE comment_id=? AND EXISTS(
+    SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id JOIN users u ON u.telegram_id=? AND u.status='verified'
+      AND trim(COALESCE(u.mc_nickname,''))<>''
+    WHERE c.id=comment_replies.comment_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+      SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
+  )`).bind(text,Date.now(),commentId,Number(auth.user.id)).run();
+  if(!updated.meta?.changes){if(!(await isTerritoryManager(env,row.territory_id,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);return json({ok:false,error:'Ответ не найден'},404);}
+  return json({ok:true,reply:text});
 }
 
 async function deleteReply(request, env) {
@@ -182,7 +199,14 @@ async function deleteReply(request, env) {
   const commentId=String(body?.commentId||'').trim();if(!commentId)return json({ok:false,error:'commentId обязателен'},400);
   const row=await env.DB.prepare(`SELECT t.owner_telegram_id,t.id AS territory_id FROM comment_replies cr JOIN comments c ON c.id=cr.comment_id JOIN territories t ON t.id=c.territory_id WHERE cr.comment_id=?`).bind(commentId).first();
   if(!row)return json({ok:false,error:'Ответ не найден'},404);if(!(await isTerritoryManager(env,row.territory_id,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
-  await env.DB.prepare(`DELETE FROM comment_replies WHERE comment_id=?`).bind(commentId).run();return json({ok:true});
+  const deleted=await env.DB.prepare(`DELETE FROM comment_replies WHERE comment_id=? AND EXISTS(
+    SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id JOIN users u ON u.telegram_id=? AND u.status='verified'
+      AND trim(COALESCE(u.mc_nickname,''))<>''
+    WHERE c.id=comment_replies.comment_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+      SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
+  )`).bind(commentId,Number(auth.user.id)).run();
+  if(!deleted.meta?.changes){if(!(await isTerritoryManager(env,row.territory_id,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);return json({ok:false,error:'Ответ не найден'},404);}
+  return json({ok:true});
 }
 
 async function getComments(request, env, url) {

@@ -34,6 +34,8 @@ function harness(overrides = {}) {
           if (this.sql.includes("INSERT INTO comments")) return { meta: { changes: overrides.commentChanges ?? 1 } };
           if (this.sql.includes("UPDATE comments SET text")) return { meta: { changes: overrides.updateChanges ?? 1 } };
           if (this.sql.includes("INSERT OR IGNORE INTO comment_replies")) return { meta: { changes: overrides.replyInsertChanges ?? 1 } };
+          if (this.sql.includes("UPDATE comment_replies SET")) return { meta: { changes: overrides.replyUpdateChanges ?? 1 } };
+          if (this.sql.includes("DELETE FROM comment_replies")) return { meta: { changes: overrides.replyDeleteChanges ?? 1 } };
           return { meta: { changes: 1 } };
         },
       };
@@ -46,7 +48,7 @@ function harness(overrides = {}) {
     requireVerifiedUser: async () => ({ user: { id: 44, username: "reviewer" } }),
     ensureWorldTables: async () => { calls.ensured += 1; },
     getRoleByTelegramId: async () => overrides.role || "user",
-    isTerritoryManager: async () => overrides.isManager ?? false,
+    isTerritoryManager: async () => typeof overrides.isManager === "function" ? overrides.isManager() : overrides.isManager ?? false,
     calculateTerritoryScores: async () => {
       scoreCall += 1;
       return scoreCall === 1
@@ -113,4 +115,65 @@ test("review listing keeps the reply field normalized for the frontend", async (
   const result = await h.getComments(request({}), h.env, new URL("https://example.test/api/comments?territoryId=city-1"));
   assert.deepEqual(result.body.comments.map(x => x.reply), ["Thanks", null]);
   assert.equal(h.calls.ensured, 1);
+});
+
+
+test("manager reply insertion rechecks verified manager rights in the write statement", async () => {
+  const h = harness({
+    isManager: true,
+    replyComment: { id: "comment-1", telegram_id: 88, comment_text: "Review", territory_id: "city-1", territory_name: "North" },
+  });
+  const result = await h.replyToComment(request({ commentId: "comment-1", text: "Thanks" }), h.env);
+  assert.deepEqual(result.body, { ok: true, reply: "Thanks" });
+  const insert = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT OR IGNORE INTO comment_replies"));
+  assert.ok(insert);
+  assert.match(insert.sql, /u.status='verified'/);
+  assert.match(insert.sql, /t.status='approved'/);
+  assert.match(insert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(insert.values.slice(-2), [44, "comment-1"]);
+});
+
+test("manager reply insertion is rejected if the manager role is revoked before persistence", async () => {
+  const roles = [true, false];
+  const h = harness({
+    isManager: () => roles.shift() ?? false,
+    replyInsertChanges: 0,
+    replyUpdateChanges: 0,
+    replyComment: { id: "comment-1", telegram_id: 88, comment_text: "Review", territory_id: "city-1", territory_name: "North" },
+  });
+  const result = await h.replyToComment(request({ commentId: "comment-1", text: "Thanks" }), h.env);
+  assert.equal(result.status, 403);
+  assert.match(result.body.error, /Недостаточно прав/);
+});
+
+test("manager reply edit and deletion recheck the current role in their write statements", async () => {
+  const edit = harness({ isManager: true, replyRow: { owner_telegram_id: 9001, territory_id: "city-1" } });
+  const edited = await edit.updateReply(request({ commentId: "comment-1", text: "Updated" }), edit.env);
+  assert.deepEqual(edited.body, { ok: true, reply: "Updated" });
+  const update = edit.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE comment_replies SET"));
+  assert.ok(update);
+  assert.match(update.sql, /u.status='verified'/);
+  assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(update.values.slice(-1), [44]);
+
+  const deletion = harness({ isManager: true, replyRow: { owner_telegram_id: 9001, territory_id: "city-1" } });
+  const deleted = await deletion.deleteReply(request({ commentId: "comment-1" }), deletion.env);
+  assert.deepEqual(deleted.body, { ok: true });
+  const remove = deletion.calls.sql.find(query => query.method === "run" && query.sql.includes("DELETE FROM comment_replies"));
+  assert.ok(remove);
+  assert.match(remove.sql, /u.status='verified'/);
+  assert.match(remove.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(remove.values, ["comment-1", 44]);
+});
+
+test("manager reply edit fails closed after a role change", async () => {
+  const roles = [true, false];
+  const h = harness({
+    isManager: () => roles.shift() ?? false,
+    replyUpdateChanges: 0,
+    replyRow: { owner_telegram_id: 9001, territory_id: "city-1" },
+  });
+  const result = await h.updateReply(request({ commentId: "comment-1", text: "Updated" }), h.env);
+  assert.equal(result.status, 403);
+  assert.match(result.body.error, /Недостаточно прав/);
 });
