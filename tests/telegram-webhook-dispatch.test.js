@@ -241,7 +241,7 @@ test("callback prefixes dispatch to their dedicated handlers", async (t) => {
 
   for (const item of cases) {
     await t.test(item.data, async () => {
-      const { handler, env, request, calls } = createHarness({
+      const { handler, env, request, calls, roleArgs } = createHarness({
         update: {
           callback_query: {
             id: "callback-1",
