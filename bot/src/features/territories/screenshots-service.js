@@ -24,7 +24,7 @@ async function uploadScreenshot(request, env) {
   const auth=await requireVerifiedUser(request,env);if(auth.error)return auth.error;await ensureWorldTables(env);const user=auth.user;let form;try{form=await request.formData()}catch(error){return json({ok:false,error:'Не удалось прочитать изображение',details:String(error)},400)}
   const territoryId=String(form.get('territoryId')||'').trim(),file=form.get('photo');if(!territoryId||!(file instanceof File))return json({ok:false,error:'territoryId and photo are required'},400);if(file.type!=='image/jpeg')return json({ok:false,error:'Скриншот должен быть подготовлен в формате JPEG'},400);if(file.size>10_000_000)return json({ok:false,error:'Файл слишком большой'},413);
   const territory=await env.DB.prepare(`SELECT id,name,owner_telegram_id,owner_telegram_username,is_government FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first();if(!territory)return json({ok:false,error:'City not found'},404);
-  const role=await getRoleByTelegramId(env,user.id);
+  const role=await getRoleByTelegramId(env,user.id,user.username);
   const isGovernment=Number(territory.is_government||0)===1;
   const managers=await getTerritoryManagerRows(env,territoryId); const founderId=Number(managers[0]?.telegram_id||territory.owner_telegram_id||0);
   if(role==='user'&&!founderId&&!isGovernment)return json({ok:false,error:'У города пока не привязан Telegram основателя/мэра'},409);
@@ -136,7 +136,7 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   if (!screenshot) return json({ ok: false, error: "Screenshot not found" }, 404);
   if (screenshot.status !== 'pending') return json({ok:false,error:'Скриншот уже обработан'},409);
 
-  const role = await getRoleByTelegramId(env, auth.user.id);
+  const role = await getRoleByTelegramId(env, auth.user.id, auth.user.username);
   const isFounder = await isTerritoryManager(env,screenshot.territory_id,auth.user.id);
 
   if (role !== "main_inspector" && !isFounder) {
@@ -241,7 +241,7 @@ async function handleScreenshotCallback(env, callbackQuery) {
   }
 
   const actorId = String(callbackQuery.from?.id || "");
-  const role = await getRoleByTelegramId(env, actorId);
+  const role = await getRoleByTelegramId(env, actorId, callbackQuery.from?.username || "");
   const isFounder = await isTerritoryManager(env,screenshot.territory_id,actorId) || actorId === String(screenshot.requested_by_id || "");
 
   if (role !== "main_inspector" && !isFounder) {
