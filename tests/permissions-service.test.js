@@ -99,6 +99,14 @@ test("requireMainInspector allows the configured ID and rejects other users", as
   );
   assert.equal(auth.user.id, 999);
 
+  const allowedByUsername = fixture({ user: { id: 123, username: "@chief" } });
+  allowedByUsername.env.INSPECTOR_CHAT_ID = "@Chief";
+  const usernameAuth = await allowedByUsername.permissions.requireMainInspector(
+    new Request("https://voxygen.test/api/admin"),
+    allowedByUsername.env,
+  );
+  assert.equal(usernameAuth.user.id, 123);
+
   const denied = fixture({ user: { id: 100, username: "other" } });
   const result = await denied.permissions.requireMainInspector(
     new Request("https://voxygen.test/api/admin"),
@@ -106,6 +114,14 @@ test("requireMainInspector allows the configured ID and rejects other users", as
   );
   assert.equal(result.error.status, 403);
   assert.equal((await result.error.json()).code, "FORBIDDEN");
+
+  const usernameDenied = fixture({ user: { id: 124, username: "not-chief" } });
+  usernameDenied.env.INSPECTOR_CHAT_ID = "@Chief";
+  const usernameResult = await usernameDenied.permissions.requireMainInspector(
+    new Request("https://voxygen.test/api/admin"),
+    usernameDenied.env,
+  );
+  assert.equal(usernameResult.error.status, 403);
 });
 
 test("createPermissions requires explicit runtime dependencies", () => {
