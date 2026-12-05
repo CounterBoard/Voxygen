@@ -382,6 +382,6 @@ test("a resident cannot leave if they become a manager before the membership DEL
   });
   const result = await h.leaveTerritory(h.request({ territoryId: "city-1" }), h.env);
   assert.equal(result.status, 403);
-  assert.match(result.body.error, /Основатель/мэр не может покинуть/);
+  assert.ok(result.body.error.includes("Основатель/мэр не может покинуть"));
   assert.equal(h.calls.managerNotifications.length, 0);
 });
