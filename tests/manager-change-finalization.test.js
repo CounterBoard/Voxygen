@@ -99,7 +99,7 @@ function createFinalizationHarness({ request, yes, total }) {
         bind(...values) {
           return {
             async first() {
-              if (sql.includes("SELECT * FROM manager_change_requests WHERE id=? AND status='finalizing'")) {
+              if (sql.includes("FROM manager_change_requests") && sql.includes("status='finalizing'") && sql.includes("finalizing_at=?")) {
                 return state.request.status === "finalizing" && state.request.finalizing_at === values[1]
                   ? { ...state.request }
                   : null;
