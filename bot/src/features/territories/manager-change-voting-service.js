@@ -22,10 +22,27 @@ export function createManagerChangeVotingService({
   }
   
   async function recordManagerChangeVote(env,requestId,actorId,approve,createdAt=Date.now()) {
+    const voterId=Number(actorId);
+    if(!Number.isSafeInteger(voterId)||voterId<=0)return {meta:{changes:0}};
     return env.DB.prepare(`INSERT INTO manager_change_votes(request_id,voter_telegram_id,approve,created_at)
-      SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM manager_change_requests WHERE id=? AND status='pending')
+      SELECT ?,?,?,?
+      WHERE EXISTS(
+        SELECT 1
+        FROM manager_change_requests m
+        JOIN territories t ON t.id=m.territory_id AND t.status='approved'
+        WHERE m.id=? AND m.status='pending'
+          AND m.initiator_telegram_id<>?
+          AND m.target_telegram_id<>?
+          AND (
+            t.owner_telegram_id=?
+            OR EXISTS(
+              SELECT 1 FROM territory_managers tm
+              WHERE tm.territory_id=m.territory_id AND tm.telegram_id=?
+            )
+          )
+      )
       ON CONFLICT(request_id,voter_telegram_id) DO UPDATE SET approve=excluded.approve,created_at=excluded.created_at`)
-      .bind(requestId,actorId,approve?1:0,createdAt,requestId).run();
+      .bind(requestId,voterId,approve?1:0,createdAt,requestId,voterId,voterId,voterId,voterId).run();
   }
   
   async function finalizeManagerChangeRequest(env,requestId) {
