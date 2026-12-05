@@ -19,6 +19,7 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Архитектура системы, репозитории, Workers, модули и границы ответственности |
 | [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) | Практические инструкции по frontend, backend services, Worker composition, HTTP routes, D1 migrations и tests |
 | [OPERATIONS_GUIDE.md](OPERATIONS_GUIDE.md) | Runtime-конфигурация, секреты, deployment, D1, публикация карты, диагностика и восстановление |
+| [INTEGRATIONS.md](INTEGRATIONS.md) | Полная карта внешних систем, направлений обмена, секретов, fallback и retry boundaries |
 | [SECURITY_MODEL.md](SECURITY_MODEL.md) | Границы доверия, Telegram auth/webhook, RBAC, account deletion locks, D1 и загрузка файлов |
 | [Functional_System.txt](../Functional_System.txt) | Подробное функциональное и техническое описание: продукт, API, D1, Telegram, карта, настройки и история важных изменений |
 
