@@ -56,7 +56,9 @@ export function createManagerChangeVotingService({
       const before=await env.DB.prepare(`SELECT SUM(CASE WHEN approve=1 THEN 1 ELSE 0 END) AS yes,COUNT(*) AS total FROM manager_change_votes WHERE request_id=?`).bind(requestId).first();
       const beforeYes=Number(before?.yes||0),beforeTotal=Number(before?.total||0);
       const beforeExpired=now>=Number(req.expires_at||0);
-      const beforeRequired=Math.floor((Number(req.voter_count||0)+1)/2)+1;
+      // The initiator is counted as one implicit approval; required_votes stores
+      // the number of additional manager approvals needed for a strict majority.
+      const beforeRequired=Math.max(0,Number(req.required_votes||0))+1;
       if(beforeYes+1<beforeRequired&&!beforeExpired&&beforeTotal<Number(req.voter_count||0))return null;
     }
     if(!await claimManagerChangeFinalization(env,requestId,req.status,now,leaseMs))return null;
@@ -71,7 +73,7 @@ export function createManagerChangeVotingService({
     const votes=await env.DB.prepare(`SELECT SUM(CASE WHEN approve=1 THEN 1 ELSE 0 END) AS yes,COUNT(*) AS total FROM manager_change_votes WHERE request_id=?`).bind(requestId).first();
     const yes=Number(votes?.yes||0),total=Number(votes?.total||0),expired=now>=Number(claimedReq.expires_at||0);
     const approvedTotal=yes+1;
-    const requiredTotal=Math.floor((Number(claimedReq.voter_count||0)+1)/2)+1;
+    const requiredTotal=Math.max(0,Number(claimedReq.required_votes||0))+1;
     let status=null;
     if(approvedTotal>=requiredTotal)status='approved';
     else if(expired||total>=Number(claimedReq.voter_count||0))status='rejected';
