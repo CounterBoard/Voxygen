@@ -145,6 +145,10 @@ test("territory treasury purchase debits city treasury, grants city item and not
   assert.match(batch[0].sql, /UPDATE city_treasury SET balance=balance-\?/);
   assert.match(batch[0].sql, /NOT EXISTS \(SELECT 1 FROM city_items/);
   assert.match(batch[0].sql, /NOT EXISTS \(SELECT 1 FROM account_deletion_locks/);
+  assert.match(batch[0].sql, /EXISTS \(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=\? AND u.status='verified'/);
+  assert.match(batch[0].sql, /t.owner_telegram_id=u.telegram_id/);
+  assert.match(batch[0].sql, /EXISTS \(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id\)/);
+  assert.deepEqual(batch[0].values.slice(-2), [101, "city-1"]);
   assert.match(batch[1].sql, /INSERT INTO city_items .*'treasury_purchase'.*WHERE changes\(\)=1/s);
   assert.equal(batch[2].values[1], "city-1");
   assert.equal(batch[2].values[4], 100);
@@ -265,4 +269,16 @@ test("a personal purchase uses the first affiliated territory for spend attribut
   assert.equal(h.calls.batches[0][2].values[1], "city-1");
   assert.deepEqual(h.calls.markers, ["city-1"]);
   assert.deepEqual(h.calls.achievements, ["city-1"]);
+});
+
+
+test("an invalid or stale treasury scope is rejected instead of falling back to personal balance", async () => {
+  const h = createHarness({ managerCities: [] });
+  const result = await h.purchaseCustomizationItem(h.requestFor("treasury:city-1"), h.env);
+
+  assert.equal(result.status, 403);
+  assert.deepEqual(result.body, { ok: false, error: "Нет доступа к казне этой территории" });
+  assert.equal(h.calls.batches.length, 0);
+  assert.equal(h.calls.personalBalanceInits.length, 0);
+  assert.equal(h.calls.bankerNotices.length, 0);
 });
