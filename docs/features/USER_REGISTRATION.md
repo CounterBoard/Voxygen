@@ -16,7 +16,7 @@ The API router owns `POST /api/profile/claim` method/path dispatch. Worker compo
 - The user's deletion lock is checked before the pending registration write. Database triggers remain the race barrier for concurrent deletion.
 - Existing `users` rows are updated to pending with XUID/skin reset exactly as before; uniqueness and database errors retain their existing HTTP mappings.
 - Inspector notification still happens after the pending row is persisted. Missing inspector configuration returns HTTP 500; Telegram delivery failure returns HTTP 502 and does not silently report success.
-- Only main inspectors and inspectors may process nickname callbacks. Unauthorized callbacks are answered and ignored.
+- Only main inspectors and inspectors may process nickname callbacks. Unauthorized callbacks are answered and ignored. The callback passes the Telegram username into role resolution, preserving main-inspector access when configuration uses a username instead of a numeric Telegram ID.
 - Callback handling keeps the pending-only status UPDATE, deletion-lock error mapping, already-processed/idempotent response text, markup removal and applicant notification behavior.
 - Skin synchronization and pending-invitation delivery occur only after the account is actually verified. Skin errors remain best-effort and do not undo approval.
 
