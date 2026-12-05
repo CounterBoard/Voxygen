@@ -126,7 +126,7 @@ async function handleTerritoryCallback(env, callbackQuery) {
   const data = String(callbackQuery?.data || "");
   const [action, ...rest] = data.split(":");
   const id = rest.join(":");
-  const actorRole = await getRoleByTelegramId(env, callbackQuery.from?.id);
+  const actorRole = await getRoleByTelegramId(env, callbackQuery.from?.id, callbackQuery.from?.username || "");
 
   if (actorRole !== "main_inspector") {
     await telegram(env, "answerCallbackQuery", {
