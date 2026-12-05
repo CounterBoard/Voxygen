@@ -1376,14 +1376,6 @@ export default function CityRatingApp() {
   const selected = territories.find((t) => String(t.id) === String(selectedId));
 
 
-  useEffect(() => {
-    refreshProfile();
-    const onVisible = () => { if (document.visibilityState === 'visible') refreshProfile(); };
-    document.addEventListener('visibilitychange', onVisible);
-    const timer = setInterval(refreshProfile, 60000);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
-  }, []);
-
   const {
     activeTheme, mapZoomPercent, mapZoomReady, timezoneOffset, timezoneReady, timezoneLoadError,
     applyUserSettings, retryUserSettings,
