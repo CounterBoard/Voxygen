@@ -1,6 +1,14 @@
-async function fetchGeyserJson(url, stage) {
+const SKIN_LOOKUP_TIMEOUT_MS = 12_000;
+
+function createSkinLookupSignal() {
+  return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(SKIN_LOOKUP_TIMEOUT_MS)
+    : undefined;
+}
+
+async function fetchGeyserJson(url, stage, signal) {
   try {
-    const response = await fetch(url, { headers: { Accept:'application/json' } });
+    const response = await fetch(url, { headers: { Accept:'application/json' }, ...(signal ? { signal } : {}) });
     if (!response.ok) {
       console.warn(JSON.stringify({event:'geyser_skin_lookup_failed',host:new URL(url).host,status:response.status}));
       return null;
@@ -50,7 +58,7 @@ function textureIdFromUrl(value) {
   }
 }
 
-async function lookupPlayerDbJavaSkinTexture(name) {
+async function lookupPlayerDbJavaSkinTexture(name, signal) {
   const url=`https://playerdb.co/api/player/minecraft/${encodeURIComponent(name)}`;
   try {
     const response=await fetch(url,{
@@ -58,6 +66,7 @@ async function lookupPlayerDbJavaSkinTexture(name) {
         Accept:'application/json',
         'User-Agent':'Voxygen Minecraft skin lookup',
       },
+      ...(signal ? { signal } : {}),
     });
     if(!response.ok) {
       console.warn(JSON.stringify({event:'java_skin_playerdb_lookup_failed',status:response.status}));
@@ -91,10 +100,10 @@ async function lookupPlayerDbJavaSkinTexture(name) {
   }
 }
 
-async function lookupAshconJavaSkinTexture(name) {
+async function lookupAshconJavaSkinTexture(name, signal) {
   const url=`https://api.ashcon.app/mojang/v2/user/${encodeURIComponent(name)}`;
   try {
-    const response=await fetch(url,{headers:{Accept:'application/json'}});
+    const response=await fetch(url,{headers:{Accept:'application/json'},...(signal?{signal}:{})});
     if(!response.ok) {
       console.warn(JSON.stringify({event:'java_skin_ashcon_lookup_failed',status:response.status}));
       return null;
@@ -115,7 +124,7 @@ async function lookupAshconJavaSkinTexture(name) {
 }
 
 
-async function lookupMcProfilesJavaSkinTexture(name) {
+async function lookupMcProfilesJavaSkinTexture(name, signal) {
   const url=`https://mcprofiles.me/api/player/${encodeURIComponent(name)}`;
   try {
     const response=await fetch(url,{
@@ -123,6 +132,7 @@ async function lookupMcProfilesJavaSkinTexture(name) {
         Accept:'application/json',
         'User-Agent':'Voxygen Minecraft skin lookup',
       },
+      ...(signal ? { signal } : {}),
     });
     if(!response.ok) {
       console.warn(JSON.stringify({event:'java_skin_mcprofiles_lookup_failed',status:response.status}));
@@ -157,7 +167,7 @@ async function lookupMcProfilesJavaSkinTexture(name) {
   }
 }
 
-export async function lookupJavaSkinTexture(nickname) {
+export async function lookupJavaSkinTexture(nickname, signal = createSkinLookupSignal()) {
   const name=String(nickname||'').trim();
   if(!isValidJavaNickname(name)) return null;
 
@@ -174,7 +184,7 @@ export async function lookupJavaSkinTexture(nickname) {
   for(const url of endpoints) {
     const host=new URL(url).host;
     try {
-      const response=await fetch(url,{headers:{Accept:'application/json'}});
+      const response=await fetch(url,{headers:{Accept:'application/json'},...(signal?{signal}:{})});
       if(!response.ok) {
         attempts.push({host,status:response.status,outcome:'http_error'});
         continue;
@@ -199,12 +209,12 @@ export async function lookupJavaSkinTexture(nickname) {
       // PlayerDB returns the cached Java profile and skin texture in one response,
       // avoiding a second request to Mojang's session server after name resolution.
       playerdbAttempted=true;
-      const playerDbTexture=await lookupPlayerDbJavaSkinTexture(name);
+      const playerDbTexture=await lookupPlayerDbJavaSkinTexture(name,signal);
       if(playerDbTexture) return playerDbTexture;
 
       // Keep Ashcon as a secondary independent provider if PlayerDB is unavailable.
       ashconAttempted=true;
-      const fallbackTexture=await lookupAshconJavaSkinTexture(name);
+      const fallbackTexture=await lookupAshconJavaSkinTexture(name,signal);
       if(fallbackTexture) return fallbackTexture;
     }
 
@@ -212,7 +222,7 @@ export async function lookupJavaSkinTexture(nickname) {
     // confirms that the current name has no profile. Keep it last and validate
     // the returned username and texture exactly as for transient-failure cases.
     mcprofilesAttempted=true;
-    const mcProfilesTexture=await lookupMcProfilesJavaSkinTexture(name);
+    const mcProfilesTexture=await lookupMcProfilesJavaSkinTexture(name,signal);
     if(mcProfilesTexture) return mcProfilesTexture;
     console.warn(JSON.stringify({
       event:'java_skin_name_lookup_exhausted',
@@ -225,7 +235,7 @@ export async function lookupJavaSkinTexture(nickname) {
   }
 
   try {
-    const response=await fetch(`https://sessionserver.mojang.com/session/minecraft/profile/${uuid}`,{headers:{Accept:'application/json'}});
+    const response=await fetch(`https://sessionserver.mojang.com/session/minecraft/profile/${uuid}`,{headers:{Accept:'application/json'},...(signal?{signal}:{})});
     if(!response.ok) {
       console.warn(JSON.stringify({event:'java_skin_session_lookup_failed',status:response.status,code:'JAVA_SESSION_LOOKUP_FAILED'}));
       return null;
@@ -264,15 +274,16 @@ export async function syncGeyserSkinForUser(env, telegramId, nickname, existingX
   // Bedrock/Xbox identity is the primary source: resolve XUID, then ask GeyserMC
   // for that XUID's skin. If Geyser has no usable texture, fall back to Java by nickname.
   let textureId=null;
+  const signal=createSkinLookupSignal();
   if(!xuid){
-    const x=await fetchGeyserJson(`https://api.geysermc.org/v2/xbox/xuid/${encodeURIComponent(gamertag)}`, 'xuid');
+    const x=await fetchGeyserJson(`https://api.geysermc.org/v2/xbox/xuid/${encodeURIComponent(gamertag)}`, 'xuid', signal);
     xuid=String(x?.xuid||'').trim()||null;
   }
   if(xuid){
-    const skin=await fetchGeyserJson(`https://api.geysermc.org/v2/skin/${encodeURIComponent(xuid)}`, 'skin');
+    const skin=await fetchGeyserJson(`https://api.geysermc.org/v2/skin/${encodeURIComponent(xuid)}`, 'skin', signal);
     textureId=isValidSkinTextureId(skin?.texture_id)?String(skin.texture_id).trim():null;
   }
-  if(!textureId && isValidJavaNickname(gamertag)) textureId=await lookupJavaSkinTexture(gamertag);
+  if(!textureId && isValidJavaNickname(gamertag)) textureId=await lookupJavaSkinTexture(gamertag,signal);
   // A transient upstream error must not erase a previously resolved skin.
   // An unresolved name stays without an avatar instead of getting a false Steve face.
   const finalTextureId=textureId||cachedTexture;
