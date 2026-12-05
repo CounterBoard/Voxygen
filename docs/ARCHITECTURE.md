@@ -16,6 +16,7 @@ This document is the entry point for understanding the repository. Use the [Deve
 | Choose tests and run checks | [Developer Guide — tests](./DEVELOPMENT_GUIDE.md#7-add-tests-at-the-right-layer) |
 | Understand a feature's behavior | The matching document in [docs/features](./features/) |
 | Review chronological implementation notes | [docs/changes](./changes/) |
+| Trace external service boundaries and credentials | [External integration map](./INTEGRATIONS.md) |
 | Work on visual tokens/components | [docs/design-system](./design-system/) |
 
 ## System context
