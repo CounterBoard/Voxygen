@@ -27,7 +27,7 @@ The frontend sends Telegram Init Data to protected backend routes using the esta
 
 ### Webhook ingress
 
-Telegram Bot API updates enter POST /api/webhook and are authenticated with X-Telegram-Bot-Api-Secret-Token, not Mini App Init Data. The Worker secret TELEGRAM_WEBHOOK_SECRET must match the secret_token configured with Telegram's setWebhook. The handler fails closed if the secret is missing/malformed or does not match. See [TELEGRAM_WEBHOOK.md](./features/TELEGRAM_WEBHOOK.md) and the [operations registration procedure](./OPERATIONS_GUIDE.md#registration-and-checking-telegram-webhook).
+Telegram Bot API updates enter POST /api/webhook and are authenticated with X-Telegram-Bot-Api-Secret-Token, not Mini App Init Data. The Worker secret TELEGRAM_WEBHOOK_SECRET must match the secret_token configured with Telegram's setWebhook. The handler fails closed if the secret is missing/malformed or does not match. See [TELEGRAM_WEBHOOK.md](./features/TELEGRAM_WEBHOOK.md) and the [operations registration procedure](./OPERATIONS_GUIDE.md).
 
 ### Outbound Bot API
 
@@ -47,10 +47,10 @@ Map publication is a multi-system workflow:
 1. The frontend sends the original square PNG/JPEG/WebP to backend POST /api/map.
 2. The backend streams the upload into a GitHub Release Asset in CounterBoard/Voxygen-map-storage, using GITHUB_TOKEN.
 3. The backend dispatches publish-map.yml in CounterBoard/Voxygen-map-assets with MAP_PIPELINE_GITHUB_TOKEN.
-4. The pipeline downloads the immutable source asset, validates and generates the manifest, preview and Deep Zoom tiles, then publishes static assets to the map-assets Worker.
+4. The pipeline downloads the immutable source asset (using MAP_SOURCE_GITHUB_TOKEN when the source repository is private), validates and generates the manifest, preview and Deep Zoom tiles, then publishes static assets to the map-assets Worker.
 5. The frontend reads the public manifest and switches maps only after the expected mapVersion and preview have been validated.
 
-The backend writes the source URL/content type to D1 only after GitHub accepts the workflow dispatch. Recent source assets are retained for 48 hours so queued jobs can still download them. A successful dispatch is not proof that the pipeline or Worker deployment has completed. See [WORLD_MAP_PUBLICATION.md](./features/WORLD_MAP_PUBLICATION.md), [WORLD_MAP.md](./features/WORLD_MAP.md) and the [operations guide](./OPERATIONS_GUIDE.md#5-publishing-a-new-map).
+The backend writes the source URL/content type to D1 only after GitHub accepts the workflow dispatch. Recent source assets are retained for 48 hours so queued jobs can still download them. A successful dispatch is not proof that the pipeline or Worker deployment has completed. See [WORLD_MAP_PUBLICATION.md](./features/WORLD_MAP_PUBLICATION.md), [WORLD_MAP.md](./features/WORLD_MAP.md) and the [operations guide](./OPERATIONS_GUIDE.md).
 
 ## Minecraft identity and skin providers
 
