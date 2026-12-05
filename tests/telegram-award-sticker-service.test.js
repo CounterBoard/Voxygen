@@ -16,10 +16,10 @@ function withCors(response) {
 
 function dependencies(overrides = {}) {
   return {
-    TELEGRAM_API: "https://api.telegram.org",
     withCors,
     ensureWorldTables: async () => {},
     telegram: async () => ({ response: { ok: true }, data: { ok: true, result: { file_path: "stickers/file.webp" } } }),
+    telegramFile: async () => new Response("sticker-bytes", { status: 200 }),
     ...overrides,
   };
 }
@@ -113,7 +113,8 @@ test("TGS preview without a saved thumbnail is rejected without asking Telegram 
 
 test("the extracted handler receives infrastructure dependencies explicitly", () => {
   const source = readFileSync(new URL("../bot/src/features/awards/sticker-delivery.js", import.meta.url), "utf8");
-  assert.match(source, /serveTelegramAwardSticker\(request, env, \{ TELEGRAM_API, withCors, ensureWorldTables, telegram \}\)/);
+  assert.match(source, /serveTelegramAwardSticker\(request, env, \{ withCors, ensureWorldTables, telegram, telegramFile \}\)/);
+  assert.doesNotMatch(source, /TELEGRAM_API|api\.telegram\.org|env\.BOT_TOKEN/);
 });
 
 test("the Worker exposes the extracted service through the existing public route and CORS contract", async () => {
