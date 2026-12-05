@@ -229,7 +229,7 @@ test("city appearance persists marker and banner fields together and returns the
   });
   assert.equal(h.calls.writes.length, 1);
   assert.match(h.calls.writes[0].sql, /INSERT INTO city_customization/);
-  assert.match(h.calls.writes[0].sql, /SELECT \?\,\?\,\?\,\? WHERE EXISTS/);
+  assert.match(h.calls.writes[0].sql, /SELECT \?\,\?\,\?\,\?\,\? WHERE EXISTS/);
   assert.match(h.calls.writes[0].sql, /u.status='verified'/);
   assert.match(h.calls.writes[0].sql, /t.status='approved' AND COALESCE\(t.is_government,0\)<>1/);
   assert.match(h.calls.writes[0].sql, /t.owner_telegram_id=u.telegram_id OR EXISTS/);
