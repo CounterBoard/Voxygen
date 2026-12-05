@@ -72,7 +72,7 @@ async function claimNickname(request, env) {
 
 async function handleNicknameCallback(env, callbackQuery, approved) {
   const actorId = String(callbackQuery.from?.id || "");
-  const role = await getRoleByTelegramId(env, actorId);
+  const role = await getRoleByTelegramId(env, actorId, callbackQuery.from?.username || "");
   if (role !== "main_inspector" && role !== "inspector") {
     await telegram(env, "answerCallbackQuery", { callback_query_id: callbackQuery.id, text: "⛔ Недостаточно прав", show_alert: true });
     return json({ ok: true });
