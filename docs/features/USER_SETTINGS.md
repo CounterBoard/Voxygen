@@ -13,7 +13,7 @@
 
 `App.jsx` remains responsible for application composition and map viewport state. It passes the stable `setVoxView` state setter to the hook so the hook can reset the viewport when the effective zoom preference changes or provide a safe fallback when settings cannot be loaded.
 
-The call to `useUserSettings` remains immediately after the root profile-refresh effect. This preserves the original relative order of startup effects: profile refresh is registered before user-settings refresh. The hook does not own page navigation or screen visibility.
+The root invokes `useTelegramProfile` before `useUserSettings`. The profile hook registers its mount, visibility and 60-second refresh effect during that call, so profile refresh remains registered before user-settings refresh. `App.jsx` does not install a second profile polling or visibility listener; the previous duplicate root scheduler was removed. The hook does not own page navigation or screen visibility.
 
 ## Request contract
 
