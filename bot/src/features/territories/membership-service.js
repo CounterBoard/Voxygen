@@ -52,6 +52,7 @@ async function inviteResident(request, env) {
     return json({ok:true,pendingNickname:true,inviteId,message:'Приглашение сохранено. Оно будет отправлено после подтверждения этого никнейма.'});
   }
 if(String(target.telegram_id)===String(auth.user.id)) return json({ok:false,error:'Нельзя пригласить самого себя'},400);
+  const inviteType='join';
   const inviterId=Number(auth.user.id);
   await env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=? WHERE territory_id=? AND status='pending' AND (target_telegram_id=? OR (target_telegram_id IS NULL AND lower(target_nickname)=lower(?)))
     AND EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
