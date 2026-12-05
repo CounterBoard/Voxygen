@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createUserRegistrationService } from "../bot/src/features/users/registration-service.js";
 
-function createHarness({ changes = 1, locked = false } = {}) {
+function createHarness({ changes = 1, locked = false, currentUser = null } = {}) {
   const calls = { sql: [], telegram: [], roleLookups: [] };
   const DB = {
     prepare(sql) {
@@ -12,7 +12,7 @@ function createHarness({ changes = 1, locked = false } = {}) {
         bind(...values) { this.values = values; return this; },
         async first() {
           calls.sql.push({ method: "first", sql: this.sql, values: this.values });
-          if (this.sql.includes("SELECT mc_nickname, status FROM users")) return overrides.currentUser ?? null;
+          if (this.sql.includes("SELECT mc_nickname, status FROM users")) return currentUser;
           return locked ? { locked: 1 } : null;
         },
         async run() {
