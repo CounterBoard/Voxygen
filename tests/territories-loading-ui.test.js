@@ -65,16 +65,22 @@ test('the app keeps active-screen, visibility and 60-second refresh scheduling o
   assert.ok(!hook.includes('document.addEventListener'));
 });
 
-test('Telegram identity reset clears the list and its error before requesting the new identity data', () => {
+test('Telegram identity reset clears visible and cached data and invalidates older in-flight responses', () => {
   assert.ok(hook.includes('const resetForTelegramIdentity = useCallback(() => {'));
+  assert.ok(hook.includes('territoriesGenerationRef.current += 1'));
+  assert.ok(hook.includes('territoriesRef.current = EMPTY_TERRITORIES'));
+  assert.ok(hook.includes('territoriesLoadedRef.current = false'));
   assert.ok(hook.includes('setTerritories(EMPTY_TERRITORIES)'));
   assert.ok(hook.includes('setTerritoriesHasLoaded(false)'));
   assert.ok(hook.includes('setTerritoriesError(null)'));
+  assert.ok(hook.includes('setMarkersReady(false)'));
+  assert.ok(hook.includes('if (generation !== territoriesGenerationRef.current) return'));
   assert.ok(hook.includes('loadTerritories();'));
 });
 
 test('marker readiness is still delayed until the normalized list has been committed', () => {
-  assert.ok(hook.includes('requestAnimationFrame(() => setMarkersReady(true))'));
+  assert.ok(hook.includes('requestAnimationFrame(() => {'));
+  assert.ok(hook.includes('setMarkersReady(true)'));
 });
 
 test('feature documentation describes the summary payload, degraded-data preservation and refresh lifecycle', () => {
@@ -82,4 +88,5 @@ test('feature documentation describes the summary payload, degraded-data preserv
   assert.match(doc, /degradedAreas/);
   assert.match(doc, /coalesced/);
   assert.match(doc, /60 seconds/);
+  assert.match(doc, /invalidates in-flight responses/);
 });
