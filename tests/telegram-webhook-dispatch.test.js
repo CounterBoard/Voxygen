@@ -254,7 +254,7 @@ test("callback prefixes dispatch to their dedicated handlers", async (t) => {
       const response = await handler(request, env);
 
       assert.equal(response.status, 200);
-      assert.deepEqual(roleArgs[0], [500, "inspector"]);
+      assert.deepEqual(roleArgs[0], ["500", "inspector"]);
       assert.deepEqual(calls, [
         "ensure-world",
         "lock-check",
