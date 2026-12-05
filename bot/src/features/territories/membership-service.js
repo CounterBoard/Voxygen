@@ -36,19 +36,35 @@ async function inviteResident(request, env) {
   const target=await env.DB.prepare(`SELECT telegram_id,status FROM users WHERE lower(mc_nickname)=lower(?) LIMIT 1`).bind(nickname).first();
   if(target){const targetLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(Number(target.telegram_id)).first();if(targetLock)return json({ok:false,error:'Приглашаемый аккаунт находится в процессе удаления'},409);}
   if(!target) {
-    await env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=? WHERE territory_id=? AND target_telegram_id IS NULL AND lower(target_nickname)=lower(?) AND status='pending'`).bind(Date.now(),territoryId,nickname).run();
+    const inviterId=Number(auth.user.id);
+    await env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=? WHERE territory_id=? AND target_telegram_id IS NULL AND lower(target_nickname)=lower(?) AND status='pending'
+      AND EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+        WHERE t.id=city_invites.territory_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(Date.now(),territoryId,nickname,inviterId).run();
     const inviteId=crypto.randomUUID();
-    try{await env.DB.prepare(`INSERT INTO city_invites (id,territory_id,target_telegram_id,target_nickname,invited_by,invite_type,status,created_at) VALUES (?,?,NULL,?,?, 'join','pending',?)`).bind(inviteId,territoryId,nickname,Number(auth.user.id),Date.now()).run();}
+    let inserted;
+    try{inserted=await env.DB.prepare(`INSERT INTO city_invites (id,territory_id,target_telegram_id,target_nickname,invited_by,invite_type,status,created_at)
+      SELECT ?,?,NULL,?,?, 'join','pending',? WHERE EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+        WHERE t.id=? AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(inviteId,territoryId,nickname,inviterId,Date.now(),inviterId,territoryId).run();}
     catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
+    if(!inserted.meta?.changes)return json({ok:false,error:'Права управления изменились. Обновите страницу.'},403);
     return json({ok:true,pendingNickname:true,inviteId,message:'Приглашение сохранено. Оно будет отправлено после подтверждения этого никнейма.'});
   }
 if(String(target.telegram_id)===String(auth.user.id)) return json({ok:false,error:'Нельзя пригласить самого себя'},400);
-  const membership=await env.DB.prepare('SELECT territory_id FROM city_memberships WHERE telegram_id=? AND territory_id=?').bind(Number(target.telegram_id),territoryId).first();
-  const inviteType='join';
-  await env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=? WHERE territory_id=? AND status='pending' AND (target_telegram_id=? OR (target_telegram_id IS NULL AND lower(target_nickname)=lower(?)))`).bind(Date.now(),territoryId,Number(target.telegram_id),nickname).run();
+  const inviterId=Number(auth.user.id);
+  await env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=? WHERE territory_id=? AND status='pending' AND (target_telegram_id=? OR (target_telegram_id IS NULL AND lower(target_nickname)=lower(?)))
+    AND EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+      WHERE t.id=city_invites.territory_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+        SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(Date.now(),territoryId,Number(target.telegram_id),nickname,inviterId).run();
   const inviteId=crypto.randomUUID();
-  try{await env.DB.prepare(`INSERT INTO city_invites (id,territory_id,target_telegram_id,target_nickname,invited_by,invite_type,status,created_at) VALUES (?,?,?,?,?,?,'pending',?)`).bind(inviteId,territoryId,Number(target.telegram_id),nickname,Number(auth.user.id),inviteType,Date.now()).run();}
-  catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
+  let inserted;
+  try{inserted=await env.DB.prepare(`INSERT INTO city_invites (id,territory_id,target_telegram_id,target_nickname,invited_by,invite_type,status,created_at)
+    SELECT ?,?,?,?,?,?,'pending',? WHERE EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+      WHERE t.id=? AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+        SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(inviteId,territoryId,Number(target.telegram_id),nickname,inviterId,'join',Date.now(),inviterId,territoryId).run();}
+  catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Приглашаемый аккаунт находится в процессе удаления'},409);throw error;}
+  if(!inserted.meta?.changes)return json({ok:false,error:'Права управления изменились. Обновите страницу.'},403);
   if(target.status==='verified') await sendResidentInviteOnce(env,{id:inviteId,territory_id:territoryId,target_telegram_id:Number(target.telegram_id),target_nickname:nickname,invite_type:inviteType},territory.name);
   return json({ok:true,inviteId,inviteType,pendingNickname:target.status!=='verified'});
 }
@@ -113,7 +129,13 @@ async function getCityManagement(request, env, url) {
 async function cancelResidentInvite(request, env) {
   const auth=await requireUser(request,env); if(auth.error)return auth.error; await ensureWorldTables(env); let body; try{body=await request.json()}catch{return json({ok:false,error:'Invalid JSON'},400)}
   const inviteId=String(body?.inviteId||'').trim(); const invite=await env.DB.prepare(`SELECT ci.id,ci.territory_id FROM city_invites ci WHERE ci.id=? AND ci.status='pending'`).bind(inviteId).first(); if(!invite)return json({ok:false,error:'Приглашение не найдено'},404);
-  if(!(await isTerritoryManager(env,invite.territory_id,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403); await env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=? WHERE id=?`).bind(Date.now(),inviteId).run(); return json({ok:true});
+  if(!(await isTerritoryManager(env,invite.territory_id,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
+  const updated=await env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=? WHERE id=? AND status='pending'
+    AND EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+      WHERE t.id=city_invites.territory_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+        SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(Date.now(),inviteId,Number(auth.user.id)).run();
+  if(!updated.meta?.changes)return json({ok:false,error:'Приглашение или права управления изменились'},409);
+  return json({ok:true});
 }
 
 async function removeResident(request, env) {
@@ -126,8 +148,15 @@ async function removeResident(request, env) {
     env.DB.prepare(`SELECT name FROM territories WHERE id=? LIMIT 1`).bind(territoryId).first(),
     env.DB.prepare(`SELECT mc_nickname,telegram_username FROM users WHERE telegram_id=? LIMIT 1`).bind(targetId).first(),
   ]);
-  const deleted = await env.DB.prepare('DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?').bind(territoryId,targetId).run();
-  if (!deleted.meta?.changes) return json({ok:false,error:'Житель не найден в этой территории'},404);
+  const deleted = await env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=? AND EXISTS(
+    SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+    WHERE t.id=city_memberships.territory_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+      SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
+  )`).bind(territoryId,targetId,Number(auth.user.id)).run();
+  if (!deleted.meta?.changes) {
+    if(!(await isTerritoryManager(env,territoryId,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
+    return json({ok:false,error:'Житель не найден в этой территории'},404);
+  }
   const territoryName = String(territory?.name || 'Территория');
   const residentName = String(target?.mc_nickname || target?.telegram_username || `id${targetId}`);
   // Notify current founders/mayors immediately after the membership is removed.
@@ -163,8 +192,14 @@ async function leaveTerritory(request, env) {
   if (!membership) return json({ ok: false, error: 'Вы не состоите в этой территории' }, 404);
 
   const departingUser = await env.DB.prepare(`SELECT mc_nickname,telegram_username FROM users WHERE telegram_id=? LIMIT 1`).bind(userId).first();
-  const deleted = await env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?`).bind(territoryId, userId).run();
-  if (!deleted.meta?.changes) return json({ ok: false, error: 'Вы не состоите в этой территории' }, 404);
+  const deleted = await env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=? AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+    AND EXISTS(SELECT 1 FROM territories t WHERE t.id=city_memberships.territory_id AND t.status='approved'
+      AND (t.owner_telegram_id IS NULL OR t.owner_telegram_id<>?)
+      AND NOT EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?))`).bind(territoryId,userId,userId,userId,userId).run();
+  if (!deleted.meta?.changes) {
+    if(await isTerritoryManager(env,territoryId,userId))return json({ok:false,error:'Основатель/мэр не может покинуть территорию'},403);
+    return json({ ok: false, error: 'Вы не состоите в этой территории' }, 404);
+  }
   const residentName = String(departingUser?.mc_nickname || departingUser?.telegram_username || `id${userId}`);
   await notifyTerritoryManagersDirect(env,territoryId,`🚪 <b>Изменение состава жителей</b>\n\n🏙 ${escapeHtml(territory.name || 'Территория')}\n👤 ${formatTelegramNickname(residentName)} больше не является жителем территории.`).catch(error=>console.error('Resident leave manager notification failed:',territoryId,error));
   await hideRecruitmentIfContactLost(env, territoryId, userId).catch(error => console.error('Recruitment cleanup after resident leave:', territoryId, error));
