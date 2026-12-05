@@ -108,6 +108,7 @@ test("territory treasury withdrawal uses the territory ID and treasury-specific 
   assert.match(transfer.debitStatement.sql, /EXISTS\(SELECT 1 FROM territories WHERE id=\? AND status='approved'\)/);
   assert.match(transfer.debitStatement.sql, /EXISTS\(SELECT 1 FROM territories WHERE id=\? AND owner_telegram_id=\?\)/);
   assert.match(transfer.debitStatement.sql, /EXISTS\(SELECT 1 FROM territory_managers WHERE territory_id=\? AND telegram_id=\?\)/);
+  assert.equal(transfer.debitStatement.values[5], 1001);
   assert.deepEqual(transfer.debitStatement.values.slice(-4), ["city-1", 1001, "city-1", 1001]);
   assert.equal(h.calls.telegram.at(-1).payload.chat_id, 1001);
   assert.match(h.calls.telegram.at(-1).payload.text, /Остаток: 80 сц/);
