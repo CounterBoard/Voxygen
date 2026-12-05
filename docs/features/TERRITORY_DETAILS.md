@@ -26,7 +26,15 @@ The returned row is normalized before it is merged into the selected summary rec
 
 The request is cancelled on cleanup so an old selected territory cannot update the screen after navigation. A retry increments the detail-attempt state and runs the same request again. The last successfully loaded payload is kept in a ref keyed by territory ID so a refreshed summary record does not discard already loaded detail data for the same territory.
 
-## Screenshot transport and moderation\n\n- The browser resizes the longest image edge to at most 1280 px and encodes JPEG at quality 0.70 before upload. The Worker accepts only JPEG and rejects files above 10 MB.\n- For ordinary territories, user screenshots are sent to the current founder/mayors in Telegram for moderation; the screenshot row remains pending until an authorized manager or the main inspector approves or rejects it. Inspector uploads are approved directly.\n- Government-territory screenshots bypass Telegram moderation and are stored directly as approved image data, with a post-compression limit of 900 KB.\n- The Worker attempts to cache Telegram-hosted screenshot bytes in D1 when the downloaded image is at most 850 KB. If no cache is available, the public image route retrieves the file from Telegram through the shared `telegramFile` transport helper.\n- Bot API multipart upload and file download URLs are centralized in `bot/src/telegram/api.js`; the screenshot service receives the helpers through Worker composition.\n\n## Permission and presentation invariants
+## Screenshot transport and moderation
+
+- The browser resizes the longest image edge to at most 1280 px and encodes JPEG at quality 0.70 before upload. The Worker accepts only JPEG and rejects files above 10 MB.
+- For ordinary territories, user screenshots are sent to the current founder/mayors in Telegram for moderation; the screenshot row remains pending until an authorized manager or the main inspector approves or rejects it. Inspector uploads are approved directly.
+- Government-territory screenshots bypass Telegram moderation and are stored directly as approved image data, with a post-compression limit of 900 KB.
+- The Worker attempts to cache Telegram-hosted screenshot bytes in D1 when the downloaded image is at most 850 KB. If no cache is available, the public image route retrieves the file from Telegram through the shared `telegramFile` transport helper.
+- Bot API multipart upload and file download URLs are centralized in `bot/src/telegram/api.js`; the screenshot service receives the helpers through Worker composition.
+
+## Permission and presentation invariants
 
 - Rating remains available only to users with a verified nickname, and the existing inspector/owner distinction is preserved.
 - Government territories continue to hide donation and resident-list actions.
