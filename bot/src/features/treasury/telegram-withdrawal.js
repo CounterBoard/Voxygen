@@ -46,6 +46,10 @@ export function createGemWithdrawalHandler({
   async function handleUserGemWithdrawal(env, update, message) {
   const command = parseGemWithdrawalCommand(message.text || message.caption || '');
   if (!command) return null;
+  if (message.chat?.type !== 'private') {
+    await telegram(env,'sendMessage',{chat_id:message.chat?.id,text:'Операции с самоцветами доступны только в личном чате с ботом.',reply_to_message_id:message.message_id});
+    return json({ok:true,handled:'gem_withdraw_private_only'});
+  }
   const territorial = command.territory ? [null, command.territory] : null;
   const amount = command.amount;
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1_000_000_000) {
