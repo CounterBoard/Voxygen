@@ -38,6 +38,7 @@
 
 | Проверка | Что подтверждает |
 |---|---|
+| `getRoleByTelegramId` | Разрешает роль `main_inspector` по настроенному ID/username, `inspector` по таблице D1 или `user` по умолчанию |
 | `requireUser` | Валидную Telegram identity и отсутствие активной блокировки удаления аккаунта |
 | `requireVerifiedUser` | Дополнительно статус `verified` и непустой Minecraft nickname |
 | `requireMainInspector` | Telegram ID или username, заданный через `INSPECTOR_CHAT_ID` |
