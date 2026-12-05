@@ -53,7 +53,7 @@ test("a verified account cannot be downgraded by submitting registration again",
   assert.equal(result.status, 409);
   assert.deepEqual(result.body, { ok: false, error: "Аккаунт уже подтверждён" });
   const upsert = h.calls.sql.find(call => call.method === "run");
-  assert.match(upsert.sql, /ON CONFLICT\\(telegram_id\\) DO UPDATE/);
+  assert.ok(upsert.sql.includes("ON CONFLICT(telegram_id) DO UPDATE"));
   assert.match(upsert.sql, /WHERE users.status <> 'verified'/);
   assert.equal(h.calls.telegram.length, 0);
 });
