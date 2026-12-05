@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTerritoryScreenshotsService } from "../bot/src/features/territories/screenshots-service.js";
 
 function harness(overrides = {}) {
-  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], ensured: 0 };
+  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], ensured: 0 };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -40,10 +40,10 @@ function harness(overrides = {}) {
     requireUser: async () => overrides.auth ?? { user: { id: 44, username: "reviewer" } },
     requireVerifiedUser: async () => overrides.auth ?? { user: { id: 44, username: "reviewer" } },
     ensureWorldTables: async () => { calls.ensured += 1; },
-    getRoleByTelegramId: async () => overrides.role ?? "user",
+    getRoleByTelegramId: async (...args) => { calls.roleLookups.push(args); return overrides.role ?? "user"; },
     getTerritoryManagerRows: async () => overrides.managers ?? [{ telegram_id: 9001 }],
     normalizeUsername: value => value ? `@${String(value).replace(/^@+/, "")}` : "",
-    isTerritoryManager: async () => overrides.isManager ?? true,
+    isTerritoryManager: async () => typeof overrides.isManager === "function" ? overrides.isManager() : overrides.isManager ?? true,
     telegram: async (...args) => { calls.telegram.push(args); return { response: { ok: true }, data: { ok: true, result: { file_path: "photos/screenshot.jpg" } } }; },
     telegramMultipart: async (...args) => { calls.multipart.push(args); return { response: { ok: true }, data: { ok: true, result: { photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
@@ -142,4 +142,72 @@ test("screenshot feature does not construct token-bearing Telegram URLs", async 
   assert.match(source, /telegramFile\(env,filePath\)/);
   const workerSource = readFileSync(new URL("../bot/src/worker.js", import.meta.url), "utf8");
   assert.match(workerSource, /telegramMultipart,\s*telegramFile,/);
+});
+
+
+test("HTTP screenshot moderation rechecks verified manager rights inside the status update", async () => {
+  const h = harness({ isManager: true });
+  const result = await h.moderateScreenshot({ json: async () => ({ approve: true }) }, h.env, "shot-1");
+  assert.equal(result.body.ok, true);
+  const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
+  assert.ok(update);
+  assert.match(update.sql, /u.status='verified'/);
+  assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 0, 44]);
+});
+
+test("main inspector screenshot moderation keeps its configured role branch", async () => {
+  const h = harness({ role: "main_inspector", isManager: false });
+  const result = await h.moderateScreenshot({ json: async () => ({ approve: false }) }, h.env, "shot-1");
+  assert.equal(result.body.status, "rejected");
+  const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
+  assert.ok(update);
+  assert.match(update.sql, /\?=1 OR EXISTS/);
+  assert.equal(update.values[4], 1);
+  assert.deepEqual(h.calls.roleLookups[0], [h.env, 44, "reviewer"]);
+});
+
+test("approved screenshot deletion rechecks the current verified manager role", async () => {
+  const h = harness({
+    isManager: true,
+    screenshot: { id: "shot-1", territory_id: "city-1", status: "approved", owner_telegram_id: 9001, is_government: 0 },
+  });
+  const result = await h.deleteScreenshot({}, h.env, "shot-1");
+  assert.deepEqual(result.body, { ok: true });
+  const deletion = h.calls.sql.find(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots"));
+  assert.ok(deletion);
+  assert.match(deletion.sql, /u.status='verified'/);
+  assert.match(deletion.sql, /COALESCE\(t.is_government,0\)<>1/);
+  assert.match(deletion.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(deletion.values, ["shot-1", 0, 44]);
+});
+
+test("screenshot deletion fails closed when manager rights disappear before DELETE", async () => {
+  const roles = [true, false];
+  const h = harness({
+    isManager: () => roles.shift() ?? false,
+    changes: 0,
+    screenshot: { id: "shot-1", territory_id: "city-1", status: "approved", owner_telegram_id: 9001, is_government: 0 },
+  });
+  const result = await h.deleteScreenshot({}, h.env, "shot-1");
+  assert.equal(result.status, 409);
+  assert.match(result.body.error, /Права доступа изменились/);
+});
+
+test("Telegram screenshot moderation rechecks manager rights in the callback update", async () => {
+  const h = harness({
+    role: "user",
+    isManager: true,
+    screenshot: { id: "shot-1", territory_id: "city-1", telegram_id: 44, status: "pending", requested_by_id: 99 },
+  });
+  const result = await h.handleScreenshotCallback(h.env, {
+    id: "callback-2", data: "screenshot_ok:shot-1",
+    from: { id: 44, username: "reviewer" }, message: { chat: { id: 9001 }, message_id: 78 },
+  });
+  assert.equal(result.body.ok, true);
+  const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
+  assert.ok(update);
+  assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 0, "44", 44]);
+  assert.deepEqual(h.calls.roleLookups[0], [h.env, "44", "reviewer"]);
 });
