@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createUserRegistrationService } from "../bot/src/features/users/registration-service.js";
 
-function createHarness({ changes = 1, locked = false } = {}) {
-  const calls = { sql: [], telegram: [] };
+function createHarness({ changes = 1, locked = false, currentUser = null } = {}) {
+  const calls = { sql: [], telegram: [], roleLookups: [] };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -12,6 +12,7 @@ function createHarness({ changes = 1, locked = false } = {}) {
         bind(...values) { this.values = values; return this; },
         async first() {
           calls.sql.push({ method: "first", sql: this.sql, values: this.values });
+          if (this.sql.includes("SELECT mc_nickname, status FROM users")) return currentUser;
           return locked ? { locked: 1 } : null;
         },
         async run() {
@@ -32,7 +33,7 @@ function createHarness({ changes = 1, locked = false } = {}) {
       calls.telegram.push({ method, payload });
       return { response: { ok: true }, data: { ok: true } };
     },
-    getRoleByTelegramId: async () => "main_inspector",
+    getRoleByTelegramId: async (...args) => { calls.roleLookups.push(args); return args[2] === "player" ? "main_inspector" : "user"; },
     syncGeyserSkinForUser: async () => {},
     notifyPendingInvitesForUser: async () => {},
   });
@@ -73,4 +74,18 @@ test("registration remains blocked while account deletion is in progress", async
   assert.equal(result.status, 409);
   assert.match(result.body.error, /процессе удаления/);
   assert.equal(h.calls.telegram.length, 0);
+});
+
+
+test("nickname approval callback passes the Telegram username to inspector role resolution", async () => {
+  const h = createHarness({ changes: 1, currentUser: { mc_nickname: "PlayerMC", status: "verified" } });
+  const result = await h.service.handleNicknameCallback(h.env, {
+    id: "callback-1",
+    data: "approve:2002",
+    from: { id: 1001, username: "player" },
+    message: { chat: { id: "9001" }, message_id: 17 },
+  }, true);
+
+  assert.deepEqual(result.body, { ok: true });
+  assert.deepEqual(h.calls.roleLookups[0], [h.env, "1001", "player"]);
 });

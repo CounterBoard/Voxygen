@@ -13,6 +13,7 @@ function createHarness({
   visualResult = null,
 } = {}) {
   const calls = [];
+  const roleArgs = [];
   const env = {
     TELEGRAM_WEBHOOK_SECRET: "valid_secret-123",
     DB: {
@@ -47,7 +48,8 @@ function createHarness({
       return {};
     },
     syncTelegramUsernameEverywhere: async () => { calls.push("sync-username"); },
-    getRoleByTelegramId: async (_env, id) => {
+    getRoleByTelegramId: async (_env, id, username) => {
+      roleArgs.push([id, username || ""]);
       calls.push(`role:${id}`);
       return role;
     },
@@ -99,7 +101,7 @@ function createHarness({
     body: JSON.stringify(update),
   });
 
-  return { handler, env, request, calls };
+  return { handler, env, request, calls, roleArgs };
 }
 
 test("message dispatch preserves invite, withdrawal, bank, role and inspector command order", async () => {
@@ -239,7 +241,7 @@ test("callback prefixes dispatch to their dedicated handlers", async (t) => {
 
   for (const item of cases) {
     await t.test(item.data, async () => {
-      const { handler, env, request, calls } = createHarness({
+      const { handler, env, request, calls, roleArgs } = createHarness({
         update: {
           callback_query: {
             id: "callback-1",
@@ -252,6 +254,7 @@ test("callback prefixes dispatch to their dedicated handlers", async (t) => {
       const response = await handler(request, env);
 
       assert.equal(response.status, 200);
+      assert.deepEqual(roleArgs[0], ["500", "inspector"]);
       assert.deepEqual(calls, [
         "ensure-world",
         "lock-check",

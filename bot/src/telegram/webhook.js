@@ -64,7 +64,7 @@ export function createTelegramWebhookHandler({
           await syncTelegramUsernameEverywhere(env,callbackQuery.from);
         } catch(e) { console.error('Could not sync callback Telegram user:',e); }
       }
-      const role = await getRoleByTelegramId(env, actorId);
+      const role = await getRoleByTelegramId(env, actorId, callbackQuery.from?.username || "");
   
       try {
           if (String(callbackQuery.data).startsWith("nickname_")) {
