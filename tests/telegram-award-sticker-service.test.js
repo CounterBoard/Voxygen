@@ -115,6 +115,10 @@ test("the extracted handler receives infrastructure dependencies explicitly", ()
   const source = readFileSync(new URL("../bot/src/features/awards/sticker-delivery.js", import.meta.url), "utf8");
   assert.match(source, /serveTelegramAwardSticker\(request, env, \{ withCors, ensureWorldTables, telegram, telegramFile \}\)/);
   assert.doesNotMatch(source, /TELEGRAM_API|api\.telegram\.org|env\.BOT_TOKEN/);
+  const router = readFileSync(new URL("../bot/src/http/router.js", import.meta.url), "utf8");
+  const workerSource = readFileSync(new URL("../bot/src/worker.js", import.meta.url), "utf8");
+  assert.match(router, /serveTelegramAwardSticker\(request, env, \{ withCors, ensureWorldTables, telegram, telegramFile \}\)/);
+  assert.match(workerSource, /serveTelegramAwardSticker,[\s\S]*?telegramFile,/);
 });
 
 test("the Worker exposes the extracted service through the existing public route and CORS contract", async () => {
@@ -128,4 +132,35 @@ test("the Worker exposes the extracted service through the existing public route
   assert.deepEqual(await response.json(), { ok: false, code: "invalid_query" });
   assert.equal(response.headers.get("X-Voxygen-Sticker-Error"), "invalid_query");
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+});
+
+ 
+test("award sticker delivery downloads binary data through the shared Telegram file helper", async () => {
+  let requestedPath = "";
+  const env = {
+    BOT_TOKEN: "test-token",
+    DB: {
+      prepare() {
+        return {
+          bind() { return this; },
+          async first() { return { file_id: "sticker-file-id", format: "image", thumbnail_file_id: null }; },
+        };
+      },
+    },
+  };
+  const response = await serveTelegramAwardSticker(
+    new Request("https://voxygen.test/api/telegram-sticker?awardId=award-123"),
+    env,
+    dependencies({
+      telegram: async () => ({ response: { ok: true }, data: { ok: true, result: { file_path: "stickers/award.webp" } } }),
+      telegramFile: async (_env, path) => {
+        requestedPath = path;
+        return new Response("sticker-bytes", { status: 200 });
+      },
+    }),
+  );
+  assert.equal(requestedPath, "stickers/award.webp");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Content-Type"), "image/webp");
+  assert.equal(await response.text(), "sticker-bytes");
 });
