@@ -74,7 +74,11 @@ test('missing Telegram init data and request failures retain their previous read
 });
 
 test('the hook effect remains after profile refresh and its documented boundary matches the implementation', () => {
-  assert.ok(app.indexOf('refreshProfile();') < app.indexOf('useUserSettings({'));
+  assert.ok(app.indexOf('} = useTelegramProfile({') < app.indexOf('} = useUserSettings({'));
+  const profileHook = readFileSync(new URL('../src/features/profile/useTelegramProfile.js', import.meta.url), 'utf8');
+  assert.ok(profileHook.includes('useEffect(() => {'));
+  assert.ok(profileHook.includes('refreshProfile();'));
+  assert.ok(profileHook.includes('setInterval(refreshProfile, 60000)'));
   assert.match(doc, /15 seconds/);
   assert.match(doc, /polls every 15 seconds/);
   assert.match(doc, /AbortController/);
