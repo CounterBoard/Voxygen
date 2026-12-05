@@ -151,3 +151,96 @@ test("financial operation identifiers retain strict length and character bounds"
   assert.equal(service.normalizeFinancialOperationId("operation with spaces"), null);
   assert.equal(service.normalizeFinancialOperationId("x".repeat(121)), null);
 });
+
+
+
+function createTreasuryRouteHarness() {
+  const calls = { batches: [], notifications: [] };
+  let operationReads = 0;
+  let operation = null;
+  const DB = {
+    prepare(sql) {
+      const statement = {
+        sql: String(sql),
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (this.sql.includes("SELECT id,name FROM territories WHERE id=? AND status='approved'")) {
+            return { id: "territory-1", name: "North", is_government: 0 };
+          }
+          if (this.sql.includes("SELECT id,name,owner_telegram_id,is_government FROM territories")) {
+            return { id: "territory-1", name: "North", owner_telegram_id: 1001, is_government: 0 };
+          }
+          if (this.sql.includes("SELECT operation_id,telegram_id,operation_type,target_id,amount,status FROM financial_operations")) {
+            operationReads += 1;
+            return operationReads === 1 ? null : operation;
+          }
+          if (this.sql.includes("SELECT balance FROM city_treasury")) return { balance: 75 };
+          if (this.sql.includes("SELECT balance FROM user_currency")) return { balance: 75 };
+          if (this.sql.includes("SELECT mc_nickname FROM users")) return { mc_nickname: "Player" };
+          if (this.sql.includes("SELECT 1 FROM city_memberships")) return { 1: 1 };
+          return null;
+        },
+        async run() { return { meta: { changes: 1 } }; },
+      };
+      return statement;
+    },
+    async batch(statements) {
+      calls.batches.push(statements);
+      const values = statements[0].values;
+      operation = {
+        operation_id: values[0], telegram_id: values[1], operation_type: values[2],
+        target_id: values[3], amount: values[4], status: "completed",
+      };
+      return statements.map(() => ({ meta: { changes: 1 } }));
+    },
+  };
+  const service = createTreasuryService({
+    requireUser: async () => ({ user: { id: 1001 } }),
+    ensureWorldTables: async () => {},
+    isTerritoryManager: async () => true,
+    json: (body, status = 200) => ({ body, status }),
+    getTerritoryManagerRows: async () => [{ telegram_id: 1001 }],
+    notifyTerritoryManagers: async (...args) => calls.notifications.push(args),
+    escapeHtml: value => String(value),
+  });
+  return { DB, service, calls };
+}
+
+async function runTreasuryRoute(service, DB, route) {
+  const request = new Request("https://voxygen.test/api/treasury/" + route, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ territoryId: "territory-1", amount: 25, operationId: "operation-1234" }),
+  });
+  const method = route === "deposit" ? "treasuryDeposit" : route === "donate" ? "treasuryDonate" : "treasuryWithdraw";
+  return service[method](request, { DB });
+}
+
+test("treasury deposit rechecks current membership or manager role and deletion lock in the debit statement", async () => {
+  const h = createTreasuryRouteHarness();
+  await runTreasuryRoute(h.service, h.DB, "deposit");
+  const debit = h.calls.batches[0][1];
+  assert.match(debit.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.match(debit.sql, /EXISTS\(SELECT 1 FROM territories WHERE id=\? AND status='approved'\)/);
+  assert.match(debit.sql, /EXISTS\(SELECT 1 FROM territory_managers WHERE territory_id=\? AND telegram_id=\?\)/);
+  assert.match(debit.sql, /EXISTS\(SELECT 1 FROM city_memberships WHERE territory_id=\? AND telegram_id=\?\)/);
+});
+
+test("treasury donation rechecks an active non-government territory and its manager list atomically", async () => {
+  const h = createTreasuryRouteHarness();
+  await runTreasuryRoute(h.service, h.DB, "donate");
+  const debit = h.calls.batches[0][1];
+  assert.match(debit.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.match(debit.sql, /status='approved' AND COALESCE\(is_government,0\)<>1/);
+  assert.match(debit.sql, /EXISTS\(SELECT 1 FROM territory_managers WHERE territory_id=\?\)/);
+});
+
+test("treasury withdrawal rechecks manager role and active territory at the balance update", async () => {
+  const h = createTreasuryRouteHarness();
+  await runTreasuryRoute(h.service, h.DB, "withdraw");
+  const debit = h.calls.batches[0][1];
+  assert.match(debit.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.match(debit.sql, /EXISTS\(SELECT 1 FROM territories WHERE id=\? AND status='approved'\)/);
+  assert.match(debit.sql, /EXISTS\(SELECT 1 FROM territory_managers WHERE territory_id=\? AND telegram_id=\?\)/);
+});
