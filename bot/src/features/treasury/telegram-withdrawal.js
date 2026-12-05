@@ -99,9 +99,10 @@ export function createGemWithdrawalHandler({
       ?env.DB.prepare(`UPDATE user_currency SET balance=balance-? WHERE telegram_id=? AND balance>=? AND changes()=1 AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(amount,uid,amount,uid)
       :env.DB.prepare(`UPDATE city_treasury SET balance=balance-?,updated_at=? WHERE territory_id=? AND balance>=? AND changes()=1
           AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+          AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
           AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved')
           AND (EXISTS(SELECT 1 FROM territories WHERE id=? AND owner_telegram_id=?)
-            OR EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?))`).bind(amount,Date.now(),targetId,amount,uid,targetId,targetId,uid,targetId,uid),
+            OR EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?))`).bind(amount,Date.now(),targetId,amount,uid,uid,targetId,targetId,uid,targetId,uid),
     creditStatement:env.DB.prepare(`SELECT 1 WHERE changes()=1`)
   });
   if(transfer.replayed&&transfer.status==='completed')return json({ok:true,handled:'gem_withdraw_duplicate'});
