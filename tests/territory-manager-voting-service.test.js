@@ -131,7 +131,7 @@ test("finalization leaves a request pending when the vote is incomplete and unex
     request: {
       id: "request-2", status: "pending", territory_id: "territory-1",
       target_telegram_id: 42, initiator_telegram_id: 7, action: "demote",
-      voter_count: 3, expires_at: Date.now() + 60_000,
+      voter_count: 3, required_votes: 2, expires_at: Date.now() + 60_000,
     },
     votes: { yes: 0, total: 1 },
   });
@@ -150,7 +150,7 @@ test("an expired request without enough approvals is finalized as rejected", asy
     request: {
       id: "request-3", status: "pending", territory_id: "territory-1",
       target_telegram_id: 42, initiator_telegram_id: 7, action: "demote",
-      voter_count: 2, expires_at: 0,
+      voter_count: 2, required_votes: 2, expires_at: 0,
     },
     votes: { yes: 0, total: 2 },
   });

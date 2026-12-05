@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { claimManagerChangeFinalization, recordManagerChangeVote } from "../bot/src/worker.js";
+import { createManagerChangeVotingService } from "../bot/src/features/territories/manager-change-voting-service.js";
 
 class ManagerClaimD1 {
   constructor(status = "pending", finalizingAt = null) {
@@ -87,4 +88,98 @@ test("manager vote insertion rejects invalid Telegram IDs before touching D1", a
   const result = await recordManagerChangeVote({ DB: db }, "req-5", 0, true, 700);
   assert.deepEqual(result, { meta: { changes: 0 } });
   assert.equal(db.lastSql, "");
+});
+
+
+function createFinalizationHarness({ request, yes, total }) {
+  const state = { request: { ...request }, yes, total, applyCalls: 0, telegramCalls: [] };
+  const DB = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            async first() {
+              if (sql.includes("FROM manager_change_requests") && sql.includes("status='finalizing'") && sql.includes("finalizing_at=?")) {
+                return state.request.status === "finalizing" && state.request.finalizing_at === values[1]
+                  ? { ...state.request }
+                  : null;
+              }
+              if (sql.includes("SELECT * FROM manager_change_requests WHERE id=?")) return { ...state.request };
+              if (sql.includes("SUM(CASE WHEN approve=1")) return { yes: state.yes, total: state.total };
+              if (sql.includes("SELECT mc_nickname FROM users")) return { mc_nickname: "Candidate" };
+              if (sql.includes("SELECT name FROM territories")) return { name: "Test City" };
+              throw new Error("Unexpected first SQL: " + sql);
+            },
+            async run() {
+              if (sql.includes("SET status='finalizing'")) {
+                if (state.request.status !== "pending") return { meta: { changes: 0 } };
+                state.request.status = "finalizing";
+                state.request.finalizing_at = values[0];
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("SET status='pending'")) {
+                state.request.status = "pending";
+                state.request.finalizing_at = null;
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("SET status=?,decided_at=?")) {
+                state.request.status = values[0];
+                state.request.finalizing_at = null;
+                return { meta: { changes: 1 } };
+              }
+              throw new Error("Unexpected run SQL: " + sql);
+            },
+          };
+        },
+      };
+    },
+  };
+  const service = createManagerChangeVotingService({
+    ensureManagerChangeTables: async () => {},
+    applyManagerChange: async () => { state.applyCalls++; return true; },
+    telegram: async (...args) => { state.telegramCalls.push(args); },
+    escapeHtml: value => String(value),
+    formatTelegramNickname: value => String(value),
+    isTerritoryManager: async () => true,
+    json: () => new Response(null),
+  });
+  return { ...service, state, env: { DB } };
+}
+
+test("even-sized manager council requires the stored strict-majority threshold on demotion", async () => {
+  const request = {
+    id: "req-even-demote",
+    status: "pending",
+    action: "demote",
+    territory_id: "city-1",
+    target_telegram_id: 42,
+    initiator_telegram_id: 7,
+    required_votes: 2,
+    voter_count: 2,
+    expires_at: Date.now() + 60_000,
+  };
+  const h = createFinalizationHarness({ request, yes: 1, total: 1 });
+  const result = await h.finalizeManagerChangeRequest(h.env, request.id);
+  assert.equal(result, null);
+  assert.equal(h.state.request.status, "pending");
+  assert.equal(h.state.applyCalls, 0);
+});
+
+test("stored manager majority threshold approves when all required additional votes are present", async () => {
+  const request = {
+    id: "req-even-demote-approved",
+    status: "pending",
+    action: "demote",
+    territory_id: "city-1",
+    target_telegram_id: 42,
+    initiator_telegram_id: 7,
+    required_votes: 2,
+    voter_count: 2,
+    expires_at: Date.now() + 60_000,
+  };
+  const h = createFinalizationHarness({ request, yes: 2, total: 2 });
+  const result = await h.finalizeManagerChangeRequest(h.env, request.id);
+  assert.equal(result.status, "approved");
+  assert.equal(h.state.request.status, "approved");
+  assert.equal(h.state.applyCalls, 1);
 });
