@@ -10,6 +10,7 @@ function createHarness({
   updateChanges = 1,
   placedSlotIndex = 2,
   currentSlotIndex = null,
+  batchChanges = [1, 1],
 } = {}) {
   const calls = {
     ensures: 0,
@@ -48,7 +49,7 @@ function createHarness({
     },
     async batch(statements) {
       calls.batches.push(statements);
-      return statements.map(() => ({ meta: { changes: 1 } }));
+      return statements.map((statement, index) => ({ meta: { changes: batchChanges[index] ?? 1 } }));
     },
   };
   const service = createTerritoryAwardPlacementService({
@@ -59,7 +60,7 @@ function createHarness({
     ensureWorldTables: async () => { calls.ensures += 1; },
     isTerritoryManager: async (_env, territoryId, userId) => {
       calls.managerChecks.push({ territoryId, userId });
-      return isManager;
+      return typeof isManager === "function" ? isManager() : isManager;
     },
     json: (body, status = 200) => ({ body, status }),
   });
@@ -143,9 +144,12 @@ test("unequipping an award clears its slot and compacts later slots in one D1 ba
   assert.equal(h.calls.batches.length, 1);
   assert.equal(h.calls.batches[0].length, 2);
   assert.match(h.calls.batches[0][0].sql, /UPDATE territory_awards SET slot_index=NULL WHERE id=\? AND territory_id=\?/);
-  assert.deepEqual(h.calls.batches[0][0].values, ["award-1", "city-1"]);
-  assert.match(h.calls.batches[0][1].sql, /UPDATE territory_awards SET slot_index=slot_index-1 WHERE territory_id=\? AND slot_index>\?/);
-  assert.deepEqual(h.calls.batches[0][1].values, ["city-1", 1]);
+  assert.match(h.calls.batches[0][0].sql, /u.status='verified'/);
+  assert.match(h.calls.batches[0][0].sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(h.calls.batches[0][0].values, ["award-1", "city-1", 101, "city-1"]);
+  assert.match(h.calls.batches[0][1].sql, /UPDATE territory_awards SET slot_index=slot_index-1 WHERE territory_id=\? AND slot_index>\? AND changes\(\)=1/);
+  assert.match(h.calls.batches[0][1].sql, /u.status='verified'/);
+  assert.deepEqual(h.calls.batches[0][1].values, ["city-1", 1, 101, "city-1"]);
   assert.equal(h.calls.runs.length, 0);
 });
 
@@ -161,7 +165,9 @@ test("equipping an award assigns the next ordered slot with an atomic four-slot 
   assert.match(h.calls.runs[0].sql, /COALESCE\(MAX\(slot_index\),-1\)\+1/);
   assert.match(h.calls.runs[0].sql, /COUNT\(\*\).*slot_index IS NOT NULL\)<4/s);
   assert.match(h.calls.runs[0].sql, /slot_index IS NULL/);
-  assert.deepEqual(h.calls.runs[0].values, ["city-1", "award-1", "city-1", "city-1"]);
+  assert.match(h.calls.runs[0].sql, /u.status='verified'/);
+  assert.match(h.calls.runs[0].sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(h.calls.runs[0].values, ["city-1", "award-1", "city-1", "city-1", 101, "city-1"]);
   assert.equal(h.calls.placementReads, 1);
 });
 
@@ -188,4 +194,36 @@ test("a concurrent placement that equipped the same award returns its current sl
   assert.deepEqual(result.body, { ok: true, equipped: true, awardId: "award-1", slotIndex: 3 });
   assert.equal(h.calls.runs.length, 1);
   assert.equal(h.calls.placementReads, 1);
+});
+
+
+test("award unequip fails closed if manager rights disappear before the D1 batch", async () => {
+  const roles = [true, false];
+  const h = createHarness({
+    isManager: () => roles.shift() ?? false,
+    award: { id: "award-1", slot_index: 1 },
+    batchChanges: [0, 0],
+  });
+  const result = await h.toggleTerritoryAwardPlacement(
+    h.request({ territoryId: "city-1", awardId: "award-1" }),
+    h.env
+  );
+  assert.equal(result.status, 403);
+  assert.match(result.body.error, /Недостаточно прав/);
+});
+
+test("award equip fails closed if manager rights disappear before the UPDATE", async () => {
+  const roles = [true, false];
+  const h = createHarness({
+    isManager: () => roles.shift() ?? false,
+    award: { id: "award-1", slot_index: null },
+    updateChanges: 0,
+    currentSlotIndex: null,
+  });
+  const result = await h.toggleTerritoryAwardPlacement(
+    h.request({ territoryId: "city-1", awardId: "award-1" }),
+    h.env
+  );
+  assert.equal(result.status, 403);
+  assert.match(result.body.error, /Недостаточно прав/);
 });
