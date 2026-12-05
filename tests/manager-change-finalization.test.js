@@ -61,8 +61,13 @@ test("manager votes are accepted only while the request remains pending", async 
   const pending = new ManagerClaimD1("pending");
   const accepted = await recordManagerChangeVote({ DB: pending }, "req-3", 77, true, 500);
   assert.equal(accepted.meta.changes, 1);
-  assert.match(pending.lastSql, /WHERE EXISTS\(SELECT 1 FROM manager_change_requests WHERE id=\? AND status='pending'\)/);
-  assert.deepEqual(pending.lastValues, ["req-3", 77, 1, 500, "req-3"]);
+  assert.match(pending.lastSql, /JOIN territories t ON t\.id=m\.territory_id AND t\.status='approved'/);
+  assert.match(pending.lastSql, /m\.status='pending'/);
+  assert.match(pending.lastSql, /m\.initiator_telegram_id<>\?/);
+  assert.match(pending.lastSql, /m\.target_telegram_id<>\?/);
+  assert.match(pending.lastSql, /t\.owner_telegram_id=\?/);
+  assert.match(pending.lastSql, /FROM territory_managers tm/);
+  assert.deepEqual(pending.lastValues, ["req-3", 77, 1, 500, "req-3", 77, 77, 77, 77]);
 
   const finalizing = new ManagerClaimD1("finalizing", 500);
   const rejected = await recordManagerChangeVote({ DB: finalizing }, "req-3", 77, false, 600);
@@ -74,4 +79,12 @@ test("a fresh finalization lease cannot be stolen before its timeout", async () 
   const db = new ManagerClaimD1("finalizing", 1000);
   assert.equal(await claimManagerChangeFinalization({ DB: db }, "req-4", "finalizing", 2000), false);
   assert.equal(db.row.finalizing_at, 1000);
+});
+
+
+test("manager vote insertion rejects invalid Telegram IDs before touching D1", async () => {
+  const db = new ManagerClaimD1("pending");
+  const result = await recordManagerChangeVote({ DB: db }, "req-5", 0, true, 700);
+  assert.deepEqual(result, { meta: { changes: 0 } });
+  assert.equal(db.lastSql, "");
 });
