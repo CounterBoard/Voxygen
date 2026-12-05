@@ -140,4 +140,6 @@ test("screenshot feature does not construct token-bearing Telegram URLs", async 
   assert.doesNotMatch(source, /TELEGRAM_API|api\.telegram\.org|env\.BOT_TOKEN/);
   assert.match(source, /telegramMultipart\(env,'sendPhoto',tgForm\)/);
   assert.match(source, /telegramFile\(env,filePath\)/);
+  const workerSource = readFileSync(new URL("../bot/src/worker.js", import.meta.url), "utf8");
+  assert.match(workerSource, /telegramMultipart,\s*telegramFile,/);
 });
