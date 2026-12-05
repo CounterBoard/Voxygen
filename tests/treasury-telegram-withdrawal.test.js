@@ -52,8 +52,8 @@ function createHarness({
   return { handler, calls, env: { DB, BANKER_TELEGRAM_ID: bankerId } };
 }
 
-function message(text, { userId = 1001, chatId = 1001 } = {}) {
-  return { text, message_id: 55, chat: { id: chatId, type: "private" }, from: { id: userId, first_name: "Player", username: "player" } };
+function message(text, { userId = 1001, chatId = 1001, chatType = "private" } = {}) {
+  return { text, message_id: 55, chat: { id: chatId, type: chatType }, from: { id: userId, first_name: "Player", username: "player" } };
 }
 
 test("personal withdrawal uses the treasury idempotency helper and sends banker and user notices", async () => {
@@ -170,4 +170,21 @@ test("territory withdrawal lookup normalizes Unicode spaces, invisible character
   assert.deepEqual(result.body, { ok: true, handled: "gem_treasury_withdraw" });
   assert.equal(h.calls.transfers.length, 1);
   assert.equal(h.calls.transfers[0].targetId, "city-2");
+});
+
+
+test("personal and territory gem withdrawals are rejected in group chats without revealing balances", async () => {
+  for (const command of ["-25", "Северный город -25"]) {
+    const h = createHarness({ territories: [{ id: "city-1", name: "Северный город" }], manager: true });
+    const result = await h.handler(h.env, { update_id: 399 }, message(command, { chatId: -100123, chatType: "supergroup" }));
+
+    assert.deepEqual(result.body, { ok: true, handled: "gem_withdraw_private_only" });
+    assert.equal(h.calls.transfers.length, 0);
+    assert.equal(h.calls.worldInit, 0);
+    assert.equal(h.calls.sql.length, 0);
+    assert.equal(h.calls.telegram.length, 1);
+    assert.equal(h.calls.telegram[0].payload.chat_id, -100123);
+    assert.match(h.calls.telegram[0].payload.text, /только в личном чате/i);
+    assert.doesNotMatch(h.calls.telegram[0].payload.text, /остаток|самоцветов снято/i);
+  }
 });
