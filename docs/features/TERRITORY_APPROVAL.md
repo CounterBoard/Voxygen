@@ -17,7 +17,7 @@ The Worker retains Telegram webhook composition and injects D1 initialization, T
 
 ## Invariants preserved
 
-- Only the main inspector can process territory approval callbacks. Unauthorized callbacks receive the existing alert and no territory mutation.
+- Only the main inspector can process territory approval callbacks. Unauthorized callbacks receive the existing alert and no territory mutation. Callback role resolution receives both the Telegram ID and username, so a main inspector configured by either form is recognized consistently.
 - Rejection remains a conditional `pending -> rejected` update. Repeated/stale callbacks report that the application was already processed.
 - Approval initiation checks the pending territory, replaces the inspector's previous active approval session, stores the same session fields and prompts for the same three-line message.
 - The message parser requires exactly three non-empty lines: territory name, owner username or `Multi-Punk`, and two coordinates. Coordinate parsing and accepted numeric formats remain delegated to the shared validator.
