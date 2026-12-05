@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS recruitment (
   FOREIGN KEY (territory_id) REFERENCES territories(id) ON DELETE CASCADE
 );
 
--- Existing installations are upgraded automatically by bot/src/worker.js.
+-- Runtime schema initialization and versioned upgrades are coordinated by bot/src/db/initialization.js.
 
 CREATE TABLE IF NOT EXISTS inspectors (
   telegram_id INTEGER PRIMARY KEY,

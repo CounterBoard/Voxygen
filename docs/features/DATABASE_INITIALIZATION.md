@@ -2,6 +2,12 @@
 
 **Updated:** 2026-12-03
 
+## Bootstrap schema versus runtime schema
+
+`bot/schema.sql` is a small base-schema snapshot containing only the initial `territories`, `users`, `recruitment` and `inspectors` tables. It is not the complete current D1 schema and must not be treated as a standalone rebuild/restore script. The backend Wrangler configuration has no `migrations_dir`; the running Worker creates and upgrades the rest of the schema through the initializer modules listed below.
+
+For an existing database, `bot/src/worker.js` wires `createDatabaseInitialization` from `bot/src/db/initialization.js`; feature handlers call the relevant `ensure*` method before using their tables. The coordinator runs the versioned world (`2026-12-v42`) and recruitment (`2026-10-v25`) migrations and the repeatable feature initializers. Do not infer the deployed schema from `bot/schema.sql` alone; inspect the runtime initializers and the actual D1 database when validating production state.
+
 ## Responsibility boundaries
 
 - `bot/src/db/initialization.js` is the coordinator. It exposes the existing initializer methods, owns world/recruitment/map/events caches, and preserves retry-after-failure semantics and dependency ordering.
