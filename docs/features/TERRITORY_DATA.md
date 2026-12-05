@@ -1,7 +1,7 @@
 # Territory summary data lifecycle
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-05  
 **UI/data hook:** `src/features/territories/useTerritories.js`  
 **API dispatch:** `bot/src/http/router.js` — `GET /api/territories`; **backend read handler:** `bot/src/features/territories/read-service.js` — summary/detail response assembly
 
@@ -35,9 +35,10 @@ When the API reports `degradedAreas`, the hook preserves the previous value only
 - If another refresh is requested while one is in flight, it is coalesced into a queued refresh. The queued request starts after the current request completes, provided the document is visible.
 - The root app's existing effect triggers an initial load when the city list is active, refreshes on `visibilitychange`, and polls every 60 seconds while visible.
 - Successful normalization updates the list and its previous-value ref, clears or updates the error state, and marks map markers ready on the next animation frame.
-- A confirmed Telegram identity change clears the visible list and current error, resets the loaded indicator, then requests data for the new identity.
+- A confirmed Telegram identity change clears both the visible list and the previous-value cache, resets the loaded flag and marker readiness, and starts a refresh using the current Telegram Init Data.
+- Every request captures an identity generation. If the account changes while a request is in flight, that response and any associated error are discarded. The queued refresh then loads data for the new identity. This prevents degraded-area preservation or a late response from carrying the previous account's territory-specific fields into the new account.
 
-The hook deliberately keeps the existing request and queue semantics, while the root app keeps the original scheduling effect in its previous position so startup effect ordering remains unchanged. Do not add overlapping parallel requests or clear the previous-value ref as an incidental refactor.
+The hook deliberately keeps the existing single-request/queued-refresh semantics, while the root app keeps the original scheduling effect in its previous position so startup effect ordering remains unchanged. Do not add overlapping parallel requests.
 
 ## Dependency boundary
 
@@ -45,6 +46,6 @@ The hook imports `API_BASE` directly and receives the API error formatters and c
 
 ## Regression coverage
 
-`tests/territories-loading-ui.test.js` protects the request/auth/cache contract, normalized summary fields, degraded-area preservation, request coalescing, visibility/polling and marker readiness. `tests/profile-loading-ui.test.js` verifies that a confirmed Telegram identity change is forwarded to the territory hook's reset callback.
+`tests/territories-loading-ui.test.js` protects the request/auth/cache contract, normalized summary fields, degraded-area preservation, request coalescing, visibility/polling, identity cache reset, stale-response invalidation and marker readiness. `tests/profile-loading-ui.test.js` verifies that a confirmed Telegram identity change is forwarded to the territory hook's reset callback.
 
 The API router matches the public route and delegates to `getTerritories`, which is composed in Worker from `createTerritoryReadService`. The hook does not own backend behavior. This boundary does not change the route, response shape, authorization, persistence, territory ranking or map interaction behavior.
