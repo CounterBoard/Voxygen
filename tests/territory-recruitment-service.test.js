@@ -126,7 +126,7 @@ test("recruitment contact can be changed only to a manager with a Telegram usern
   const result = await h.setRecruitmentContact(h.request({ territoryId: "city-1", telegramId: 8 }), h.env);
   assert.deepEqual(result.body, { ok: true, recruitmentUsername: "other" });
   assert.deepEqual(h.calls.managerChecks, [[h.env, "city-1", 7], [h.env, "city-1", 8]]);
-  const update = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment SET contact_username"));
+  const update = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment") && query.sql.includes("SET contact_username="));
   assert.ok(update);
   assert.match(update.sql, /actor.status='verified'/);
   assert.match(update.sql, /contact.status='verified'/);
