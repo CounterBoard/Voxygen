@@ -80,8 +80,13 @@ test("recruitment save preserves manager authorization and selected-contact fall
   assert.deepEqual(h.calls.managerRows, [[h.env, "city-1"]]);
   const upsert = h.calls.runs.find(query => query.sql.includes("INSERT INTO recruitment"));
   assert.ok(upsert);
+  assert.match(upsert.sql, /SELECT \?\,\?\,\?\,\?\,\? WHERE EXISTS/);
+  assert.match(upsert.sql, /u.status='verified'/);
+  assert.match(upsert.sql, /t.status='approved'/);
+  assert.match(upsert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(upsert.values.slice(0, 3), ["city-1", "Looking for players", 1]);
   assert.equal(upsert.values[4], "other");
+  assert.deepEqual(upsert.values.slice(-2), [7, "city-1"]);
 
   const fallback = createHarness({
     managers: [{ telegram_id: 9, telegram_username: "first-manager" }],
@@ -121,10 +126,14 @@ test("recruitment contact can be changed only to a manager with a Telegram usern
   const result = await h.setRecruitmentContact(h.request({ territoryId: "city-1", telegramId: 8 }), h.env);
   assert.deepEqual(result.body, { ok: true, recruitmentUsername: "other" });
   assert.deepEqual(h.calls.managerChecks, [[h.env, "city-1", 7], [h.env, "city-1", 8]]);
-  const update = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment SET contact_username"));
+  const update = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment") && query.sql.includes("SET contact_username="));
   assert.ok(update);
-  assert.deepEqual(update.values.slice(0, 1), ["other"]);
+  assert.match(update.sql, /actor.status='verified'/);
+  assert.match(update.sql, /contact.status='verified'/);
+  assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.deepEqual(update.values.slice(0, 1), [8]);
   assert.equal(update.values[2], "city-1");
+  assert.deepEqual(update.values.slice(-2), [7, 8]);
 });
 
 test("recruitment contact keeps validation and missing-contact errors", async () => {
@@ -166,4 +175,25 @@ test("lost recruitment contact hides only an enabled advert assigned to that use
   });
   assert.equal(await unrelated.hideRecruitmentIfContactLost(unrelated.env, "city-1", 7), false);
   assert.equal(unrelated.calls.runs.length, 0);
+});
+
+
+test("recruitment writes reject when manager membership changes before persistence", async () => {
+  const first = query => query.sql.includes("FROM territories") ? { id: "city-1", name: "Test City" }
+    : query.sql.includes("SELECT telegram_username FROM users") ? { telegram_username: "other" }
+    : query.sql.includes("SELECT description,enabled FROM recruitment") ? { description: "Hello", enabled: 1 }
+    : null;
+  const save = createHarness({ first, run: () => ({ meta: { changes: 0 } }) });
+  const saveResult = await save.saveRecruitment(save.request({
+    territoryId: "city-1", description: "Recruiting", enabled: true,
+  }), save.env);
+  assert.equal(saveResult.status, 403);
+  assert.match(saveResult.body.error, /Права управления изменились/);
+
+  const contact = createHarness({ first, run: () => ({ meta: { changes: 0 } }) });
+  const contactResult = await contact.setRecruitmentContact(contact.request({
+    territoryId: "city-1", telegramId: 8,
+  }), contact.env);
+  assert.equal(contactResult.status, 409);
+  assert.match(contactResult.body.error, /Состав управляющих изменился/);
 });
