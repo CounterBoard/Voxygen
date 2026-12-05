@@ -146,12 +146,19 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   const changed = await env.DB.prepare(`
     UPDATE screenshots
     SET status = ?, moderated_by = ?, moderated_at = ?
-    WHERE id = ? AND status = 'pending'
+    WHERE id = ? AND status = 'pending' AND (
+      ?=1 OR EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
+        AND trim(COALESCE(u.mc_nickname,''))<>'' WHERE t.id=screenshots.territory_id AND t.status='approved'
+        AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))
+    )
   `).bind(
     approve ? "approved" : "rejected",
     Number(auth.user.id),
     Date.now(),
-    screenshotId
+    screenshotId,
+    role === 'main_inspector' ? 1 : 0,
+    Number(auth.user.id)
   ).run();
   if (!Number(changed.meta?.changes || 0)) return json({ok:false,error:'Скриншот уже обработан'},409);
 
@@ -168,7 +175,14 @@ async function deleteScreenshot(request, env, screenshotId) {
     if(Number(row.is_government||0)===1)return json({ok:false,error:'Только главный инспектор может удалить скрин с государственной территории'},403);
     if(!(await isTerritoryManager(env,row.territory_id,auth.user.id)))return json({ok:false,error:'Только основатель/мэр или главный инспектор может удалить скрин'},403);
   }
-  await env.DB.prepare('DELETE FROM screenshots WHERE id=?').bind(screenshotId).run();return json({ok:true});
+  const deleted=await env.DB.prepare(`DELETE FROM screenshots WHERE id=? AND status='approved' AND (
+    ?=1 OR EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
+      AND trim(COALESCE(u.mc_nickname,''))<>'' WHERE t.id=screenshots.territory_id AND t.status='approved'
+      AND COALESCE(t.is_government,0)<>1 AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+        SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))
+  )`).bind(screenshotId,role==='main_inspector'?1:0,Number(auth.user.id)).run();
+  if(!deleted.meta?.changes)return json({ok:false,error:'Права доступа изменились или скриншот уже удалён'},409);
+  return json({ok:true});
 }
 
 async function serveScreenshot(request, env, screenshotId) {
@@ -243,8 +257,15 @@ async function handleScreenshotCallback(env, callbackQuery) {
   const changed = await env.DB.prepare(`
     UPDATE screenshots
     SET status = ?, moderated_by = ?, moderated_at = ?
-    WHERE id = ? AND status = 'pending'
-  `).bind(approved ? "approved" : "rejected", Number(actorId), Date.now(), screenshotId).run();
+    WHERE id = ? AND status = 'pending' AND (
+      ?=1 OR EXISTS(SELECT 1 FROM territories t WHERE t.id=screenshots.territory_id AND CAST(t.requested_by_id AS TEXT)=?)
+      OR EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
+        AND trim(COALESCE(u.mc_nickname,''))<>'' WHERE t.id=screenshots.territory_id AND t.status='approved'
+        AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
+          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))
+    )
+  `).bind(approved ? "approved" : "rejected", Number(actorId), Date.now(), screenshotId,
+    role === 'main_inspector' ? 1 : 0, actorId, Number(actorId)).run();
   if (!Number(changed.meta?.changes || 0)) {
     await telegram(env, "answerCallbackQuery", {
       callback_query_id: callbackQuery.id,
