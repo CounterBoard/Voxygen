@@ -89,6 +89,9 @@ test("Java lookup resolves skin directly from PlayerDB after official endpoints 
     assert.equal(requests.length, 4);
     assert.match(requests[3].target, /playerdb\.co\/api\/player\/minecraft\/Scul_k$/);
     assert.equal(requests[3].options.headers["User-Agent"], "Voxygen Minecraft skin lookup");
+    const sharedSignal = requests[0].options.signal;
+    assert.ok(sharedSignal instanceof AbortSignal);
+    assert.ok(requests.every(request => request.options.signal === sharedSignal));
   } finally {
     globalThis.fetch = originalFetch;
   }
