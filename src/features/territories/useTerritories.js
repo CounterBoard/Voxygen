@@ -13,6 +13,7 @@ export function useTerritories({ ui = {} }) {
   const territoriesRef = useRef(EMPTY_TERRITORIES);
   const territoriesRequestRef = useRef(false);
   const territoriesRefreshQueuedRef = useRef(false);
+  const territoriesGenerationRef = useRef(0);
   const [markersReady, setMarkersReady] = useState(false);
 
   const loadTerritories = useCallback(async () => {
@@ -22,6 +23,7 @@ export function useTerritories({ ui = {} }) {
       return;
     }
     territoriesRequestRef.current = true;
+    const generation = territoriesGenerationRef.current;
     // This request fulfils any refresh queued while the app was hidden.
     territoriesRefreshQueuedRef.current = false;
     if (!territoriesLoadedRef.current) setTerritoriesLoading(true);
@@ -31,6 +33,9 @@ export function useTerritories({ ui = {} }) {
         cache: 'no-store',
       });
       const data = await res.json().catch(() => null);
+      // A Telegram identity reset invalidates every response started for the
+      // previous account, even if that request finishes after the new one.
+      if (generation !== territoriesGenerationRef.current) return;
       const rows = Array.isArray(data) ? data : data?.territories;
       if (!res.ok || data?.ok === false || !Array.isArray(rows)) {
         const message = apiErrorMessage(res, data, 'Не удалось обновить список территорий.');
@@ -88,24 +93,36 @@ export function useTerritories({ ui = {} }) {
       territoriesLoadedRef.current = true;
       setTerritoriesHasLoaded(true);
       setTerritoriesError(data?.degraded ? 'Часть данных территорий временно не загрузилась. Повторите обновление.' : null);
-      requestAnimationFrame(() => setMarkersReady(true));
+      requestAnimationFrame(() => {
+        if (generation === territoriesGenerationRef.current) setMarkersReady(true);
+      });
     } catch (error) {
+      if (generation !== territoriesGenerationRef.current) return;
       setTerritoriesError(safeCaughtError(error, 'Не удалось обновить список территорий.'));
       console.warn('Voxygen territories refresh failed', { code: 'TERRITORIES_NETWORK_ERROR' });
     } finally {
       territoriesRequestRef.current = false;
-      setTerritoriesLoading(false);
-      if (territoriesRefreshQueuedRef.current && document.visibilityState !== 'hidden') {
+      const shouldRunQueuedRefresh = territoriesRefreshQueuedRef.current && document.visibilityState !== 'hidden';
+      if (shouldRunQueuedRefresh) {
         territoriesRefreshQueuedRef.current = false;
         Promise.resolve().then(() => loadTerritories());
+      } else if (generation === territoriesGenerationRef.current) {
+        setTerritoriesLoading(false);
       }
     }
   }, [apiErrorMessage, safeCaughtError, finiteCoordinate]);
 
   const resetForTelegramIdentity = useCallback(() => {
+    // Never carry private/degraded fields from one Telegram account into another.
+    territoriesGenerationRef.current += 1;
+    territoriesRef.current = EMPTY_TERRITORIES;
+    territoriesLoadedRef.current = false;
+    territoriesRefreshQueuedRef.current = territoriesRequestRef.current;
     setTerritories(EMPTY_TERRITORIES);
+    setTerritoriesLoading(document.visibilityState !== 'hidden');
     setTerritoriesHasLoaded(false);
     setTerritoriesError(null);
+    setMarkersReady(false);
     loadTerritories();
   }, [loadTerritories]);
 
