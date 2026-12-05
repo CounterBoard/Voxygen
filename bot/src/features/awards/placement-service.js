@@ -18,18 +18,34 @@ export function createTerritoryAwardPlacementService({
     if(!award)return json({ok:false,error:'Награда не найдена в инвентаре территории'},404);
     if(award.slot_index!==null&&award.slot_index!==undefined){
       const slot=Number(award.slot_index);
-      await env.DB.batch([
-        env.DB.prepare(`UPDATE territory_awards SET slot_index=NULL WHERE id=? AND territory_id=?`).bind(awardId,territoryId),
-        env.DB.prepare(`UPDATE territory_awards SET slot_index=slot_index-1 WHERE territory_id=? AND slot_index>?`).bind(territoryId,slot),
+      const result=await env.DB.batch([
+        env.DB.prepare(`UPDATE territory_awards SET slot_index=NULL WHERE id=? AND territory_id=? AND EXISTS(
+          SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+          WHERE t.id=? AND t.status='approved' AND COALESCE(t.is_government,0)<>1
+            AND (t.owner_telegram_id=u.telegram_id OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
+        )`).bind(awardId,territoryId,Number(auth.user.id),territoryId),
+        env.DB.prepare(`UPDATE territory_awards SET slot_index=slot_index-1 WHERE territory_id=? AND slot_index>? AND EXISTS(
+          SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+          WHERE t.id=? AND t.status='approved' AND COALESCE(t.is_government,0)<>1
+            AND (t.owner_telegram_id=u.telegram_id OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
+        )`).bind(territoryId,slot,Number(auth.user.id),territoryId),
       ]);
+      if(!result[0]?.meta?.changes){
+        if(!(await isTerritoryManager(env,territoryId,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
+        return json({ok:false,error:'Размещение награды изменилось. Обновите страницу.'},409);
+      }
       return json({ok:true,equipped:false,awardId});
     }
     const updated=await env.DB.prepare(`UPDATE territory_awards
       SET slot_index=(SELECT COALESCE(MAX(slot_index),-1)+1 FROM territory_awards WHERE territory_id=? AND slot_index IS NOT NULL)
       WHERE id=? AND territory_id=? AND slot_index IS NULL
-        AND (SELECT COUNT(*) FROM territory_awards WHERE territory_id=? AND slot_index IS NOT NULL)<4`).bind(territoryId,awardId,territoryId,territoryId).run();
+        AND (SELECT COUNT(*) FROM territory_awards WHERE territory_id=? AND slot_index IS NOT NULL)<4
+        AND EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+          WHERE t.id=? AND t.status='approved' AND COALESCE(t.is_government,0)<>1
+            AND (t.owner_telegram_id=u.telegram_id OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(territoryId,awardId,territoryId,territoryId,Number(auth.user.id),territoryId).run();
     if(!Number(updated.meta?.changes||0)){
       const current=await env.DB.prepare(`SELECT slot_index FROM territory_awards WHERE id=? AND territory_id=?`).bind(awardId,territoryId).first();
+      if(!(await isTerritoryManager(env,territoryId,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
       if(current?.slot_index!==null&&current?.slot_index!==undefined)return json({ok:true,equipped:true,awardId,slotIndex:Number(current.slot_index)});
       return json({ok:false,error:'Максимум 4 награды на странице территории'},409);
     }
