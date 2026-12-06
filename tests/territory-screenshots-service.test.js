@@ -208,6 +208,41 @@ test("Telegram screenshot moderation rechecks manager rights in the callback upd
   const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
   assert.ok(update);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
-  assert.deepEqual(update.values.slice(3), ["shot-1", 0, "44", 44]);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 0, 44]);
   assert.deepEqual(h.calls.roleLookups[0], [h.env, "44", "reviewer"]);
+});
+
+
+test("Telegram screenshot callback does not grant moderation to a former territory requester", async () => {
+  const h = harness({
+    role: "user",
+    isManager: false,
+    screenshot: { id: "shot-1", territory_id: "city-1", status: "pending", requested_by_id: 99 },
+  });
+  const result = await h.handleScreenshotCallback(h.env, {
+    id: "callback-former-requester", data: "screenshot_no:shot-1",
+    from: { id: 99, username: "former-requester" },
+    message: { chat: { id: 9001 }, message_id: 79 },
+  });
+  assert.equal(result.body.ok, true);
+  assert.equal(h.calls.telegram[0][1], "answerCallbackQuery");
+  assert.equal(h.calls.telegram[0][2].show_alert, true);
+  assert.equal(h.calls.sql.some(x => x.method === "run"), false);
+});
+
+test("Telegram screenshot callback SQL relies only on main-inspector or current-manager authorization", async () => {
+  const h = harness({
+    role: "user",
+    isManager: true,
+    screenshot: { id: "shot-1", territory_id: "city-1", status: "pending", requested_by_id: 99 },
+  });
+  await h.handleScreenshotCallback(h.env, {
+    id: "callback-current-manager", data: "screenshot_ok:shot-1",
+    from: { id: 44, username: "reviewer" },
+    message: { chat: { id: 9001 }, message_id: 80 },
+  });
+  const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
+  assert.ok(update);
+  assert.doesNotMatch(update.sql, /requested_by_id/);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 0, 44]);
 });
