@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 import { createTerritoryFeedbackService } from "../bot/src/features/territories/feedback-service.js";
 
 function harness(overrides = {}) {
-  const calls = { sql: [], notifications: [], achievements: [], ensured: 0 };
+  const calls = { sql: [], batches: [], notifications: [], achievements: [], ensured: 0 };
   const DB = {
+    async batch(statements) {
+      calls.batches.push(statements.map(statement => ({ sql: statement.sql, values: statement.values })));
+      return statements.map(() => ({ meta: { changes: 1 } }));
+    },
     prepare(sql) {
       const statement = {
         sql: String(sql), values: [],
@@ -154,6 +158,7 @@ test("manager reply edit and deletion recheck the current role in their write st
   assert.ok(update);
   assert.match(update.sql, /u.status='verified'/);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.match(update.sql, /account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id/);
   assert.deepEqual(update.values.slice(-1), [44]);
 
   const deletion = harness({ isManager: true, replyRow: { owner_telegram_id: 9001, territory_id: "city-1" } });
@@ -163,6 +168,7 @@ test("manager reply edit and deletion recheck the current role in their write st
   assert.ok(remove);
   assert.match(remove.sql, /u.status='verified'/);
   assert.match(remove.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.match(remove.sql, /account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id/);
   assert.deepEqual(remove.values, ["comment-1", 44]);
 });
 
@@ -176,4 +182,51 @@ test("manager reply edit fails closed after a role change", async () => {
   const result = await h.updateReply(request({ commentId: "comment-1", text: "Updated" }), h.env);
   assert.equal(result.status, 403);
   assert.match(result.body.error, /Недостаточно прав/);
+});
+
+
+test("review edit rechecks the author's deletion lock in the UPDATE statement", async () => {
+  const h = harness();
+  const result = await h.updateComment(request({ commentId: "comment-1", text: "Updated" }), h.env);
+  assert.deepEqual(result.body, { ok: true, text: "Updated" });
+  const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE comments SET text"));
+  assert.ok(update);
+  assert.match(update.sql, /account_deletion_locks WHERE telegram_id=\?/);
+  assert.deepEqual(update.values, ["Updated", "comment-1", 44, 44]);
+});
+
+test("review and reply deletion recheck the actor's deletion lock in their write statements", async () => {
+  const h = harness({ role: "main_inspector" });
+  const result = await h.deleteComment(request({ commentId: "comment-1" }), h.env);
+  assert.deepEqual(result.body, { ok: true });
+  assert.equal(h.calls.batches.length, 1);
+  assert.match(h.calls.batches[0][0].sql, /account_deletion_locks WHERE telegram_id=\?/);
+  assert.match(h.calls.batches[0][1].sql, /account_deletion_locks WHERE telegram_id=\?/);
+  assert.deepEqual(h.calls.batches[0].map(query => query.values), [["comment-1", 44], ["comment-1", 44]]);
+});
+
+test("manager reply insertion rechecks the manager's deletion lock at write time", async () => {
+  const h = harness({
+    isManager: true,
+    replyComment: { id: "comment-1", telegram_id: 88, comment_text: "Review", territory_id: "city-1", territory_name: "North" },
+  });
+  const result = await h.replyToComment(request({ commentId: "comment-1", text: "Thanks" }), h.env);
+  assert.deepEqual(result.body, { ok: true, reply: "Thanks" });
+  const insert = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT OR IGNORE INTO comment_replies"));
+  assert.ok(insert);
+  assert.match(insert.sql, /account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id/);
+});
+
+test("manager reply update and deletion recheck the manager's deletion lock at write time", async () => {
+  const edit = harness({ isManager: true, replyRow: { owner_telegram_id: 9001, territory_id: "city-1" } });
+  const updated = await edit.updateReply(request({ commentId: "comment-1", text: "Updated" }), edit.env);
+  assert.deepEqual(updated.body, { ok: true, reply: "Updated" });
+  const update = edit.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE comment_replies SET"));
+  assert.match(update.sql, /account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id/);
+
+  const deletion = harness({ isManager: true, replyRow: { owner_telegram_id: 9001, territory_id: "city-1" } });
+  const deleted = await deletion.deleteReply(request({ commentId: "comment-1" }), deletion.env);
+  assert.deepEqual(deleted.body, { ok: true });
+  const remove = deletion.calls.sql.find(query => query.method === "run" && query.sql.includes("DELETE FROM comment_replies"));
+  assert.match(remove.sql, /account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id/);
 });
