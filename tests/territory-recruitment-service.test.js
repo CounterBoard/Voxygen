@@ -173,7 +173,11 @@ test("lost recruitment contact hides only an enabled advert assigned to that use
   });
   const changed = await h.hideRecruitmentIfContactLost(h.env, "city-1", 7);
   assert.equal(changed, true);
-  assert.ok(h.calls.runs.some(query => query.sql.includes("UPDATE recruitment SET enabled=0,contact_username=NULL")));
+  const cleanup = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment SET enabled=0,contact_username=NULL"));
+  assert.ok(cleanup);
+  assert.match(cleanup.sql, /AND enabled=1/);
+  assert.match(cleanup.sql, /lower\(replace\(COALESCE\(contact_username/);
+  assert.deepEqual(cleanup.values.slice(1), ["city-1", "manager"]);
 
   const unrelated = createHarness({
     first: query => query.sql.includes("SELECT contact_username,enabled")
@@ -226,4 +230,23 @@ test("recruitment save leaves no stale selected contact when that manager is rem
   assert.equal(upsert.values[7], "other");
   assert.equal(upsert.values[8], "other");
   assert.equal(upsert.values[9], "city-1");
+});
+
+
+test("lost-contact cleanup does not disable a replacement contact saved concurrently", async () => {
+  const h = createHarness({
+    first: query => query.sql.includes("SELECT contact_username,enabled")
+      ? { contact_username: "@manager", enabled: 1 }
+      : query.sql.includes("SELECT telegram_username FROM users")
+        ? { telegram_username: "manager" }
+        : null,
+    run: () => ({ meta: { changes: 0 } }),
+  });
+  const changed = await h.hideRecruitmentIfContactLost(h.env, "city-1", 7);
+  assert.equal(changed, false);
+  const cleanup = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment SET enabled=0,contact_username=NULL"));
+  assert.ok(cleanup);
+  assert.match(cleanup.sql, /AND enabled=1/);
+  assert.match(cleanup.sql, /lower\(replace\(COALESCE\(contact_username/);
+  assert.deepEqual(cleanup.values.slice(1), ["city-1", "manager"]);
 });

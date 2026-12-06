@@ -17,7 +17,7 @@ The recruitment service owns authenticated writes to a territory's recruitment a
 
 ## Contact cleanup
 
-`hideRecruitmentIfContactLost` disables an advert and clears its contact only when the advert is currently enabled and the stored contact matches the target user's current or supplied previous Telegram username. The helper remains best-effort at its existing owner/manager/account cleanup call sites; their ordering and error handling are unchanged.
+`hideRecruitmentIfContactLost` disables an advert and clears its contact only when the advert is still enabled and the stored contact still matches the target user's current or supplied previous Telegram username at the UPDATE boundary. This conditional write prevents a delayed cleanup from clearing a replacement contact saved concurrently. The helper remains best-effort at its existing owner/manager/account cleanup call sites; their ordering and error handling are unchanged.
 
 ## Invariants
 
