@@ -1,4 +1,6 @@
 const WORLD_MAP_MAX_BYTES = 90_000_000;
+const GITHUB_API_TIMEOUT_MS = 10_000;
+const GITHUB_ASSET_UPLOAD_TIMEOUT_MS = 120_000;
 const SUPPORTED_MAP_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAP_PIPELINE_REPOSITORY = 'CounterBoard/Voxygen-map-assets';
 
