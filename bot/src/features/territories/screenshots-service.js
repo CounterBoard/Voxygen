@@ -146,7 +146,9 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   const changed = await env.DB.prepare(`
     UPDATE screenshots
     SET status = ?, moderated_by = ?, moderated_at = ?
-    WHERE id = ? AND status = 'pending' AND (
+    WHERE id = ? AND status = 'pending'
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+      AND (
       ?=1 OR EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
         AND trim(COALESCE(u.mc_nickname,''))<>'' WHERE t.id=screenshots.territory_id AND t.status='approved'
         AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
@@ -241,6 +243,17 @@ async function handleScreenshotCallback(env, callbackQuery) {
   }
 
   const actorId = String(callbackQuery.from?.id || "");
+  const deletionLock = await env.DB.prepare(
+    "SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id = ? LIMIT 1"
+  ).bind(Number(actorId)).first();
+  if (deletionLock) {
+    await telegram(env, "answerCallbackQuery", {
+      callback_query_id: callbackQuery.id,
+      text: "Аккаунт находится в процессе удаления",
+      show_alert: true,
+    });
+    return json({ ok: true });
+  }
   const role = await getRoleByTelegramId(env, actorId, callbackQuery.from?.username || "");
   const isFounder = await isTerritoryManager(env,screenshot.territory_id,actorId);
 
@@ -264,7 +277,7 @@ async function handleScreenshotCallback(env, callbackQuery) {
           SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))
     )
   `).bind(approved ? "approved" : "rejected", Number(actorId), Date.now(), screenshotId,
-    role === 'main_inspector' ? 1 : 0, Number(actorId)).run();
+    Number(actorId), role === 'main_inspector' ? 1 : 0, Number(actorId)).run();
   if (!Number(changed.meta?.changes || 0)) {
     await telegram(env, "answerCallbackQuery", {
       callback_query_id: callbackQuery.id,
