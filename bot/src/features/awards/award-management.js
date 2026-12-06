@@ -135,7 +135,14 @@ export async function deleteTerritoryAwardById(request, env, awardId, { requireM
   if (!award) return json({ ok: false, error: 'Выданная награда не найдена' }, 404);
   const statements = [env.DB.prepare(`DELETE FROM territory_awards WHERE id=?`).bind(awardId)];
   if (award.slot_index !== null && award.slot_index !== undefined) {
-    statements.push(env.DB.prepare(`UPDATE territory_awards SET slot_index=slot_index-1 WHERE territory_id=? AND slot_index>?`).bind(award.territory_id, Number(award.slot_index)));
+    // Recompute the complete order after deletion instead of shifting from the
+    // slot value read above: two concurrent deletions can make that value stale.
+    statements.push(env.DB.prepare(`WITH ordered AS (
+      SELECT id,ROW_NUMBER() OVER (ORDER BY slot_index,id)-1 AS next_slot
+      FROM territory_awards WHERE territory_id=? AND slot_index IS NOT NULL
+    )
+    UPDATE territory_awards SET slot_index=(SELECT next_slot FROM ordered WHERE ordered.id=territory_awards.id)
+    WHERE territory_id=? AND slot_index IS NOT NULL AND changes()=1`).bind(award.territory_id, award.territory_id));
   }
   await env.DB.batch(statements);
   return json({ ok: true, deleted: true, awardId });
