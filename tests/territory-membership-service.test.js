@@ -105,8 +105,11 @@ test("an invitation for an unregistered nickname is saved without premature Tele
     message: "Приглашение сохранено. Оно будет отправлено после подтверждения этого никнейма.",
   });
   assert.equal(typeof result.body.inviteId, "string");
-  const insert = h.calls.runs.find(query => query.sql.includes("INSERT INTO city_invites"));
-  assert.ok(insert);
+  const inviteBatch = h.calls.batches.find(batch => batch.some(query => query.sql.includes("INSERT INTO city_invites")));
+  assert.ok(inviteBatch);
+  const cancel = inviteBatch[0], insert = inviteBatch[1];
+  assert.match(cancel.sql, /NOT EXISTS\(SELECT 1 FROM users locked_user JOIN account_deletion_locks/);
+  assert.match(cancel.sql, /NOT EXISTS\(SELECT 1 FROM user_directory d JOIN account_deletion_locks/);
   assert.match(insert.sql, /SELECT \?\,\?\,NULL\,\?\,\?\, 'join','pending',\? WHERE EXISTS/);
   assert.match(insert.sql, /u.status='verified'/);
   assert.match(insert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
@@ -130,8 +133,10 @@ test("a verified user's invitation is delivered once and marked sent only after 
 
   assert.equal(result.body.ok, true);
   assert.equal(result.body.pendingNickname, false);
-  const insert = h.calls.runs.find(query => query.sql.includes("INSERT INTO city_invites"));
-  assert.ok(insert);
+  const inviteBatch = h.calls.batches.find(batch => batch.some(query => query.sql.includes("INSERT INTO city_invites")));
+  assert.ok(inviteBatch);
+  const cancel = inviteBatch[0], insert = inviteBatch[1];
+  assert.match(cancel.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=\?\)/);
   assert.match(insert.sql, /u.status='verified'/);
   assert.match(insert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(insert.values.slice(-2), [7, "city-1"]);
@@ -364,7 +369,7 @@ test("resident invitation is rejected if the inviter loses manager rights before
       if (query.sql.includes("FROM territories")) return { id: "city-1", name: "Test City" };
       return null;
     },
-    run: query => query.sql.includes("INSERT INTO city_invites") ? { meta: { changes: 0 } } : { meta: { changes: 1 } },
+    batchResult: [{ meta: { changes: 1 } }, { meta: { changes: 0 } }],
   });
   const result = await h.inviteResident(h.request({ territoryId: "city-1", nickname: "Player" }), h.env);
   assert.equal(result.status, 403);
@@ -448,4 +453,25 @@ test("a stale invitation cannot create membership or run post-accept side effect
   assert.equal(h.calls.firstMarker.length, 0);
   assert.equal(h.calls.achievements.length, 0);
   assert.match(h.calls.telegram[0][2].text, /уже обработано или больше недействительно/i);
+});
+
+
+test("replacing a verified resident invite cancels the previous invite and inserts the new one in one D1 batch", async () => {
+  const h = createHarness({
+    first: query => {
+      if (query.sql.includes("account_deletion_locks")) return null;
+      if (query.sql.includes("FROM territories")) return { id: "city-1", name: "Test City" };
+      if (query.sql.includes("lower(mc_nickname)")) return { telegram_id: 99, status: "verified" };
+      return null;
+    },
+  });
+  const result = await h.inviteResident(h.request({ territoryId: "city-1", nickname: "Player" }), h.env);
+  assert.equal(result.body.ok, true);
+  const batch = h.calls.batches.find(items => items.some(query => query.sql.includes("INSERT INTO city_invites")));
+  assert.ok(batch);
+  assert.equal(batch.length, 2);
+  assert.match(batch[0].sql, /SET status='cancelled'/);
+  assert.match(batch[0].sql, /account_deletion_locks WHERE telegram_id=\\?/) ;
+  assert.match(batch[1].sql, /INSERT INTO city_invites/);
+  assert.equal(h.calls.runs.some(query => query.sql.includes("SET status='cancelled'")), false);
 });

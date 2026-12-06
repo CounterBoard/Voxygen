@@ -90,3 +90,8 @@ The confirmation dialog is the final confirmation for a two-manager city: the ta
 - `bot/src/features/territories/feedback-service.js` owns the authenticated `POST /api/request-inspector-rating` handler and sends the existing request to the configured inspector chat plus every inspector account, de-duplicating recipients.
 - `http/router.js` retains the HTTP route and delegates to the feedback handler composed by Worker, which injects user authorization, Telegram delivery, username/HTML formatting and coordinate parsing/formatting helpers.
 - The handler continues to require an approved territory and a current founder/mayor, uses the selected recruitment contact when available, and reports partial Telegram delivery counts. It does not write to D1 or alter rating data.
+
+
+### Атомарная замена приглашений
+
+При замене действующего приглашения отмена старой записи и создание новой выполняются одним D1 batch. Проверки блокировок аккаунтов получателя и приглашающего повторяются непосредственно в SQL; при конфликте блокировки весь batch откатывается, сохраняя прежнее приглашение.
