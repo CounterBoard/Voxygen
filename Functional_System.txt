@@ -5748,3 +5748,13 @@ Telegram notifications и banker commands:
 - bot/src/features/territories/screenshots-service.js — no-store image delivery и write-time guards для HTTP/Telegram moderation/deletion.
 - Регрессионные тесты находятся в tests/user-management-service.test.js, tests/territory-approval-service.test.js, tests/orphaned-owner-repair.test.js, tests/telegram-notifications-service.test.js, tests/events-service.test.js, tests/visual-discount-handler.test.js, tests/territory-membership-service.test.js, tests/territory-award-management-service.test.js, tests/territory-award-placement-service.test.js и tests/territory-screenshots-service.test.js.
 - Для изменений PR #240–#248 GitHub Actions подтвердил полный CI до merge и успешные post-merge workflows на main. Это подтверждает тесты/build/syntax/Wrangler dry-run, но не заменяет production smoke tests и не моделирует все реальные конкурентные транзакции D1.
+
+
+34.67 WORLD SCHEMA V43 — ПРИМЕНЕНИЕ ЗАЩИТЫ BANKER VISUAL DISCOUNT (2026-12-06)
+
+- Текущая версия world schema: 2026-12-v43. Предыдущая v42 возвращала управление до выполнения DDL, если voxygen_schema_meta уже содержала v42; поэтому добавление новых CREATE TRIGGER без bump версии не обновляло уже существующую production D1.
+- Версия v43 повторно выполняет идемпотентную world-schema migration и устанавливает guard_visual_discount_operations_deletion_lock_insert и guard_visual_discount_operations_deletion_lock_update для actor_telegram_id.
+- Триггеры блокируют INSERT/UPDATE visual_discount_operations, если actor_telegram_id присутствует в account_deletion_locks. Banker discount handler обрабатывает такую ошибку и не применяет скидки.
+- Остальные DDL и backfill-операции миграции повторяемы: таблицы/индексы/триггеры создаются через IF NOT EXISTS, legacy backfills используют INSERT OR IGNORE или ограничены NULL/устаревшими строками, удаление vox_grid и legacy visual IDs безопасно повторяется при отсутствии строк.
+- tests/database-initialization.test.js проверяет переход с v42 на v43, установку обоих triggers и запись новой версии только после завершения migration.
+- docs/features/DATABASE_INITIALIZATION.md и docs/ARCHITECTURE.md указывают v43 как текущую схему; bot/schema.sql остаётся небольшим bootstrap snapshot, а не полной схемой production D1.

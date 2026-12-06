@@ -132,7 +132,7 @@ test("failed recruitment initialization clears its cache so a retry can succeed"
 test("world schema initialization is cached and skips a recorded current version", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v42" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v43" });
   const env = { DB: db.DB };
 
   await Promise.all([
@@ -179,7 +179,7 @@ test("failed world schema initialization clears its cache so a retry can succeed
 test("event tables initialize after world schema and share one cached promise", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v42" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v43" });
   const env = { DB: db.DB };
 
   await Promise.all([
@@ -201,7 +201,7 @@ test("event tables initialize after world schema and share one cached promise", 
 test("failed event table initialization clears its cache so a retry can succeed", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v42",
+    worldSchemaVersion: "2026-12-v43",
     failRunCount: 1,
     failSql: "CREATE TABLE IF NOT EXISTS events",
   });
@@ -217,7 +217,7 @@ test("failed event table initialization clears its cache so a retry can succeed"
 test("user preference initializer is world-first, cached and migrates missing columns", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v42",
+    worldSchemaVersion: "2026-12-v43",
     userPreferenceColumns: ["telegram_id", "default_theme", "timezone", "all_notifications", "event_notifications", "map_zoom_percent", "updated_at"],
   });
   const env = { DB: db.DB };
@@ -237,7 +237,7 @@ test("user preference initializer is world-first, cached and migrates missing co
 test("failed user preference initialization clears its cache for retry", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v42",
+    worldSchemaVersion: "2026-12-v43",
     failRunCount: 1,
     failSql: "CREATE TABLE IF NOT EXISTS user_preferences",
   });
@@ -325,4 +325,21 @@ test("failed app_settings initialization clears its cache so a retry can succeed
 
   const appSettingsCreates = db.calls.filter(call => call.sql.includes("CREATE TABLE IF NOT EXISTS app_settings"));
   assert.equal(appSettingsCreates.length, 2);
+});
+
+
+test("world schema v42 migrates to v43 and installs banker visual-discount deletion-lock triggers", async () => {
+  const calls = [];
+  const initialization = createDatabaseInitialization(worldDependencies(calls));
+  const db = createDb({ worldSchemaVersion: "2026-12-v42" });
+
+  await initialization.ensureWorldTables({ DB: db.DB });
+
+  const runSql = db.calls.filter(call => call.method === "run").map(call => call.sql);
+  assert.ok(runSql.some(query => query.includes("guard_visual_discount_operations_deletion_lock_insert")));
+  assert.ok(runSql.some(query => query.includes("guard_visual_discount_operations_deletion_lock_update")));
+  const versionWrite = db.calls.filter(call => call.method === "run").find(call => call.sql.includes("world_schema_version"));
+  assert.ok(versionWrite);
+  assert.equal(versionWrite.values[0], "2026-12-v43");
+  assert.deepEqual(calls, ["cleanupCustomizationCategories"]);
 });
