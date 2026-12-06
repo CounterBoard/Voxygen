@@ -176,7 +176,7 @@ test("lost recruitment contact hides only an enabled advert assigned to that use
   const cleanup = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment SET enabled=0,contact_username=NULL"));
   assert.ok(cleanup);
   assert.match(cleanup.sql, /AND enabled=1/);
-  assert.match(cleanup.sql, /lower\\(replace\\(COALESCE\\(contact_username/);
+  assert.match(cleanup.sql, /lower\(replace\(COALESCE\(contact_username/);
   assert.deepEqual(cleanup.values.slice(1), ["city-1", "manager"]);
 
   const unrelated = createHarness({
