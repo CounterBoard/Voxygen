@@ -9,9 +9,10 @@ function createHarness({
   all = () => ({ results: [] }),
   run = () => ({ meta: { changes: 1 } }),
   telegramResult = { response: { ok: true, status: 200 }, data: { ok: true } },
+  batchResult = null,
 } = {}) {
   const calls = {
-    prepared: [], first: [], all: [], runs: [], telegram: [],
+    prepared: [], first: [], all: [], runs: [], batches: [], telegram: [],
     ensureWorld: 0, managerChecks: [], managerNotifications: [],
     recruitmentCleanup: [], equipmentReconciliation: [], achievements: [],
     firstMarker: [], userInviteNotifications: [],
@@ -28,6 +29,10 @@ function createHarness({
   }
 
   const DB = {
+    async batch(statements) {
+      calls.batches.push(statements);
+      return batchResult || statements.map(() => ({ meta: { changes: 1 } }));
+    },
     prepare(sql) {
       const base = statement(sql);
       return {
@@ -155,8 +160,15 @@ test("accepting a resident invitation creates membership, seeds the marker and c
   });
 
   assert.deepEqual(result, { body: { ok: true }, status: 200 });
-  assert.ok(h.calls.runs.some(query => query.sql.includes("INSERT OR IGNORE INTO city_memberships")));
-  assert.ok(h.calls.runs.some(query => query.sql.includes("SET status='accepted'")));
+  assert.equal(h.calls.batches.length, 1);
+  const [membershipInsert, acceptInvite] = h.calls.batches[0];
+  assert.match(membershipInsert.sql, /ci.status='pending'/);
+  assert.match(membershipInsert.sql, /t.status='approved'/);
+  assert.match(membershipInsert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.match(membershipInsert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.match(acceptInvite.sql, /status='pending'/);
+  assert.match(acceptInvite.sql, /target_telegram_id=\?/);
+  assert.match(acceptInvite.sql, /EXISTS\(SELECT 1 FROM city_memberships/);
   assert.deepEqual(h.calls.firstMarker, [[h.env, "city-1"]]);
   assert.equal(h.calls.telegram.filter(([, method]) => method === "answerCallbackQuery").length, 1);
   assert.equal(h.calls.telegram.filter(([, method]) => method === "editMessageReplyMarkup").length, 1);
@@ -384,4 +396,53 @@ test("a resident cannot leave if they become a manager before the membership DEL
   assert.equal(result.status, 403);
   assert.ok(result.body.error.includes("Основатель/мэр не может покинуть"));
   assert.equal(h.calls.managerNotifications.length, 0);
+});
+
+
+
+test("rejecting an invitation updates only the still-pending invitation for its recipient", async () => {
+  const h = createHarness({
+    manager: false,
+    first: query => {
+      if (query.sql.includes("account_deletion_locks")) return null;
+      if (query.sql.includes("FROM city_invites")) return {
+        id: "invite-2", territory_id: "city-1", target_telegram_id: 99, status: "pending",
+      };
+      if (query.sql.includes("SELECT status FROM users")) return { status: "verified" };
+      return null;
+    },
+  });
+  const result = await h.handleResidentInviteCallback(h.env, {
+    id: "callback-2", data: "resident_reject:invite-2", from: { id: 99 },
+    message: { chat: { id: 99 }, message_id: 56 },
+  });
+  assert.deepEqual(result, { body: { ok: true }, status: 200 });
+  const reject = h.calls.runs.find(query => query.sql.includes("SET status='rejected'"));
+  assert.ok(reject);
+  assert.match(reject.sql, /target_telegram_id=\?/);
+  assert.match(reject.sql, /status='pending'/);
+  assert.match(reject.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+});
+
+test("a stale invitation cannot create membership or run post-accept side effects", async () => {
+  const h = createHarness({
+    manager: false,
+    batchResult: [{ meta: { changes: 0 } }, { meta: { changes: 0 } }],
+    first: query => {
+      if (query.sql.includes("account_deletion_locks")) return null;
+      if (query.sql.includes("FROM city_invites")) return {
+        id: "invite-3", territory_id: "city-1", target_telegram_id: 99, status: "pending",
+      };
+      if (query.sql.includes("SELECT status FROM users")) return { status: "verified" };
+      return null;
+    },
+  });
+  const result = await h.handleResidentInviteCallback(h.env, {
+    id: "callback-3", data: "resident_accept:invite-3", from: { id: 99 },
+    message: { chat: { id: 99 }, message_id: 57 },
+  });
+  assert.deepEqual(result, { body: { ok: true }, status: 200 });
+  assert.equal(h.calls.firstMarker.length, 0);
+  assert.equal(h.calls.achievements.length, 0);
+  assert.match(h.calls.telegram[0][2].text, /уже обработано или больше недействительно/i);
 });
