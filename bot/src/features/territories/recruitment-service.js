@@ -133,6 +133,7 @@ export function createTerritoryRecruitmentService({
             )))
         AND EXISTS (SELECT 1 FROM territories t JOIN users contact ON contact.telegram_id=? AND contact.status='verified'
           AND trim(COALESCE(contact.mc_nickname,''))<>'' AND trim(COALESCE(contact.telegram_username,''))<>''
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=contact.telegram_id)
           WHERE t.id=recruitment.territory_id AND t.status='approved'
             AND (t.owner_telegram_id=contact.telegram_id OR EXISTS (
               SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=contact.telegram_id
