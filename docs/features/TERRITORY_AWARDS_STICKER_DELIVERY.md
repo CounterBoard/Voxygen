@@ -17,7 +17,7 @@ The same issued award can appear in several places:
 - the public territory banner, when the award is equipped;
 - the award details modal opened from a public territory banner.
 
-The main inspector's pack gallery is a source-selection view. It shows the pack's static Telegram thumbnails, rather than pretending to be an issued award. The issued-awards list is also allowed to use a static thumbnail because it is an administrative summary. The customization inventory and public territory banner use the sticker's native format, including animation when available.
+The main inspector's pack gallery is a source-selection view. When Telegram supplies a thumbnail, the gallery uses that static preview; when no thumbnail exists, the component loads the sticker in its native format. The issued-awards list follows the same thumbnail-first behavior because it is an administrative summary: it uses the stored thumbnail when available and otherwise loads the native sticker. The customization inventory and public territory banner use the sticker's native format, including animation when available.
 
 The original Unicode emoji is a failure fallback, not a loading placeholder. For a valid sticker record it must not be rendered while the asset is still loading. In particular, a TGS sticker without a Telegram thumbnail leaves its icon area visually empty until either the animation is ready or its loading/decoding attempt has definitively failed.
 
@@ -192,7 +192,7 @@ The repository CI validation pipeline runs `npm test`, `npm run build`, `node --
 
 The protected main-inspector profile embeds `MainInspectorAwardManager` from `src/features/territory-awards/MainInspectorAwardManager.jsx`. The module owns the pack catalog state, collapsed/expanded gallery state, sticker selection, pack add/remove actions, and award-grant form.
 
-- The gallery starts collapsed. Each pack has an accessible expand/collapse control; expanded stickers are displayed in a nine-column grid using the static Telegram thumbnail when one is available.
+- The gallery starts collapsed. Each pack has an accessible expand/collapse control; expanded stickers are displayed in a nine-column grid. A static Telegram thumbnail is used when available; stickers without a thumbnail are rendered in their native format.
 - Adding a pack submits its public `t.me/addemoji/<set>` URL to `POST /api/admin/award-packs`. Removing a pack uses `DELETE /api/admin/award-packs/:id`; the Worker preserves the metadata snapshots of awards already granted from that pack.
 - Granting requires a selected sticker, an approved territory, a non-empty award name (up to 80 characters), and a date. The selected sticker ID, territory ID, name and local-noon timestamp are sent to `POST /api/admin/awards`.
 - After a grant, the module dispatches `voxygen:awards-changed` so the issued-awards list can refresh, and calls the existing `onTerritoriesChanged` callback.
@@ -202,7 +202,7 @@ The protected main-inspector profile embeds `MainInspectorAwardManager` from `sr
 
 The main inspector's issued-award list is owned by `src/features/territory-awards/IssuedAwardsPanel.jsx`. It is separate from the source-pack gallery and from public award rendering.
 
-- On mount, the panel requests `GET /api/admin/awards?view=issued` using the existing `X-Telegram-Init-Data` header and displays each issued award with its stored date and Telegram thumbnail/preview.
+- On mount, the panel requests `GET /api/admin/awards?view=issued` using the existing `X-Telegram-Init-Data` header and displays each issued award with its stored date. It uses the Telegram thumbnail/preview when available and otherwise loads the native sticker format.
 - The panel listens for `voxygen:awards-changed`; the source-pack/grant manager dispatches this event after a successful grant so the issued list refreshes without a page reload.
 - Deletion uses `DELETE /api/admin/awards/:id`, asks for confirmation, removes the row from local state after a successful response and invokes the existing territory-refresh callback.
 - The shared API error formatter, fallback formatter and award-date formatter are passed through the explicit `ui` adapter. The API route, authorization and response contract remain in the Worker.
