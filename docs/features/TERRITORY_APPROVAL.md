@@ -21,7 +21,7 @@ The Worker retains Telegram webhook composition and injects D1 initialization, T
 - Rejection remains a conditional `pending -> rejected` update. Repeated/stale callbacks report that the application was already processed.
 - Approval initiation checks the pending territory, replaces the inspector's previous active approval session, stores the same session fields and prompts for the same three-line message.
 - The message parser requires exactly three non-empty lines: territory name, owner username or `Multi-Punk`, and two coordinates. Coordinate parsing and accepted numeric formats remain delegated to the shared validator.
-- Final approval validates coordinates against the existing world bounds, chooses the same accent palette, resolves only a verified Telegram username, and conditionally updates only a still-pending territory.
+- Final approval validates coordinates against the existing world bounds, chooses the same accent palette, resolves only a verified Telegram username, and conditionally updates only a still-pending territory. The ownership UPDATE also rechecks the resolved founder's deletion lock inside SQL, so an account entering deletion after username lookup cannot be assigned the territory.
 - Government territories retain the `Multi-Punk` owner input, null Telegram owner and government flag. Their marker initialization remains best-effort.
 - A successfully approved territory is committed before marker initialization, achievement evaluation or Telegram delivery. Telegram failure cannot roll back the approved territory.
 - The approval session is deleted only after finalization succeeds; invalid input keeps the session available for retry.
@@ -29,5 +29,5 @@ The Worker retains Telegram webhook composition and injects D1 initialization, T
 
 ## Regression coverage
 
-- `tests/account-deletion-lock.test.js` continues to cover deletion-lock barriers that interact with user/territory workflows.
+- `tests/account-deletion-lock.test.js` continues to cover deletion-lock barriers that interact with user/territory workflows; `tests/territory-approval-service.test.js` verifies the founder lock is checked in the final ownership UPDATE.
 - `tests/webhook-security.test.js` continues to cover authenticated webhook dispatch.
