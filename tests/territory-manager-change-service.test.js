@@ -199,7 +199,8 @@ test("promotion statements revalidate the initiator as current founder or manage
   const membershipDelete = h.calls.batches[0][1];
   for (const statement of [insert, membershipDelete]) {
     assert.match(statement.sql, /t.owner_telegram_id=\? OR EXISTS\(SELECT 1 FROM territory_managers tm/);
-    assert.deepEqual(statement.values.slice(-3), ["t-1", 9, 9]);
+    assert.match(statement.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+    assert.deepEqual(statement.values.slice(-4), ["t-1", 9, 9, 9]);
   }
 });
 
@@ -230,5 +231,6 @@ test("owner demotion revalidates the initiator within the owner update", async (
   });
   const update = h.calls.batches[0][0];
   assert.match(update.sql, /owner_telegram_id=\? OR EXISTS\(SELECT 1 FROM territory_managers WHERE territory_id=\? AND telegram_id=\?\)/);
-  assert.deepEqual(update.values.slice(-3), [7, "t-1", 7]);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.deepEqual(update.values.slice(-4), [7, 7, "t-1", 7]);
 });
