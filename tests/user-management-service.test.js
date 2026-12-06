@@ -115,5 +115,6 @@ test("user registration schema installs case-insensitive nickname guards and an 
   assert.ok(schema.includes("idx_users_mc_nickname_normalized"));
   assert.ok(schema.includes("guard_users_nickname_normalized_insert"));
   assert.ok(schema.includes("guard_users_nickname_normalized_update"));
+  assert.ok(schema.includes("existing.telegram_id<>OLD.telegram_id"));
   assert.ok(schema.includes("lower(trim(existing.mc_nickname))=lower(trim(NEW.mc_nickname))"));
 });
