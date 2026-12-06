@@ -109,6 +109,7 @@ test("an invitation for an unregistered nickname is saved without premature Tele
   assert.ok(insert);
   assert.match(insert.sql, /SELECT \?\,\?\,NULL\,\?\,\?\, 'join','pending',\? WHERE EXISTS/);
   assert.match(insert.sql, /u.status='verified'/);
+  assert.match(insert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(insert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(insert.values.slice(-2), [7, "city-1"]);
   assert.equal(h.calls.telegram.length, 0);

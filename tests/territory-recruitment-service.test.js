@@ -82,6 +82,7 @@ test("recruitment save preserves manager authorization and selected-contact fall
   assert.ok(upsert);
   assert.match(upsert.sql, /SELECT \?\,\?\,\?\,\?\,\? WHERE EXISTS/);
   assert.match(upsert.sql, /u.status='verified'/);
+  assert.match(upsert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(upsert.sql, /t.status='approved'/);
   assert.match(upsert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(upsert.values.slice(0, 3), ["city-1", "Looking for players", 1]);
@@ -129,6 +130,8 @@ test("recruitment contact can be changed only to a manager with a Telegram usern
   const update = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment") && query.sql.includes("SET contact_username="));
   assert.ok(update);
   assert.match(update.sql, /actor.status='verified'/);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=actor.telegram_id/);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=contact.telegram_id/);
   assert.match(update.sql, /contact.status='verified'/);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(update.values.slice(0, 1), [8]);

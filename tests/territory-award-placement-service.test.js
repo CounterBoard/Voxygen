@@ -145,10 +145,12 @@ test("unequipping an award clears its slot and compacts later slots in one D1 ba
   assert.equal(h.calls.batches[0].length, 2);
   assert.match(h.calls.batches[0][0].sql, /UPDATE territory_awards SET slot_index=NULL WHERE id=\? AND territory_id=\?/);
   assert.match(h.calls.batches[0][0].sql, /u.status='verified'/);
+  assert.match(h.calls.batches[0][0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(h.calls.batches[0][0].sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(h.calls.batches[0][0].values, ["award-1", "city-1", 101, "city-1"]);
   assert.match(h.calls.batches[0][1].sql, /UPDATE territory_awards SET slot_index=slot_index-1 WHERE territory_id=\? AND slot_index>\? AND changes\(\)=1/);
   assert.match(h.calls.batches[0][1].sql, /u.status='verified'/);
+  assert.match(h.calls.batches[0][1].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.deepEqual(h.calls.batches[0][1].values, ["city-1", 1, 101, "city-1"]);
   assert.equal(h.calls.runs.length, 0);
 });
@@ -166,6 +168,7 @@ test("equipping an award assigns the next ordered slot with an atomic four-slot 
   assert.match(h.calls.runs[0].sql, /COUNT\(\*\).*slot_index IS NOT NULL\)<4/s);
   assert.match(h.calls.runs[0].sql, /slot_index IS NULL/);
   assert.match(h.calls.runs[0].sql, /u.status='verified'/);
+  assert.match(h.calls.runs[0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(h.calls.runs[0].sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(h.calls.runs[0].values, ["city-1", "award-1", "city-1", "city-1", 101, "city-1"]);
   assert.equal(h.calls.placementReads, 1);

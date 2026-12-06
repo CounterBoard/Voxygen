@@ -231,6 +231,7 @@ test("city appearance persists marker and banner fields together and returns the
   assert.match(h.calls.writes[0].sql, /INSERT INTO city_customization/);
   assert.match(h.calls.writes[0].sql, /SELECT \?\,\?\,\?\,\?\,\? WHERE EXISTS/);
   assert.match(h.calls.writes[0].sql, /u.status='verified'/);
+  assert.match(h.calls.writes[0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(h.calls.writes[0].sql, /t.status='approved' AND COALESCE\(t.is_government,0\)<>1/);
   assert.match(h.calls.writes[0].sql, /t.owner_telegram_id=u.telegram_id OR EXISTS/);
   assert.deepEqual(h.calls.writes[0].values.slice(0, 4), ["city-1", "marker-1", "turquoise", "crystal"]);

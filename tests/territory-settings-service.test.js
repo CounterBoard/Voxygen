@@ -40,6 +40,7 @@ test("rename territory preserves manager authorization and update contract", asy
   assert.ok(update);
   assert.match(update.sql, /status='approved'/);
   assert.match(update.sql, /u.status='verified'/);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=territories.id/);
   assert.deepEqual(update.values, ["New name", "city-1", 7]);
 });

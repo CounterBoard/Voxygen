@@ -18,6 +18,7 @@ function createHarness({
   manager = true,
   callbackRequest = null,
   expiredRows = [],
+  deletionLock = false,
 } = {}) {
   const calls = {
     sql: [], batches: [], telegram: [], ensureTables: 0,
@@ -32,6 +33,7 @@ function createHarness({
           calls.sql.push(query);
           return {
             async first() {
+              if (query.sql.includes("account_deletion_locks")) return deletionLock ? { locked: 1 } : null;
               if (query.sql.includes("FROM manager_change_requests")
                 && query.sql.includes("status='finalizing'")
                 && query.sql.includes("finalizing_at=?")) {
@@ -54,6 +56,7 @@ function createHarness({
               throw new Error("Unexpected all() SQL: " + query.sql);
             },
             async run() {
+              if (query.sql.includes("INSERT INTO manager_change_votes")) return { meta: { changes: 1 } };
               if (query.sql.includes("SET status='finalizing'")) {
                 if (!current || current.status !== "pending") return { meta: { changes: 0 } };
                 current.status = "finalizing";
@@ -206,4 +209,60 @@ test("cron expiry initializes its table and scans both expired and abandoned fin
   assert.match(scan.sql, /status='finalizing'.*finalizing_at/s);
   assert.match(scan.sql, /ORDER BY expires_at ASC LIMIT 100/);
   assert.deepEqual(scan.values, [123_456, 63_456]);
+});
+
+
+
+test("manager votes recheck deletion locks in the atomic vote insert", async () => {
+  const h = createHarness();
+  const result = await h.recordManagerChangeVote(h.env, "request-1", 99, true, 1234);
+  assert.equal(result.meta.changes, 1);
+  const insert = h.calls.sql.find(query => query.sql.includes("INSERT INTO manager_change_votes"));
+  assert.match(insert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.equal(insert.values.at(-1), 99);
+});
+
+test("a deletion-locked manager cannot submit a vote callback", async () => {
+  const h = createHarness({
+    deletionLock: true,
+    callbackRequest: {
+      id: "request-locked", status: "pending", territory_id: "territory-1",
+      target_telegram_id: 42, initiator_telegram_id: 7, action: "promote",
+      voter_count: 2, expires_at: Date.now() + 60_000,
+    },
+  });
+  const result = await h.handleManagerVoteCallback(h.env, {
+    id: "callback-locked", data: "manager_vote:yes:request-locked", from: { id: 99 },
+  });
+  assert.deepEqual(result, { body: { ok: true, ignored: true, reason: "account_deletion_in_progress" }, status: 200 });
+  assert.equal(h.calls.sql.some(query => query.sql.includes("INSERT INTO manager_change_votes")), false);
+  assert.match(h.calls.telegram[0][2].text, /процессе удаления/i);
+});
+
+
+
+test("manager votes recheck deletion locks in the atomic vote insert", async () => {
+  const h = createHarness();
+  const result = await h.recordManagerChangeVote(h.env, "request-1", 99, true, 1234);
+  assert.equal(result.meta.changes, 1);
+  const insert = h.calls.sql.find(query => query.sql.includes("INSERT INTO manager_change_votes"));
+  assert.match(insert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.equal(insert.values.at(-1), 99);
+});
+
+test("a deletion-locked manager cannot submit a vote callback", async () => {
+  const h = createHarness({
+    deletionLock: true,
+    callbackRequest: {
+      id: "request-locked", status: "pending", territory_id: "territory-1",
+      target_telegram_id: 42, initiator_telegram_id: 7, action: "promote",
+      voter_count: 2, expires_at: Date.now() + 60_000,
+    },
+  });
+  const result = await h.handleManagerVoteCallback(h.env, {
+    id: "callback-locked", data: "manager_vote:yes:request-locked", from: { id: 99 },
+  });
+  assert.deepEqual(result, { body: { ok: true, ignored: true, reason: "account_deletion_in_progress" }, status: 200 });
+  assert.equal(h.calls.sql.some(query => query.sql.includes("INSERT INTO manager_change_votes")), false);
+  assert.match(h.calls.telegram[0][2].text, /процессе удаления/i);
 });
