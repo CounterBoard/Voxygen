@@ -155,7 +155,7 @@ test("HTTP screenshot moderation rechecks verified manager rights inside the sta
   assert.ok(update);
   assert.match(update.sql, /u.status='verified'/);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
-  assert.deepEqual(update.values.slice(3), ["shot-1", 0, 44]);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 44, 0, 44]);
 });
 
 test("main inspector screenshot moderation keeps its configured role branch", async () => {
@@ -165,7 +165,7 @@ test("main inspector screenshot moderation keeps its configured role branch", as
   const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
   assert.ok(update);
   assert.match(update.sql, /\?=1 OR EXISTS/);
-  assert.equal(update.values[4], 1);
+  assert.equal(update.values[5], 1);
   assert.deepEqual(h.calls.roleLookups[0], [h.env, 44, "reviewer"]);
 });
 
@@ -181,7 +181,7 @@ test("approved screenshot deletion rechecks the current verified manager role", 
   assert.match(deletion.sql, /u.status='verified'/);
   assert.match(deletion.sql, /COALESCE\(t.is_government,0\)<>1/);
   assert.match(deletion.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
-  assert.deepEqual(deletion.values, ["shot-1", 0, 44]);
+  assert.deepEqual(deletion.values, ["shot-1", 44, 0, 44]);
 });
 
 test("screenshot deletion fails closed when manager rights disappear before DELETE", async () => {
@@ -298,4 +298,29 @@ test("screenshot image responses are never cached beyond a moderation or deletio
   } });
   const uncachedResponse = await uncached.serveScreenshot({}, uncached.env, "shot-2");
   assert.equal(uncachedResponse.headers.get("Cache-Control"), "no-store");
+});
+
+
+test("HTTP screenshot moderation rechecks the actor deletion lock in the UPDATE", async () => {
+  const h = harness({ role: "user", isManager: true });
+  const result = await h.moderateScreenshot({ json: async () => ({ approve: true }) }, h.env, "shot-1");
+  assert.equal(result.body.ok, true);
+  const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
+  assert.ok(update);
+  assert.ok(update.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
+  assert.deepEqual(update.values.slice(3), ["shot-1", 44, 0, 44]);
+});
+
+test("approved screenshot deletion rechecks the actor deletion lock in the DELETE", async () => {
+  const h = harness({
+    role: "user",
+    isManager: true,
+    screenshot: { id: "shot-1", territory_id: "city-1", status: "approved", owner_telegram_id: 9001, is_government: 0 },
+  });
+  const result = await h.deleteScreenshot({}, h.env, "shot-1");
+  assert.deepEqual(result.body, { ok: true });
+  const deletion = h.calls.sql.find(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots"));
+  assert.ok(deletion);
+  assert.ok(deletion.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
+  assert.deepEqual(deletion.values, ["shot-1", 44, 0, 44]);
 });
