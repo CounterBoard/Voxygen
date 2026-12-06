@@ -19,8 +19,8 @@ function harness(overrides = {}) {
             };
           }
           if (this.sql.includes("FROM account_deletion_locks")) return overrides.deletionLock ?? null;
-          if (this.sql.includes("FROM territories WHERE id=? AND status='approved'")) return territory;
-          if (this.sql.includes("FROM city_memberships")) return membership ? { 1: 1 } : null;
+          if (this.sql.includes("FROM territories WHERE id=? AND status='approved'")) return overrides.territory ?? { id: "city-1", name: "North", owner_telegram_id: 9001, is_government: 0 };
+          if (this.sql.includes("FROM city_memberships")) return overrides.membership ? { 1: 1 } : null;
           return overrides.firstResult ?? null;
         },
         async all() {
