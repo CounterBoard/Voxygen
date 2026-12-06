@@ -15,7 +15,7 @@ The territory management screen is used by territory owners/managers to manage t
 | Action | Request |
 | --- | --- |
 | Load managers/members/invites | `GET /api/city/management?territoryId=...` with `X-Telegram-Init-Data`, `cache: no-store` |
-| Load personal/territory inventory | `GET /api/customization?scope=profile&territoryId=...` with the same auth header and no-store cache |
+| Load personal/territory inventory | `GET /api/customization?territoryId=...` with the same auth header and no-store cache |
 | Generic management updates | Existing POST routes under `/api/admin/territories/*`, `/api/city/*` and `/api/recruitment/contact`; the shared helper sends `{ initData, ...body }` |
 | Save banner | `POST /api/customization/city` with `territoryId`, `bannerColor` and a newly selected `bannerGradient` |
 | Equip marker | `POST /api/customization/city` with `territoryId` and `markerItemId` |
@@ -25,6 +25,8 @@ The territory management screen is used by territory owners/managers to manage t
 | Save recruitment text | `POST /api/recruitment` with territory ID, owner nickname, description, enabled state and selected recruitment username |
 
 The module retains the existing role-specific headers and payloads, including the direct Telegram header on banner, award and leave operations.
+
+Note: the current frontend callsite also sends `scope=profile`, but `catalog-service.js` does not read that query parameter. Territory profile inventory is selected by `territoryId` and the caller's current manager/member relationship; `scope=profile` is a legacy no-op and is not part of the backend contract.
 
 ## Ownership and state flow
 

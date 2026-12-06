@@ -31,7 +31,8 @@ The customization screen displays the visual catalog and inventory, allows users
 The catalog read is implemented by `bot/src/features/customization/catalog-service.js`; `http/router.js` owns route dispatch, while Worker injects authorization, treasury scope, role, category maintenance and pricing dependencies.
 
 The module retains the existing API operations:
-- `GET /api/customization?account=...` for the full inventory/catalog view;
+- `GET /api/customization?account=...` for the full inventory/catalog view and personal/treasury account scope;
+- `GET /api/customization?territoryId=...` to include the selected territory's profile inventory and appearance data for an authorized manager or member. The backend ignores the legacy `scope=profile` query parameter still sent by the territory-management UI;
 - `GET /api/customization?lite=1&account=...` to refresh only account balance after `voxygen:currency-changed`;
 - `POST /api/achievements/recheck` for the main inspector;
 - `POST /api/customization/items` to create a visual;
