@@ -17,10 +17,10 @@ The API router owns `POST /api/profile/claim` method/path dispatch. Worker compo
 - Existing `users` rows are updated to pending with XUID/skin reset exactly as before; uniqueness and database errors retain their existing HTTP mappings.
 - Inspector notification still happens after the pending row is persisted. Missing inspector configuration returns HTTP 500; Telegram delivery failure returns HTTP 502 and does not silently report success.
 - Only main inspectors and inspectors may process nickname callbacks. Unauthorized callbacks are answered and ignored. The callback passes the Telegram username into role resolution, preserving main-inspector access when configuration uses a username instead of a numeric Telegram ID.
-- Callback handling keeps the pending-only status UPDATE, deletion-lock error mapping, already-processed/idempotent response text, markup removal and applicant notification behavior.
+- Callback handling checks the acting inspector's deletion lock before role resolution and repeats that guard inside the pending-only status UPDATE, closing the race between webhook dispatch and the moderation write. Existing target-account deletion-lock errors, already-processed/idempotent response text, markup removal and applicant notification behavior remain intact.
 - Skin synchronization and pending-invitation delivery occur only after the account is actually verified. Skin errors remain best-effort and do not undo approval.
 
 ## Regression coverage
 
-- `tests/account-deletion-lock.test.js` verifies that claim requests and inspector moderation reject deletion-locked accounts.
+- `tests/account-deletion-lock.test.js` verifies claim and webhook-level deletion-lock handling; `tests/user-registration-service.test.js` verifies that a deletion-locked inspector cannot moderate and that the SQL write repeats the lock guard.
 - `tests/webhook-security.test.js` continues to exercise webhook authentication and dispatch through the Worker.
