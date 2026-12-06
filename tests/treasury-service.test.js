@@ -155,7 +155,7 @@ test("financial operation identifiers retain strict length and character bounds"
 
 
 function createTreasuryRouteHarness() {
-  const calls = { batches: [], notifications: [] };
+  const calls = { batches: [], notifications: [], sql: [] };
   let operationReads = 0;
   let operation = null;
   const DB = {
@@ -165,6 +165,7 @@ function createTreasuryRouteHarness() {
         values: [],
         bind(...values) { this.values = values; return this; },
         async first() {
+          calls.sql.push({ method: "first", sql: this.sql, values: this.values });
           if (this.sql.includes("SELECT id,name FROM territories WHERE id=? AND status='approved'")) {
             return { id: "territory-1", name: "North", is_government: 0 };
           }
