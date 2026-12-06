@@ -116,7 +116,8 @@ async function updateComment(request, env) {
   if(String(c.telegram_id)!==String(auth.user.id))return json({ok:false,error:'Недостаточно прав'},403);
   if(c.replied_comment_id)return json({ok:false,error:'Отзыв нельзя изменить: на него уже ответил основатель/мэр'},409);
   // Keep the rule race-safe: a manager reply inserted concurrently blocks this update too.
-  const updated=await env.DB.prepare(`UPDATE comments SET text=? WHERE id=? AND telegram_id=? AND NOT EXISTS (SELECT 1 FROM comment_replies WHERE comment_id=comments.id)`).bind(text,id,Number(auth.user.id)).run();
+  const updated=await env.DB.prepare(`UPDATE comments SET text=? WHERE id=? AND telegram_id=? AND NOT EXISTS (SELECT 1 FROM comment_replies WHERE comment_id=comments.id)
+    AND NOT EXISTS (SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(text,id,Number(auth.user.id),Number(auth.user.id)).run();
   if(Number(updated.meta?.changes||0)===0){
     const latest=await env.DB.prepare(`SELECT c.telegram_id,cr.comment_id AS replied_comment_id FROM comments c LEFT JOIN comment_replies cr ON cr.comment_id=c.id WHERE c.id=?`).bind(id).first();
     if(!latest)return json({ok:false,error:'Комментарий не найден'},404);
@@ -135,8 +136,8 @@ async function deleteComment(request, env) {
   const role=await getRoleByTelegramId(env,auth.user.id,auth.user.username);
   if(String(c.telegram_id)!==String(auth.user.id)&&role!=='main_inspector')return json({ok:false,error:'Недостаточно прав'},403);
   await env.DB.batch([
-    env.DB.prepare(`DELETE FROM comment_replies WHERE comment_id=?`).bind(id),
-    env.DB.prepare(`DELETE FROM comments WHERE id=?`).bind(id),
+    env.DB.prepare(`DELETE FROM comment_replies WHERE comment_id=? AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(id,Number(auth.user.id)), 
+    env.DB.prepare(`DELETE FROM comments WHERE id=? AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(id,Number(auth.user.id)), 
   ]);
   return json({ok:true});
 }
@@ -154,6 +155,8 @@ async function replyToComment(request, env) {
   const inserted=await env.DB.prepare(`INSERT OR IGNORE INTO comment_replies(comment_id,telegram_id,text,created_at)
     SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id
       JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id)
+        AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id)
       WHERE c.id=? AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
         SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(commentId,actorId,text,now,actorId,commentId).run();
   const created=Number(inserted.meta?.changes||0)>0;
@@ -161,6 +164,7 @@ async function replyToComment(request, env) {
     const updated=await env.DB.prepare(`UPDATE comment_replies SET telegram_id=?,text=?,created_at=?
       WHERE comment_id=? AND EXISTS(SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id
         JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id)
         WHERE c.id=comment_replies.comment_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
           SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(actorId,text,now,commentId,actorId).run();
     if(!Number(updated.meta?.changes||0)){
@@ -186,6 +190,7 @@ async function updateReply(request, env) {
   const updated=await env.DB.prepare(`UPDATE comment_replies SET text=?,created_at=? WHERE comment_id=? AND EXISTS(
     SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id JOIN users u ON u.telegram_id=? AND u.status='verified'
       AND trim(COALESCE(u.mc_nickname,''))<>''
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id)
     WHERE c.id=comment_replies.comment_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
       SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
   )`).bind(text,Date.now(),commentId,Number(auth.user.id)).run();
