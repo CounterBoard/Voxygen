@@ -75,7 +75,7 @@ test("final territory approval excludes a founder whose account deletion starts 
   const h = harness();
   const result = await h.handleTerritoryApprovalStep(h.env, {
     chat: { id: 9001 },
-    text: "New City\\n@owner\\n10 20",
+    text: "New City\n@owner\n10 20",
   });
 
   assert.equal(result, true);
