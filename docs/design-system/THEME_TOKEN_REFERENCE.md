@@ -48,15 +48,15 @@ Recipes are component-level visual decisions; semantic tokens remain the color s
 | `--theme-color-status-success-contrast` | `#06120D` | Positive state (not warning or danger). |
 | `--theme-color-status-success-soft` | `rgba(65, 255, 167, .11)` | Positive state (not warning or danger). |
 | `--theme-color-status-success-border` | `rgba(65, 255, 167, .28)` | Positive state (not warning or danger). |
-| `--theme-color-status-warning` | `#B69CFF` | Violet caution state; distinct from mint success. |
-| `--theme-color-status-warning-contrast` | `#130D24` | Foreground paired with the violet warning surface. |
-| `--theme-glow-warning` | `0 14px 34px rgba(182, 156, 255, .12)` | Violet warning depth/effect role. |
-| `--theme-color-status-warning-soft` | `rgba(182, 156, 255, .12)` | Violet caution surface; distinct from success. |
-| `--theme-color-status-warning-border` | `rgba(182, 156, 255, .28)` | Violet caution border. |
+| `--theme-color-status-warning` | `var(--theme-color-status-success)` | Warning semantic role; currently resolves to the same mint value as success. |
+| `--theme-color-status-warning-contrast` | `var(--theme-color-status-success-contrast)` | Warning foreground; currently aliases the success contrast value. |
+| `--theme-glow-warning` | `var(--theme-glow-success)` | Warning glow; currently aliases the success glow. |
+| `--theme-color-status-warning-soft` | `var(--theme-color-status-success-soft)` | Warning surface; currently aliases the success soft color. |
+| `--theme-color-status-warning-border` | `var(--theme-color-status-success-border)` | Warning border; currently aliases the success border. |
 | `--theme-color-status-danger` | `#FF5D73` | Error/destructive state. |
 | `--theme-color-status-danger-soft` | `rgba(255, 93, 115, .12)` | Error/destructive state. |
 | `--theme-color-status-danger-border` | `rgba(255, 93, 115, .28)` | Error/destructive state. |
-| `--theme-color-status-info` | `#67B7FF` | Theme value; tune only when the corresponding component contract is understood. |
+| `--theme-color-status-info` | `#B5BBCB` | Neutral informational emphasis. |
 
 ## Typography
 
