@@ -140,7 +140,7 @@ The frontend is partially modularized. The root composition and remaining legacy
 | Event schema initializer | `bot/src/db/initializers/events-schema.js` | Events, reminders, idempotent create requests, bank transaction table, additive columns/indexes and account-deletion-lock triggers; world schema is initialized first |
 | App settings initializer | `bot/src/db/initializers/map-settings.js` | Map publication `app_settings` table setup; coordinator retains the original cache and retry semantics |
 | Recruitment schema migration | `bot/src/db/migrations/recruitment-schema.js` | Versioned recruitment table migration `2026-10-v25`; coordinator retains its original environment-scoped cache |
-| Versioned world schema migration | `bot/src/db/migrations/world-schema.js` | World database schema migration `2026-12-v43`; owns table/column/index/trigger DDL and calls manager-change and user-directory helpers provided by DB initialization plus the injected `category-maintenance.js` cleanup helper |
+| Versioned world schema migration | `bot/src/db/migrations/world-schema.js` | World database schema migration `2026-12-v44`; owns table/column/index/trigger DDL and calls manager-change and user-directory helpers provided by DB initialization plus the injected `category-maintenance.js` cleanup helper |
 | Base D1 schema | `bot/schema.sql` | Small bootstrap schema only; runtime tables, indexes, triggers and upgrades are owned by `bot/src/db/initializers/` and `migrations/` |
 | Worker configuration | `bot/wrangler.toml` | Cloudflare deployment configuration |
 | Shared world geometry | `shared/world-map-coordinates.js` | Canonical world coordinate bounds and coordinate conversion |

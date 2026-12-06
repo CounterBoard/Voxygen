@@ -5752,9 +5752,19 @@ Telegram notifications и banker commands:
 
 34.67 WORLD SCHEMA V43 — ПРИМЕНЕНИЕ ЗАЩИТЫ BANKER VISUAL DISCOUNT (2026-12-06)
 
-- Текущая версия world schema: 2026-12-v43. Предыдущая v42 возвращала управление до выполнения DDL, если voxygen_schema_meta уже содержала v42; поэтому добавление новых CREATE TRIGGER без bump версии не обновляло уже существующую production D1.
+- На момент внедрения v43 эта версия стала текущей. Предыдущая v42 возвращала управление до выполнения DDL, если voxygen_schema_meta уже содержала v42; поэтому добавление новых CREATE TRIGGER без bump версии не обновляло уже существующую production D1.
 - Версия v43 повторно выполняет идемпотентную world-schema migration и устанавливает guard_visual_discount_operations_deletion_lock_insert и guard_visual_discount_operations_deletion_lock_update для actor_telegram_id.
 - Триггеры блокируют INSERT/UPDATE visual_discount_operations, если actor_telegram_id присутствует в account_deletion_locks. Banker discount handler обрабатывает такую ошибку и не применяет скидки.
 - Остальные DDL и backfill-операции миграции повторяемы: таблицы/индексы/триггеры создаются через IF NOT EXISTS, legacy backfills используют INSERT OR IGNORE или ограничены NULL/устаревшими строками, удаление vox_grid и legacy visual IDs безопасно повторяется при отсутствии строк.
 - tests/database-initialization.test.js проверяет переход с v42 на v43, установку обоих triggers и запись новой версии только после завершения migration.
 - docs/features/DATABASE_INITIALIZATION.md и docs/ARCHITECTURE.md указывают v43 как текущую схему; bot/schema.sql остаётся небольшим bootstrap snapshot, а не полной схемой production D1.
+
+
+34.68 WORLD SCHEMA V44 — ВОССТАНОВЛЕНИЕ ЧАСТИЧНОЙ МИГРАЦИИ MEMBERSHIP (2026-12-06)
+
+- Текущая версия world schema: 2026-12-v44. Версия сохраняет triggers banker visual_discount_operations, установленные в v43, и добавляет восстановление временной таблицы city_memberships_multi.
+- Ранее преобразование старого PK telegram_id в составной PK (telegram_id, territory_id) выполняло отдельные D1 statements: создание staging table, копирование строк, DROP старой city_memberships и RENAME staging. Если выполнение прерывалось после DROP, повторный запуск мог создать пустую city_memberships и пропустить оставшуюся staging table.
+- До обычного CREATE TABLE migration теперь проверяет city_memberships и city_memberships_multi. Если основная таблица отсутствует, staging переименовывается обратно; если основная таблица уже имеет составной ключ, staging rows объединяются через INSERT OR IGNORE, затем staging удаляется. Если старая таблица с PK telegram_id ещё существует, штатное копирование/переименование продолжается.
+- Staging table проверяется на обязательные telegram_id, territory_id и joined_at; некорректная staging schema останавливает migration с явной ошибкой вместо молчаливого создания пустой таблицы.
+- Добавлены регрессионные тесты на оба промежуточных состояния: старая таблица уже удалена; пустая/восстановленная composite table существует одновременно со staging.
+- tests/database-initialization.test.js также проверяет переход v43 → v44 и сохранение trigger migration.

@@ -1,4 +1,4 @@
-const WORLD_SCHEMA_VERSION = '2026-12-v43';
+const WORLD_SCHEMA_VERSION = '2026-12-v44';
 
 export async function initializeWorldTables(env, {
   ensureManagerChangeTables,
@@ -74,6 +74,25 @@ export async function initializeWorldTables(env, {
   if (!screenshotNames.has('file_unique_id')) { try { await env.DB.prepare(`ALTER TABLE screenshots ADD COLUMN file_unique_id TEXT`).run(); } catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; } }
   if (!screenshotNames.has('moderated_by')) { try { await env.DB.prepare(`ALTER TABLE screenshots ADD COLUMN moderated_by INTEGER`).run(); } catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; } }
   if (!screenshotNames.has('moderated_at')) { try { await env.DB.prepare(`ALTER TABLE screenshots ADD COLUMN moderated_at INTEGER`).run(); } catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; } }
+  // Recover the staging table if a previous migration stopped after dropping the old table
+  // or after recreating an empty composite-key table but before restoring the copied rows.
+  const membershipBefore = await env.DB.prepare(`PRAGMA table_info(city_memberships)`).all();
+  const membershipBeforePk = (membershipBefore.results||[]).filter(r=>Number(r.pk||0)>0).sort((a,b)=>Number(a.pk)-Number(b.pk));
+  const membershipStaging = await env.DB.prepare(`PRAGMA table_info(city_memberships_multi)`).all();
+  const stagingColumns = new Set((membershipStaging.results||[]).map(r=>r.name));
+  const hasMembershipStaging = stagingColumns.size > 0;
+  if (hasMembershipStaging) {
+    if (!stagingColumns.has('telegram_id') || !stagingColumns.has('territory_id') || !stagingColumns.has('joined_at')) {
+      throw new Error('Incomplete city_memberships_multi migration staging table');
+    }
+    if (!(membershipBefore.results||[]).length) {
+      await env.DB.prepare(`ALTER TABLE city_memberships_multi RENAME TO city_memberships`).run();
+    } else if (!(membershipBeforePk.length===1 && membershipBeforePk[0].name==='telegram_id')) {
+      await env.DB.prepare(`INSERT OR IGNORE INTO city_memberships(telegram_id,territory_id,joined_at)
+        SELECT telegram_id,territory_id,joined_at FROM city_memberships_multi`).run();
+      await env.DB.prepare(`DROP TABLE city_memberships_multi`).run();
+    }
+  }
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS city_memberships (
       telegram_id INTEGER NOT NULL,
