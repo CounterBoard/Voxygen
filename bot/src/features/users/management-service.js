@@ -108,7 +108,7 @@ async function addManagedUser(request, env) {
   statements.push(env.DB.prepare(`DELETE FROM pre_registered_users WHERE (telegram_username IS NOT NULL AND lower(telegram_username)=lower(?)) OR (mc_nickname=? AND hidden=0)`).bind(username||'',nickname));
   try{await env.DB.batch(statements)}catch(error){
     if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
-    if(/mc_nickname already claimed|UNIQUE constraint failed: users\\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
+    if(/mc_nickname already claimed|UNIQUE constraint failed: users\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
     throw error;
   }
   return json({ok:true,user:{id:directoryId,telegram_id:telegramId,telegram_username:username,mc_nickname:nickname,skin_texture_id:textureId,skin_url:skinUrlFromTexture(textureId,nickname)}});
@@ -146,7 +146,7 @@ async function updateManagedUser(request, env, userDirectoryId) {
     statements.push(env.DB.prepare(`UPDATE pre_registered_users SET hidden=1,updated_at=? WHERE id=?`).bind(now,userDirectoryId));
     try{await env.DB.batch(statements)}catch(error){
       if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
-      if(/mc_nickname already claimed|UNIQUE constraint failed: users\\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
+      if(/mc_nickname already claimed|UNIQUE constraint failed: users\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
       throw error;
     }
     return json({ok:true,user:{id:directoryId,telegram_id:requestedTelegramId,telegram_username:username,mc_nickname:nickname,skin_texture_id:textureId,skin_url:skinUrlFromTexture(textureId,nickname)}});
@@ -189,7 +189,7 @@ async function updateManagedUser(request, env, userDirectoryId) {
       env.DB.prepare(`DELETE FROM territory_managers WHERE telegram_id=? AND territory_id IN (SELECT id FROM territories WHERE owner_telegram_id=?)`).bind(currentId,currentId)
     ])}catch(error){
       if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
-      if(/mc_nickname already claimed|UNIQUE constraint failed: users\\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
+      if(/mc_nickname already claimed|UNIQUE constraint failed: users\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
       throw error;
     }
     // Repair legacy rows left behind by earlier ID changes, now that the new
@@ -215,8 +215,8 @@ async function updateManagedUser(request, env, userDirectoryId) {
   try{
     await rekeyManagedUserId(env,{oldId:currentId,newId:targetId,username,nickname,xuid:null,skinTextureId:null});
   }catch(error){
-    if(/mc_nickname already claimed|UNIQUE constraint failed: users\\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
-    if(/UNIQUE constraint failed: (users\\.telegram_id|user_directory\\.telegram_id)/i.test(String(error?.message||error)))return json({ok:false,error:'Новый Telegram ID уже принадлежит другому активному пользователю'},409);
+    if(/mc_nickname already claimed|UNIQUE constraint failed: users\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
+    if(/UNIQUE constraint failed: (users\.telegram_id|user_directory\.telegram_id)/i.test(String(error?.message||error)))return json({ok:false,error:'Новый Telegram ID уже принадлежит другому активному пользователю'},409);
     return json({ok:false,error:error?.message||'Не удалось изменить Telegram ID'},409);
   }
 
