@@ -81,7 +81,7 @@ test("saving a reminder rechecks event state, timing and deletion lock in the up
   assert.match(write.sql, /INSERT INTO event_reminders[\s\S]*SELECT/);
   assert.match(write.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(write.sql, /id=\? AND active=1 AND event_at=\?/);
-  assert.match(write.sql, /event_at-?>\?/);
+  assert.match(write.sql, /event_at-\?>\?/);
   assert.deepEqual(write.values.slice(8), [42, "event-1", h.eventAt, write.values[11], 15 * 60 * 1000, write.values[13]]);
 });
 
