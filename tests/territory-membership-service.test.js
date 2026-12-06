@@ -22,6 +22,8 @@ function createHarness({
     const query = { sql: String(sql), values };
     calls.prepared.push(query);
     return {
+      sql: query.sql,
+      values: query.values,
       async first() { calls.first.push(query); return first(query); },
       async all() { calls.all.push(query); return all(query); },
       async run() { calls.runs.push(query); return run(query); },
