@@ -36,6 +36,15 @@ The screen and forms now live in `Events.jsx`. Their shared app-wide UI primitiv
 - A failed list request is shown with a retry action. The screen keeps upcoming events and recent past events (the preceding 24 hours); upcoming and past groups use their respective chronological order.
 - Reminder creation uses `POST /api/events/reminder`; removal uses `DELETE /api/events/reminder`. Both send Telegram init data and update the affected event locally after a successful response. Reminder countdown/status labels refresh every 15 seconds and immediately when the app becomes visible.
 - Event creation and editing are disabled until the effective timezone is ready. If timezone loading fails, the screen shows the settings error and retry action; event listing and reminder management remain available.
+## Keyboard accessibility
+
+Each date/time wheel is a vertically oriented listbox and supports keyboard navigation when focused:
+
+- `ArrowUp` and `ArrowDown` select the previous or next available value, bounded by the current option list.
+- `Home` and `End` select the first or last available value.
+- Keyboard selection uses the same selection path as pointer interaction, keeping the visible scroll position and selected value synchronized.
+- Unhandled keys retain their normal browser behavior.
+
 ## Validation
 
 `tests/events-service.test.js` verifies that new-event announcements exclude accounts with active deletion locks. `tests/events-date-time.test.js` covers offset normalization, fixed-offset and IANA zone conversion, wall-clock round-tripping, calendar validation, end-of-month arithmetic, event date labels, coordinate cleanup and Russian reminder pluralization. It also checks the scroll-wheel calendar's interaction contract.
