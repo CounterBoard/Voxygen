@@ -35,8 +35,10 @@ export function TerritoryScreenshotsPanel({
   initData,
   hasNickname,
   isOwner,
-  isGovernment,
+  isResident,
+  isInspectorRole,
   isMainInspector,
+  isGovernment,
   currentTelegramId,
   onTerritoryChange,
   onOpenShot,
@@ -100,7 +102,7 @@ export function TerritoryScreenshotsPanel({
             {canDeleteShot(shot) && <button onClick={() => deleteShot(shot.id)} className="press" aria-label="Удалить свой скриншот" title="Удалить скриншот" style={{ position: 'absolute', right: 3, top: 3, width: 24, height: 24, border: 'none', borderRadius: '50%', background: 'rgba(0,0,0,.72)', color: 'var(--theme-color-text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={12} /></button>}
           </div>
         ))}
-        {hasNickname && <>
+        {hasNickname && (isGovernment ? isMainInspector : (isOwner || isResident || isInspectorRole)) && <>
           <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFile} />
           <button onClick={() => fileInputRef.current?.click()} className="press" style={{ flexShrink: 0, width: 96, height: 68, borderRadius: 12, border: '1px dashed var(--theme-color-border)', background: 'transparent', color: 'var(--theme-color-text-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: 11 }}><Plus size={16} /> Добавить</button>
         </>}
