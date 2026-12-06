@@ -14,14 +14,14 @@ The service receives visual-equipment reconciliation and achievement evaluation 
 
 - Invalid Telegram IDs and empty nicknames are ignored. Only users whose current account status is `verified` can trigger repair.
 - A stale owner is considered only for approved territories with a non-null owner ID whose current owner row is not a verified user and whose stored `owner_input` matches the verified user's Minecraft nickname.
-- The nickname must identify exactly one verified user. The conditional UPDATE repeats the stale-owner, verified-user, nickname and uniqueness checks at write time; a pre-read alone never grants ownership.
+- The nickname must identify exactly one eligible verified user. Accounts with an active `account_deletion_locks` row are excluded both as repair candidates and from the uniqueness count. The conditional UPDATE repeats the stale-owner, verified-user, deletion-lock, nickname and uniqueness checks at write time; a pre-read alone never grants ownership.
 - The owner update and subsequent stale manager/member cleanup are submitted in one D1 batch. Cleanup statements are conditional on the territory actually having the new owner after the update.
 - Equipment reconciliation occurs only after a successful ownership change and remains best-effort; errors are logged without undoing the committed repair.
-- Unclaimed territories are considered only when `owner_telegram_id IS NULL` and `owner_input` matches the verified user's nickname or Telegram username. The matching identity must again be unique and is revalidated by the conditional UPDATE.
+- Unclaimed territories are considered only when `owner_telegram_id IS NULL` and `owner_input` matches the verified user's nickname or Telegram username. The matching identity must again be unique among unlocked verified users and is revalidated by the conditional UPDATE.
 - On successful delayed binding, duplicate membership and manager rows for the new owner are removed in the same batch, then achievement evaluation is attempted best-effort.
 - The background repair routine continues processing multiple matching territories sequentially, preserving its existing ordering and per-territory batch boundaries.
 
 ## Regression coverage
 
-- `tests/orphaned-owner-repair.test.js` verifies stale-owner conditional revalidation, uniqueness checks and exact SQL bindings for both stale and unclaimed repairs.
+- `tests/orphaned-owner-repair.test.js` verifies stale-owner conditional revalidation, uniqueness checks, deletion-lock guards and exact SQL bindings for both stale and unclaimed repairs.
 - `tests/account-owner-handoff.test.js` and `tests/rekey-owner-handoff.test.js` continue to cover the separate account-deletion and Telegram-ID-transfer ownership handoff paths.

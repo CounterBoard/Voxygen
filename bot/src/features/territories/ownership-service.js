@@ -13,9 +13,11 @@ function buildOrphanedOwnerRepairStatement(env,{territoryId,staleOwnerId,telegra
         WHERE current_owner.telegram_id=territories.owner_telegram_id AND current_owner.status='verified')
       AND EXISTS(SELECT 1 FROM users u WHERE u.telegram_id=? AND u.status='verified'
         AND trim(COALESCE(u.mc_nickname,''))<>''
+        AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)
         AND lower(trim(u.mc_nickname))=lower(trim(?))
         AND (SELECT COUNT(*) FROM users eligible WHERE eligible.status='verified'
-          AND lower(trim(eligible.mc_nickname))=lower(trim(?)))=1)`)
+          AND lower(trim(eligible.mc_nickname))=lower(trim(?))
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=eligible.telegram_id))=1)`)
     .bind(tid,fallback,tid,tid,String(territoryId),stale,tid,name,name);
 }
 
@@ -29,11 +31,13 @@ function buildUnclaimedOwnerRepairStatement(env,{territoryId,telegramId,nickname
     WHERE id=? AND status='approved' AND owner_telegram_id IS NULL
       AND EXISTS(SELECT 1 FROM users u WHERE u.telegram_id=? AND u.status='verified'
         AND trim(COALESCE(u.mc_nickname,''))<>''
+        AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)
         AND (lower(trim(u.mc_nickname))=lower(trim(?))
           OR lower(replace(trim(COALESCE(NULLIF(u.telegram_username,''),?)),'@',''))=lower(?))
         AND (SELECT COUNT(*) FROM users eligible WHERE eligible.status='verified'
           AND (lower(trim(eligible.mc_nickname))=lower(trim(?))
-            OR lower(replace(trim(eligible.telegram_username),'@',''))=lower(?)))=1)`)
+            OR lower(replace(trim(eligible.telegram_username),'@',''))=lower(?))
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=eligible.telegram_id))=1)`)
     .bind(tid,fallback,tid,tid,String(territoryId),tid,input,fallback,inputUsername,input,inputUsername);
 }
 

@@ -24,6 +24,8 @@ test("orphaned owner repair rechecks the stale owner, verified identity and uniq
   assert.match(q.sql, /NOT EXISTS\(SELECT 1 FROM users current_owner/);
   assert.match(q.sql, /u\.telegram_id=\? AND u\.status='verified'/);
   assert.match(q.sql, /SELECT COUNT\(\*\) FROM users eligible WHERE eligible\.status='verified'/);
+  assert.ok(q.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)"));
+  assert.ok(q.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=eligible.telegram_id)"));
   assert.deepEqual(q.values, [20, "player_tg", 20, 20, "city-1", 10, 20, "Player", "Player"]);
 });
 
@@ -36,5 +38,7 @@ test("unclaimed owner repair checks current verified identity and uniqueness for
   assert.match(q.sql, /u\.telegram_id=\? AND u\.status='verified'/);
   assert.match(q.sql, /lower\(trim\(u\.mc_nickname\)\)=lower\(trim\(\?\)\)/);
   assert.match(q.sql, /SELECT COUNT\(\*\) FROM users eligible/);
+  assert.ok(q.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)"));
+  assert.ok(q.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=eligible.telegram_id)"));
   assert.deepEqual(q.values, [30, "builder_tg", 30, 30, "city-2", 30, "@builder_tg", "builder_tg", "builder_tg", "@builder_tg", "builder_tg"]);
 });
