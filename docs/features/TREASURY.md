@@ -48,3 +48,16 @@ A withdrawal must be a safe positive integer and may not exceed 1,000,000,000 ge
 ## Validation
 
 The relevant automated coverage is in `tests/security-and-bank.test.js`, `tests/financial-atomicity.test.js`, `tests/telegram-bank-handler.test.js`, `tests/visual-discount-handler.test.js`, `tests/treasury-service.test.js`, `tests/treasury-telegram-withdrawal.test.js` and `tests/telegram-bank-handler.test.js`, `tests/treasury-notifications.test.js` and `tests/telegram-formatting.test.js`. Preserve these tests when changing command syntax, permission checks, transfer idempotency, lock predicates or notification behavior.
+
+## Banker read-only information commands (2026-12-06)
+
+The configured banker may request account information in the banker's private chat without creating a financial ledger entry:
+
+- `<territory name> баланс` — reads the territory's gem treasury balance.
+- `<Minecraft nickname or Telegram username> баланс` — reads the user's personal gem balance.
+- `<territory name> инвентарь` — lists all visual names in the territory inventory, one name per line in Telegram `<code>` formatting.
+- `<Minecraft nickname or Telegram username> инвентарь` — lists all visual names in the user's inventory using the same monospaced line format.
+
+Approved territory names are resolved before user identities. User lookup uses the existing unique-match resolver over `users` and `user_directory`; ambiguous or missing identities return a safe error. These commands are read-only: they do not reserve `bank_transactions`, change balances, or send transfer notifications. They retain the existing configured-banker/private-chat and account-deletion-lock checks.
+
+**Regression coverage:** `tests/telegram-bank-handler.test.js` covers command parsing, player balance lookup, territory inventory formatting and the absence of a transfer-ledger write.
