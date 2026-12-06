@@ -22,10 +22,12 @@ export function createTerritoryRecruitmentService({
       .filter(Boolean);
     if (!candidates.includes(contact)) return false;
 
-    await env.DB.prepare(
-      `UPDATE recruitment SET enabled=0,contact_username=NULL,updated_at=? WHERE territory_id=?`
-    ).bind(Date.now(), territoryId).run();
-    return true;
+    const updated = await env.DB.prepare(
+      `UPDATE recruitment SET enabled=0,contact_username=NULL,updated_at=?
+       WHERE territory_id=? AND enabled=1
+         AND lower(replace(COALESCE(contact_username,''),'@',''))=lower(?)`
+    ).bind(Date.now(), territoryId, contact).run();
+    return Number(updated.meta?.changes || 0) > 0;
   }
 
   async function saveRecruitment(request, env) {
