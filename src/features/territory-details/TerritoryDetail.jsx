@@ -107,6 +107,7 @@ const approved = (t.screenshots || []).filter(s => s.status === 'approved');
           hasNickname={hasNickname}
           isOwner={isOwner}
           isGovernment={isGovernment}
+          currentTelegramId={tgUser?.id}
           isMainInspector={isMainInspector}
           onTerritoryChange={setT}
           onOpenShot={(index, shot) => { setLightboxIndex(index); setLightbox({ shot }); }}
