@@ -960,6 +960,11 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
   function patch(values){updateSettings(values,true)}
   function changeTerritory(id,enabled){updateSettings({territories:(settingsRef.current?.territories||[]).map(item=>String(item.id)===String(id)?{...item,enabled}:item)},true)}
   function keepUtcPrefix(value){const raw=String(value??'');const rest=raw.toUpperCase().startsWith('UTC')?raw.slice(3):raw.replace(/^U?T?C?/i,'');return ('UTC'+rest).slice(0,24)}
+  function updateTimezone(value){
+    const timezone=keepUtcPrefix(value);
+    updateSettings({timezone},false);
+    if(normalizeTimezoneOffset(timezone)===timezone)enqueueSave(settingsRef.current);
+  }
   function restoreDefaults(){
     const current=settingsRef.current;
     if(!current)return;
@@ -1008,7 +1013,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
           <button type="button" aria-label="Следующая тема" title="Следующая тема" onClick={()=>stepTheme(1)} disabled={selectedThemeIndex>=availableThemeItems.length-1} className="press atlas-theme-arrow" style={{width:40,height:40,minWidth:40,minHeight:40,padding:0,border:'1px solid var(--theme-color-action-primary-border)',borderRadius:11,background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)',display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0,opacity:1}}><ChevronRight size={18} color="var(--theme-color-action-primary)"/></button>
         </div>
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Часовой пояс</div>
-        <input value={settings.timezone||'UTC+3'} onChange={e=>updateSettings({timezone:keepUtcPrefix(e.target.value)},false)} onBlur={()=>updateSettings({timezone:normalizeTimezoneOffset(settingsRef.current?.timezone)},true)} placeholder="UTC+3" aria-label="Часовой пояс" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:11,padding: '11px 12px',color:'var(--theme-color-text-primary)',fontSize:14,marginBottom: 15}}/>
+        <input value={settings.timezone||'UTC+3'} onChange={e=>updateTimezone(e.target.value)} onBlur={()=>updateSettings({timezone:normalizeTimezoneOffset(settingsRef.current?.timezone)},true)} placeholder="UTC+3" aria-label="Часовой пояс" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:11,padding: '11px 12px',color:'var(--theme-color-text-primary)',fontSize:14,marginBottom: 15}}/>
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Масштаб карты</div>
         <Slider label="Масштаб карты" variant="player" min="1" max="100" step="1" value={settings.personalMapZoomPercent??88} onChange={e=>{personalZoomChangedRef.current=true;patch({personalMapZoomPercent:normalizeMapZoomPercent(e.target.value)})}} style={{'--slider-progress':`${((settings.personalMapZoomPercent??88)-1)/99*100}%`,margin: '4px 0 2px'}}/>
         <div style={{fontSize:12,color:'var(--theme-color-text-primary)',fontWeight:700,textAlign:'center',marginBottom: 15}}>{settings.personalMapZoomPercent??88}%</div>
