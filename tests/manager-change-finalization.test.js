@@ -66,9 +66,10 @@ test("manager votes are accepted only while the request remains pending", async 
   assert.match(pending.lastSql, /m\.status='pending'/);
   assert.match(pending.lastSql, /m\.initiator_telegram_id<>\?/);
   assert.match(pending.lastSql, /m\.target_telegram_id<>\?/);
+  assert.match(pending.lastSql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(pending.lastSql, /t\.owner_telegram_id=\?/);
   assert.match(pending.lastSql, /FROM territory_managers tm/);
-  assert.deepEqual(pending.lastValues, ["req-3", 77, 1, 500, "req-3", 77, 77, 77, 77]);
+  assert.deepEqual(pending.lastValues, ["req-3", 77, 1, 500, "req-3", 77, 77, 77, 77, 77]);
 
   const finalizing = new ManagerClaimD1("finalizing", 500);
   const rejected = await recordManagerChangeVote({ DB: finalizing }, "req-3", 77, false, 600);
