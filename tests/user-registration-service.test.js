@@ -13,7 +13,7 @@ function createHarness({ changes = 1, locked = false, currentUser = null } = {})
         async first() {
           calls.sql.push({ method: "first", sql: this.sql, values: this.values });
           if (this.sql.includes("SELECT mc_nickname, status FROM users")) return currentUser;
-          return locked ? { locked: 1 } : null;
+          return locked && this.sql.includes("account_deletion_locks") ? { locked: 1 } : null;
         },
         async run() {
           calls.sql.push({ method: "run", sql: this.sql, values: this.values });
@@ -88,4 +88,34 @@ test("nickname approval callback passes the Telegram username to inspector role 
 
   assert.deepEqual(result.body, { ok: true });
   assert.deepEqual(h.calls.roleLookups[0], [h.env, "1001", "player"]);
+});
+
+
+test("nickname moderation rejects an inspector whose account deletion is in progress", async () => {
+  const h = createHarness({ locked: true });
+  const result = await h.service.handleNicknameCallback(h.env, {
+    id: "callback-locked",
+    data: "nickname_ok:2002",
+    from: { id: 1001, username: "player" },
+    message: { chat: { id: "9001" }, message_id: 18 },
+  }, true);
+
+  assert.deepEqual(result.body, { ok: true, ignored: true, reason: "account_deletion_in_progress" });
+  assert.equal(h.calls.roleLookups.length, 0);
+  assert.equal(h.calls.sql.some(call => call.method === "run"), false);
+  assert.equal(h.calls.telegram[0].payload.text, "Аккаунт находится в процессе удаления");
+});
+
+test("nickname moderation repeats the inspector deletion-lock guard inside the status update", async () => {
+  const h = createHarness({ changes: 1, currentUser: { mc_nickname: "PlayerMC", status: "verified" } });
+  await h.service.handleNicknameCallback(h.env, {
+    id: "callback-guard",
+    data: "nickname_ok:2002",
+    from: { id: 1001, username: "player" },
+    message: { chat: { id: "9001" }, message_id: 19 },
+  }, true);
+
+  const update = h.calls.sql.find(call => call.method === "run");
+  assert.match(update.sql, /NOT EXISTS\s*\(SELECT 1 FROM account_deletion_locks WHERE telegram_id = \?\)/);
+  assert.deepEqual(update.values, ["verified", 2002, 1001]);
 });
