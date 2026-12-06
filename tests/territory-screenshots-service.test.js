@@ -19,6 +19,8 @@ function harness(overrides = {}) {
             };
           }
           if (this.sql.includes("FROM account_deletion_locks")) return overrides.deletionLock ?? null;
+          if (this.sql.includes("FROM territories WHERE id=? AND status='approved'")) return territory;
+          if (this.sql.includes("FROM city_memberships")) return membership ? { 1: 1 } : null;
           return overrides.firstResult ?? null;
         },
         async all() {
@@ -337,4 +339,55 @@ test("a screenshot author can delete their own screenshot even on a government t
   assert.ok(deletion);
   assert.match(deletion.sql, /screenshots\.telegram_id=\?/);
   assert.deepEqual(deletion.values, ["shot-1", 44, 0, 44, 44]);
+});
+
+function screenshotUploadRequest() {
+  const form = new FormData();
+  form.set("territoryId", "city-1");
+  form.set("photo", new File([new Uint8Array([1, 2, 3])], "screenshot.jpg", { type: "image/jpeg" }));
+  return new Request("https://voxygen.test/api/screenshots", { method: "POST", body: form });
+}
+
+test("territory residents may submit screenshots for manager approval", async () => {
+  const h = harness({ role: "user", isManager: false, membership: true });
+  const result = await h.uploadScreenshot(screenshotUploadRequest(), h.env);
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.screenshot.status, "pending");
+  assert.equal(h.calls.telegram[0][1], "sendPhoto");
+});
+
+test("territory managers may publish their own screenshots without moderation", async () => {
+  const h = harness({ role: "user", isManager: true, membership: false });
+  const result = await h.uploadScreenshot(screenshotUploadRequest(), h.env);
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.screenshot.status, "approved");
+  assert.equal(h.calls.telegram[0][2].chat_id, 44);
+});
+
+test("non-residents cannot submit screenshots to an ordinary territory", async () => {
+  const h = harness({ role: "user", isManager: false, membership: false });
+  const result = await h.uploadScreenshot(screenshotUploadRequest(), h.env);
+  assert.equal(result.status, 403);
+  assert.equal(h.calls.telegram.length, 0);
+});
+
+test("only the main inspector may upload directly approved government screenshots", async () => {
+  const denied = harness({
+    role: "user",
+    isManager: false,
+    territory: { id: "city-1", name: "Government", owner_telegram_id: null, is_government: 1 },
+  });
+  const deniedResult = await denied.uploadScreenshot(screenshotUploadRequest(), denied.env);
+  assert.equal(deniedResult.status, 403);
+  assert.equal(denied.calls.sql.some(query => query.sql.includes("INSERT INTO screenshots")), false);
+
+  const allowed = harness({
+    role: "main_inspector",
+    isManager: false,
+    territory: { id: "city-1", name: "Government", owner_telegram_id: null, is_government: 1 },
+  });
+  const allowedResult = await allowed.uploadScreenshot(screenshotUploadRequest(), allowed.env);
+  assert.equal(allowedResult.body.ok, true);
+  assert.equal(allowedResult.body.screenshot.status, "approved");
+  assert.equal(allowed.calls.telegram.length, 0);
 });
