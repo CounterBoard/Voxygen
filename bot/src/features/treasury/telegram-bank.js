@@ -159,8 +159,8 @@ export function createTelegramBankHandler({
           }else{
             const rows=await env.DB.prepare(`SELECT i.name FROM city_items ci JOIN customization_items i ON i.id=ci.item_id WHERE ci.territory_id=? ORDER BY i.name COLLATE NOCASE ASC`).bind(city.id).all();
             const names=(rows.results||[]).map(row=>String(row.name||'').trim()).filter(Boolean);
-            const list=names.map(name=>`<code>${escapeHtml(stripMinecraftFormatting(name))}</code>`).join('\\n');
-            await reply(list?`📦 Инвентарь территории «${escapeHtml(stripMinecraftFormatting(city.name))}»:\\n\\n${list}`:`📦 Инвентарь территории «${escapeHtml(stripMinecraftFormatting(city.name))}» пуст.`);
+            const list=names.map(name=>`<code>${escapeHtml(stripMinecraftFormatting(name))}</code>`).join('\n');
+            await reply(list?`📦 Инвентарь территории «${escapeHtml(stripMinecraftFormatting(city.name))}»:\n\n${list}`:`📦 Инвентарь территории «${escapeHtml(stripMinecraftFormatting(city.name))}» пуст.`);
           }
           return json({ok:true,handled:infoCommand.action==='balance'?'bank_territory_balance':'bank_territory_inventory'});
         }
@@ -178,8 +178,8 @@ export function createTelegramBankHandler({
         }else{
           const rows=await env.DB.prepare(`SELECT i.name FROM user_items ui JOIN customization_items i ON i.id=ui.item_id WHERE ui.telegram_id=? ORDER BY i.name COLLATE NOCASE ASC`).bind(targetId).all();
           const names=(rows.results||[]).map(row=>String(row.name||'').trim()).filter(Boolean);
-          const list=names.map(name=>`<code>${escapeHtml(stripMinecraftFormatting(name))}</code>`).join('\\n');
-          await reply(list?`📦 Инвентарь пользователя ${targetName}:\\n\\n${list}`:`📦 Инвентарь пользователя ${targetName} пуст.`);
+          const list=names.map(name=>`<code>${escapeHtml(stripMinecraftFormatting(name))}</code>`).join('\n');
+          await reply(list?`📦 Инвентарь пользователя ${targetName}:\n\n${list}`:`📦 Инвентарь пользователя ${targetName} пуст.`);
         }
         return json({ok:true,handled:infoCommand.action==='balance'?'bank_user_balance':'bank_user_inventory'});
       }catch(error){
