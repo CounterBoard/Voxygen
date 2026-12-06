@@ -37,3 +37,14 @@ test('event creation success can repeat with the same text and still restarts it
   assert.match(form, /setNotice\(data\?\.replayed\?'Ивент уже был создан ранее\. Повтор не создал копию\.':'Ивент создан'\);setNoticeRevision\(value=>value\+1\)/);
   assert.match(form, /<FixedToast revision=\{noticeRevision\} message=\{notice\}/);
 });
+
+test('event creation collapses after publish and cover removal matches the reminder delete control', () => {
+  assert.match(events, /onPublished=\{async\(\)=>\{await load\(\);setCreateExpanded\(false\);\}\}/);
+  assert.match(events, /Убрать обложку/);
+  assert.match(events, /width:'100%',marginTop:6,border:'1px solid var\(--theme-color-status-danger-border\)',borderRadius:10/);
+});
+
+test('event coordinate fields preserve spaces while the user is typing', () => {
+  assert.match(events, /value=\{form\.coords\} onChange=\{e=>patch\('coords',sanitizeEventCoords\(e\.target\.value\)\)\}/);
+  assert.doesNotMatch(events, /value=\{formatEventCoords\(form\.coords\)\} onChange=\{e=>patch\('coords'/);
+});
