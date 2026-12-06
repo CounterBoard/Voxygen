@@ -59,3 +59,22 @@ The hook imports theme, map zoom and timezone normalization helpers from their c
 `tests/user-settings-loading-ui.test.js` protects the request/auth/cache/timeout contract, cancellation and stale-response handling, visibility/polling/expiry timers, settings normalization, viewport reset, save/retry integration and effect ordering relative to profile refresh. `tests/user-settings-service.test.js` also verifies that an expired global map zoom is ignored and the user's personal zoom is restored.
 
 This extraction does not change the Worker route, settings response shape, timezone format, theme precedence, map zoom calculation or global override persistence behavior.
+
+## Profile settings autosave and defaults (2026-12-06)
+
+The profile settings modal saves each committed setting change automatically through `POST /api/user-settings`; there is no separate Save button. Saves are serialized and coalesced so rapid changes do not leave an older request overwriting the latest selection. Timezone text is normalized and saved on blur after editing.
+
+The **По умолчанию** action restores the following values:
+
+| Setting | Default |
+| --- | --- |
+| Theme | Vox (`vox`) |
+| Time zone | `UTC+3` |
+| Map scale | 88% |
+| New-event notifications | Off |
+| Territory notifications for residents | Off |
+| Territory notifications for founders/mayors | On |
+
+The retired global `allNotifications` switch remains a compatibility field and is not used for these per-territory defaults. The default action applies the role-aware territory preference to every territory currently listed for the user.
+
+**Regression coverage:** `tests/user-settings-loading-ui.test.js` protects automatic saving, the default values and the role-aware reset behavior.
