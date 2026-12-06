@@ -6,7 +6,7 @@ function stripMinecraftFormatting(value) {
 
 
 export function parseBankInfoCommand(raw) {
-  const match=String(raw||'').trim().match(/^(.+?)\\s+(баланс|инвентарь)$/i);
+  const match=String(raw||'').trim().match(/^(.+?)\s+(баланс|инвентарь)$/i);
   if(!match)return null;
   const target=stripMinecraftFormatting(match[1]).trim().replace(/^@+/,'');
   if(!target)return null;
