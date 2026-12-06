@@ -107,7 +107,9 @@ test("promotion uses guarded batch statements and verifies the resulting manager
   assert.match(insert.sql, /EXISTS\(SELECT 1 FROM city_memberships/);
   assert.match(insert.sql, /EXISTS\(SELECT 1 FROM users WHERE telegram_id=\? AND status='verified'/);
   assert.match(insert.sql, /trim\(COALESCE\(mc_nickname,''\)\)<>''/);
-  assert.equal(insert.values.at(-1), 42);
+  assert.equal(insert.values[1], 42);
+  assert.match(insert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.deepEqual(insert.values.slice(-4), ["t-1", 9, 9, 9]);
   assert.equal(h.calls.telegram.length, 1);
   assert.equal(h.calls.managerNotifications.length, 1);
   assert.equal(h.calls.achievementEvaluations.length, 1);
@@ -184,4 +186,52 @@ test("a concurrent role change that fails post-write verification returns false 
   assert.equal(h.calls.telegram.length, 0);
   assert.equal(h.calls.managerNotifications.length, 0);
   assert.equal(h.calls.achievementEvaluations.length, 0);
+});
+
+
+
+test("promotion statements revalidate the initiator as current founder or manager", async () => {
+  const h = createHarness({ batchTransition: "promote" });
+  await h.applyManagerChange(h.env, {
+    territoryId: "t-1", targetId: 42, action: "promote", initiatorId: 9,
+  });
+  const insert = h.calls.batches[0][0];
+  const membershipDelete = h.calls.batches[0][1];
+  for (const statement of [insert, membershipDelete]) {
+    assert.match(statement.sql, /t.owner_telegram_id=\? OR EXISTS\(SELECT 1 FROM territory_managers tm/);
+    assert.match(statement.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+    assert.deepEqual(statement.values.slice(-4), ["t-1", 9, 9, 9]);
+  }
+});
+
+test("non-owner demotion statements revalidate the initiator as current founder or manager", async () => {
+  const h = createHarness({
+    state: { manager: true, member: false, ownerId: 100 },
+    batchTransition: "demote",
+  });
+  await h.applyManagerChange(h.env, {
+    territoryId: "t-1", targetId: 42, action: "demote", initiatorId: 9,
+  });
+  for (const statement of h.calls.batches[0]) {
+    assert.match(statement.sql, /t.owner_telegram_id=\? OR EXISTS\(SELECT 1 FROM territory_managers tm/);
+    assert.match(statement.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+    assert.deepEqual(statement.values.slice(-4), ["t-1", 9, 9, 9]);
+  }
+});
+
+test("owner demotion revalidates the initiator within the owner update", async () => {
+  const h = createHarness({
+    territory: { id: "t-1", name: "Test City", owner_telegram_id: 42 },
+    state: { manager: true, member: false, ownerId: 42 },
+    nextOwner: { telegram_id: 7, telegram_username: "next", mc_nickname: "NextOwner" },
+    nextOwnerManager: true,
+    batchTransition: "owner-demote",
+  });
+  await h.applyManagerChange(h.env, {
+    territoryId: "t-1", targetId: 42, action: "demote", initiatorId: 7,
+  });
+  const update = h.calls.batches[0][0];
+  assert.match(update.sql, /owner_telegram_id=\? OR EXISTS\(SELECT 1 FROM territory_managers WHERE territory_id=\? AND telegram_id=\?\)/);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.deepEqual(update.values.slice(-4), [7, 7, "t-1", 7]);
 });
