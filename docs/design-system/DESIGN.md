@@ -541,7 +541,7 @@ Visual purchase, treasury deposit and territory donation all route «Недос�
 
 ### Toast contrast and semantic glow (20.11.2026)
 
-Error toasts use a danger/red halo and glow animation; they must not flash Mint/success. Success toasts keep Mint/success glow, and warning toasts keep warning semantics. Each toast plate is darkened by mixing its semantic soft background (88%) with black (12%). FixedToast does not blur, dim or filter the page behind it: no `backdrop-filter` or `-webkit-backdrop-filter`. This intentionally avoids a Liquid Glass treatment.
+Error toasts use a danger/red halo and glow animation; they must not flash Mint/success. Success toasts keep Mint/success glow, and warning toasts keep warning semantics. The original 20 November toast plate used 88% semantic-soft color and 12% black; this value was superseded by the darker 45% semantic-soft / 55% black mix documented in the 21 November update below. FixedToast does not blur, dim or filter the page behind it: no `backdrop-filter` or `-webkit-backdrop-filter`. This intentionally avoids a Liquid Glass treatment.
 
 
 ### Sliding segmented selection and toast contrast (21.11.2026)
