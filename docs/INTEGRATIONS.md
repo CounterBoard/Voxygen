@@ -34,11 +34,11 @@ Telegram Bot API updates enter POST /api/webhook and are authenticated with X-Te
 Feature services use the shared client `bot/src/telegram/api.js`. Its `telegram` helper sends JSON Bot API requests, `telegramMultipart` sends `FormData` without overriding the multipart boundary, and `telegramFile` downloads a validated Telegram `file_path`. All three read `BOT_TOKEN` and construct token-bearing URLs inside this module; feature services must not construct Bot API or file URLs themselves.
 
 JSON and multipart helpers return the HTTP Response and parsed JSON payload; the file helper returns the raw Response for binary streaming/caching. The client does not implement a universal retry policy. Delivery semantics belong to the calling workflow:
-- notifications and post-purchase/member notices are best-effort and must not roll back a completed D1 mutation;
-- event reminders and pending invitation notifications have their own persisted claim/retry/backoff lifecycle;
+- notifications and post-purchase/member notices are best-effort and must not roll back a completed D1 mutation; territory/event recipients with active account-deletion locks are filtered before delivery;
+- event reminders and pending invitation notifications have their own persisted claim/retry/backoff lifecycle; the D1 claim for a resident invite repeats the recipient deletion-lock check immediately before Telegram delivery;
 - callback handlers acknowledge failures according to the webhook contract.
 
-Sticker/award delivery also uses Telegram's file APIs and preserves a metadata snapshot for already-issued awards, so removing a source pack does not break existing awards. See [TELEGRAM_NOTIFICATIONS.md](./features/TELEGRAM_NOTIFICATIONS.md), [TERRITORY_AWARDS_STICKER_DELIVERY.md](./features/TERRITORY_AWARDS_STICKER_DELIVERY.md) and [EVENTS_CALENDAR.md](./features/EVENTS_CALENDAR.md).
+Sticker/award delivery also uses Telegram's file APIs and preserves a metadata snapshot for already-issued awards, so removing a source pack does not break existing awards. Banker visual-discount commands are delegated to `bot/src/features/customization/telegram-discounts.js`; their idempotency ledger has D1 triggers that reject writes by an account under deletion. See [TELEGRAM_NOTIFICATIONS.md](./features/TELEGRAM_NOTIFICATIONS.md), [TERRITORY_AWARDS_STICKER_DELIVERY.md](./features/TERRITORY_AWARDS_STICKER_DELIVERY.md) and [EVENTS_CALENDAR.md](./features/EVENTS_CALENDAR.md).
 
 ## Map publication integrations
 

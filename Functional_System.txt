@@ -5716,3 +5716,35 @@ Regression coverage:
 - D1 batch может завершиться ошибкой после принятого dispatch, при этом workflow уже может продолжить работу независимо.
 
 Это распределённая последовательность без общей транзакции между GitHub и D1. Не следует считать dispatch отменённым при ошибке D1 или удалять source asset, пока workflow может его скачивать. Полная компенсация через outbox/reconciliation остаётся отдельной возможной задачей; текущий контракт не обещает автоматическую отмену GitHub Actions.
+
+
+34.66 АКТУАЛЬНОЕ СОСТОЯНИЕ ЗАЩИТЫ АККАУНТОВ, УВЕДОМЛЕНИЙ, НАГРАД И СКРИНШОТОВ (2026-12-06)
+
+Главный инспектор и управление аккаунтами:
+- Запрет удаления главного инспектора учитывает оба варианта INSPECTOR_CHAT_ID: числовой Telegram ID и Telegram username. Сравнение username выполняется по нормализованному значению из user_directory.
+- При одобрении территории SQL повторно проверяет account_deletion_locks для найденного будущего основателя. Аккаунт, перешедший в удаление после username lookup, не может быть назначен владельцем.
+- Восстановление orphaned/unclaimed territory owner исключает пользователей с активным account_deletion_locks и учитывает только незаблокированные verified-кандидаты при проверке уникальности Minecraft nickname/Telegram username.
+
+Telegram notifications и banker commands:
+- Территориальные preference-based рассылки и прямые сообщения основателям/мэрам пропускают аккаунты с активным deletion lock.
+- Объявления о новых ивентах исключают заблокированные аккаунты из выборки подписчиков.
+- Claim ожидающего приглашения повторно проверяет deletion lock получателя в SQL UPDATE непосредственно перед отправкой Telegram-сообщения; привязка nickname invitation и выборка получателей также исключают locked identity.
+- visual_discount_operations защищён D1 triggers по actor_telegram_id на INSERT/UPDATE. Если удаление аккаунта банкира началось до D1 batch, вся операция скидки отклоняется без изменения customization_discounts.
+
+Награды территорий:
+- Административное удаление выданной награды удаляет запись и пересчитывает оставшиеся slot_index по фактическому порядку в одном D1 batch. Пересчёт выполняется даже если награда была неэкипирована при предварительном чтении, поскольку параллельный запрос мог успеть её экипировать.
+- Снятие награды с экипировки сравнивает текущий slot_index с первоначально прочитанным значением. После успешного изменения оставшиеся слоты пересчитываются в том же D1 batch; устаревшее действие возвращает 409 и не сдвигает чужие слоты.
+
+Скриншоты:
+- Публичный GET /api/screenshots/:id использует Cache-Control: no-store. Browser cache не должен сохранять одобренное изображение после отклонения/удаления скриншота или его территории.
+- Telegram callback moderation, HTTP POST moderation и HTTP DELETE screenshot повторно проверяют account_deletion_locks действующего пользователя непосредственно в SQL UPDATE/DELETE. Предварительная проверка webhook/requireUser остаётся ранним отказом, но не заменяет write-time guard.
+
+Код и регрессионные проверки:
+- bot/src/features/users/management-service.js — защита главного инспектора по ID/username.
+- bot/src/features/territories/approval-service.js и ownership-service.js — deletion-lock guards при назначении/восстановлении владельца.
+- bot/src/telegram/notifications.js, bot/src/features/events/service.js и territories/membership-service.js — исключение locked recipients и guarded invite notification claim.
+- bot/src/features/customization/telegram-discounts.js и bot/src/db/migrations/world-schema.js — banker visual-discount operation ledger и D1 triggers.
+- bot/src/features/awards/award-management.js и placement-service.js — race-safe slot compaction для удаления и unequip.
+- bot/src/features/territories/screenshots-service.js — no-store image delivery и write-time guards для HTTP/Telegram moderation/deletion.
+- Регрессионные тесты находятся в tests/user-management-service.test.js, tests/territory-approval-service.test.js, tests/orphaned-owner-repair.test.js, tests/telegram-notifications-service.test.js, tests/events-service.test.js, tests/visual-discount-handler.test.js, tests/territory-membership-service.test.js, tests/territory-award-management-service.test.js, tests/territory-award-placement-service.test.js и tests/territory-screenshots-service.test.js.
+- Для изменений PR #240–#248 GitHub Actions подтвердил полный CI до merge и успешные post-merge workflows на main. Это подтверждает тесты/build/syntax/Wrangler dry-run, но не заменяет production smoke tests и не моделирует все реальные конкурентные транзакции D1.
