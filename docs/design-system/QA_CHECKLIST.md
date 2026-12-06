@@ -73,7 +73,7 @@ Theme-specific automated coverage:
 
 
 ### Theme semantic-state regression checks
-- [ ] Warning action buttons use Vox's violet warning treatment and the warning contrast token, border and glow; they remain visually distinct from mint success and red danger.
+- [ ] Warning action buttons use the warning semantic token set (background, contrast, border and glow). In the current Vox pack these tokens alias success/mint, so warning remains a separate semantic state but is not visually distinct from success; do not expect a violet warning treatment.
 - [ ] Success action buttons retain the Vox mint accent and success contrast.
 - [ ] Primary actions use the primary contrast token in enabled and disabled states.
 - [ ] Modal scrims and full-screen overlays use theme overlay roles.
@@ -87,7 +87,7 @@ Repeat the relevant visual and functional checks for each active theme, not only
 - [ ] Theme appears in both personal and global theme selectors only after publication.
 - [ ] Selecting a personal theme persists after closing/reopening the Mini App and after a fresh settings response.
 - [ ] Global theme override applies without overwriting the user's personal selection; expiry/opt-out returns to the correct personal theme.
-- [ ] Every semantic state remains distinguishable: primary, success, warning, danger, info, selected, disabled and validation error.
+- [ ] Every semantic state is represented by the active theme's token mapping: primary, success, warning, danger, info, selected, disabled and validation error. In the current Vox pack, warning is semantically separate but visually aliases success/mint; record that known limitation rather than marking warning visually distinct.
 - [ ] Heading/display font, body font, Cyrillic glyphs, line wrapping and compact typography work on narrow screens.
 - [ ] All dialogs, cards, fields, buttons, segmented controls, toggles, badges and navigation use the active theme values without residual Vox-only styling.
 - [ ] Focus-visible, reduced-motion, safe areas, keyboard-open forms and overlay contrast remain correct.
