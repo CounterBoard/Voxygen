@@ -1,7 +1,7 @@
 # Territory ratings and reviews
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-06  
 **UI source:** `src/features/territory-details/TerritoryFeedbackPanel.jsx`  
 **Backend service:** `bot/src/features/territories/feedback-service.js`; **API dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`
 
