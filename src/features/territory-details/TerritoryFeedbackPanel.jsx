@@ -33,9 +33,11 @@ function ReplyBox({ onSend, iconBtn }) {
         }}
       />
       <button
+        type="button"
         onClick={() => { if (val.trim()) { onSend(val.trim()); setVal(''); } }}
         className="press"
-        style={{ ...iconBtn('var(--theme-color-action-primary-soft)', 'var(--theme-color-action-primary)'), width: 32, height: 32 }}
+        aria-label="Опубликовать ответ"
+        style={{ width:32, height:32, minWidth:32, flex:'0 0 32px', padding:0, display:'flex', alignItems:'center', justifyContent:'center', border:'1px solid var(--theme-color-action-primary-border)', borderRadius:10, background:'var(--theme-color-action-primary)', color:'var(--theme-color-action-primary-contrast)' }}
       >
         <Send size={13} />
       </button>
@@ -133,7 +135,7 @@ export function TerritoryFeedbackPanel({
       const r = await fetch(`${API_BASE}/api/comments/update`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData, commentId: id, text }) });
       const d = await r.json().catch(() => null);
       if (!r.ok || !d.ok) throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));
-      setTerritory(v => ({ ...v, reviews: (v.reviews || []).map(x => x.id === id ? { ...x, text } : x) }));
+      setTerritory(v => ({ ...v, reviews: (v.reviews || []).map(x => x.id === id ? { ...x, text, role: d.role || 'user', mc_nickname: d.mc_nickname || x.mc_nickname } : x) }));
       setEditingCommentId(null); setEditingCommentText(''); flash('Комментарий изменён');
     } catch (e) { flash(safeCaughtError(e, 'Не удалось изменить комментарий')); }
   }
@@ -180,7 +182,7 @@ export function TerritoryFeedbackPanel({
           const isResidentReviewer = r.telegram_id != null && (t.resident_telegram_ids || []).some(id => String(id) === String(r.telegram_id));
           return <div key={r.id} className="atlas-review-card" style={{ background: 'var(--theme-color-surface)', border: '1px solid var(--theme-color-border)', borderRadius: 'var(--theme-radius-control)', padding: 'var(--theme-space-3)', animationDelay: `${Math.min(reviewIndex * 24, 144)}ms` }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-              <MinecraftText text={r.author || r.telegram_username || 'Пользователь'} style={{fontSize:13,fontWeight:600}}/>
+              <MinecraftText text={r.mc_nickname || r.author_mc_nickname || r.author || r.telegram_username || 'Пользователь'} style={{fontSize:13,fontWeight:600}}/>
               
               {(r.role === 'inspector' || r.role === 'main_inspector') && <span style={{ fontSize: 10, color: 'var(--theme-color-status-success)', background: 'var(--theme-color-status-success-soft)', border: '1px solid var(--theme-color-status-success)', borderRadius: 999, padding: '2px 6px', fontWeight: 700 }}>Инспектор</span>}
               {isResidentReviewer && <span style={{ fontSize: 10, color: 'var(--theme-color-action-primary)', border: '1px solid var(--theme-color-action-primary)', borderRadius: 999, padding: '2px 6px', fontWeight: 700 }}>Житель</span>}
@@ -190,11 +192,11 @@ export function TerritoryFeedbackPanel({
               </div>}
             </div>
             {editingCommentId===r.id
-              ? <div style={{display:'flex',gap: 6,marginBottom: 8}}><Field value={editingCommentText} onChange={e=>setEditingCommentText(e.target.value)} style={{flex:1,fontSize:12.5,padding: '8px 10px'}}/><button onClick={()=>editComment(r.id)} className="press" style={{border:'none',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',borderRadius:9,padding: '0 10px'}}>✓</button></div>
+              ? <div style={{display:'flex',alignItems:'stretch',gap:8,width:'100%',minWidth:0,marginBottom:8}}><div style={{flex:1,minWidth:0}}><Field value={editingCommentText} onChange={e=>setEditingCommentText(e.target.value)} containerStyle={{width:'100%',marginBottom:0}} style={{width:'100%',boxSizing:'border-box',fontSize:12.5,padding:'8px 10px'}}/></div><button type="button" onClick={()=>editComment(r.id)} aria-label="Подтвердить изменение отзыва" className="press" style={{width:44,height:44,minWidth:44,flex:'0 0 44px',padding:0,display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid var(--theme-color-action-primary-border)',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',borderRadius:12}}>✓</button></div>
               : <TelegramMinecraftText text={r.text} interactive style={{ fontSize: 13, lineHeight: 1.4, marginBottom: 8 }} />}
             {r.reply && <div style={{ fontSize: 12, color: 'var(--theme-color-text-muted)', background: 'var(--theme-color-surface-raised)', borderRadius: 10, padding: '8px 10px', marginBottom: 8, borderLeft: '2px solid var(--theme-color-status-success)' }}>
               <div style={{display:'flex',alignItems:'center',gap: 6,marginBottom: 4}}><b style={{ color: 'var(--theme-color-status-success)' }}><MinecraftText text={t.owner}/>: </b>{isOwner&&<div style={{marginLeft: 'auto',display:'flex',gap: 4}}><button onClick={()=>{setEditingReplyId(r.id);setEditingReplyText(r.reply||'')}} className="press" title="Изменить" style={{border:'none',background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)',borderRadius:8,padding: 6}}><Pencil size={15}/></button><button onClick={()=>removeReply(r.id)} className="press" title="Удалить" style={{border:'none',background:'var(--theme-color-status-danger-soft)',color:'var(--theme-color-status-danger)',borderRadius:8,padding: 6}}><Trash2 size={15}/></button></div>}</div>
-              {editingReplyId===r.id ? <div style={{display:'flex',gap: 6}}><Field value={editingReplyText} onChange={e=>setEditingReplyText(e.target.value)} style={{flex:1,fontSize:12,padding: '6px 8px',background:'var(--theme-color-surface-raised)',borderRadius:9}}/><button onClick={()=>editReply(r.id)} className="press" style={{border:'none',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',borderRadius:8,padding: '0 8px'}}>✓</button></div> : <TelegramMinecraftText text={r.reply} interactive style={{fontSize:12,lineHeight:1.45}} />}
+              {editingReplyId===r.id ? <div style={{display:'flex',alignItems:'stretch',gap:8,width:'100%',minWidth:0}}><div style={{flex:1,minWidth:0}}><Field value={editingReplyText} onChange={e=>setEditingReplyText(e.target.value)} containerStyle={{width:'100%',marginBottom:0}} style={{width:'100%',boxSizing:'border-box',fontSize:12,padding:'6px 8px',background:'var(--theme-color-surface-raised)',borderRadius:10}}/></div><button type="button" onClick={()=>editReply(r.id)} aria-label="Подтвердить изменение ответа" className="press" style={{width:44,height:44,minWidth:44,flex:'0 0 44px',padding:0,display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid var(--theme-color-action-primary-border)',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',borderRadius:10}}>✓</button></div> : <TelegramMinecraftText text={r.reply} interactive style={{fontSize:12,lineHeight:1.45}} />}
             </div>}
             {isOwner && !r.reply && <ReplyBox onSend={text => reply(r.id, text)} iconBtn={iconBtn} />}
           </div>;
