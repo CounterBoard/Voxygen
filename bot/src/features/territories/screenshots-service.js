@@ -199,7 +199,7 @@ async function serveScreenshot(request, env, screenshotId) {
       const binary=atob(row.image_data);
       const bytes=new Uint8Array(binary.length);
       for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-      return withCors(new Response(bytes,{status:200,headers:{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=31536000, immutable'}}));
+      return withCors(new Response(bytes,{status:200,headers:{'Content-Type':'image/jpeg','Cache-Control':'no-store'}}));
     } catch(error) { console.error('Cached screenshot decode error:',error); }
   }
 
@@ -212,7 +212,7 @@ async function serveScreenshot(request, env, screenshotId) {
   if (!response.ok) return new Response("Image not found", { status: 404 });
 
   const headers = new Headers(response.headers);
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  headers.set("Cache-Control", "no-store");
   return withCors(new Response(response.body, {
     status: response.status,
     headers,
