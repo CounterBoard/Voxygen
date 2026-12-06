@@ -183,7 +183,7 @@ The relevant tests are:
 
 - `tests/territory-awards-ui.test.js` — display surfaces, independent looping TGS players, thumbnail behavior, WEBM fallback, and the rule that Unicode is not shown while TGS is still loading;
 - `tests/territory-awards.test.js` — sticker format mapping, pack URL validation, TGS safety validation, thumbnail fields in territory/profile queries, and both `stickerId` and `awardId` routes.
-- `tests/territory-award-management-service.test.js` — main-inspector authorization ordering, pack URL/duplicate validation, award grant snapshot persistence and manager notification, and award deletion slot compaction.
+- `tests/territory-award-management-service.test.js` — main-inspector authorization ordering, pack URL/duplicate validation, award grant snapshot persistence and manager notification, and race-safe award deletion slot compaction.
 - `tests/route-auth-matrix.test.js` — unauthenticated access to award listing, grant/delete, pack add/delete and equipment routes is rejected before protected work.
 
 The repository CI validation pipeline runs `npm test`, `npm run build`, `node --check bot/src/worker.js`, and a Wrangler Worker dry-run bundle. These checks validate the source and bundle; they do not replace a live Telegram/D1 smoke test with real pack files.
@@ -215,7 +215,7 @@ The main-inspector award catalog and grant lifecycle is implemented in `bot/src/
 - `addTelegramAwardPack` validates the public Telegram custom-emoji URL, imports the pack metadata and stores sticker rows;
 - `deleteTelegramAwardPack` removes a source pack and its sticker rows;
 - `grantTerritoryAward` validates the selected approved territory and sticker, snapshots Telegram metadata into `territory_awards`, and notifies territory managers;
-- `deleteTerritoryAwardById` removes an issued award and compacts the remaining equipped slots.
+- `deleteTerritoryAwardById` removes an issued award and recomputes the remaining equipped slots in the same D1 batch. It derives the new order from the rows that remain after deletion, so concurrent deletions cannot leave gaps by relying on a stale slot index.
 
 The API router keeps route matching and delegates to the award-management handlers composed by Worker. Worker injects the existing main-inspector authorization helper, D1 initialization, JSON response helper, Telegram API helper, notification helper and small formatting/validation functions. The service does not own HTTP routing, authentication implementation, shared D1 schema initialization, or the public sticker-file delivery endpoint.
 

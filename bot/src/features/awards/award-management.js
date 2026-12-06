@@ -131,12 +131,19 @@ export async function deleteTerritoryAwardById(request, env, awardId, { requireM
   const auth = await requireMainInspector(request, env);
   if (auth.error) return auth.error;
   await ensureWorldTables(env);
-  const award = await env.DB.prepare(`SELECT territory_id,slot_index FROM territory_awards WHERE id=? LIMIT 1`).bind(awardId).first();
+  const award = await env.DB.prepare(`SELECT territory_id FROM territory_awards WHERE id=? LIMIT 1`).bind(awardId).first();
   if (!award) return json({ ok: false, error: 'Выданная награда не найдена' }, 404);
-  const statements = [env.DB.prepare(`DELETE FROM territory_awards WHERE id=?`).bind(awardId)];
-  if (award.slot_index !== null && award.slot_index !== undefined) {
-    statements.push(env.DB.prepare(`UPDATE territory_awards SET slot_index=slot_index-1 WHERE territory_id=? AND slot_index>?`).bind(award.territory_id, Number(award.slot_index)));
-  }
+  const statements = [
+    env.DB.prepare(`DELETE FROM territory_awards WHERE id=?`).bind(awardId),
+    // Always recompute after deletion. An award that was unequipped at the
+    // initial read may be equipped before this batch executes.
+    env.DB.prepare(`WITH ordered AS (
+      SELECT id,ROW_NUMBER() OVER (ORDER BY slot_index,id)-1 AS next_slot
+      FROM territory_awards WHERE territory_id=? AND slot_index IS NOT NULL
+    )
+    UPDATE territory_awards SET slot_index=(SELECT next_slot FROM ordered WHERE ordered.id=territory_awards.id)
+    WHERE territory_id=? AND slot_index IS NOT NULL AND changes()=1`).bind(award.territory_id, award.territory_id),
+  ];
   await env.DB.batch(statements);
   return json({ ok: true, deleted: true, awardId });
 }
