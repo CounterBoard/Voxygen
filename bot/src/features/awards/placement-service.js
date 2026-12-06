@@ -42,7 +42,8 @@ export function createTerritoryAwardPlacementService({
         )`).bind(territoryId,territoryId,Number(auth.user.id),territoryId,isMainInspector?1:0),
       ]);
       if(!result[0]?.meta?.changes){
-        if(!canManageTerritory)return json({ok:false,error:'Недостаточно прав'},403);
+        const stillAuthorized=isGovernment?isMainInspector:await isTerritoryManager(env,territoryId,auth.user.id);
+        if(!stillAuthorized)return json({ok:false,error:'Недостаточно прав'},403);
         return json({ok:false,error:'Размещение награды изменилось. Обновите страницу.'},409);
       }
       return json({ok:true,equipped:false,awardId});
@@ -57,7 +58,8 @@ export function createTerritoryAwardPlacementService({
               OR (COALESCE(t.is_government,0)<>1 AND (t.owner_telegram_id=u.telegram_id OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))))`).bind(territoryId,awardId,territoryId,territoryId,Number(auth.user.id),territoryId,isMainInspector?1:0).run();
     if(!Number(updated.meta?.changes||0)){
       const current=await env.DB.prepare(`SELECT slot_index FROM territory_awards WHERE id=? AND territory_id=?`).bind(awardId,territoryId).first();
-      if(!canManageTerritory)return json({ok:false,error:'Недостаточно прав'},403);
+      const stillAuthorized=isGovernment?isMainInspector:await isTerritoryManager(env,territoryId,auth.user.id);
+        if(!stillAuthorized)return json({ok:false,error:'Недостаточно прав'},403);
       if(current?.slot_index!==null&&current?.slot_index!==undefined)return json({ok:true,equipped:true,awardId,slotIndex:Number(current.slot_index)});
       return json({ok:false,error:'Максимум 4 награды на странице территории'},409);
     }
