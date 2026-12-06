@@ -214,7 +214,8 @@ test("non-owner demotion statements revalidate the initiator as current founder 
   });
   for (const statement of h.calls.batches[0]) {
     assert.match(statement.sql, /t.owner_telegram_id=\? OR EXISTS\(SELECT 1 FROM territory_managers tm/);
-    assert.deepEqual(statement.values.slice(-3), ["t-1", 9, 9]);
+    assert.match(statement.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+    assert.deepEqual(statement.values.slice(-4), ["t-1", 9, 9, 9]);
   }
 });
 
