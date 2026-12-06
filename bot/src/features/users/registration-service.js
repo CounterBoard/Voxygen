@@ -72,6 +72,14 @@ async function claimNickname(request, env) {
 
 async function handleNicknameCallback(env, callbackQuery, approved) {
   const actorId = String(callbackQuery.from?.id || "");
+  const actorTelegramId = Number(actorId);
+  const actorDeletionLock = Number.isSafeInteger(actorTelegramId) && actorTelegramId > 0
+    ? await env.DB.prepare("SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id = ? LIMIT 1").bind(actorTelegramId).first()
+    : null;
+  if (actorDeletionLock) {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callbackQuery.id, text: "Аккаунт находится в процессе удаления", show_alert: true });
+    return json({ ok: true, ignored: true, reason: "account_deletion_in_progress" });
+  }
   const role = await getRoleByTelegramId(env, actorId, callbackQuery.from?.username || "");
   if (role !== "main_inspector" && role !== "inspector") {
     await telegram(env, "answerCallbackQuery", { callback_query_id: callbackQuery.id, text: "⛔ Недостаточно прав", show_alert: true });
@@ -84,8 +92,8 @@ async function handleNicknameCallback(env, callbackQuery, approved) {
   let result;
   try{
     result=await env.DB.prepare(
-      "UPDATE users SET status = ? WHERE telegram_id = ? AND status = 'pending'"
-    ).bind(status, telegramId).run();
+      "UPDATE users SET status = ? WHERE telegram_id = ? AND status = 'pending' AND NOT EXISTS (SELECT 1 FROM account_deletion_locks WHERE telegram_id = ?)"
+    ).bind(status, telegramId, actorTelegramId).run();
   }catch(error){
     if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error))){
       await telegram(env,"answerCallbackQuery",{callback_query_id:callbackQuery.id,text:"Аккаунт находится в процессе удаления",show_alert:true});
