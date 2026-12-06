@@ -44,7 +44,7 @@ The API router owns HTTP method/path dispatch. Worker composes this service and 
 
 ### Deletion and legacy purge
 
-- The main inspector account cannot be deleted.
+- The main inspector account cannot be deleted whether `INSPECTOR_CHAT_ID` is configured as a numeric Telegram ID or as a Telegram username; username-based protection compares the normalized configured username with the directory account before acquiring a deletion lock.
 - A durable account-deletion lock is acquired before relation cleanup and remains active until user and directory rows have been deleted.
 - Required cleanup is delegated to `account-cleanup-service.js`; a failure retains the lock and returns the existing retryable error response.
 - Pre-registered entries are hidden rather than physically deleted.
@@ -52,5 +52,5 @@ The API router owns HTTP method/path dispatch. Worker composes this service and 
 
 ## Regression coverage
 
-- `tests/account-deletion-lock.test.js` covers lock checks for registration/editing, directory sync, account deletion and legacy purge.
+- `tests/account-deletion-lock.test.js` covers lock checks for registration/editing, directory sync, account deletion and legacy purge; `tests/user-management-service.test.js` covers main-inspector deletion protection for both numeric-ID and username configuration.
 - `tests/rekey-owner-handoff.test.js`, `tests/orphaned-owner-repair.test.js` and `tests/account-owner-handoff.test.js` continue to cover the delegated identity/ownership/cleanup transactions.
