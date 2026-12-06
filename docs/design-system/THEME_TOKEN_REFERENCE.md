@@ -223,7 +223,7 @@ Recipes are component-level visual decisions; semantic tokens remain the color s
 | `--theme-glow-primary` | `0 14px 34px rgba(139, 92, 246, .17)` | Depth/effect role. |
 | `--theme-glow-success` | `0 14px 34px rgba(65, 255, 167, .12)` | Depth/effect role. |
 | `--theme-backdrop-blur` | `18px` | Depth/effect role. |
-| `--theme-toast-bottom-offset` | `calc(69px + env(safe-area-inset-bottom))` | Theme value; tune only when the corresponding component contract is understood. |
+| `--theme-toast-bottom-offset` | `calc(73px + env(safe-area-inset-bottom))` | Viewport bottom is offset by 4 px in `app-shell.css`, placing the toast 4 px above the 69 px navigation edge. |
 | `--theme-toast-max-width` | `360px` | Maximum toast width; natural text width remains preferred. |
 | `--theme-toast-viewport-gutter-total` | `28px` | Total horizontal viewport gutter for toast. |
 | `--theme-toast-padding-block` | `7px` | Compact vertical inset around the notification text. |
@@ -233,7 +233,7 @@ Recipes are component-level visual decisions; semantic tokens remain the color s
 | `--theme-toast-font-weight` | `700` | Font role; verify Cyrillic and fallback. |
 | `--theme-toast-line-height` | `1.3` | Theme value; tune only when the corresponding component contract is understood. |
 | `--theme-modal-backdrop-blur` | `4px` | Depth/effect role. |
-| `--theme-app-background` | `` | Theme value; tune only when the corresponding component contract is understood. |
+| `--theme-app-background` | `radial-gradient(620px 360px at 100% -8%, rgba(139, 92, 246, .075), transparent 68%), radial-gradient(520px 320px at -10% 40%, rgba(65, 255, 167, .045), transparent 72%), linear-gradient(180deg, #0B0C11 0%, #090A0F 100%)` | Layered app backdrop: purple and mint radial highlights over a dark vertical gradient. |
 
 ## Motion
 

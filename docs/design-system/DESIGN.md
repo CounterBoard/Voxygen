@@ -389,7 +389,7 @@ selectors.
 ## Toast geometry and viewport spacing
 
 The fixed toast's bottom offset (including the device safe area), maximum
-width, horizontal viewport gutter, compact content padding (**8 px vertical /
+width, horizontal viewport gutter, compact content padding (**7 px vertical /
 12 px horizontal**), pill radius and text metrics are controlled by dedicated
 theme roles. Its width is content-driven (message width plus padding), with the
 maximum width and viewport gutter acting only as safety caps. This allows the
