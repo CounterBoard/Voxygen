@@ -25,6 +25,8 @@ async function claimNickname(request, env) {
     const telegramId=Number(auth.user.id);
     const deletionLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
     if(deletionLock)return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
+    const duplicateNickname=await env.DB.prepare(`SELECT telegram_id FROM users WHERE lower(trim(mc_nickname))=lower(trim(?)) AND telegram_id<>? AND status<>'removed' LIMIT 1`).bind(nickname,telegramId).first();
+    if(duplicateNickname)return json({ok:false,error:'Этот ник уже привязан к другому Telegram аккаунту'},409);
     const registration = await env.DB.prepare(`
       INSERT INTO users (telegram_id, telegram_username, mc_nickname, status, created_at)
       VALUES (?, ?, ?, 'pending', ?)
@@ -65,7 +67,7 @@ async function claimNickname(request, env) {
     return json({ ok: true, status: "pending" });
   } catch (error) {
     if (/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error))) return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
-    if (String(error).toLowerCase().includes("unique")) return json({ ok: false, error: "Этот ник уже привязан к другому Telegram аккаунту" }, 409);
+    if (/mc_nickname already claimed|unique/i.test(String(error?.message||error))) return json({ ok: false, error: "Этот ник уже привязан к другому Telegram аккаунту" }, 409);
     return json({ ok: false, error: "Database error", details: String(error) }, 500);
   }
 }
@@ -98,6 +100,10 @@ async function handleNicknameCallback(env, callbackQuery, approved) {
     if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error))){
       await telegram(env,"answerCallbackQuery",{callback_query_id:callbackQuery.id,text:"Аккаунт находится в процессе удаления",show_alert:true});
       return json({ok:true,ignored:true,reason:"account_deletion_in_progress"});
+    }
+    if(/mc_nickname already claimed|unique/i.test(String(error?.message||error))){
+      await telegram(env,"answerCallbackQuery",{callback_query_id:callbackQuery.id,text:"Этот Minecraft никнейм уже привязан к другому аккаунту",show_alert:true});
+      return json({ok:true,ignored:true,reason:"nickname_already_claimed"});
     }
     throw error;
   }
