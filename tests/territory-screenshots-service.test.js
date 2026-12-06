@@ -18,6 +18,7 @@ function harness(overrides = {}) {
               requested_by_id: 44, owner_telegram_id: 9001, is_government: 0,
             };
           }
+          if (this.sql.includes("FROM account_deletion_locks")) return overrides.deletionLock ?? null;
           return overrides.firstResult ?? null;
         },
         async all() {
@@ -208,7 +209,7 @@ test("Telegram screenshot moderation rechecks manager rights in the callback upd
   const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
   assert.ok(update);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
-  assert.deepEqual(update.values.slice(3), ["shot-1", 0, 44]);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 44, 0, 44]);
   assert.deepEqual(h.calls.roleLookups[0], [h.env, "44", "reviewer"]);
 });
 
@@ -244,5 +245,41 @@ test("Telegram screenshot callback SQL relies only on main-inspector or current-
   const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
   assert.ok(update);
   assert.doesNotMatch(update.sql, /requested_by_id/);
-  assert.deepEqual(update.values.slice(3), ["shot-1", 0, 44]);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 44, 0, 44]);
+});
+
+
+test("Telegram screenshot callback rejects an account with an active deletion lock", async () => {
+  const h = harness({
+    role: "main_inspector",
+    isManager: false,
+    deletionLock: { locked: 1 },
+  });
+  const result = await h.handleScreenshotCallback(h.env, {
+    id: "callback-deleting-account", data: "screenshot_ok:shot-1",
+    from: { id: 44, username: "reviewer" },
+    message: { chat: { id: 9001 }, message_id: 81 },
+  });
+  assert.equal(result.body.ok, true);
+  assert.equal(h.calls.telegram[0][1], "answerCallbackQuery");
+  assert.match(h.calls.telegram[0][2].text, /процессе удаления/);
+  assert.equal(h.calls.telegram[0][2].show_alert, true);
+  assert.equal(h.calls.sql.some(x => x.method === "run"), false);
+  assert.equal(h.calls.roleLookups.length, 0);
+});
+
+test("Telegram screenshot callback rechecks deletion lock atomically with moderation", async () => {
+  const h = harness({
+    role: "main_inspector",
+    isManager: false,
+  });
+  await h.handleScreenshotCallback(h.env, {
+    id: "callback-lock-race", data: "screenshot_ok:shot-1",
+    from: { id: 44, username: "reviewer" },
+    message: { chat: { id: 9001 }, message_id: 82 },
+  });
+  const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
+  assert.ok(update);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=\?/);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 44, 1, 44]);
 });
