@@ -87,7 +87,11 @@ test("recruitment save preserves manager authorization and selected-contact fall
   assert.match(upsert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(upsert.values.slice(0, 3), ["city-1", "Looking for players", 1]);
   assert.equal(upsert.values[4], "other");
-  assert.deepEqual(upsert.values.slice(-2), [7, "city-1"]);
+  assert.deepEqual(upsert.values.slice(-5), [7, "city-1", "other", "other", "city-1"]);
+  assert.match(upsert.sql, /JOIN users contact ON lower\(replace\(contact.telegram_username/);
+  assert.match(upsert.sql, /contact.status='verified'/);
+  assert.match(upsert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=contact.telegram_id/);
+  assert.match(upsert.sql, /contact_manager.territory_id=contact_territory.id/);
 
   const fallback = createHarness({
     managers: [{ telegram_id: 9, telegram_username: "first-manager" }],
@@ -199,4 +203,27 @@ test("recruitment writes reject when manager membership changes before persisten
   }), contact.env);
   assert.equal(contactResult.status, 409);
   assert.match(contactResult.body.error, /Состав управляющих изменился/);
+});
+
+
+test("recruitment save leaves no stale selected contact when that manager is removed before the write", async () => {
+  const h = createHarness({
+    first: query => query.sql.includes("FROM territories") ? { id: "city-1", name: "Test City" } : null,
+    run: query => {
+      if (query.sql.includes("INSERT INTO recruitment")) {
+        assert.match(query.sql, /contact_manager\.telegram_id=contact\.telegram_id/);
+        return { meta: { changes: 0 } };
+      }
+      return { meta: { changes: 1 } };
+    },
+  });
+  const result = await h.saveRecruitment(h.request({
+    territoryId: "city-1", description: "Recruiting", enabled: true, recruitmentUsername: "@other",
+  }), h.env);
+  assert.equal(result.status, 403);
+  assert.match(result.body.error, /Права управления изменились/);
+  const upsert = h.calls.runs.find(query => query.sql.includes("INSERT INTO recruitment"));
+  assert.equal(upsert.values[7], "other");
+  assert.equal(upsert.values[8], "other");
+  assert.equal(upsert.values[9], "city-1");
 });
