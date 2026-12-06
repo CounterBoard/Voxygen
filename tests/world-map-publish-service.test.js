@@ -67,7 +67,7 @@ async function runMapPublishScenario({ dispatchStatus = 204, failD1Batch = false
       return new Response(JSON.stringify({
         id: 42,
         upload_url: "https://uploads.github.com/repos/CounterBoard/Voxygen-map-storage/releases/42/assets{?name,label}",
-        assets: [{ id: 11, name: 'previous-map.png', content_type: 'image/png' }],
+        assets: [{ id: 11, name: 'previous-map.png', content_type: 'image/png', created_at: '2020-01-01T00:00:00Z' }],
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     if (target.startsWith("https://uploads.github.com/")) {
