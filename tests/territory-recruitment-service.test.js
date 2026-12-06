@@ -82,6 +82,7 @@ test("recruitment save preserves manager authorization and selected-contact fall
   assert.ok(upsert);
   assert.match(upsert.sql, /SELECT \?\,\?\,\?\,\?\,\? WHERE EXISTS/);
   assert.match(upsert.sql, /u.status='verified'/);
+  assert.match(upsert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(upsert.sql, /t.status='approved'/);
   assert.match(upsert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(upsert.values.slice(0, 3), ["city-1", "Looking for players", 1]);
