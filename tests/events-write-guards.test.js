@@ -53,7 +53,7 @@ test("event creation rechecks territory access and deletion lock in the insert s
   assert.match(insert.sql, /COALESCE\(t.is_government,0\)<>1/);
   assert.match(insert.sql, /territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=\?/);
   assert.match(insert.sql, /city_memberships cm WHERE cm.territory_id=t.id AND cm.telegram_id=\?/);
-  assert.deepEqual(insert.values.slice(13), [1001, "city-1", "city-1", 0, 1001, 1001, 1001, 1001, 1001]);
+  assert.deepEqual(insert.values.slice(13), [1001, "city-1", "city-1", 0, 1001, 1001, 1001]);
   assert.match(calls.batch[1].sql, /EXISTS\(SELECT 1 FROM events WHERE id=\? AND created_by=\?\)/);
 });
 
