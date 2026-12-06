@@ -238,3 +238,31 @@ test("a deletion-locked manager cannot submit a vote callback", async () => {
   assert.equal(h.calls.sql.some(query => query.sql.includes("INSERT INTO manager_change_votes")), false);
   assert.match(h.calls.telegram[0][2].text, /процессе удаления/i);
 });
+
+
+
+test("manager votes recheck deletion locks in the atomic vote insert", async () => {
+  const h = createHarness();
+  const result = await h.recordManagerChangeVote(h.env, "request-1", 99, true, 1234);
+  assert.equal(result.meta.changes, 1);
+  const insert = h.calls.sql.find(query => query.sql.includes("INSERT INTO manager_change_votes"));
+  assert.match(insert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.equal(insert.values.at(-1), 99);
+});
+
+test("a deletion-locked manager cannot submit a vote callback", async () => {
+  const h = createHarness({
+    deletionLock: true,
+    callbackRequest: {
+      id: "request-locked", status: "pending", territory_id: "territory-1",
+      target_telegram_id: 42, initiator_telegram_id: 7, action: "promote",
+      voter_count: 2, expires_at: Date.now() + 60_000,
+    },
+  });
+  const result = await h.handleManagerVoteCallback(h.env, {
+    id: "callback-locked", data: "manager_vote:yes:request-locked", from: { id: 99 },
+  });
+  assert.deepEqual(result, { body: { ok: true, ignored: true, reason: "account_deletion_in_progress" }, status: 200 });
+  assert.equal(h.calls.sql.some(query => query.sql.includes("INSERT INTO manager_change_votes")), false);
+  assert.match(h.calls.telegram[0][2].text, /процессе удаления/i);
+});
