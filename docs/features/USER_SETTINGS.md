@@ -62,7 +62,7 @@ This extraction does not change the Worker route, settings response shape, timez
 
 ## Profile settings autosave and defaults (2026-12-06)
 
-The profile settings modal saves each committed setting change automatically through `POST /api/user-settings`; there is no separate Save button. Saves are serialized and coalesced so rapid changes do not leave an older request overwriting the latest selection. Timezone text is normalized and saved on blur after editing.
+The profile settings modal saves each committed setting change automatically through `POST /api/user-settings`; there is no separate Save button. Saves are serialized and coalesced so rapid changes do not leave an older request overwriting the latest selection. Valid timezone offsets are saved as soon as the typed value becomes valid; the value is normalized and committed again on blur.
 
 The **По умолчанию** action restores the following values:
 
