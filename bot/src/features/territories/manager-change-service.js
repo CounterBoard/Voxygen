@@ -21,11 +21,15 @@ export function createManagerChangeService({
 
       await env.DB.batch([
         env.DB.prepare(`INSERT OR IGNORE INTO territory_managers(territory_id,telegram_id,granted_by,granted_at)
-          SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=?) AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')`)
-          .bind(territoryId,targetId,Number(initiatorId||targetId),now,territoryId,targetId,targetId),
+          SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=?) AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
+            AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
+              AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?)))`)
+          .bind(territoryId,targetId,Number(initiatorId||targetId),now,territoryId,targetId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0)),
         env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?
-          AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)`)
-          .bind(territoryId,targetId,territoryId,targetId),
+          AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
+            AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
+              AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?)))`)
+          .bind(territoryId,targetId,territoryId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0)),
       ]);
       const [freshManager,freshMember]=await Promise.all([
         env.DB.prepare(`SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,targetId).first(),
@@ -48,8 +52,9 @@ export function createManagerChangeService({
       await env.DB.batch([
         env.DB.prepare(`UPDATE territories SET owner_telegram_id=?,owner_telegram_username=?,owner_input=?
           WHERE id=? AND status='approved' AND owner_telegram_id=?
-            AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)`)
-          .bind(nextOwnerId,nextOwner.telegram_username||null,nextOwner.mc_nickname||'',territoryId,targetId,territoryId,nextOwnerId),
+            AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
+            AND (owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?))`)
+          .bind(nextOwnerId,nextOwner.telegram_username||null,nextOwner.mc_nickname||'',territoryId,targetId,territoryId,nextOwnerId,Number(initiatorId||0),territoryId,Number(initiatorId||0)),
         env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=? AND telegram_id IN (?,?)
           AND EXISTS(SELECT 1 FROM territories WHERE id=? AND owner_telegram_id=?)`)
           .bind(territoryId,targetId,nextOwnerId,territoryId,nextOwnerId),
@@ -74,11 +79,15 @@ export function createManagerChangeService({
       if(!manager)return false;
       await env.DB.batch([
         env.DB.prepare(`INSERT OR IGNORE INTO city_memberships(telegram_id,territory_id,joined_at)
-          SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?) AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')`)
-          .bind(targetId,territoryId,now,territoryId,targetId,targetId),
+          SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?) AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
+            AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
+              AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?)))`)
+          .bind(targetId,territoryId,now,territoryId,targetId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0)),
         env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=? AND telegram_id=?
-          AND EXISTS(SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=?)`)
-          .bind(territoryId,targetId,territoryId,targetId),
+          AND EXISTS(SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=?)
+            AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
+              AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?)))`)
+          .bind(territoryId,targetId,territoryId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0)),
       ]);
       const [freshManager,freshMember]=await Promise.all([
         env.DB.prepare(`SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,targetId).first(),
