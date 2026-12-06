@@ -21,6 +21,7 @@ export function createTerritoryAwardPlacementService({
       const result=await env.DB.batch([
         env.DB.prepare(`UPDATE territory_awards SET slot_index=NULL WHERE id=? AND territory_id=? AND EXISTS(
           SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+            AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)
           WHERE t.id=? AND t.status='approved' AND COALESCE(t.is_government,0)<>1
             AND (t.owner_telegram_id=u.telegram_id OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
         )`).bind(awardId,territoryId,Number(auth.user.id),territoryId),
