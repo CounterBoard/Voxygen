@@ -74,7 +74,8 @@ export function createEventsService({
   
   async function notifyUsersOfNewEvent(env, event) {
     await ensureUserPreferenceTables(env);
-    const subscribers = await env.DB.prepare(`SELECT telegram_id,timezone FROM user_preferences WHERE all_notifications=1 AND event_notifications=1`).all();
+    const subscribers = await env.DB.prepare(`SELECT telegram_id,timezone FROM user_preferences WHERE all_notifications=1 AND event_notifications=1
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=user_preferences.telegram_id)`).all();
     const title = escapeHtml(stripMinecraftFormatting(event.title || 'Ивент'));
     const place = String(stripMinecraftFormatting(event.place || '')).trim();
     for (const row of subscribers.results || []) {
