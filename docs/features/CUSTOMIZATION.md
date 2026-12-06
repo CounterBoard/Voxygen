@@ -1,7 +1,7 @@
 # Customization screen and visual editor
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-06  
 **UI source:** `src/features/customization/CustomizationScreen.jsx`  
 **Shared palette:** `src/features/customization/VisualColorPicker.jsx`  
 **Backend composition:** `bot/src/worker.js` constructs `bot/src/features/customization/catalog-service.js`, `admin-service.js`, `achievements.js`, `purchase-service.js`, `city-appearance-service.js`, `visual-equipment-service.js` and the shared `category-maintenance.js` helper. **HTTP dispatch:** `bot/src/http/router.js`. Telegram discount and inventory handling live in their respective customization feature modules.
