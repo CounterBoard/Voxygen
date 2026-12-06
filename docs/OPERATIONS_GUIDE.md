@@ -138,7 +138,7 @@ Dry-run не обновляет production Worker и не доказывает �
 
 ## 4. D1 и миграции
 
-Базовая схема — `bot/schema.sql`; runtime DDL находится в `bot/src/db/initialization.js`, `initializers/` и `migrations/`. Схема инициализируется лениво при обращении к соответствующим функциям. Текущая версия world schema в исходниках: `2026-12-v42`.
+Базовая схема — `bot/schema.sql`; runtime DDL находится в `bot/src/db/initialization.js`, `initializers/` и `migrations/`. Схема инициализируется лениво при обращении к соответствующим функциям. Текущая версия world schema в исходниках: `2026-12-v45`.
 
 Правила эксплуатации:
 - не считать `bot/schema.sql` полным перечнем production-таблиц;
