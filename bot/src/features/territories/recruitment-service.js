@@ -75,13 +75,25 @@ export function createTerritoryRecruitmentService({
         WHERE t.id=? AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS (
           SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id
         ))
-      )
+      ) AND (? IS NULL OR EXISTS (
+        SELECT 1 FROM territories contact_territory
+        JOIN users contact ON lower(replace(contact.telegram_username,'@',''))=lower(?)
+          AND contact.status='verified'
+          AND trim(COALESCE(contact.mc_nickname,''))<>''
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=contact.telegram_id)
+        WHERE contact_territory.id=? AND contact_territory.status='approved'
+          AND (contact_territory.owner_telegram_id=contact.telegram_id OR EXISTS (
+            SELECT 1 FROM territory_managers contact_manager
+            WHERE contact_manager.territory_id=contact_territory.id
+              AND contact_manager.telegram_id=contact.telegram_id
+          ))
+      ))
       ON CONFLICT(territory_id) DO UPDATE SET
         description=excluded.description,
         enabled=excluded.enabled,
         updated_at=excluded.updated_at,
         contact_username=excluded.contact_username
-    `).bind(territoryId, description, enabled ? 1 : 0, Date.now(), contactUsername || null, Number(auth.user.id), territoryId).run();
+    `).bind(territoryId, description, enabled ? 1 : 0, Date.now(), contactUsername || null, Number(auth.user.id), territoryId, contactUsername || null, contactUsername, territoryId).run();
     if(!saved.meta?.changes)return json({ok:false,error:'Права управления изменились. Обновите страницу.'},403);
 
     return json({ ok: true, recruitmentUsername: contactUsername });
