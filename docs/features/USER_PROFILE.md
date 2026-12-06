@@ -6,7 +6,7 @@
 
 ## Responsibility
 
-This service owns the authenticated `GET /api/me` profile response and synchronization of a Telegram user's username across Voxygen records.
+This service owns the authenticated `POST /api/me` profile response and synchronization of a Telegram user's username across Voxygen records.
 
 The API router owns HTTP method/path matching. Worker composes and injects the profile handler and separately composes Telegram webhook dispatch. The service receives authentication, role lookup, database initialization, nickname normalization, recruitment cleanup, owner recovery and skin-provider dependencies.
 
