@@ -633,3 +633,12 @@ The bottom-navigation geometry is 69 px plus safe-area inset. The notification's
 - Text and icons inside the selected Purple area are white; inactive options retain muted text. The selected color change is animated together with the indicator movement.
 - Both controls keep their existing overall placement, dimensions, and rounded geometry. Reduced-motion preference disables the indicator transition.
 - Toast plates are now substantially darker: 45% semantic soft color mixed with 55% black for success, error and warning. No blur or backdrop filtering is added; the page behind the toast remains sharp.
+
+### 13.6 Full-width profile controls, square confirmations and mobile modal insets (06.12.2026)
+
+- A profile action that submits a nickname for confirmation uses a full-width field and a full-width action button, stacked within the profile's existing horizontal inset. Neither control may shrink to its intrinsic content width.
+- Inline review/reply editing uses a full-width text field and a fixed square confirmation button. The button must not stretch to the field's width or become a long rectangle.
+- Reply publication uses the primary Purple action surface, white/primary-contrast iconography and the same 10 px radius as the adjacent reply field so the two controls read as one composed unit.
+- Destructive cover removal is a full-width button with the same semantic-danger surface, border, 44 px minimum height and 10 px radius as the reminder deletion action.
+- The add-territory modal keeps a 12 px inset on every side of the available dynamic viewport and scrolls internally. Its maximum height must account for the 12 px top and bottom insets so the panel does not extend behind the mobile keyboard.
+- New controls must preserve the shared Field/Button contracts, use semantic theme tokens and keep a visible accessible action label when the icon alone is not self-explanatory.

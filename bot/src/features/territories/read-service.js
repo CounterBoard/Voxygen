@@ -171,7 +171,17 @@ export function createTerritoryReadService({
       for(const m of members.results||[]) (byCity[m.territory_id]||=[]).push(m);
       for(const m of managersRaw.results||[]) (managersByCity[m.territory_id]||=[]).push(m);
       for(const c of comments.results||[]) (commentsByCity[c.territory_id]||=[]).push({...c,author:c.mc_nickname||`id${c.telegram_id}`,skin_url:skinUrlFromTexture(c.skin_texture_id,c.mc_nickname),reply:c.reply_text||null,likes:0,dislikes:0});
-      for(const s of screens.results||[]) (screensByCity[s.territory_id]||=[]).push({...s,author:s.mc_nickname||`id${s.telegram_id}`,skin_url:skinUrlFromTexture(s.skin_texture_id,s.mc_nickname),url:`/api/screenshots/${s.id}`});
+      const screenshotAuthors=new Map();
+      for(const screenshot of screens.results||[]){
+        const id=String(screenshot.telegram_id||'');
+        if(id&&!screenshotAuthors.has(id))screenshotAuthors.set(id,String(screenshot.telegram_username||''));
+      }
+      const screenshotRoleEntries=await Promise.all([...screenshotAuthors.entries()].map(async([id,username])=>[id,await getRoleByTelegramId(env,id,username)]));
+      const screenshotRoles=new Map(screenshotRoleEntries);
+      for(const s of screens.results||[]){
+        const authorRole=screenshotRoles.get(String(s.telegram_id||''))||'user';
+        (screensByCity[s.territory_id]||=[]).push({...s,author:s.mc_nickname||`id${s.telegram_id}`,author_role:authorRole,is_inspector:authorRole==='inspector'||authorRole==='main_inspector',skin_url:skinUrlFromTexture(s.skin_texture_id,s.mc_nickname),url:`/api/screenshots/${s.id}`});
+      }
       for(const award of awards.results||[]) (awardsByCity[award.territory_id]||=[]).push(award);
       for(const r of ratings.results||[]) { communityByCity[r.territory_id]=Number(r.average||0); votesByCity[r.territory_id]=Number(r.total_count||0); }
       for(const r of inspectorRatings.results||[]) curatorByCity[r.territory_id]=Number(r.average||0);

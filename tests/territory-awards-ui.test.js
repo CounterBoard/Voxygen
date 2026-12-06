@@ -94,7 +94,7 @@ test("Telegram TGS payload validation requires a non-empty frame range",()=>{
 
 test("main inspector profile uses the isolated 9-column custom emoji pack award manager",()=>{
   assert.match(app,/import \{ MainInspectorAwardManager \} from '\.\/features\/territory-awards\/MainInspectorAwardManager\.jsx'/);
-  assert.match(app,/\{isMainInspector\?<MainInspectorAwardManager initData=\{initData\} territories=\{territories\} onTerritoriesChanged=\{onTerritoriesChanged\} ui=\{\{apiErrorMessage,safeCaughtError\}\}\/\>/);
+  assert.match(app,/<MainInspectorAwardManager initData=\{initData\} territories=\{territories\} onTerritoriesChanged=\{onTerritoriesChanged\} ui=\{\{apiErrorMessage,safeCaughtError\}\}\/\><MainInspectorGovernmentAppearancePanel initData=\{initData\} territories=\{territories\} onTerritoriesChanged=\{onTerritoriesChanged\}/);
   assert.match(awardManager,/export function MainInspectorAwardManager\(/);
   assert.match(awardManager,/gridTemplateColumns:'repeat\(9,minmax\(0,1fr\)\)'/);
   assert.match(awardManager,/border:selected\?'2px solid #6EE7B7'/);

@@ -35,9 +35,11 @@ test('screenshot delete keeps its endpoint, JSON payload and parent state/lightb
 });
 
 test('screenshot upload and delete permissions retain the existing role rules', () => {
-  assert.match(panel, /const canDeleteShot = isMainInspector \|\| \(!isGovernment && isOwner\)/);
-  assert.match(panel, /hasNickname && \(!isOwner \|\| isGovernment\)/);
-  assert.match(panel, /isGovernment \? 'Скрин опубликован' : 'Скрин отправлен основателю\/мэру на одобрение'/);
+  assert.match(panel, /const canDeleteShot = shot => isMainInspector/);
+  assert.match(panel, /String\(shot\?\.telegram_id \|\| ''\) === String\(currentTelegramId/);
+  assert.match(panel, /hasNickname && \(isGovernment \? isMainInspector : \(isOwner \|\| isResident \|\| isInspectorRole\)\)/);
+  assert.match(panel, /d\.screenshot\?\.status === 'approved' \? 'Скрин опубликован'/);
+  assert.match(app, /shot\?\.is_inspector\?'var\(--theme-color-status-success\)'/);
 });
 
 test('screenshot thumbnails continue to open through the parent-owned lightbox', () => {

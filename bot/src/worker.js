@@ -445,12 +445,14 @@ const { toggleTerritoryAwardPlacement } = createTerritoryAwardPlacementService({
   requireUser,
   ensureWorldTables,
   isTerritoryManager,
+  getRoleByTelegramId,
   json,
 });
 const { getCityCustomizationData, updateCityCustomization } = createCityAppearanceService({
   requireUser,
   ensureWorldTables,
   isTerritoryManager,
+  getRoleByTelegramId,
   visualHasTag,
   getTerritoryManagerRows,
   json,

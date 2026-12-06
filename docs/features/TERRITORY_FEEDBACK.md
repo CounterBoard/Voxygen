@@ -1,7 +1,7 @@
 # Territory ratings and reviews
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-06  
 **UI source:** `src/features/territory-details/TerritoryFeedbackPanel.jsx`  
 **Backend service:** `bot/src/features/territories/feedback-service.js`; **API dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`
 
@@ -47,3 +47,12 @@ The territory detail page embeds a feedback panel for rating territories and man
 
 - `tests/territory-feedback-service.test.js` covers rating permissions/side effects, review quota atomicity, reply-protected review editing, write-time manager authorization for replies and review-list response shape.
 - `tests/territory-feedback-ui.test.js` continues to cover frontend routes, payloads, cooldown behavior and role-specific controls.
+
+## Review identity, role refresh and control geometry
+
+- Review authors are displayed by their Minecraft nickname (`mc_nickname` / `author_mc_nickname`) before any Telegram username fallback. The create flow refreshes the same review payload, so the nickname is visible immediately rather than only after reopening the territory.
+- Editing a review re-resolves the author's current role and writes that role with the edited text. The inspector badge therefore reflects promotions and demotions at the time of the edit, in either direction.
+- Review/reply edit fields fill the available content width; confirmation controls are fixed square buttons. Reply publication uses the primary Purple action color, white icon contrast and the same 10 px corner radius as the adjacent reply field.
+- Nickname confirmation controls in the unauthenticated profile state use a full-width field and full-width confirmation action within the profile's existing horizontal inset.
+
+**Regression coverage:** `tests/territory-feedback-service.test.js`, `tests/territory-feedback-ui.test.js` and `tests/voxygen-change-request-ui.test.js`.

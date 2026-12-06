@@ -1,7 +1,7 @@
 # Territory ownership recovery
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-06  
 **Runtime:** `bot/src/features/territories/ownership-service.js`
 
 ## Responsibility
@@ -25,3 +25,9 @@ The service receives visual-equipment reconciliation and achievement evaluation 
 
 - `tests/orphaned-owner-repair.test.js` verifies stale-owner conditional revalidation, uniqueness checks, deletion-lock guards and exact SQL bindings for both stale and unclaimed repairs.
 - `tests/account-owner-handoff.test.js` and `tests/rekey-owner-handoff.test.js` continue to cover the separate account-deletion and Telegram-ID-transfer ownership handoff paths.
+
+## Founder/mayor replacement
+
+When the main inspector explicitly assigns a new founder/mayor through `updateTerritoryOwner`, the handoff batch inserts the previous founder into `city_memberships` after the owner update succeeds, removes the previous founder's manager row, and removes any duplicate membership/manager rows for the new founder. The previous founder therefore remains a resident rather than losing all relationship to the territory. The same resident restoration is preserved when a current owner is demoted through the manager-change workflow and ownership is transferred to a verified manager.
+
+**Regression coverage:** `tests/manager-assignment-account-guard.test.js` and `tests/territory-manager-change-service.test.js`. This behavior already existed in the current implementation; the December 6 work adds explicit regression assertions and documents the contract rather than changing the ownership algorithm.

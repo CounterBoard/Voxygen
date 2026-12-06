@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTelegramBankHandler, applyBankBalanceChange } from "../bot/src/features/treasury/telegram-bank.js";
+import { createTelegramBankHandler, applyBankBalanceChange, parseBankInfoCommand } from "../bot/src/features/treasury/telegram-bank.js";
 
 function createHarness({
   insertChanges = 1,
@@ -11,6 +11,10 @@ function createHarness({
   userIds = [2002],
   discountCommand = null,
   actorLocked = false,
+  userBalance = 0,
+  treasuryBalance = 0,
+  userInventory = [],
+  territoryInventory = [],
 } = {}) {
   const calls = { sql: [], batches: [], telegram: [], managerNotices: [], userDirectoryInit: 0, discounts: [] };
   const DB = {
@@ -28,6 +32,8 @@ function createHarness({
           calls.sql.push({ method: "all", sql: this.sql, values: this.values });
           if (this.sql.includes("SELECT id,name FROM territories WHERE status='approved'")) return { results: territories };
           if (this.sql.includes("SELECT telegram_id FROM users")) return { results: userIds.map(telegram_id => ({ telegram_id })) };
+          if (this.sql.includes("SELECT i.name FROM city_items")) return { results: territoryInventory };
+          if (this.sql.includes("SELECT i.name FROM user_items")) return { results: userInventory };
           return { results: [] };
         },
         async first() {
@@ -35,6 +41,9 @@ function createHarness({
           if (this.sql.includes("SELECT 1 AS locked FROM account_deletion_locks")) return actorLocked ? { locked: 1 } : null;
           if (this.sql.includes("SELECT status FROM bank_transactions WHERE update_id")) return { status: existingStatus };
           if (this.sql.includes("SELECT status,balance_after FROM bank_transactions")) return { status: resultStatus, balance_after: balanceAfter };
+          if (this.sql.includes("SELECT mc_nickname,telegram_username FROM users")) return { mc_nickname: "TargetMC", telegram_username: "targetuser" };
+          if (this.sql.includes("SELECT balance FROM user_currency")) return { balance: userBalance };
+          if (this.sql.includes("SELECT balance FROM city_treasury")) return { balance: treasuryBalance };
           if (this.sql.includes("SELECT mc_nickname FROM users")) return { mc_nickname: "TargetMC" };
           return null;
         },
@@ -226,4 +235,32 @@ test("bank balance updates recheck active territories and banker locks for both 
     assert.match(batch[0].sql, /EXISTS\(SELECT 1 FROM territories WHERE id=\? AND status='approved'\)/);
     assert.match(batch[0].sql, /account_deletion_locks l WHERE l.telegram_id=b.actor_telegram_id/);
   }
+});
+
+test("bank information commands parse a multi-word target and normalize @username", () => {
+  assert.deepEqual(parseBankInfoCommand("North City баланс"), { target: "North City", action: "balance" });
+  assert.deepEqual(parseBankInfoCommand("@targetuser инвентарь"), { target: "targetuser", action: "inventory" });
+  assert.equal(parseBankInfoCommand("Target +20"), null);
+});
+
+test("banker can read a player's personal gem balance without creating a transaction", async () => {
+  const h = createHarness({ userIds: [2002], userBalance: 137 });
+  const result = await h.handler(h.env, h.update, h.message("@targetuser баланс"));
+  assert.deepEqual(result.body, { ok: true, handled: "bank_user_balance" });
+  assert.equal(h.calls.userDirectoryInit, 1);
+  assert.equal(h.calls.sql.some(call => call.sql.includes("INSERT OR IGNORE INTO bank_transactions")), false);
+  assert.match(h.calls.telegram[0].payload.text, /Личный счёт пользователя/);
+  assert.match(h.calls.telegram[0].payload.text, /137/);
+});
+
+test("banker can read a territory inventory as one monospaced visual name per line", async () => {
+  const h = createHarness({
+    territories: [{ id: "city-1", name: "North City" }],
+    userIds: [],
+    territoryInventory: [{ name: "Aurora Banner" }, { name: "Mint Badge" }],
+  });
+  const result = await h.handler(h.env, h.update, h.message("North City инвентарь"));
+  assert.deepEqual(result.body, { ok: true, handled: "bank_territory_inventory" });
+  assert.equal(h.calls.sql.some(call => call.sql.includes("INSERT OR IGNORE INTO bank_transactions")), false);
+  assert.match(h.calls.telegram[0].payload.text, /<code>Aurora Banner<\/code>\n<code>Mint Badge<\/code>/);
 });

@@ -51,3 +51,12 @@ The backend event feature is split into three cohesive modules:
 - `reminders-service.js` owns reminder persistence and delivery lifecycle, including account-deletion-lock guards, atomic expiry cleanup, stale-claim recovery, claim tokens, retry backoff and Telegram delivery. The event service composes it and preserves the existing handler names returned to Worker.
 
 This split does not change event routes, payloads, database schema, cron order or reminder state semantics.
+
+## Event form and mobile layout behavior (2026-12-06)
+
+- After a successful event creation, the enclosing **Create event** section collapses while the event list refreshes.
+- Removing an event cover is presented as a full-width destructive button using the same semantic styling, height and rounded geometry as **Delete reminder**.
+- Coordinate inputs preserve spaces while the user is typing. Formatting/normalization is applied when the event is submitted or saved, not to the controlled input value on every keystroke.
+- The add-territory modal uses equal 12 px outer insets and a scrollable height capped by the dynamic viewport minus those insets, keeping its lower edge above the mobile keyboard when the visual viewport contracts.
+
+**Regression coverage:** `tests/events-toast-ui.test.js`, `tests/events-date-time.test.js` and `tests/voxygen-change-request-ui.test.js`.

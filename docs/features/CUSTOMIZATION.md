@@ -1,7 +1,7 @@
 # Customization screen and visual editor
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-06  
 **UI source:** `src/features/customization/CustomizationScreen.jsx`  
 **Shared palette:** `src/features/customization/VisualColorPicker.jsx`  
 **Backend composition:** `bot/src/worker.js` constructs `bot/src/features/customization/catalog-service.js`, `admin-service.js`, `achievements.js`, `purchase-service.js`, `city-appearance-service.js`, `visual-equipment-service.js` and the shared `category-maintenance.js` helper. **HTTP dispatch:** `bot/src/http/router.js`. Telegram discount and inventory handling live in their respective customization feature modules.
@@ -120,3 +120,11 @@ Existing Telegram init-data headers, payloads, role-dependent controls, account-
 ## Regression coverage
 
 `tests/customization-ui.test.js` checks the module boundary, account-scope and stale-response guards, API routes/payloads, purchase and editor operations, palette sharing and event refresh behavior. `tests/telegram-visual-inventory.test.js` covers inspector grant/removal dispatch, target resolution, territory-vs-player precedence, deletion-lock behavior and side-effect wiring. Existing theme and award UI contract tests also load the extracted customization/palette modules where they verify the shared styling contracts.
+
+## Government territory appearance
+
+The main inspector profile exposes a dedicated appearance editor for each approved government territory. The editor intentionally contains only **Banner** and **Awards**; government markers are not available in this interface.
+
+The city-appearance read/write service recognizes the configured main-inspector role for government territories. Banner updates are allowed only when the request contains banner fields and no marker field. Award placement uses the same four-slot ordering and toggle endpoint as ordinary territories, with the authorization split: main inspector for government territories, current founder/mayor for ordinary territories. This does not grant the main inspector manager-only customization access on ordinary territories.
+
+**Regression coverage:** `tests/customization-city-appearance.test.js`, `tests/territory-award-placement-service.test.js` and `tests/voxygen-change-request-ui.test.js`.

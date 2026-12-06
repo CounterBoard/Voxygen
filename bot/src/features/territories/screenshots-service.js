@@ -26,11 +26,15 @@ async function uploadScreenshot(request, env) {
   const territory=await env.DB.prepare(`SELECT id,name,owner_telegram_id,owner_telegram_username,is_government FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first();if(!territory)return json({ok:false,error:'City not found'},404);
   const role=await getRoleByTelegramId(env,user.id,user.username);
   const isGovernment=Number(territory.is_government||0)===1;
+  if(isGovernment&&role!=='main_inspector')return json({ok:false,error:'Добавлять скриншоты государственных территорий может только главный инспектор'},403);
   const managers=await getTerritoryManagerRows(env,territoryId); const founderId=Number(managers[0]?.telegram_id||territory.owner_telegram_id||0);
   if(role==='user'&&!founderId&&!isGovernment)return json({ok:false,error:'У города пока не привязан Telegram основателя/мэра'},409);
-  const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||role==='inspector'||role==='main_inspector')?'approved':'pending';
-  // Government screenshots do not need Telegram moderation. Store the prepared file
-  // directly so any authorized user can add them even though the territory has no owner.
+  const isManager=await isTerritoryManager(env,territoryId,user.id);
+  const membership=await env.DB.prepare(`SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,Number(user.id)).first();
+  if(!isGovernment&&role==='user'&&!isManager&&!membership)return json({ok:false,error:'Добавлять скриншоты обычной территории могут только её основатель/мэр и жители'},403);
+  const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||isManager||role==='inspector'||role==='main_inspector')?'approved':'pending';
+  // Government screenshots are reserved for the main inspector and are stored directly
+  // as approved image data because government territories have no owner or managers.
   if(isGovernment){
     try{
       const bytes=new Uint8Array(await file.arrayBuffer());
@@ -171,21 +175,22 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
 
 async function deleteScreenshot(request, env, screenshotId) {
   const auth=await requireUser(request,env);if(auth.error)return auth.error;
-  const row=await env.DB.prepare(`SELECT s.id,s.territory_id,t.owner_telegram_id,t.is_government FROM screenshots s JOIN territories t ON t.id=s.territory_id WHERE s.id=? AND s.status='approved'`).bind(screenshotId).first();
+  const row=await env.DB.prepare(`SELECT s.id,s.territory_id,s.telegram_id,t.owner_telegram_id,t.is_government FROM screenshots s JOIN territories t ON t.id=s.territory_id WHERE s.id=? AND s.status='approved'`).bind(screenshotId).first();
   if(!row)return json({ok:false,error:'Screenshot not found'},404);
   const role=await getRoleByTelegramId(env,auth.user.id,auth.user.username);
-  if(role!=='main_inspector'){
-    if(Number(row.is_government||0)===1)return json({ok:false,error:'Только главный инспектор может удалить скрин с государственной территории'},403);
-    if(!(await isTerritoryManager(env,row.territory_id,auth.user.id)))return json({ok:false,error:'Только основатель/мэр или главный инспектор может удалить скрин'},403);
+  const isAuthor=String(row.telegram_id||'')===String(auth.user.id);
+  if(role!=='main_inspector'&&!isAuthor){
+    if(Number(row.is_government||0)===1)return json({ok:false,error:'Только автор скрина или главный инспектор может удалить скрин с государственной территории'},403);
+    if(!(await isTerritoryManager(env,row.territory_id,auth.user.id)))return json({ok:false,error:'Только автор скрина, основатель/мэр или главный инспектор может удалить скрин'},403);
   }
   const deleted=await env.DB.prepare(`DELETE FROM screenshots WHERE id=? AND status='approved'
     AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
     AND (
-    ?=1 OR EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
+    ?=1 OR screenshots.telegram_id=? OR EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
       AND trim(COALESCE(u.mc_nickname,''))<>'' WHERE t.id=screenshots.territory_id AND t.status='approved'
       AND COALESCE(t.is_government,0)<>1 AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
         SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))
-  )`).bind(screenshotId,Number(auth.user.id),role==='main_inspector'?1:0,Number(auth.user.id)).run();
+  )`).bind(screenshotId,Number(auth.user.id),role==='main_inspector'?1:0,Number(auth.user.id),Number(auth.user.id)).run();
   if(!deleted.meta?.changes)return json({ok:false,error:'Права доступа изменились или скриншот уже удалён'},409);
   return json({ok:true});
 }

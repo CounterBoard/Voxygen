@@ -5,6 +5,14 @@ function stripMinecraftFormatting(value) {
 }
 
 
+export function parseBankInfoCommand(raw) {
+  const match=String(raw||'').trim().match(/^(.+?)\s+(баланс|инвентарь)$/i);
+  if(!match)return null;
+  const target=stripMinecraftFormatting(match[1]).trim().replace(/^@+/,'');
+  if(!target)return null;
+  return {target,action:match[2].toLowerCase()==='баланс'?'balance':'inventory'};
+}
+
 export function parseBankCommand(raw) {
   const text = String(raw || '').trim();
   if (!text) return null;
@@ -120,19 +128,65 @@ export function createTelegramBankHandler({
     const rawMessage=message.text || message.caption || '';
     const discountCommand=parseVisualDiscountCommand(rawMessage);
     if(discountCommand)return handleVisualDiscountMessage(env,update,message,discountCommand);
+    const infoCommand=parseBankInfoCommand(rawMessage);
     const command = parseBankCommand(rawMessage);
-    if (!command) return null;
+    if (!command&&!infoCommand) return null;
     const updateId = Number(update?.update_id);
     const chatId = Number(message.chat?.id || message.from?.id || 0);
     const messageId = Number(message.message_id || 0);
     if (!Number.isSafeInteger(updateId) || updateId < 0 || !chatId || !messageId) return json({ ok: true, handled: 'bank_invalid_update' });
     await ensureWorldTables(env);
-    await ensureEventsTables(env);
+    if(command)await ensureEventsTables(env);
     const actorId=Number(message.from.id);
     const actorLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(actorId).first();
     if(actorLock){
       await telegram(env,'sendMessage',{chat_id:chatId,text:'Операция недоступна: аккаунт банкира находится в процессе удаления.',reply_to_message_id:messageId});
       return json({ok:true,handled:'bank_actor_deletion_locked'});
+    }
+    const reply = async text => { try { await telegram(env,'sendMessage',{chat_id:chatId,text,parse_mode:'HTML',reply_to_message_id:messageId}); } catch (error) { console.error('Bank receipt reply failed:',error); } };
+    if(infoCommand){
+      try{
+        const cityResult=await resolveBankTerritoryTarget(env,infoCommand.target,normalizeVisualCommandText);
+        if(cityResult.matches.length>1){
+          await reply('⚠️ Найдено несколько территорий с таким названием. Уточните название.');
+          return json({ok:true,handled:'bank_info_ambiguous_territory'});
+        }
+        if(cityResult.matches.length===1){
+          const city=cityResult.matches[0];
+          if(infoCommand.action==='balance'){
+            const row=await env.DB.prepare(`SELECT balance FROM city_treasury WHERE territory_id=? LIMIT 1`).bind(city.id).first();
+            await reply(`🏦 Казна территории «${escapeHtml(stripMinecraftFormatting(city.name))}»: <b>${Number(row?.balance||0)}</b> самоцветов.`);
+          }else{
+            const rows=await env.DB.prepare(`SELECT i.name FROM city_items ci JOIN customization_items i ON i.id=ci.item_id WHERE ci.territory_id=? ORDER BY i.name COLLATE NOCASE ASC`).bind(city.id).all();
+            const names=(rows.results||[]).map(row=>String(row.name||'').trim()).filter(Boolean);
+            const list=names.map(name=>`<code>${escapeHtml(stripMinecraftFormatting(name))}</code>`).join('\n');
+            await reply(list?`📦 Инвентарь территории «${escapeHtml(stripMinecraftFormatting(city.name))}»:\n\n${list}`:`📦 Инвентарь территории «${escapeHtml(stripMinecraftFormatting(city.name))}» пуст.`);
+          }
+          return json({ok:true,handled:infoCommand.action==='balance'?'bank_territory_balance':'bank_territory_inventory'});
+        }
+        const resolved=await resolveBankTarget(env,infoCommand.target,ensureUserDirectoryTable);
+        if(resolved.error){
+          await reply(`⚠️ ${escapeHtml(resolved.error)}`);
+          return json({ok:true,handled:'bank_info_target_not_found'});
+        }
+        const targetId=resolved.telegramId;
+        const profile=await env.DB.prepare(`SELECT mc_nickname,telegram_username FROM users WHERE telegram_id=? LIMIT 1`).bind(targetId).first();
+        const targetName=formatTelegramNickname(profile?.mc_nickname||profile?.telegram_username||infoCommand.target);
+        if(infoCommand.action==='balance'){
+          const row=await env.DB.prepare(`SELECT balance FROM user_currency WHERE telegram_id=? LIMIT 1`).bind(targetId).first();
+          await reply(`💎 Личный счёт пользователя ${targetName}: <b>${Number(row?.balance||0)}</b> самоцветов.`);
+        }else{
+          const rows=await env.DB.prepare(`SELECT i.name FROM user_items ui JOIN customization_items i ON i.id=ui.item_id WHERE ui.telegram_id=? ORDER BY i.name COLLATE NOCASE ASC`).bind(targetId).all();
+          const names=(rows.results||[]).map(row=>String(row.name||'').trim()).filter(Boolean);
+          const list=names.map(name=>`<code>${escapeHtml(stripMinecraftFormatting(name))}</code>`).join('\n');
+          await reply(list?`📦 Инвентарь пользователя ${targetName}:\n\n${list}`:`📦 Инвентарь пользователя ${targetName} пуст.`);
+        }
+        return json({ok:true,handled:infoCommand.action==='balance'?'bank_user_balance':'bank_user_inventory'});
+      }catch(error){
+        console.error('Bank info command failed:',error);
+        await reply('⚠️ Не удалось получить сведения. Повторите команду.');
+        return json({ok:false,error:'Bank info command failed'},500);
+      }
     }
     const now = Date.now(), transactionId = crypto.randomUUID();
     const inserted = await env.DB.prepare(`INSERT OR IGNORE INTO bank_transactions(id,update_id,chat_id,message_id,actor_telegram_id,target_query,amount,direction,status,created_at,updated_at)
@@ -150,7 +204,6 @@ export function createTelegramBankHandler({
       // balance changes and the final ledger status are committed together below.
       if (String(existing?.status||'') !== 'processing') return json({ ok: true, handled: 'bank_duplicate' });
     }
-    const reply = async text => { try { await telegram(env,'sendMessage',{chat_id:chatId,text,parse_mode:'HTML',reply_to_message_id:messageId}); } catch (error) { console.error('Bank receipt reply failed:',error); } };
     try {
       // Resolve territory commands in both directions before trying to resolve a player.
       // Minecraft formatting codes are normalized by resolveBankTerritoryTarget.

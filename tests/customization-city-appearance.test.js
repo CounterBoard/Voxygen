@@ -4,6 +4,7 @@ import { createCityAppearanceService } from "../bot/src/features/customization/c
 
 function createHarness({
   territory = { id: "city-1", owner_telegram_id: 101, is_government: 0 },
+  role = "user",
   isManager = true,
   city = { marker_item_id: "marker-1", banner_color: "blue", banner_gradient: "nebula" },
   managers = [{ telegram_id: 101 }, { telegram_id: 202 }],
@@ -67,6 +68,7 @@ function createHarness({
       calls.managerChecks.push({ territoryId, userId });
       return isManager;
     },
+    getRoleByTelegramId: async () => role,
     visualHasTag: (row, tag) => {
       calls.tagChecks.push({ itemId: row.id, tag });
       return [row.category_name, row.categories_text]
@@ -232,10 +234,10 @@ test("city appearance persists marker and banner fields together and returns the
   assert.match(h.calls.writes[0].sql, /SELECT \?\,\?\,\?\,\?\,\? WHERE EXISTS/);
   assert.match(h.calls.writes[0].sql, /u.status='verified'/);
   assert.match(h.calls.writes[0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
-  assert.match(h.calls.writes[0].sql, /t.status='approved' AND COALESCE\(t.is_government,0\)<>1/);
+  assert.match(h.calls.writes[0].sql, /t.status='approved'[\s\S]*COALESCE\(t.is_government,0\)<>1/);
   assert.match(h.calls.writes[0].sql, /t.owner_telegram_id=u.telegram_id OR EXISTS/);
   assert.deepEqual(h.calls.writes[0].values.slice(0, 4), ["city-1", "marker-1", "turquoise", "crystal"]);
-  assert.deepEqual(h.calls.writes[0].values.slice(-2), [101, "city-1"]);
+  assert.deepEqual(h.calls.writes[0].values.slice(-4), [101, "city-1", 0, 1]);
 });
 
 test("clearing a selected marker persists null without requiring marker ownership", async () => {
@@ -263,4 +265,45 @@ test("city appearance rejects a write if manager rights disappear before the ups
   assert.match(result.body.error, /Права управления изменились/);
   assert.equal(h.calls.writes.length, 1);
   assert.match(h.calls.writes[0].sql, /territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id/);
+});
+
+test("main inspector can edit government territory banners but cannot equip a marker", async () => {
+  const h = createHarness({
+    role: "main_inspector",
+    territory: { id: "city-1", owner_telegram_id: null, is_government: 1 },
+  });
+  const result = await h.updateCityCustomization(
+    h.postRequest({ territoryId: "city-1", bannerColor: "purple" }),
+    h.env
+  );
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.bannerColor, "purple");
+  assert.equal(h.calls.writes.length, 1);
+  assert.deepEqual(h.calls.writes[0].values.slice(-4), [101, "city-1", 1, 0]);
+  assert.match(h.calls.writes[0].sql, /COALESCE\(t\.is_government,0\)=1 AND \?=1 AND \?=0/);
+
+  const marker = createHarness({
+    role: "main_inspector",
+    territory: { id: "city-1", owner_telegram_id: null, is_government: 1 },
+  });
+  const markerResult = await marker.updateCityCustomization(
+    marker.postRequest({ territoryId: "city-1", markerItemId: "marker-1" }),
+    marker.env
+  );
+  assert.equal(markerResult.status, 403);
+  assert.equal(marker.calls.writes.length, 0);
+});
+
+test("main inspector can read government territory appearance without receiving marker inventory", async () => {
+  const h = createHarness({
+    role: "main_inspector",
+    territory: { id: "city-1", owner_telegram_id: null, is_government: 1 },
+  });
+  const result = await h.getCityCustomizationData(h.getRequest, h.env, new URL(h.getRequest.url));
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.markerItemId, null);
+  assert.deepEqual(result.body.availableMarkers, []);
+  assert.equal(result.body.territoryAwards.length, 3);
+  assert.equal(h.calls.managerRows.length, 0);
+  assert.equal(h.calls.managerChecks.length, 0);
 });

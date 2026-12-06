@@ -116,8 +116,9 @@ async function updateComment(request, env) {
   if(String(c.telegram_id)!==String(auth.user.id))return json({ok:false,error:'Недостаточно прав'},403);
   if(c.replied_comment_id)return json({ok:false,error:'Отзыв нельзя изменить: на него уже ответил основатель/мэр'},409);
   // Keep the rule race-safe: a manager reply inserted concurrently blocks this update too.
-  const updated=await env.DB.prepare(`UPDATE comments SET text=? WHERE id=? AND telegram_id=? AND NOT EXISTS (SELECT 1 FROM comment_replies WHERE comment_id=comments.id)
-    AND NOT EXISTS (SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(text,id,Number(auth.user.id),Number(auth.user.id)).run();
+  const role=await getRoleByTelegramId(env,auth.user.id,auth.user.username);
+  const updated=await env.DB.prepare(`UPDATE comments SET text=?,role=? WHERE id=? AND telegram_id=? AND NOT EXISTS (SELECT 1 FROM comment_replies WHERE comment_id=comments.id)
+    AND NOT EXISTS (SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(text,role||'user',id,Number(auth.user.id),Number(auth.user.id)).run();
   if(Number(updated.meta?.changes||0)===0){
     const latest=await env.DB.prepare(`SELECT c.telegram_id,cr.comment_id AS replied_comment_id FROM comments c LEFT JOIN comment_replies cr ON cr.comment_id=c.id WHERE c.id=?`).bind(id).first();
     if(!latest)return json({ok:false,error:'Комментарий не найден'},404);
@@ -125,7 +126,7 @@ async function updateComment(request, env) {
     if(latest.replied_comment_id)return json({ok:false,error:'Отзыв нельзя изменить: на него уже ответил основатель/мэр'},409);
     return json({ok:false,error:'Не удалось изменить отзыв. Обновите страницу и попробуйте снова.'},409);
   }
-  return json({ok:true,text});
+  return json({ok:true,text,role:role||'user'});
 }
 
 async function deleteComment(request, env) {

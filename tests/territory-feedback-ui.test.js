@@ -54,3 +54,18 @@ test('role-specific review actions and reply input styling remain in the extract
   assert.match(panel, /marginBottom: 0/);
   assert.match(panel, /onFlash\?\.\(message\)/);
 });
+
+test('review authors are rendered by Minecraft nickname and edit controls use full-width fields with square confirmation buttons', () => {
+  assert.match(panel, /r\.mc_nickname \|\| r\.author_mc_nickname \|\| r\.author/);
+  assert.match(panel, /width:44,height:44,minWidth:44/);
+  assert.match(panel, /containerStyle=\{\{width:'100%',marginBottom:0\}\}/);
+  assert.match(panel, /aria-label="Подтвердить изменение отзыва"/);
+  assert.match(panel, /aria-label="Подтвердить изменение ответа"/);
+});
+
+test('review reply publication uses a purple square button with matching rounded corners', () => {
+  assert.match(panel, /aria-label="Опубликовать ответ"/);
+  assert.match(panel, /background:'var\(--theme-color-action-primary\)'/);
+  assert.match(panel, /color:'var\(--theme-color-action-primary-contrast\)'/);
+  assert.match(panel, /borderRadius:10/);
+});
