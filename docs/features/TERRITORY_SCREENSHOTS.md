@@ -39,3 +39,13 @@ The route paths, methods, multipart fields, response shapes and status codes rem
 - `screenshots-service.js` receives authorization, D1 initialization, role/manager lookup, Telegram API access, achievement evaluation, CORS and JSON helpers through dependency injection.
 - `bot/src/http/router.js` keeps HTTP route dispatch; Worker passes `handleScreenshotCallback` to the Telegram webhook dispatcher.
 - Frontend compression, upload progress, gallery state and lightbox remain in `TerritoryScreenshotsPanel.jsx` and `TerritoryDetail.jsx`.
+
+## Upload and deletion permissions (2026-12-06)
+
+- On ordinary territories, verified founders/mayors and current residents may upload screenshots. Founder/mayor uploads are approved directly; resident uploads remain pending and are sent to the current managers for approval. Inspectors retain their direct-approval path.
+- Non-residents cannot submit screenshots to an ordinary territory. The UI shows the upload control only to an owner/manager, resident or inspector.
+- Government-territory screenshot upload is restricted to the main inspector and remains directly approved/stored without Telegram moderation.
+- A screenshot author may delete their own approved screenshot, including on a government territory. The main inspector retains global deletion access; founders/mayors retain deletion access on their own ordinary territories. The DELETE statement repeats the author/manager/main-inspector checks and the account-deletion lock guard.
+- Screenshot author labels prefer Minecraft nickname and use the uploader's current role. Inspector and main-inspector nicknames are rendered in Mint.
+
+**Regression coverage:** `tests/territory-screenshots-service.test.js`, `tests/territory-screenshots-ui.test.js`, `tests/territory-read-service.test.js` and `tests/voxygen-change-request-ui.test.js`.
