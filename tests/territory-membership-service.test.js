@@ -357,7 +357,7 @@ test("a newly verified nickname receives its stored invitation exactly once", as
 
   const binding = h.calls.runs.find(query => query.sql.includes("SET target_telegram_id = ?"));
   assert.ok(binding);
-  assert.deepEqual(binding.values, [99, "Player"]);
+  assert.deepEqual(binding.values, [99, "Player", 99]);
   assert.equal(h.calls.telegram.length, 1);
   assert.equal(h.calls.telegram[0][1], "sendMessage");
   const claim = h.calls.runs.find(query => query.sql.includes("SET notification_claimed_at"));
