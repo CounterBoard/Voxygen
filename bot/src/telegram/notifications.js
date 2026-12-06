@@ -6,10 +6,18 @@ export function createTelegramNotificationsService({
   escapeHtml,
   formatTelegramNickname,
 } = {}) {
+async function isAccountDeletionLocked(env, telegramId) {
+  const uid = Number(telegramId || 0);
+  if (!Number.isSafeInteger(uid) || uid <= 0) return true;
+  const lock = await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(uid).first();
+  return Boolean(lock);
+}
+
 async function shouldReceiveTerritoryNotification(env, territoryId, telegramId) {
   const uid = Number(telegramId || 0), tid = String(territoryId || '').trim();
   if (!uid || !tid) return false;
   await ensureUserPreferenceTables(env);
+  if (await isAccountDeletionLocked(env, uid)) return false;
   const explicit = await env.DB.prepare(`SELECT enabled FROM territory_notification_preferences WHERE telegram_id=? AND territory_id=? LIMIT 1`).bind(uid, tid).first();
   if (explicit) return Number(explicit.enabled) === 1;
   if (await isTerritoryManager(env, tid, uid)) return true;
@@ -55,7 +63,9 @@ async function notifyTerritoryManagers(env, territoryId, text, excludeId = null,
 
 async function notifyTerritoryManagersDirect(env, territoryId, text) {
   // Membership changes are important ownership updates. Notify every current
-  // founder/mayor directly instead of relying on resident broadcast preferences.
+  // founder/mayor directly instead of relying on resident broadcast preferences,
+  // but never send to an account whose deletion cleanup has started.
+  await ensureUserPreferenceTables(env);
   let managers = [];
   try {
     managers = await getTerritoryManagerRows(env, territoryId);
@@ -65,7 +75,7 @@ async function notifyTerritoryManagersDirect(env, territoryId, text) {
   }
   for (const manager of managers) {
     const chatId = Number(manager.telegram_id || 0);
-    if (!chatId) continue;
+    if (!chatId || await isAccountDeletionLocked(env, chatId)) continue;
     try {
       const result = await telegram(env, 'sendMessage', { chat_id: chatId, text, parse_mode: 'HTML' });
       if (!result.response.ok || !result.data?.ok) {

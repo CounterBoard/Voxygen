@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createEventsService } from "../bot/src/features/events/service.js";
@@ -85,4 +86,14 @@ test("expired-event cleanup remains atomic and returns the deleted event count",
   assert.match(calls[0][0].sql, /DELETE FROM event_reminders/);
   assert.match(calls[0][1].sql, /DELETE FROM events/);
   assert.match(calls[0][2].sql, /DELETE FROM event_create_requests/);
+});
+
+
+test("new-event announcements exclude accounts with an active deletion lock", async () => {
+  const source = await readFile(new URL("../bot/src/features/events/service.js", import.meta.url), "utf8");
+  const start = source.indexOf("async function notifyUsersOfNewEvent");
+  const end = source.indexOf("async function createEvent", start);
+  const notifier = source.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(notifier.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=user_preferences.telegram_id)"));
 });
