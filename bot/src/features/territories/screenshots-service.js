@@ -146,9 +146,7 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   const changed = await env.DB.prepare(`
     UPDATE screenshots
     SET status = ?, moderated_by = ?, moderated_at = ?
-    WHERE id = ? AND status = 'pending'
-      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
-      AND (
+    WHERE id = ? AND status = 'pending' AND (
       ?=1 OR EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
         AND trim(COALESCE(u.mc_nickname,''))<>'' WHERE t.id=screenshots.territory_id AND t.status='approved'
         AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
@@ -270,7 +268,9 @@ async function handleScreenshotCallback(env, callbackQuery) {
   const changed = await env.DB.prepare(`
     UPDATE screenshots
     SET status = ?, moderated_by = ?, moderated_at = ?
-    WHERE id = ? AND status = 'pending' AND (
+    WHERE id = ? AND status = 'pending'
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+      AND (
       ?=1 OR EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
         AND trim(COALESCE(u.mc_nickname,''))<>'' WHERE t.id=screenshots.territory_id AND t.status='approved'
         AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
