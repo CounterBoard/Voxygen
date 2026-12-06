@@ -37,6 +37,7 @@ export function TerritoryScreenshotsPanel({
   isOwner,
   isGovernment,
   isMainInspector,
+  currentTelegramId,
   onTerritoryChange,
   onOpenShot,
   onCloseLightbox,
@@ -45,7 +46,9 @@ export function TerritoryScreenshotsPanel({
 }) {
   const { apiErrorMessage, safeCaughtError, SectionTitle, ShotThumb } = ui;
   const fileInputRef = useRef(null);
-  const canDeleteShot = isMainInspector || (!isGovernment && isOwner);
+  const canDeleteShot = shot => isMainInspector
+    || String(shot?.telegram_id || '') === String(currentTelegramId || '')
+    || (!isGovernment && isOwner);
 
   async function deleteShot(id) {
     try {
@@ -81,7 +84,7 @@ export function TerritoryScreenshotsPanel({
       });
       const d = await r.json().catch(() => null);
       if (!r.ok || !d.ok) throw new Error(apiErrorMessage(r, d, 'Операция не выполнена.'));
-      onFlash?.(isGovernment ? 'Скрин опубликован' : 'Скрин отправлен основателю/мэру на одобрение');
+      onFlash?.(d.screenshot?.status === 'approved' ? 'Скрин опубликован' : 'Скрин отправлен основателю/мэру на одобрение');
     } catch (e) {
       onFlash?.(safeCaughtError(e, 'Не удалось отправить скрин'));
     }
@@ -94,10 +97,10 @@ export function TerritoryScreenshotsPanel({
         {approved.map((shot, shotIndex) => (
           <div key={shot.id} className="atlas-shot-reveal" style={{ position: 'relative', flexShrink: 0, animationDelay: `${Math.min(shotIndex * 35, 175)}ms` }}>
             <ShotThumb shot={shot} onOpen={() => onOpenShot?.(approved.findIndex(item => item.id === shot.id), shot)} />
-            {canDeleteShot && <button onClick={() => deleteShot(shot.id)} className="press" style={{ position: 'absolute', right: 3, top: 3, width: 24, height: 24, border: 'none', borderRadius: '50%', background: 'rgba(0,0,0,.72)', color: 'var(--theme-color-text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={12} /></button>}
+            {canDeleteShot(shot) && <button onClick={() => deleteShot(shot.id)} className="press" aria-label="Удалить свой скриншот" title="Удалить скриншот" style={{ position: 'absolute', right: 3, top: 3, width: 24, height: 24, border: 'none', borderRadius: '50%', background: 'rgba(0,0,0,.72)', color: 'var(--theme-color-text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={12} /></button>}
           </div>
         ))}
-        {hasNickname && (!isOwner || isGovernment) && <>
+        {hasNickname && <>
           <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFile} />
           <button onClick={() => fileInputRef.current?.click()} className="press" style={{ flexShrink: 0, width: 96, height: 68, borderRadius: 12, border: '1px dashed var(--theme-color-border)', background: 'transparent', color: 'var(--theme-color-text-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: 11 }}><Plus size={16} /> Добавить</button>
         </>}
