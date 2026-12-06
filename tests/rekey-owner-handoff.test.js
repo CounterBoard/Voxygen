@@ -26,6 +26,7 @@ test("Telegram rekey chooses the replacement owner inside a conditional UPDATE",
   assert.match(update.sql, /^UPDATE territories SET/);
   assert.match(update.sql, /owner_telegram_id=\(SELECT tm\.telegram_id/);
   assert.match(update.sql, /ORDER BY tm\.granted_at ASC,tm\.telegram_id ASC LIMIT 1/);
+  assert.equal((update.sql.match(/NOT EXISTS\(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=tm\.telegram_id\)/g) || []).length, 3);
   assert.match(update.sql, /WHERE id=\? AND status='approved' AND owner_telegram_id=\?/);
   assert.deepEqual(update.values, [101, 101, 101, "territory-7", 101]);
 
