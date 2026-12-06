@@ -142,7 +142,10 @@ test("a verified user's invitation is delivered once and marked sent only after 
   assert.deepEqual(insert.values.slice(-2), [7, "city-1"]);
   assert.equal(h.calls.telegram.length, 1);
   assert.equal(h.calls.telegram[0][1], "sendMessage");
-  assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_claimed_at")));
+  const claim = h.calls.runs.find(query => query.sql.includes("SET notification_claimed_at"));
+  assert.ok(claim);
+  assert.match(claim.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=\?\)/);
+  assert.equal(claim.values.at(-1), 99);
   assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_sent_at")));
 });
 
@@ -354,10 +357,13 @@ test("a newly verified nickname receives its stored invitation exactly once", as
 
   const binding = h.calls.runs.find(query => query.sql.includes("SET target_telegram_id = ?"));
   assert.ok(binding);
-  assert.deepEqual(binding.values, [99, "Player"]);
+  assert.deepEqual(binding.values, [99, "Player", 99]);
   assert.equal(h.calls.telegram.length, 1);
   assert.equal(h.calls.telegram[0][1], "sendMessage");
-  assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_claimed_at")));
+  const claim = h.calls.runs.find(query => query.sql.includes("SET notification_claimed_at"));
+  assert.ok(claim);
+  assert.ok(claim.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
+  assert.equal(claim.values.at(-1), 99);
   assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_sent_at")));
 });
 
@@ -474,4 +480,26 @@ test("replacing a verified resident invite cancels the previous invite and inser
   assert.match(batch[0].sql, /account_deletion_locks WHERE telegram_id=\\?/) ;
   assert.match(batch[1].sql, /INSERT INTO city_invites/);
   assert.equal(h.calls.runs.some(query => query.sql.includes("SET status='cancelled'")), false);
+});
+
+test("a deletion lock appearing before invite notification claim prevents Telegram delivery", async () => {
+  const h = createHarness({
+    first: query => {
+      if (query.sql.includes("account_deletion_locks")) return null;
+      if (query.sql.includes("FROM users")) return { telegram_id: 99, mc_nickname: "Player", status: "verified" };
+      return null;
+    },
+    all: query => query.sql.includes("FROM city_invites")
+      ? { results: [{ id: "invite-locked", territory_id: "city-1", target_telegram_id: 99, target_nickname: "Player", invite_type: "join", city_name: "Test City" }] }
+      : { results: [] },
+    run: query => query.sql.includes("SET notification_claimed_at") ? { meta: { changes: 0 } } : { meta: { changes: 1 } },
+  });
+
+  await h.notifyPendingInvitesForUser(h.env, 99);
+
+  const claim = h.calls.runs.find(query => query.sql.includes("SET notification_claimed_at"));
+  assert.ok(claim);
+  assert.ok(claim.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
+  assert.equal(claim.values.at(-1), 99);
+  assert.equal(h.calls.telegram.length, 0);
 });

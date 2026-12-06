@@ -118,7 +118,8 @@ async function sendResidentInviteOnce(env, invite, cityName) {
   const claim = await env.DB.prepare(`UPDATE city_invites
     SET notification_claimed_at=?
     WHERE id=? AND status='pending' AND notification_sent_at IS NULL
-      AND (notification_claimed_at IS NULL OR notification_claimed_at<?)`).bind(now, invite.id, staleClaim).run();
+      AND (notification_claimed_at IS NULL OR notification_claimed_at<?)
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(now, invite.id, staleClaim, Number(invite.target_telegram_id)).run();
   if (!claim.meta?.changes) return false;
 
   const delivered = await sendResidentInvite(env, invite, cityName);
@@ -302,10 +303,12 @@ async function notifyPendingInvitesForUser(env, userId) {
   if(deletionLock)return;
   const user = await env.DB.prepare('SELECT telegram_id, mc_nickname, status FROM users WHERE telegram_id = ?').bind(Number(userId)).first();
   if (!user?.mc_nickname) return;
-  await env.DB.prepare(`UPDATE city_invites SET target_telegram_id = ? WHERE target_telegram_id IS NULL AND lower(target_nickname) = lower(?) AND status = 'pending'`).bind(Number(userId), user.mc_nickname).run();
+  await env.DB.prepare(`UPDATE city_invites SET target_telegram_id = ? WHERE target_telegram_id IS NULL AND lower(target_nickname) = lower(?) AND status = 'pending'
+    AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(Number(userId), user.mc_nickname, Number(userId)).run();
   if (user.status !== 'verified') return;
   const invites = await env.DB.prepare(`SELECT ci.*, t.name AS city_name FROM city_invites ci JOIN territories t ON t.id = ci.territory_id
     WHERE ci.target_telegram_id = ? AND ci.status = 'pending' AND ci.notification_sent_at IS NULL
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=ci.target_telegram_id)
     ORDER BY ci.created_at ASC`).bind(Number(userId)).all();
   for (const invite of invites.results || []) await sendResidentInviteOnce(env, invite, invite.city_name);
 }
