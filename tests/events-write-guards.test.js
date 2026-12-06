@@ -24,6 +24,7 @@ test("event creation rechecks territory access and deletion lock in the insert s
         async first() {
           if (this.sql.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
           if (this.sql.includes("SELECT id,name,coords,is_government FROM territories")) return { id: "city-1", name: "North", coords: "X 10 / Z 20", is_government: 0 };
+          if (this.sql.includes("FROM city_memberships")) return null;
           if (this.sql.includes("SELECT event_id,payload_hash FROM event_create_requests")) return { event_id: "event-1", payload_hash: payloadHash };
           if (this.sql.includes("SELECT id FROM events WHERE id=? LIMIT 1")) return created ? { id: "event-1" } : null;
           throw new Error("Unexpected first query: " + this.sql);
@@ -73,6 +74,7 @@ test("event updates recheck creator, account lock and newly selected territory; 
         async first() {
           if (this.sql.includes("SELECT * FROM events WHERE id=?")) return current;
           if (this.sql.includes("SELECT id,name,is_government FROM territories")) return { id: "city-2", name: "South", is_government: 0 };
+          if (this.sql.includes("FROM city_memberships")) return null;
           throw new Error("Unexpected first query: " + this.sql);
         },
       };
