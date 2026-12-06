@@ -223,6 +223,7 @@ test("treasury deposit rechecks current membership or manager role and deletion 
   const debit = h.calls.batches[0][1];
   assert.match(debit.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(debit.sql, /EXISTS\(SELECT 1 FROM territories WHERE id=\? AND status='approved'\)/);
+  assert.match(debit.sql, /EXISTS\(SELECT 1 FROM territories WHERE id=\? AND owner_telegram_id=\?\)/);
   assert.match(debit.sql, /EXISTS\(SELECT 1 FROM territory_managers WHERE territory_id=\? AND telegram_id=\?\)/);
   assert.match(debit.sql, /EXISTS\(SELECT 1 FROM city_memberships WHERE territory_id=\? AND telegram_id=\?\)/);
 });
