@@ -150,6 +150,7 @@ test("unequipping an award clears its slot and compacts later slots in one D1 ba
   assert.deepEqual(h.calls.batches[0][0].values, ["award-1", "city-1", 101, "city-1"]);
   assert.match(h.calls.batches[0][1].sql, /UPDATE territory_awards SET slot_index=slot_index-1 WHERE territory_id=\? AND slot_index>\? AND changes\(\)=1/);
   assert.match(h.calls.batches[0][1].sql, /u.status='verified'/);
+  assert.match(h.calls.batches[0][1].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.deepEqual(h.calls.batches[0][1].values, ["city-1", 1, 101, "city-1"]);
   assert.equal(h.calls.runs.length, 0);
 });
