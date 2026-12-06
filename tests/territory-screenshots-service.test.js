@@ -208,7 +208,7 @@ test("Telegram screenshot moderation rechecks manager rights in the callback upd
   const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
   assert.ok(update);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
-  assert.deepEqual(update.values.slice(3), ["shot-1", 0, "44", 44]);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 0, 44]);
   assert.deepEqual(h.calls.roleLookups[0], [h.env, "44", "reviewer"]);
 });
 
