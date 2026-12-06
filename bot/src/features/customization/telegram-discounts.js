@@ -62,7 +62,16 @@ export function createVisualDiscountHandler({
       }
     }
     statements.push(env.DB.prepare(`UPDATE visual_discount_operations SET status='completed',updated_at=? WHERE update_id=? AND status='applying'`).bind(now,updateId));
-    const batch=await env.DB.batch(statements);
+    let batch;
+    try {
+      batch=await env.DB.batch(statements);
+    } catch(error) {
+      if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error))) {
+        await reply('🏦 Команда скидки отклонена: аккаунт банкира находится в процессе удаления.');
+        return json({ok:true,handled:'bank_visual_discount_actor_deletion_locked'});
+      }
+      throw error;
+    }
     const operation=await env.DB.prepare('SELECT status FROM visual_discount_operations WHERE update_id=?').bind(updateId).first();
     const claimed=Number(batch?.[0]?.meta?.changes||0)>0&&Number(batch?.[1]?.meta?.changes||0)>0;
     if(!claimed){
