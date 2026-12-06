@@ -18,9 +18,9 @@ test("manager owner handoff UPDATE rechecks target account", () => {
 });
 
 test("main-inspector owner replacement turns the previous founder into a resident", () => {
-  const ownerUpdateStart = administration.indexOf("async function updateTerritoryOwner");
-  const ownerUpdateEnd = administration.indexOf("async function updateTerritoryManager", ownerUpdateStart);
-  const handler = administration.slice(ownerUpdateStart, ownerUpdateEnd);
+  const ownerUpdateStart = administrationService.indexOf("async function updateTerritoryOwner");
+  const ownerUpdateEnd = administrationService.indexOf("async function updateTerritoryManager", ownerUpdateStart);
+  const handler = administrationService.slice(ownerUpdateStart, ownerUpdateEnd);
   assert.ok(ownerUpdateStart >= 0 && ownerUpdateEnd > ownerUpdateStart);
   assert.match(handler, /INSERT OR IGNORE INTO city_memberships\(telegram_id,territory_id,joined_at\)/);
   assert.match(handler, /SELECT \?,\?,\? WHERE EXISTS\(SELECT 1 FROM territories WHERE id=\? AND owner_telegram_id=\?\)/);
