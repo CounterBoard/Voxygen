@@ -165,7 +165,10 @@ test("demoting the owner atomically hands ownership to a verified manager", asyn
   assert.equal(h.calls.batches.length, 1);
   assert.equal(h.calls.batches[0].length, 3);
   const ownerUpdate = h.calls.batches[0][0];
+  const restoreResident = h.calls.batches[0][2];
   assert.match(ownerUpdate.sql, /UPDATE territories SET owner_telegram_id=/);
+  assert.match(restoreResident.sql, /INSERT OR IGNORE INTO city_memberships/);
+  assert.deepEqual(restoreResident.values.slice(0, 2), [42, "t-1"]);
   assert.match(ownerUpdate.sql, /owner_telegram_id=\?/);
   assert.match(ownerUpdate.sql, /EXISTS\(SELECT 1 FROM territory_managers/);
   assert.deepEqual(ownerUpdate.values.slice(0, 3), [7, "next", "NextOwner"]);
