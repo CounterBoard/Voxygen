@@ -33,6 +33,7 @@ export function createManagerChangeVotingService({
         WHERE m.id=? AND m.status='pending'
           AND m.initiator_telegram_id<>?
           AND m.target_telegram_id<>?
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
           AND (
             t.owner_telegram_id=?
             OR EXISTS(
@@ -42,7 +43,7 @@ export function createManagerChangeVotingService({
           )
       )
       ON CONFLICT(request_id,voter_telegram_id) DO UPDATE SET approve=excluded.approve,created_at=excluded.created_at`)
-      .bind(requestId,voterId,approve?1:0,createdAt,requestId,voterId,voterId,voterId,voterId).run();
+      .bind(requestId,voterId,approve?1:0,createdAt,requestId,voterId,voterId,voterId,voterId,voterId).run();
   }
   
   async function finalizeManagerChangeRequest(env,requestId) {
@@ -132,6 +133,8 @@ export function createManagerChangeVotingService({
   async function handleManagerVoteCallback(env, callbackQuery) {
     const parts=String(callbackQuery.data||'').split(':'),decision=parts[1],requestId=parts.slice(2).join(':');
     const actorId=Number(callbackQuery.from?.id||0); if(!['yes','no'].includes(decision)||!requestId)return json({ok:true}); await ensureManagerChangeTables(env);
+    const deletionLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(actorId).first();
+    if(deletionLock){await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Ваш аккаунт находится в процессе удаления',show_alert:true});return json({ok:true,ignored:true,reason:'account_deletion_in_progress'});}
     const req=await env.DB.prepare(`SELECT * FROM manager_change_requests WHERE id=?`).bind(requestId).first(); if(!req){await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Голосование не найдено',show_alert:true});return json({ok:true});}
     if(req.status==='finalizing'){
       await finalizeManagerChangeRequest(env,requestId);
