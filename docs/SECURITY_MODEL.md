@@ -46,6 +46,8 @@
 
 Критические проверки выполняются на сервере. UI может скрывать недоступные действия для удобства, но это не security boundary.
 
+Minecraft nickname uniqueness is case-insensitive at the database boundary. `users.mc_nickname` is checked using `lower(trim(...))`; `guard_users_nickname_normalized_insert` and `_update` reject concurrent or case-variant duplicates, while `idx_users_mc_nickname_normalized` supports the lookup. Service-level checks provide a friendly HTTP 409, but the D1 triggers are the final concurrency guard. The v45 migration does not silently rename or delete pre-existing duplicate accounts; any legacy conflicts require explicit reconciliation.
+
 Роль главного инспектора не выводится из клиентского payload. `INSPECTOR_CHAT_ID` может задаваться Telegram ID либо username; фактическое значение хранится в Cloudflare Worker secret. Удаление главного инспектора запрещено для обоих вариантов настройки: административная операция сравнивает числовой ID и нормализованный username из каталога пользователей.
 
 ## 4. Публичные маршруты и отдельная защита webhook

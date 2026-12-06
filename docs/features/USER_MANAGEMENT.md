@@ -1,7 +1,7 @@
 # User and account management
 
 **Status:** current implementation  
-**Updated:** 2026-12-04  
+**Updated:** 2026-12-06  
 **Runtime:** `bot/src/features/users/management-service.js`
 
 ## Responsibility
@@ -29,7 +29,7 @@ The API router owns HTTP method/path dispatch. Worker composes this service and 
 
 ### Registration and pre-registration claims
 
-- Inspector authorization, positive Telegram ID and non-empty Minecraft nickname validation remain unchanged.
+- Inspector authorization, positive Telegram ID and non-empty Minecraft nickname validation remain unchanged. Nickname comparisons are case-insensitive after trimming; managed-user creation and pre-registration claims return HTTP 409 for a duplicate normalized nickname.
 - Deletion locks are checked before account registration; trigger-backed race protection and the existing D1 batch remain authoritative.
 - Telegram username lookup and skin resolution retain their existing best-effort behavior. A skin-provider outage does not block account registration.
 - Pre-registration claims continue to reject duplicate visible directory IDs and active verified/pending accounts, preserve stored XUID/texture data, hide the source pre-registration row and create the user/directory rows in one batch.
@@ -37,7 +37,7 @@ The API router owns HTTP method/path dispatch. Worker composes this service and 
 ### Account editing
 
 - Only the main inspector can edit managed users. The existing pre-registration and verified-account paths remain distinct.
-- Duplicate nickname handling, including best-effort cleanup of legacy `removed` duplicates, is unchanged.
+- Duplicate nickname handling, including best-effort cleanup of legacy `removed` duplicates, is preserved and enforced again by D1 triggers on `users` INSERT and nickname/status UPDATE. A concurrent case-variant claim cannot bypass the service preflight; trigger conflicts are mapped to HTTP 409.
 - Nickname-only edits keep the Telegram ID stable, update profile/directory/owned-territory nickname snapshots atomically, remove duplicate manager rows, then attempt owner repair and skin refresh with their existing best-effort semantics.
 - Telegram-ID edits continue to repair legacy ownership before changing identity, disable recruitment contacts when the old username is lost, and delegate the atomic identity transaction to `identity-transfer-service.js`. Skin synchronization remains post-commit and cannot block ownership/rights transfer.
 - The API response shapes and existing 400/404/409/500 mappings remain unchanged.
@@ -52,5 +52,5 @@ The API router owns HTTP method/path dispatch. Worker composes this service and 
 
 ## Regression coverage
 
-- `tests/account-deletion-lock.test.js` covers lock checks for registration/editing, directory sync, account deletion and legacy purge; `tests/user-management-service.test.js` covers main-inspector deletion protection for both numeric-ID and username configuration.
+- `tests/account-deletion-lock.test.js` covers lock checks for registration/editing, directory sync, account deletion and legacy purge; `tests/user-management-service.test.js` covers main-inspector deletion protection for both numeric-ID and username configuration, plus case-insensitive duplicate preflight and write-time conflict handling.
 - `tests/rekey-owner-handoff.test.js`, `tests/orphaned-owner-repair.test.js` and `tests/account-owner-handoff.test.js` continue to cover the delegated identity/ownership/cleanup transactions.

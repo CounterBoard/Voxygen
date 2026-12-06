@@ -1,7 +1,7 @@
 # User registration and nickname moderation
 
 **Status:** current implementation  
-**Updated:** 2026-12-04  
+**Updated:** 2026-12-06  
 **Runtime:** `bot/src/features/users/registration-service.js`
 
 ## Responsibility
@@ -14,13 +14,14 @@ The API router owns `POST /api/profile/claim` method/path dispatch. Worker compo
 
 - The claim endpoint requires an authenticated Telegram user, valid JSON and a non-empty nickname.
 - The user's deletion lock is checked before the pending registration write. Database triggers remain the race barrier for concurrent deletion.
+- Minecraft nickname uniqueness is case-insensitive (`lower(trim(mc_nickname))`): a preflight query returns HTTP 409 for an existing claim, while D1 INSERT/UPDATE triggers close the race between two simultaneous registrations.
 - Existing `users` rows are updated to pending with XUID/skin reset exactly as before; uniqueness and database errors retain their existing HTTP mappings.
 - Inspector notification still happens after the pending row is persisted. Missing inspector configuration returns HTTP 500; Telegram delivery failure returns HTTP 502 and does not silently report success.
 - Only main inspectors and inspectors may process nickname callbacks. Unauthorized callbacks are answered and ignored. The callback passes the Telegram username into role resolution, preserving main-inspector access when configuration uses a username instead of a numeric Telegram ID.
-- Callback handling checks the acting inspector's deletion lock before role resolution and repeats that guard inside the pending-only status UPDATE, closing the race between webhook dispatch and the moderation write. Existing target-account deletion-lock errors, already-processed/idempotent response text, markup removal and applicant notification behavior remain intact.
+- Callback handling checks the acting inspector's deletion lock before role resolution and repeats that guard inside the pending-only status UPDATE, closing the race between webhook dispatch and the moderation write. Approval also passes through the normalized nickname trigger; if another account claimed a case-variant nickname first, the callback is answered with a clear conflict instead of failing the webhook. Existing target-account deletion-lock errors, already-processed/idempotent response text, markup removal and applicant notification behavior remain intact.
 - Skin synchronization and pending-invitation delivery occur only after the account is actually verified. Skin errors remain best-effort and do not undo approval.
 
 ## Regression coverage
 
-- `tests/account-deletion-lock.test.js` verifies claim and webhook-level deletion-lock handling; `tests/user-registration-service.test.js` verifies that a deletion-locked inspector cannot moderate and that the SQL write repeats the lock guard.
+- `tests/account-deletion-lock.test.js` verifies claim and webhook-level deletion-lock handling; `tests/user-registration-service.test.js` verifies case-insensitive duplicate preflight, write-time conflict handling, moderation conflict handling and deletion-lock guards.
 - `tests/webhook-security.test.js` continues to exercise webhook authentication and dispatch through the Worker.

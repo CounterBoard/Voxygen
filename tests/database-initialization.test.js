@@ -140,7 +140,7 @@ test("failed recruitment initialization clears its cache so a retry can succeed"
 test("world schema initialization is cached and skips a recorded current version", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v44" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v45" });
   const env = { DB: db.DB };
 
   await Promise.all([
@@ -174,7 +174,7 @@ test("world schema migration keeps its dependent cleanup/bootstrap steps and wri
 test("failed world schema initialization clears its cache so a retry can succeed", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v43", failRunCount: 1 });
+  const db = createDb({ worldSchemaVersion: "2026-12-v44", failRunCount: 1 });
   const env = { DB: db.DB };
 
   await assert.rejects(initialization.ensureWorldTables(env), /simulated D1 failure/);
@@ -187,7 +187,7 @@ test("failed world schema initialization clears its cache so a retry can succeed
 test("event tables initialize after world schema and share one cached promise", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v44" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v45" });
   const env = { DB: db.DB };
 
   await Promise.all([
@@ -209,7 +209,7 @@ test("event tables initialize after world schema and share one cached promise", 
 test("failed event table initialization clears its cache so a retry can succeed", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v44",
+    worldSchemaVersion: "2026-12-v45",
     failRunCount: 1,
     failSql: "CREATE TABLE IF NOT EXISTS events",
   });
@@ -225,7 +225,7 @@ test("failed event table initialization clears its cache so a retry can succeed"
 test("user preference initializer is world-first, cached and migrates missing columns", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v44",
+    worldSchemaVersion: "2026-12-v45",
     userPreferenceColumns: ["telegram_id", "default_theme", "timezone", "all_notifications", "event_notifications", "map_zoom_percent", "updated_at"],
   });
   const env = { DB: db.DB };
@@ -245,7 +245,7 @@ test("user preference initializer is world-first, cached and migrates missing co
 test("failed user preference initialization clears its cache for retry", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v44",
+    worldSchemaVersion: "2026-12-v45",
     failRunCount: 1,
     failSql: "CREATE TABLE IF NOT EXISTS user_preferences",
   });
@@ -336,19 +336,22 @@ test("failed app_settings initialization clears its cache so a retry can succeed
 });
 
 
-test("world schema v43 migrates to v44 and installs banker visual-discount deletion-lock triggers", async () => {
+test("world schema v44 migrates to v45 and installs normalized nickname guards", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v43" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v44" });
 
   await initialization.ensureWorldTables({ DB: db.DB });
 
   const runSql = db.calls.filter(call => call.method === "run").map(call => call.sql);
   assert.ok(runSql.some(query => query.includes("guard_visual_discount_operations_deletion_lock_insert")));
   assert.ok(runSql.some(query => query.includes("guard_visual_discount_operations_deletion_lock_update")));
+  assert.ok(runSql.some(query => query.includes("guard_users_nickname_normalized_insert")));
+  assert.ok(runSql.some(query => query.includes("guard_users_nickname_normalized_update")));
+  assert.ok(runSql.some(query => query.includes("idx_users_mc_nickname_normalized")));
   const versionWrite = db.calls.filter(call => call.method === "run").find(call => call.sql.includes("world_schema_version"));
   assert.ok(versionWrite);
-  assert.equal(versionWrite.values[0], "2026-12-v44");
+  assert.equal(versionWrite.values[0], "2026-12-v45");
   assert.deepEqual(calls, ["cleanupCustomizationCategories"]);
 });
 
@@ -356,7 +359,7 @@ test("world schema v43 migrates to v44 and installs banker visual-discount delet
 test("world schema restores city_memberships_multi when the old table was dropped before rename", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v43",
+    worldSchemaVersion: "2026-12-v44",
     membershipColumns: [],
     stagingMembershipColumns: [
       { name: "telegram_id", pk: 1 },
@@ -378,7 +381,7 @@ test("world schema restores city_memberships_multi when the old table was droppe
 test("world schema merges a leftover membership staging table into an already recreated composite table", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v43",
+    worldSchemaVersion: "2026-12-v44",
     membershipColumns: [
       { name: "telegram_id", pk: 1 },
       { name: "territory_id", pk: 2 },

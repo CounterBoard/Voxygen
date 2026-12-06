@@ -5768,3 +5768,14 @@ Telegram notifications и banker commands:
 - Staging table проверяется на обязательные telegram_id, territory_id и joined_at; некорректная staging schema останавливает migration с явной ошибкой вместо молчаливого создания пустой таблицы.
 - Добавлены регрессионные тесты на оба промежуточных состояния: старая таблица уже удалена; пустая/восстановленная composite table существует одновременно со staging.
 - tests/database-initialization.test.js также проверяет переход v43 → v44 и сохранение trigger migration.
+
+
+34.69 WORLD SCHEMA V45 — CASE-INSENSITIVE MINECRAFT NICKNAME UNIQUENESS (2026-12-06)
+
+- Текущая версия world schema: 2026-12-v45. Версия сохраняет v43 banker deletion-lock triggers и v44 recovery для частичной миграции city_memberships.
+- Исходный users.mc_nickname TEXT UNIQUE использовал стандартное точное сравнение SQLite и разрешал разные варианты регистра, например Player и player. При этом сервисы регистрации, управления пользователями и восстановления владельца сравнивали lower(trim(mc_nickname)), то есть ожидали регистронезависимую уникальность.
+- v45 создаёт expression index idx_users_mc_nickname_normalized по lower(trim(mc_nickname)) и D1 triggers guard_users_nickname_normalized_insert / guard_users_nickname_normalized_update. Конфликт возвращает mc_nickname already claimed; registration и user-management handlers переводят его в HTTP 409, а Telegram moderation отвечает инспектору понятным сообщением.
+- Update trigger исключает OLD.telegram_id, поэтому перенос того же пользователя на новый Telegram ID не считается конфликтом с собственной строкой; статус rejected можно сохранить при отклонении заявки, а переход в pending/verified снова проверяет уникальность.
+- Регистрация делает раннюю проверку для понятного ответа, но окончательное ограничение остаётся в D1 triggers и закрывает гонку двух одновременных регистраций.
+- v45 не удаляет и не переименовывает существующие аккаунты автоматически. Если в D1 уже есть активные дубли, их нужно разрешить отдельно; новые конфликтующие записи и изменения блокируются на уровне базы.
+- Регрессионные тесты покрывают ранний конфликт, гонку на write-time trigger, moderation conflict handling, admin user creation и установку index/triggers при переходе v44 → v45.
