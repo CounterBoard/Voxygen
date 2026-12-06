@@ -65,6 +65,7 @@ async function saveCityAdditionalInfo(request, env) {
   if (!(await isTerritoryManager(env, territoryId, Number(auth.user.id)))) return json({ ok: false, error: 'Изменять информацию может только основатель/мэр города' }, 403);
   const updated=await env.DB.prepare(`UPDATE territories SET additional_info=? WHERE id=? AND status='approved' AND COALESCE(is_government,0)<>1 AND EXISTS (
     SELECT 1 FROM users u WHERE u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)
       AND (territories.owner_telegram_id=u.telegram_id OR EXISTS (
         SELECT 1 FROM territory_managers tm WHERE tm.territory_id=territories.id AND tm.telegram_id=u.telegram_id
       ))
