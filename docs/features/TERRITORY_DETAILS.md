@@ -50,3 +50,15 @@ The request is cancelled on cleanup so an old selected territory cannot update t
 - `tests/territory-feedback-ui.test.js` protects rating and review behavior and confirms the extracted detail screen composes the feedback panel.
 
 The HTTP router owns method/path matching; Worker constructs and injects the handlers. This is a structural boundary only: it does not change routes, authorization, database schema, rating rules, screenshot policy, territory data shape or intended visual behavior.
+
+## Main-inspector government-territory appearance
+
+The main inspector profile includes a separate appearance panel for every approved government territory. It exposes only **Banner** and **Awards** under **Territory appearance**; marker inventory/equipment and ordinary city-management controls are not exposed.
+
+- Banner color changes use `POST /api/customization/city`; the backend permits the configured main inspector to update banner fields on a government territory and explicitly rejects marker fields.
+- Award placement/removal uses `POST /api/customization/city/award`. The placement service permits the main inspector on government territories while retaining founder/mayor authorization for ordinary territories and the existing four-slot limit.
+- The profile panel reads the existing customization payload through `GET /api/customization?scope=profile&territoryId=...`. For government territories the response intentionally contains no marker inventory.
+
+Screenshot records in the territory detail payload also include the uploader's current role. This is used to render inspector author nicknames in the Mint/success color without storing a stale role snapshot on the screenshot row.
+
+**Regression coverage:** `tests/customization-city-appearance.test.js`, `tests/territory-award-placement-service.test.js`, `tests/territory-read-service.test.js` and `tests/voxygen-change-request-ui.test.js`.
