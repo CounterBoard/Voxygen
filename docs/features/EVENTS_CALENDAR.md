@@ -1,7 +1,7 @@
 # Events and calendar modules
 
 **Status:** current implementation  
-**Updated:** 2026-12-03
+**Updated:** 2026-12-06
 
 ## Module boundaries
 
@@ -29,6 +29,13 @@ The screen and forms now live in `Events.jsx`. Their shared app-wide UI primitiv
 - The screen receives the effective offset/readiness from `useUserSettings`. If the initial settings request fails, the event screen displays the settings error and retry action and disables event creation/editing until the timezone is ready; listing events and managing reminders remain available. See [USER_SETTINGS.md](./USER_SETTINGS.md) for request diagnostics and recovery behavior.
 - The event creation window uses UTC calendar-month arithmetic with end-of-month clamping.
 
+## Frontend request and refresh lifecycle
+
+- `EventsScreen` loads the event list with `GET /api/events` using the `X-Telegram-Init-Data` header and `cache: no-store`.
+- The list loads on mount, refreshes every 60 seconds and reloads when the document becomes visible. A request is aborted when replaced, when the screen is cleaned up or when the app is backgrounded; a request-version guard prevents an older response from replacing newer state.
+- A failed list request is shown with a retry action. The screen keeps upcoming events and recent past events (the preceding 24 hours); upcoming and past groups use their respective chronological order.
+- Reminder creation uses `POST /api/events/reminder`; removal uses `DELETE /api/events/reminder`. Both send Telegram init data and update the affected event locally after a successful response. Reminder countdown/status labels refresh every 15 seconds and immediately when the app becomes visible.
+- Event creation and editing are disabled until the effective timezone is ready. If timezone loading fails, the screen shows the settings error and retry action; event listing and reminder management remain available.
 ## Validation
 
 `tests/events-service.test.js` verifies that new-event announcements exclude accounts with active deletion locks. `tests/events-date-time.test.js` covers offset normalization, fixed-offset and IANA zone conversion, wall-clock round-tripping, calendar validation, end-of-month arithmetic, event date labels, coordinate cleanup and Russian reminder pluralization. It also checks the scroll-wheel calendar's interaction contract.
