@@ -176,14 +176,14 @@ class FakeBankD1 {
       const transaction = this.transactions.get(77);
       let changes = 0;
       if (sql.includes("UPDATE city_treasury SET balance=balance-?")) {
-        const [amount, , territoryId, minimum, updateId] = binds;
-        if (territoryId === "city-1" && Number(updateId) === 77 && transaction?.status === "processing" && this.balance >= minimum) {
+        const [amount, , territoryId, minimum, activeTerritoryId, updateId] = binds;
+        if (territoryId === "city-1" && activeTerritoryId === "city-1" && Number(updateId) === 77 && transaction?.status === "processing" && this.balance >= minimum) {
           this.balance -= amount;
           changes = 1;
         }
       } else if (sql.includes("UPDATE city_treasury SET balance=balance+?")) {
-        const [, , territoryId, updateId] = binds;
-        if (territoryId === "city-1" && Number(updateId) === 77 && transaction?.status === "processing") {
+        const [, , territoryId, activeTerritoryId, updateId] = binds;
+        if (territoryId === "city-1" && activeTerritoryId === "city-1" && Number(updateId) === 77 && transaction?.status === "processing") {
           this.balance += binds[0];
           changes = 1;
         }

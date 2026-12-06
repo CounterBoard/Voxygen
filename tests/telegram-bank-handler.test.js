@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTelegramBankHandler } from "../bot/src/features/treasury/telegram-bank.js";
+import { createTelegramBankHandler, applyBankBalanceChange } from "../bot/src/features/treasury/telegram-bank.js";
 
 function createHarness({
   insertChanges = 1,
@@ -10,6 +10,7 @@ function createHarness({
   territories = [],
   userIds = [2002],
   discountCommand = null,
+  actorLocked = false,
 } = {}) {
   const calls = { sql: [], batches: [], telegram: [], managerNotices: [], userDirectoryInit: 0, discounts: [] };
   const DB = {
@@ -31,6 +32,7 @@ function createHarness({
         },
         async first() {
           calls.sql.push({ method: "first", sql: this.sql, values: this.values });
+          if (this.sql.includes("SELECT 1 AS locked FROM account_deletion_locks")) return actorLocked ? { locked: 1 } : null;
           if (this.sql.includes("SELECT status FROM bank_transactions WHERE update_id")) return { status: existingStatus };
           if (this.sql.includes("SELECT status,balance_after FROM bank_transactions")) return { status: resultStatus, balance_after: balanceAfter };
           if (this.sql.includes("SELECT mc_nickname FROM users")) return { mc_nickname: "TargetMC" };
@@ -156,6 +158,8 @@ test("territory treasury debit notifies only opted-in managers and excludes the 
   assert.equal(h.calls.managerNotices.length, 1);
   assert.equal(h.calls.managerNotices[0][1], "city-1");
   assert.equal(h.calls.managerNotices[0][3], 9001);
+  assert.match(h.calls.batches[0][0].sql, /EXISTS\(SELECT 1 FROM territories WHERE id=\? AND status=\x27approved\x27\)/);
+  assert.match(h.calls.batches[0][0].sql, /account_deletion_locks l WHERE l.telegram_id=b.actor_telegram_id/);
   assert.deepEqual(h.calls.managerNotices[0][4], { managersOnly: true });
   assert.match(h.calls.managerNotices[0][2], /15/);
   assert.equal(h.calls.telegram.length, 1);
@@ -183,4 +187,43 @@ test("insufficient treasury funds finish with a rejected ledger entry and no exp
   assert.deepEqual(result.body, { ok: true, handled: "bank_treasury_insufficient_funds" });
   assert.equal(h.calls.managerNotices.length, 0);
   assert.equal(h.calls.telegram.length, 1);
+});
+
+
+
+test("a banker account under deletion lock cannot reserve or execute a bank command", async () => {
+  const h = createHarness({ actorLocked: true });
+  const result = await h.handler(h.env, h.update, h.message("Steve +20"));
+  assert.deepEqual(result.body, { ok: true, handled: "bank_actor_deletion_locked" });
+  assert.equal(h.calls.batches.length, 0);
+  assert.equal(h.calls.sql.some(query => query.sql.includes("INSERT OR IGNORE INTO bank_transactions")), false);
+  assert.match(h.calls.telegram[0].payload.text, /банкира находится в процессе удаления/i);
+});
+
+test("bank balance updates recheck active territories and banker locks for both treasury directions", async () => {
+  const calls = { batches: [] };
+  const DB = {
+    prepare(sql) {
+      return {
+        sql: String(sql), values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() { return { status: "success", balance_after: 50 }; },
+      };
+    },
+    async batch(statements) {
+      calls.batches.push(statements);
+      return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 0 } }];
+    },
+  };
+  for (const direction of ["debit", "credit"]) {
+    await applyBankBalanceChange({ DB }, {
+      updateId: 88, targetType: "treasury", targetId: "city-1", amount: 10,
+      direction, ledgerDirection: direction === "debit" ? "treasury_debit" : "treasury_credit",
+      now: 123, successNote: "success", rejectedNote: "rejected",
+    });
+  }
+  for (const batch of calls.batches) {
+    assert.match(batch[0].sql, /EXISTS\(SELECT 1 FROM territories WHERE id=\? AND status='approved'\)/);
+    assert.match(batch[0].sql, /account_deletion_locks l WHERE l.telegram_id=b.actor_telegram_id/);
+  }
 });
