@@ -181,7 +181,7 @@ test("approved screenshot deletion rechecks the current verified manager role", 
   assert.match(deletion.sql, /u.status='verified'/);
   assert.match(deletion.sql, /COALESCE\(t.is_government,0\)<>1/);
   assert.match(deletion.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
-  assert.deepEqual(deletion.values, ["shot-1", 44, 0, 44]);
+  assert.deepEqual(deletion.values, ["shot-1", 44, 0, 44, 44]);
 });
 
 test("screenshot deletion fails closed when manager rights disappear before DELETE", async () => {
@@ -323,4 +323,18 @@ test("approved screenshot deletion rechecks the actor deletion lock in the DELET
   assert.ok(deletion);
   assert.ok(deletion.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
   assert.deepEqual(deletion.values, ["shot-1", 44, 0, 44]);
+});
+
+test("a screenshot author can delete their own screenshot even on a government territory", async () => {
+  const h = harness({
+    role: "user",
+    isManager: false,
+    screenshot: { id: "shot-1", territory_id: "city-1", telegram_id: 44, status: "approved", is_government: 1 },
+  });
+  const result = await h.deleteScreenshot({}, h.env, "shot-1");
+  assert.deepEqual(result.body, { ok: true });
+  const deletion = h.calls.sql.find(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots"));
+  assert.ok(deletion);
+  assert.match(deletion.sql, /screenshots\.telegram_id=\?/);
+  assert.deepEqual(deletion.values, ["shot-1", 44, 0, 44, 44]);
 });
