@@ -322,7 +322,7 @@ test("approved screenshot deletion rechecks the actor deletion lock in the DELET
   const deletion = h.calls.sql.find(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots"));
   assert.ok(deletion);
   assert.ok(deletion.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
-  assert.deepEqual(deletion.values, ["shot-1", 44, 0, 44]);
+  assert.deepEqual(deletion.values, ["shot-1", 44, 0, 44, 44]);
 });
 
 test("a screenshot author can delete their own screenshot even on a government territory", async () => {
