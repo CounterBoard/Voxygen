@@ -95,5 +95,5 @@ test("new-event announcements exclude accounts with an active deletion lock", as
   const end = source.indexOf("async function createEvent", start);
   const notifier = source.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(notifier, /NOT EXISTS\\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=user_preferences\\.telegram_id\\)/);
+  assert.ok(notifier.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=user_preferences.telegram_id)"));
 });
