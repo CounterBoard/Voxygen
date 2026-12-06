@@ -217,16 +217,60 @@ async function handleResidentInviteCallback(env, callbackQuery) {
   const invite=await env.DB.prepare(`SELECT * FROM city_invites WHERE id=? AND target_telegram_id=? AND status='pending'`).bind(inviteId,actorId).first(); if(!invite){await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Приглашение уже обработано',show_alert:true});return json({ok:true});}
   const targetUser=await env.DB.prepare(`SELECT status FROM users WHERE telegram_id=? LIMIT 1`).bind(actorId).first();
   if(targetUser?.status!=='verified'){
-    await env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=? WHERE id=? AND status='pending'`).bind(Date.now(),inviteId).run();
+    await env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=? WHERE id=? AND target_telegram_id=? AND status='pending'`).bind(Date.now(),inviteId,actorId).run();
     await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Аккаунт больше не подтверждён. Приглашение отменено.',show_alert:true});
     return json({ok:true});
   }
-  if(action==='resident_reject'){await env.DB.prepare(`UPDATE city_invites SET status='rejected',responded_at=? WHERE id=?`).bind(Date.now(),inviteId).run();await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Приглашение отклонено'});}
-  else {
+  if(action==='resident_reject'){
+    const rejected=await env.DB.prepare(`UPDATE city_invites SET status='rejected',responded_at=?
+      WHERE id=? AND target_telegram_id=? AND status='pending'
+        AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+        AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified')`)
+      .bind(Date.now(),inviteId,actorId,actorId,actorId).run();
+    if(!rejected.meta?.changes){
+      await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Приглашение уже обработано',show_alert:true});
+      return json({ok:true});
+    }
+    await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Приглашение отклонено'});
+  } else {
     if(await isTerritoryManager(env,invite.territory_id,actorId)){await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Вы уже основатель/мэр этого города',show_alert:true});return json({ok:true});}
-    const existing=await env.DB.prepare(`SELECT 1 FROM city_memberships WHERE telegram_id=? AND territory_id=?`).bind(actorId,invite.territory_id).first();
-    if(!existing) await env.DB.prepare(`INSERT OR IGNORE INTO city_memberships(telegram_id,territory_id,joined_at) VALUES(?,?,?)`).bind(actorId,invite.territory_id,Date.now()).run();
-    await env.DB.prepare(`UPDATE city_invites SET status='accepted',responded_at=? WHERE id=?`).bind(Date.now(),inviteId).run(); await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Вы присоединились к городу'}); await ensureFirstCityMarker(env,invite.territory_id); await evaluateAchievementsForTerritory(env,invite.territory_id).catch(error=>console.error('Achievement evaluation after resident join:',error));
+    let transition;
+    try{
+      transition=await env.DB.batch([
+        env.DB.prepare(`INSERT OR IGNORE INTO city_memberships(telegram_id,territory_id,joined_at)
+          SELECT ?,?,? WHERE EXISTS(
+            SELECT 1 FROM city_invites ci
+            JOIN territories t ON t.id=ci.territory_id AND t.status='approved'
+            JOIN users u ON u.telegram_id=? AND u.status='verified'
+            WHERE ci.id=? AND ci.target_telegram_id=? AND ci.status='pending'
+              AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)
+              AND (t.owner_telegram_id IS NULL OR t.owner_telegram_id<>u.telegram_id)
+              AND NOT EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)
+          )`).bind(actorId,invite.territory_id,Date.now(),actorId,inviteId,actorId),
+        env.DB.prepare(`UPDATE city_invites SET status='accepted',responded_at=?
+          WHERE id=? AND target_telegram_id=? AND status='pending'
+            AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+            AND EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
+              WHERE t.id=city_invites.territory_id AND t.status='approved'
+                AND (t.owner_telegram_id IS NULL OR t.owner_telegram_id<>u.telegram_id)
+                AND NOT EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
+            AND EXISTS(SELECT 1 FROM city_memberships cm WHERE cm.telegram_id=? AND cm.territory_id=city_invites.territory_id)`)
+          .bind(Date.now(),inviteId,actorId,actorId,actorId,actorId),
+      ]);
+    }catch(error){
+      if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error))){
+        await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Аккаунт находится в процессе удаления',show_alert:true});
+        return json({ok:true,ignored:true,reason:'account_deletion_in_progress'});
+      }
+      throw error;
+    }
+    if(!transition?.[1]?.meta?.changes){
+      await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Приглашение уже обработано или больше недействительно',show_alert:true});
+      return json({ok:true});
+    }
+    await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Вы присоединились к городу'});
+    await ensureFirstCityMarker(env,invite.territory_id);
+    await evaluateAchievementsForTerritory(env,invite.territory_id).catch(error=>console.error('Achievement evaluation after resident join:',error));
   }
   try{await telegram(env,'editMessageReplyMarkup',{chat_id:callbackQuery.message.chat.id,message_id:callbackQuery.message.message_id,reply_markup:{inline_keyboard:[]}})}catch{} return json({ok:true});
 }
