@@ -38,5 +38,6 @@ test("promotion SQL rechecks verified account and nickname at write time", async
   const insert = DB.batchStatements.find(x => x.sql.includes("INSERT OR IGNORE INTO territory_managers"));
   assert.match(insert.sql, /EXISTS\(SELECT 1 FROM users WHERE telegram_id=\? AND status='verified'/);
   assert.match(insert.sql, /trim\(COALESCE\(mc_nickname,''\)\)<>''/);
-  assert.equal(insert.values.at(-1), 42);
+  assert.equal(insert.values[1], 42);
+  assert.deepEqual(insert.values.slice(-3), ["t-1", 7, 7]);
 });
