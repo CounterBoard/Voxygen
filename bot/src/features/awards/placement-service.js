@@ -19,18 +19,23 @@ export function createTerritoryAwardPlacementService({
     if(award.slot_index!==null&&award.slot_index!==undefined){
       const slot=Number(award.slot_index);
       const result=await env.DB.batch([
-        env.DB.prepare(`UPDATE territory_awards SET slot_index=NULL WHERE id=? AND territory_id=? AND EXISTS(
+        env.DB.prepare(`UPDATE territory_awards SET slot_index=NULL WHERE id=? AND territory_id=? AND slot_index=? AND EXISTS(
           SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
             AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)
           WHERE t.id=? AND t.status='approved' AND COALESCE(t.is_government,0)<>1
             AND (t.owner_telegram_id=u.telegram_id OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
-        )`).bind(awardId,territoryId,Number(auth.user.id),territoryId),
-        env.DB.prepare(`UPDATE territory_awards SET slot_index=slot_index-1 WHERE territory_id=? AND slot_index>? AND changes()=1 AND EXISTS(
+        )`).bind(awardId,territoryId,slot,Number(auth.user.id),territoryId),
+        env.DB.prepare(`WITH ordered AS (
+          SELECT id,ROW_NUMBER() OVER (ORDER BY slot_index,id)-1 AS next_slot
+          FROM territory_awards WHERE territory_id=? AND slot_index IS NOT NULL
+        )
+        UPDATE territory_awards SET slot_index=(SELECT next_slot FROM ordered WHERE ordered.id=territory_awards.id)
+        WHERE territory_id=? AND slot_index IS NOT NULL AND changes()=1 AND EXISTS(
           SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
             AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)
           WHERE t.id=? AND t.status='approved' AND COALESCE(t.is_government,0)<>1
             AND (t.owner_telegram_id=u.telegram_id OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
-        )`).bind(territoryId,slot,Number(auth.user.id),territoryId),
+        )`).bind(territoryId,territoryId,Number(auth.user.id),territoryId),
       ]);
       if(!result[0]?.meta?.changes){
         if(!(await isTerritoryManager(env,territoryId,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
