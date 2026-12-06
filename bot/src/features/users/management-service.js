@@ -245,10 +245,17 @@ async function purgeLegacyRemovedUsers(env) {
 async function deleteManagedUser(request, env, userDirectoryId) {
   const auth = await requireMainInspector(request, env); if (auth.error) return auth.error;
   await ensureWorldTables(env);
-  const existing=await env.DB.prepare(`SELECT id,telegram_id FROM user_directory WHERE id=? LIMIT 1`).bind(userDirectoryId).first();
+  const existing=await env.DB.prepare(`SELECT id,telegram_id,telegram_username FROM user_directory WHERE id=? LIMIT 1`).bind(userDirectoryId).first();
   if(existing){
     const tid=Number(existing.telegram_id);
-    if(String(tid)===String(env.INSPECTOR_CHAT_ID||'').trim())return json({ok:false,error:'Главного инспектора удалить нельзя'},403);
+    const configuredMainInspector=String(env.INSPECTOR_CHAT_ID||'').trim();
+    const configuredMainUsername=configuredMainInspector.replace(/^@+/,"").toLowerCase();
+    const targetUsername=normalizeUsername(existing.telegram_username||"").replace(/^@+/,"").toLowerCase();
+    const isMainInspector=String(tid)===configuredMainInspector || (
+      !!configuredMainInspector && !/^[-]?\\d+$/.test(configuredMainInspector) &&
+      !!targetUsername && targetUsername===configuredMainUsername
+    );
+    if(isMainInspector)return json({ok:false,error:'Главного инспектора удалить нельзя'},403);
     await env.DB.prepare(`INSERT OR IGNORE INTO account_deletion_locks(telegram_id,locked_at,reason) VALUES(?,?,'managed_delete')`).bind(tid,Date.now()).run();
     let deletionStage='relation_cleanup';
     try {
