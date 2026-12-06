@@ -105,8 +105,11 @@ test("an invitation for an unregistered nickname is saved without premature Tele
     message: "Приглашение сохранено. Оно будет отправлено после подтверждения этого никнейма.",
   });
   assert.equal(typeof result.body.inviteId, "string");
-  const insert = h.calls.runs.find(query => query.sql.includes("INSERT INTO city_invites"));
-  assert.ok(insert);
+  const inviteBatch = h.calls.batches.find(batch => batch.some(query => query.sql.includes("INSERT INTO city_invites")));
+  assert.ok(inviteBatch);
+  const cancel = inviteBatch[0], insert = inviteBatch[1];
+  assert.match(cancel.sql, /NOT EXISTS\(SELECT 1 FROM users locked_user JOIN account_deletion_locks/);
+  assert.match(cancel.sql, /NOT EXISTS\(SELECT 1 FROM user_directory d JOIN account_deletion_locks/);
   assert.match(insert.sql, /SELECT \?\,\?\,NULL\,\?\,\?\, 'join','pending',\? WHERE EXISTS/);
   assert.match(insert.sql, /u.status='verified'/);
   assert.match(insert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
