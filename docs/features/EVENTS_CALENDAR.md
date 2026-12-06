@@ -31,7 +31,7 @@ The screen and forms now live in `Events.jsx`. Their shared app-wide UI primitiv
 
 ## Validation
 
-`tests/events-date-time.test.js` covers offset normalization, fixed-offset and IANA zone conversion, wall-clock round-tripping, calendar validation, end-of-month arithmetic, event date labels, coordinate cleanup and Russian reminder pluralization. It also checks the scroll-wheel calendar's interaction contract.
+`tests/events-service.test.js` verifies that new-event announcements exclude accounts with active deletion locks. `tests/events-date-time.test.js` covers offset normalization, fixed-offset and IANA zone conversion, wall-clock round-tripping, calendar validation, end-of-month arithmetic, event date labels, coordinate cleanup and Russian reminder pluralization. It also checks the scroll-wheel calendar's interaction contract.
 
 `npm test` and the GitHub Actions workflow validate the existing UI contracts and production build. This extraction does not change the event API, payload shape, permissions or database schema.
 
@@ -39,7 +39,7 @@ The screen and forms now live in `Events.jsx`. Their shared app-wide UI primitiv
 
 The backend event feature is split into three cohesive modules:
 
-- `service.js` owns event reads and create/edit/delete workflows, including authorization, territory eligibility, idempotent creation reservations and new-event announcements.
+- `service.js` owns event reads and create/edit/delete workflows, including authorization, territory eligibility, idempotent creation reservations and new-event announcements. Event announcement recipients are filtered against active account-deletion locks.
 - `rules.js` owns reusable event payload validation and pure calendar/price rules. It receives timezone normalization as a dependency and does not access D1 or Telegram.
 - `reminders-service.js` owns reminder persistence and delivery lifecycle, including account-deletion-lock guards, atomic expiry cleanup, stale-claim recovery, claim tokens, retry backoff and Telegram delivery. The event service composes it and preserves the existing handler names returned to Worker.
 
