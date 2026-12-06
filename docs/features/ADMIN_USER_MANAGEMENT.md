@@ -1,13 +1,13 @@
 # Main inspector user administration
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-06  
 **UI source:** `src/features/admin-tools/ManagedUsersPanel.jsx`  
 **API service:** `bot/src/features/users/management-service.js`; **API dispatch:** `bot/src/http/router.js` — `/api/admin/users` routes
 
 ## Purpose
 
-The main inspector can maintain the list of confirmed Voxygen users. The panel supports listing users, adding a user by Minecraft nickname and Telegram ID, editing those values, and removing a user from the list.
+The main inspector can maintain the managed-user directory. The panel lists verified and pre-registered entries, adds users by Minecraft nickname and Telegram ID, edits those values, and removes an entry. Deleting a verified account is an account-lifecycle operation: the backend locks the account, cleans up its active relations, deletes its profile and directory row, then releases the lock. A pre-registered entry is hidden rather than physically deleted. See [the account-management lifecycle](./USER_MANAGEMENT.md) for the backend invariants and failure behavior.
 
 ## Request contracts
 
@@ -24,7 +24,7 @@ IDs in update and delete paths are URI-encoded. The panel keeps the existing cli
 
 `ManagedUsersPanel` owns the list, loading and saving flags, create form and edit state. The app shell supplies `initData`, the shared `Field` and `MinecraftText` renderers, and the existing API error helpers through the `ui` adapter.
 
-Errors and success notices are forwarded to the same `MainInspectorPanel` feedback state as the neighboring admin tools. The initial list load runs when Telegram init data becomes available. Delete still requires the existing browser confirmation, and a deleted row exits edit mode.
+Errors and success notices are forwarded to the same `MainInspectorPanel` feedback state as the neighboring admin tools. The initial list load runs when Telegram init data becomes available. Delete uses Telegram WebApp `showConfirm` when available and falls back to the browser's `window.confirm`; a successfully deleted row exits edit mode.
 
 ## Invariants
 
