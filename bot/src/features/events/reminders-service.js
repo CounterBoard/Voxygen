@@ -44,10 +44,13 @@ export function createEventRemindersService({
     if (eventAt <= now || remindAt <= now) return json({ ok: false, error: 'Это время напоминания уже прошло' }, 400);
     const id = crypto.randomUUID();
     try{
-      await env.DB.prepare(`INSERT INTO event_reminders(id,event_id,telegram_id,lead_value,lead_unit,remind_at,status,attempts,next_attempt_at,claim_token,created_at,updated_at,sent_at)
-        VALUES(?,?,?,?,?,?,'pending',0,0,NULL,?,?,NULL)
+      const persisted=await env.DB.prepare(`INSERT INTO event_reminders(id,event_id,telegram_id,lead_value,lead_unit,remind_at,status,attempts,next_attempt_at,claim_token,created_at,updated_at,sent_at)
+        SELECT ?,?,?,?,?,?,'pending',0,0,NULL,?,?,NULL
+        WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+          AND EXISTS(SELECT 1 FROM events WHERE id=? AND active=1 AND event_at=? AND event_at>? AND event_at-?>?)
         ON CONFLICT(event_id,telegram_id) DO UPDATE SET lead_value=excluded.lead_value,lead_unit=excluded.lead_unit,remind_at=excluded.remind_at,status='pending',attempts=0,next_attempt_at=0,claim_token=NULL,updated_at=excluded.updated_at,sent_at=NULL`)
-        .bind(id,eventId,Number(auth.user.id),value,unit,remindAt,now,now).run();
+        .bind(id,eventId,Number(auth.user.id),value,unit,remindAt,now,now,Number(auth.user.id),eventId,eventAt,now, value*(unit==='hours'?3600000:60000),now).run();
+      if(!persisted.meta?.changes)return json({ok:false,error:'Событие изменилось или время напоминания уже прошло. Обновите данные.'},409);
     }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
     const saved = await env.DB.prepare(`SELECT id,lead_value,lead_unit,remind_at,status FROM event_reminders WHERE event_id=? AND telegram_id=?`).bind(eventId,Number(auth.user.id)).first();
     return json({ ok: true, reminder: saved });
