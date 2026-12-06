@@ -1,7 +1,7 @@
 # Territory ownership recovery
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-06  
 **Runtime:** `bot/src/features/territories/ownership-service.js`
 
 ## Responsibility
