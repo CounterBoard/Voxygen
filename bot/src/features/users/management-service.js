@@ -108,6 +108,7 @@ async function addManagedUser(request, env) {
   statements.push(env.DB.prepare(`DELETE FROM pre_registered_users WHERE (telegram_username IS NOT NULL AND lower(telegram_username)=lower(?)) OR (mc_nickname=? AND hidden=0)`).bind(username||'',nickname));
   try{await env.DB.batch(statements)}catch(error){
     if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
+    if(/mc_nickname already claimed|unique/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
     throw error;
   }
   return json({ok:true,user:{id:directoryId,telegram_id:telegramId,telegram_username:username,mc_nickname:nickname,skin_texture_id:textureId,skin_url:skinUrlFromTexture(textureId,nickname)}});
