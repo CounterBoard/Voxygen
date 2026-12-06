@@ -1,12 +1,12 @@
 # Frontend application shell and screen composition
 
 **Status:** current implementation  
-**Updated:** 2026-12-05  
+**Updated:** 2026-12-06  
 **Entry points:** `src/main.jsx`, `src/App.jsx`
 
 ## Purpose and bootstrap
 
-`src/main.jsx` is the browser entry point. It imports the global theme tokens and app-shell CSS, initializes the Telegram WebApp surface when available (`ready()` and `expand()`), mounts the React root and renders `CityRatingApp` inside `React.StrictMode`.
+`src/main.jsx` is the browser entry point. It imports the global theme tokens and app-shell CSS, initializes the Telegram WebApp surface when available (`ready()` and `expand()`), mounts the React root and renders the default `App` export from `src/App.jsx` inside `React.StrictMode`.
 
 `src/App.jsx` is the application composition root. It reads the Telegram WebApp user for presentation, composes the shared data hooks, owns top-level navigation and selected-screen state, mounts feature modules, and coordinates cross-feature refreshes and global overlays.
 
