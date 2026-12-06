@@ -99,6 +99,8 @@ const settingsModal = app.slice(app.indexOf('function ProfileSettingsModal('), a
 test('profile settings save automatically and expose a role-aware restore-defaults action', () => {
   assert.match(settingsModal, /function enqueueSave\(snapshot\)/);
   assert.match(settingsModal, /function updateSettings\(values,shouldSave=true\)/);
+  assert.match(settingsModal, /function updateTimezone\(value\)/);
+  assert.match(settingsModal, /normalizeTimezoneOffset\(timezone\)===timezone\)enqueueSave/);
   assert.match(settingsModal, /personalThemeChangedRef\.current=true/);
   assert.match(settingsModal, /personalZoomChangedRef\.current=true/);
   assert.match(settingsModal, /defaultTheme:'vox'/);
