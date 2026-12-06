@@ -1,4 +1,6 @@
 const WORLD_MAP_MAX_BYTES = 90_000_000;
+const GITHUB_API_TIMEOUT_MS = 10_000;
+const GITHUB_ASSET_UPLOAD_TIMEOUT_MS = 120_000;
 const SUPPORTED_MAP_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const MAP_PIPELINE_REPOSITORY = 'CounterBoard/Voxygen-map-assets';
 
@@ -103,7 +105,7 @@ async function saveMapSettings(request, env, requestId = null) {
 
     stage = 'github_release_lookup';
     diagnostic('world_map_save_started', { size: declaredSize, contentType, releaseTag: tag });
-    const releaseResponse = await fetch(`${repositoryPath}/releases/tags/${encodeURIComponent(tag)}`, { headers: ghHeaders });
+    const releaseResponse = await fetch(`${repositoryPath}/releases/tags/${encodeURIComponent(tag)}`, { headers: ghHeaders, signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS) });
     const releaseResult = await parseGithubResponse(releaseResponse);
     const release = releaseResult.payload;
     if (!releaseResponse.ok || !release?.id || !release?.upload_url) {
@@ -128,6 +130,7 @@ async function saveMapSettings(request, env, requestId = null) {
       method: 'POST',
       headers: { ...ghHeaders, 'Content-Type': contentType },
       body: fixedLengthBody.readable,
+      signal: AbortSignal.timeout(GITHUB_ASSET_UPLOAD_TIMEOUT_MS),
     }).then(response => ({ response }), error => ({ error }));
     const pipePromise = request.body.pipeTo(fixedLengthBody.writable)
       .then(() => ({ ok: true }), error => ({ error }));
@@ -183,6 +186,7 @@ async function saveMapSettings(request, env, requestId = null) {
         ref: 'main',
         inputs: { image_url: asset.browser_download_url, map_version: mapVersion },
       }),
+      signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS),
     });
     if (dispatchResponse.status !== 204) {
       const dispatchResult = await parseGithubResponse(dispatchResponse);
@@ -220,7 +224,7 @@ async function saveMapSettings(request, env, requestId = null) {
       return mediaType.startsWith('image/') || /\.(?:png|jpe?g|webp|gif|avif|bmp)$/i.test(name);
     });
     const cleanupResults = await Promise.allSettled(oldImageAssets.map(async previousAsset => {
-      const response = await fetch(`${repositoryPath}/releases/assets/${previousAsset.id}`, { method: 'DELETE', headers: ghHeaders });
+      const response = await fetch(`${repositoryPath}/releases/assets/${previousAsset.id}`, { method: 'DELETE', headers: ghHeaders, signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS) });
       if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
     }));
     cleanupResults.forEach((result, index) => {
