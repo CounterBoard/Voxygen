@@ -33,6 +33,7 @@ test("telegram API trims the configured token and preserves the HTTP request con
     assert.equal(requestOptions.method, "POST");
     assert.deepEqual(requestOptions.headers, { "Content-Type": "application/json" });
     assert.deepEqual(JSON.parse(requestOptions.body), payload);
+    assert.ok(requestOptions.signal instanceof AbortSignal);
     assert.equal(result.response.status, 200);
     assert.deepEqual(result.data, { ok: true, result: { message_id: 42 } });
   } finally {
@@ -61,6 +62,7 @@ test("Telegram multipart helper preserves FormData and lets fetch set the bounda
     assert.equal(requestUrl, "https://api.telegram.org/bottest-token/sendPhoto");
     assert.equal(requestOptions.method, "POST");
     assert.equal(requestOptions.body, form);
+    assert.ok(requestOptions.signal instanceof AbortSignal);
     assert.equal(requestOptions.headers, undefined);
     assert.equal(result.data.result.message_id, 43);
   } finally {
@@ -71,13 +73,16 @@ test("Telegram multipart helper preserves FormData and lets fetch set the bounda
 test("Telegram file helper centralizes token URLs and rejects unsafe paths", async () => {
   const originalFetch = globalThis.fetch;
   let requestUrl = "";
-  globalThis.fetch = async url => {
+  let requestOptions = null;
+  globalThis.fetch = async (url, options) => {
     requestUrl = String(url);
+    requestOptions = options;
     return new Response("file-bytes", { status: 200 });
   };
   try {
     const response = await telegramFile({ BOT_TOKEN: " test-token " }, "photos/screenshot file.jpg");
     assert.equal(requestUrl, "https://api.telegram.org/file/bottest-token/photos/screenshot%20file.jpg");
+    assert.ok(requestOptions.signal instanceof AbortSignal);
     assert.equal(await response.text(), "file-bytes");
     await assert.rejects(telegramFile({ BOT_TOKEN: "test-token" }, "../secret"), /Invalid Telegram file path/);
     await assert.rejects(telegramFile({ BOT_TOKEN: "test-token" }, "photos/../secret"), /Invalid Telegram file path/);
