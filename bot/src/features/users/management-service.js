@@ -204,16 +204,18 @@ async function updateManagedUser(request, env, userDirectoryId) {
   // The new account can supply its username and skin automatically on its first login.
   const resolvedUsername=await getTelegramUsernameById(env,targetId);
   const username=resolvedUsername||null;
-  if(normalizeUsername(oldUser.telegram_username).toLowerCase()!==normalizeUsername(username).toLowerCase() && oldUser.telegram_username){
-    const affected=await env.DB.prepare(`SELECT territory_id FROM recruitment WHERE enabled=1 AND contact_username IS NOT NULL AND lower(replace(contact_username,'@',''))=lower(replace(?,'@',''))`).bind(String(oldUser.telegram_username||'')).all();
-    for(const row of affected.results||[]) await hideRecruitmentIfContactLost(env,row.territory_id,currentId,oldUser.telegram_username||'');
-  }
-
   // Transfer first. Skin synchronization happens afterwards and cannot break ownership/rights.
   try{
     await rekeyManagedUserId(env,{oldId:currentId,newId:targetId,username,nickname,xuid:null,skinTextureId:null});
   }catch(error){
     return json({ok:false,error:error?.message||'Не удалось изменить Telegram ID'},409);
+  }
+
+  // Only retire the old recruitment contact after the identity batch commits.
+  // A rejected/failed rekey must not mutate otherwise valid announcements.
+  if(normalizeUsername(oldUser.telegram_username).toLowerCase()!==normalizeUsername(username).toLowerCase() && oldUser.telegram_username){
+    const affected=await env.DB.prepare(`SELECT territory_id FROM recruitment WHERE enabled=1 AND contact_username IS NOT NULL AND lower(replace(contact_username,'@',''))=lower(replace(?,'@',''))`).bind(String(oldUser.telegram_username||'')).all();
+    for(const row of affected.results||[]) await hideRecruitmentIfContactLost(env,row.territory_id,currentId,oldUser.telegram_username||'');
   }
 
   let finalXuid=null,finalTexture=null;
