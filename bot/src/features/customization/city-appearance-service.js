@@ -2,6 +2,7 @@ export function createCityAppearanceService({
   requireUser,
   ensureWorldTables,
   isTerritoryManager,
+  getRoleByTelegramId,
   visualHasTag,
   getTerritoryManagerRows,
   json,
@@ -20,8 +21,15 @@ export function createCityAppearanceService({
   const allowedBannerGradients=new Set(['aurora','prism','nebula','sunset','crystal','horizon','ribbons','velvet','orbit','flare']);
   const territory=await env.DB.prepare(`SELECT id,owner_telegram_id,is_government FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first();
   if(!territory)return json({ok:false,error:'City not found'},404);
-  if(Number(territory.is_government||0)===1)return json({ok:false,error:'Государственной территорией нельзя управлять через оформление города'},403);
-  if(!(await isTerritoryManager(env,territoryId,auth.user.id)))return json({ok:false,error:'Только основатель/мэр может менять оформление города'},403);
+  const isGovernment=Number(territory.is_government||0)===1;
+  const role=await getRoleByTelegramId?.(env,auth.user.id,auth.user.username)||'user';
+  const isMainInspector=role==='main_inspector';
+  if(isGovernment){
+    if(!isMainInspector)return json({ok:false,error:'Только главный инспектор может менять оформление государственной территории'},403);
+    if(hasMarkerField)return json({ok:false,error:'Для государственных территорий доступно только оформление баннера'},403);
+  }else if(!(await isTerritoryManager(env,territoryId,auth.user.id))){
+    return json({ok:false,error:'Только основатель/мэр может менять оформление города'},403);
+  }
   async function validateMarker(itemId){
     const item=await env.DB.prepare(`SELECT i.id,i.categories_text,c.name AS category_name,i.government_marker,i.hidden_from_users FROM customization_items i LEFT JOIN customization_categories c ON c.id=i.category_id WHERE i.id=? AND i.active=1`).bind(itemId).first();
     if(!item)throw new Error('Метка не найдена');
@@ -59,11 +67,13 @@ export function createCityAppearanceService({
         SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
           AND trim(COALESCE(u.mc_nickname,''))<>''
           AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)
-        WHERE t.id=? AND t.status='approved' AND COALESCE(t.is_government,0)<>1
-          AND (t.owner_telegram_id=u.telegram_id OR EXISTS (
-            SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id
-          ))
-      ) ON CONFLICT(territory_id) DO UPDATE SET ${updates.join(',')}`).bind(...binds,userId,territoryId).run();
+        WHERE t.id=? AND t.status='approved'
+          AND ((COALESCE(t.is_government,0)=1 AND ?=1 AND ?=0)
+            OR (COALESCE(t.is_government,0)<>1 AND (t.owner_telegram_id=u.telegram_id OR EXISTS (
+              SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id
+            )))
+          )
+      ) ON CONFLICT(territory_id) DO UPDATE SET ${updates.join(',')}`).bind(...binds,userId,territoryId,isMainInspector?1:0,hasMarkerField?1:0).run();
     if(!persisted.meta?.changes)return json({ok:false,error:'Права управления изменились. Обновите страницу.'},403);
     return json({ok:true,...(hasMarkerField?{markerItemId}:{}),...(hasBannerColorField?{bannerColor}:{}),...((hasBannerGradientField||hasBannerColorField)?{bannerGradient}:{})});
   }catch(error){return json({ok:false,error:error?.message||'Не удалось обновить оформление'},400)}
@@ -72,21 +82,24 @@ export function createCityAppearanceService({
   async function getCityCustomizationData(request, env, url) {
   const auth=await requireUser(request,env); if(auth.error)return auth.error; await ensureWorldTables(env);
   const territoryId=String(url.searchParams.get('territoryId')||'').trim();
-  const territory=await env.DB.prepare(`SELECT id,owner_telegram_id FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first();
+  const territory=await env.DB.prepare(`SELECT id,owner_telegram_id,is_government FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first();
   if(!territory)return json({ok:false,error:'City not found'},404);
-  if(!(await isTerritoryManager(env,territoryId,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
+  const isGovernment=Number(territory.is_government||0)===1;
+  const role=await getRoleByTelegramId?.(env,auth.user.id,auth.user.username)||'user';
+  const isMainInspector=role==='main_inspector';
+  if(isGovernment?!isMainInspector:!(await isTerritoryManager(env,territoryId,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
   const city=await env.DB.prepare('SELECT marker_item_id,banner_color,banner_gradient FROM city_customization WHERE territory_id=?').bind(territoryId).first();
-  const managers=await getTerritoryManagerRows(env,territoryId);
-  const members=await env.DB.prepare('SELECT telegram_id FROM city_memberships WHERE territory_id=?').bind(territoryId).all();
+  const managers=isGovernment?[]:await getTerritoryManagerRows(env,territoryId);
+  const members=isGovernment?{results:[]}:await env.DB.prepare('SELECT telegram_id FROM city_memberships WHERE territory_id=?').bind(territoryId).all();
   const ids=[...managers.map(r=>Number(r.telegram_id)),...(members.results||[]).map(r=>Number(r.telegram_id))].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i),ph=ids.map(()=>'?').join(',')||'NULL';
-  const [cityItems,userItems]=await Promise.all([
+  const [cityItems,userItems]=isGovernment?[{results:[]},{results:[]}]:await Promise.all([
     env.DB.prepare(`SELECT ci.item_id,i.name,i.image_data,c.name AS category_name,i.categories_text,i.hidden_from_users,ci.source FROM city_items ci JOIN customization_items i ON i.id=ci.item_id LEFT JOIN customization_categories c ON c.id=i.category_id WHERE ci.territory_id=?`).bind(territoryId).all(),
     env.DB.prepare(`SELECT ui.telegram_id,ui.item_id,i.name,i.image_data,c.name AS category_name,i.categories_text,i.hidden_from_users,ui.source FROM user_items ui JOIN customization_items i ON i.id=ui.item_id LEFT JOIN customization_categories c ON c.id=i.category_id WHERE ui.telegram_id IN (${ph})`).bind(...ids).all(),
   ]);
   let recruitmentUsername=''; try{const r=await env.DB.prepare(`SELECT contact_username,enabled FROM recruitment WHERE territory_id=?`).bind(territoryId).first(); recruitmentUsername=Number(r?.enabled||0)===1?(r?.contact_username||''):'';}catch{}
   const availableMarkers=[...(cityItems.results||[]),...(userItems.results||[])];
   const territoryAwards=(await env.DB.prepare(`SELECT id,name,emoji,awarded_by_telegram_id,awarded_at,slot_index,sticker_format,sticker_set_name FROM territory_awards WHERE territory_id=? ORDER BY awarded_at DESC,id ASC`).bind(territoryId).all()).results||[];
-  return json({ok:true,markerItemId:city?.marker_item_id||null,bannerColor:city?.banner_color||'none',bannerGradient:city?.banner_gradient||'aurora',availableMarkers,territoryAwards,equippedAwards:territoryAwards.filter(award=>award.slot_index!==null&&award.slot_index!==undefined).sort((a,b)=>Number(a.slot_index)-Number(b.slot_index)),recruitmentUsername});
+  return json({ok:true,markerItemId:isGovernment?null:(city?.marker_item_id||null),bannerColor:city?.banner_color||'none',bannerGradient:city?.banner_gradient||'aurora',availableMarkers:isGovernment?[]:availableMarkers,territoryAwards,equippedAwards:territoryAwards.filter(award=>award.slot_index!==null&&award.slot_index!==undefined).sort((a,b)=>Number(a.slot_index)-Number(b.slot_index)),recruitmentUsername});
 }
 
   return { getCityCustomizationData, updateCityCustomization };
