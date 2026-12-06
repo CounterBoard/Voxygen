@@ -193,7 +193,7 @@ test("granting an award persists a metadata snapshot and notifies territory mana
   assert.match(notification, /Экипированные награды появляются/);
 });
 
-test("deleting an issued award closes its equipment slot and compacts later slots", async () => {
+test("deleting an award always recomputes equipped slots, including when it was unequipped at the initial read", async () => {
   const batch = [];
   const env = {
     DB: {
@@ -202,7 +202,7 @@ test("deleting an issued award closes its equipment slot and compacts later slot
           sql,
           values: [],
           bind(...values) { this.values = values; return this; },
-          async first() { return { territory_id: "city-1", slot_index: 1 }; },
+          async first() { return { territory_id: "city-1", slot_index: null }; },
         };
       },
       async batch(statements) { batch.push(...statements.map(s => ({ sql: s.sql, values: s.values }))); },
