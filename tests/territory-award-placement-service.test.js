@@ -168,6 +168,7 @@ test("equipping an award assigns the next ordered slot with an atomic four-slot 
   assert.match(h.calls.runs[0].sql, /COUNT\(\*\).*slot_index IS NOT NULL\)<4/s);
   assert.match(h.calls.runs[0].sql, /slot_index IS NULL/);
   assert.match(h.calls.runs[0].sql, /u.status='verified'/);
+  assert.match(h.calls.runs[0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(h.calls.runs[0].sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(h.calls.runs[0].values, ["city-1", "award-1", "city-1", "city-1", 101, "city-1"]);
   assert.equal(h.calls.placementReads, 1);
