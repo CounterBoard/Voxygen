@@ -156,8 +156,21 @@ export function createEventsService({
     try{
       const batch=await env.DB.batch([
         env.DB.prepare(`INSERT OR IGNORE INTO events(id,title,territory_id,place,event_at,coords,description,image_data,page_url,event_timezone,created_by,created_at,updated_at,active)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1)`).bind(id,e.title,e.territoryId,e.place,e.eventAt,e.coords,e.description,e.imageData,e.pageUrl,e.eventTimezone,creatorId,now,now),
-        env.DB.prepare(`UPDATE event_create_requests SET status='completed',updated_at=? WHERE telegram_id=? AND request_key=?`).bind(now,creatorId,requestKey)
+          SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,1
+          WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+            AND (? IS NULL OR EXISTS(
+              SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
+                AND (?=1 OR (
+                  COALESCE(t.is_government,0)<>1
+                  AND (t.owner_telegram_id=? OR EXISTS(
+                    SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?
+                  ) OR EXISTS(
+                    SELECT 1 FROM city_memberships cm WHERE cm.territory_id=t.id AND cm.telegram_id=?
+                  ))
+                ))
+            ))`).bind(id,e.title,e.territoryId,e.place,e.eventAt,e.coords,e.description,e.imageData,e.pageUrl,e.eventTimezone,creatorId,now,now,creatorId,e.territoryId,e.territoryId,isMainInspector?1:0,creatorId,creatorId,creatorId),
+        env.DB.prepare(`UPDATE event_create_requests SET status='completed',updated_at=? WHERE telegram_id=? AND request_key=?
+          AND EXISTS(SELECT 1 FROM events WHERE id=? AND created_by=?)`).bind(now,creatorId,requestKey,id,creatorId)
       ]);
       inserted=batch[0];
     }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
@@ -210,15 +223,30 @@ export function createEventsService({
       eventTimezone: e.eventTimezone ?? current.event_timezone ?? 'UTC',
     };
     const now = Date.now();
-    const eventUpdate = env.DB.prepare(`UPDATE events SET title=?,territory_id=?,place=?,event_at=?,coords=?,description=?,image_data=?,page_url=?,event_timezone=?,updated_at=? WHERE id=? AND active=1`)
-      .bind(value.title,value.territoryId,value.place,value.eventAt,value.coords,value.description,value.imageData,value.pageUrl,value.eventTimezone,now,id);
+    const territoryChanged=Boolean(!isMainInspector&&e.territoryId!==undefined&&e.territoryId&&String(e.territoryId)!==String(current.territory_id||''));
+    let eventUpdateSql=`UPDATE events SET title=?,territory_id=?,place=?,event_at=?,coords=?,description=?,image_data=?,page_url=?,event_timezone=?,updated_at=?
+      WHERE id=? AND active=1 AND (?=1 OR created_by=?)
+        AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+        AND (? IS NULL OR EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved'))`;
+    const eventUpdateValues=[value.title,value.territoryId,value.place,value.eventAt,value.coords,value.description,value.imageData,value.pageUrl,value.eventTimezone,now,id,isMainInspector?1:0,creatorId,creatorId,value.territoryId||null,value.territoryId||null];
+    if(territoryChanged){
+      eventUpdateSql+=` AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
+        AND COALESCE(t.is_government,0)<>1
+        AND (t.owner_telegram_id=? OR EXISTS(
+          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?
+        ) OR EXISTS(
+          SELECT 1 FROM city_memberships cm WHERE cm.territory_id=t.id AND cm.telegram_id=?
+        )) )`;
+      eventUpdateValues.push(value.territoryId,creatorId,creatorId,creatorId);
+    }
+    const eventUpdate = env.DB.prepare(eventUpdateSql).bind(...eventUpdateValues);
     if (e.eventAt !== undefined && Number(e.eventAt)!==Number(current.event_at)) {
       // Update the event and its reminder schedule atomically. Cron cannot observe a mixed state
       // with the new date but the previous remind_at (or vice versa).
       const reminderUpdate = env.DB.prepare(`UPDATE event_reminders SET remind_at=? - CASE WHEN lead_unit='hours' THEN lead_value*3600000 ELSE lead_value*60000 END,
         status=CASE WHEN (? - CASE WHEN lead_unit='hours' THEN lead_value*3600000 ELSE lead_value*60000 END)<=? THEN 'expired' ELSE 'pending' END,
         attempts=0,next_attempt_at=0,claim_token=NULL,sent_at=NULL,updated_at=? WHERE event_id=? AND status IN ('pending','sending','sent','failed','expired')
-        AND EXISTS(SELECT 1 FROM events WHERE id=? AND active=1)`)
+        AND changes()=1 AND EXISTS(SELECT 1 FROM events WHERE id=? AND active=1)`)
         .bind(value.eventAt,value.eventAt,now,now,id,id);
       const batch = await env.DB.batch([eventUpdate,reminderUpdate]);
       if (!Number(batch?.[0]?.meta?.changes || 0)) return json({ok:false,error:'Событие не найдено'},404);
@@ -245,8 +273,9 @@ export function createEventsService({
     }
     const now=Date.now();
     const batch = await env.DB.batch([
-      env.DB.prepare(`UPDATE events SET active=0,updated_at=? WHERE id=? AND active=1`).bind(now,id),
-      env.DB.prepare(`UPDATE event_reminders SET status='cancelled',claim_token=NULL,updated_at=? WHERE event_id=? AND status IN ('pending','sending')`).bind(now,id),
+      env.DB.prepare(`UPDATE events SET active=0,updated_at=? WHERE id=? AND active=1
+        AND (?=1 OR created_by=?) AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(now,id,role==='main_inspector'?1:0,Number(auth.user.id),Number(auth.user.id)),
+      env.DB.prepare(`UPDATE event_reminders SET status='cancelled',claim_token=NULL,updated_at=? WHERE event_id=? AND status IN ('pending','sending') AND changes()=1`).bind(now,id),
     ]);
     if (!Number(batch?.[0]?.meta?.changes || 0)) return json({ ok: false, error: 'Событие не найдено' }, 404);
     return json({ ok: true, id, status: 'deleted' });
