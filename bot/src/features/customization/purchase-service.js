@@ -48,14 +48,15 @@ export function createCustomizationPurchaseService({
       purchaseBatch=accountCity
       ?await env.DB.batch([
         env.DB.prepare(`UPDATE city_treasury SET balance=balance-?,updated_at=? WHERE territory_id=? AND balance>=? AND NOT EXISTS (SELECT 1 FROM city_items WHERE territory_id=? AND item_id=?) AND NOT EXISTS (SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+          AND EXISTS (SELECT 1 FROM customization_items current_item WHERE current_item.id=? AND current_item.active=1 AND current_item.price=? AND COALESCE(current_item.government_marker,0)<>1 AND (?='main_inspector' OR COALESCE(current_item.hidden_from_users,0)<>1) AND COALESCE((SELECT d.percent FROM customization_discounts d WHERE d.item_id=current_item.id AND d.expires_at>? LIMIT 1),0)=?)
           AND EXISTS (SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
             WHERE t.id=? AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id
-              OR EXISTS (SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(purchasePrice,acquiredAt,accountCity.id,purchasePrice,accountCity.id,itemId,userId,userId,accountCity.id),
+              OR EXISTS (SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(purchasePrice,acquiredAt,accountCity.id,purchasePrice,accountCity.id,itemId,userId,itemId,Number(item.price),buyerRole,acquiredAt,activeDiscount?Number(activeDiscount.percent):0,userId,accountCity.id),
         env.DB.prepare(`INSERT INTO city_items (territory_id,item_id,acquired_at,source) SELECT ?,?,?,'treasury_purchase' WHERE changes()=1`).bind(accountCity.id,itemId,acquiredAt),
         spendLogStatement,
       ])
       :await env.DB.batch([
-        env.DB.prepare(`UPDATE user_currency SET balance=balance-? WHERE telegram_id=? AND balance>=? AND NOT EXISTS (SELECT 1 FROM user_items WHERE telegram_id=? AND item_id=?) AND NOT EXISTS (SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(purchasePrice,userId,purchasePrice,userId,itemId,userId),
+        env.DB.prepare(`UPDATE user_currency SET balance=balance-? WHERE telegram_id=? AND balance>=? AND NOT EXISTS (SELECT 1 FROM user_items WHERE telegram_id=? AND item_id=?) AND NOT EXISTS (SELECT 1 FROM account_deletion_locks WHERE telegram_id=?) AND EXISTS (SELECT 1 FROM customization_items current_item WHERE current_item.id=? AND current_item.active=1 AND current_item.price=? AND COALESCE(current_item.government_marker,0)<>1 AND (?='main_inspector' OR COALESCE(current_item.hidden_from_users,0)<>1) AND COALESCE((SELECT d.percent FROM customization_discounts d WHERE d.item_id=current_item.id AND d.expires_at>? LIMIT 1),0)=?)`).bind(purchasePrice,userId,purchasePrice,userId,itemId,userId,itemId,Number(item.price),buyerRole,acquiredAt,activeDiscount?Number(activeDiscount.percent):0),
         env.DB.prepare(`INSERT INTO user_items (telegram_id,item_id,acquired_at,source) SELECT ?,?,?,'purchase' WHERE changes()=1`).bind(userId,itemId,acquiredAt),
         spendLogStatement,
       ]);
@@ -69,7 +70,11 @@ export function createCustomizationPurchaseService({
         ?await env.DB.prepare('SELECT item_id FROM city_items WHERE territory_id=? AND item_id=?').bind(accountCity.id,itemId).first()
         :await env.DB.prepare('SELECT item_id FROM user_items WHERE telegram_id=? AND item_id=?').bind(userId,itemId).first();
       if(ownedNow)return json({ok:true,alreadyOwned:true,accountScope});
-      return json({ok:false,error:'Недостаточно самоцветов'},400);
+      const currentBalance=accountCity
+        ?await env.DB.prepare('SELECT balance FROM city_treasury WHERE territory_id=?').bind(accountCity.id).first()
+        :await env.DB.prepare('SELECT balance FROM user_currency WHERE telegram_id=?').bind(userId).first();
+      if(Number(currentBalance?.balance||0)<purchasePrice)return json({ok:false,error:'Недостаточно самоцветов'},400);
+      return json({ok:false,error:'Товар или условия покупки изменились. Обновите каталог и попробуйте снова.'},409);
     }
     const purchaseNotification = (async () => {
       const buyer = await env.DB.prepare(`SELECT mc_nickname,telegram_username FROM users WHERE telegram_id=? LIMIT 1`).bind(userId).first();
