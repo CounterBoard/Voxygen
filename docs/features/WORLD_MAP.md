@@ -43,7 +43,7 @@ The module reads the shared `MAP_ASSETS_BASE` configuration for relative tile pa
 
 The upload UI lives in `src/features/world-map/MapUploadPanel.jsx`; the application shell only supplies the Telegram init data, status callbacks and the map-saved callback.
 
-1. The browser accepts PNG, JPEG or WebP up to 90 MB, reads image dimensions and rejects non-square files. The raster resolution itself is unrestricted.
+1. The browser accepts PNG, JPEG or WebP up to 90 MB, reads image dimensions and rejects non-square files. It does not impose a separate pixel-dimension cap, but the map-assets builder later requires each side to be 1–8,944 px and the total raster to contain no more than 80,000,000 pixels. A file can therefore upload successfully and still be rejected during map generation if it exceeds those builder limits.
 2. The browser sends the original binary file to `POST /api/map` using XHR. The request carries `Content-Type`, `X-Telegram-Init-Data` and `X-Map-Size`; upload progress is shown while the browser streams the request.
 3. The Worker authorizes the main inspector, validates the declared size and MIME type, and streams the body into an asset in the `world-map` GitHub Release. It dispatches `publish-map.yml` in `CounterBoard/Voxygen-map-assets` with the immutable source URL and map version, then stores the source URL and content type in D1. Existing source assets are retained for 48 hours to protect queued processing jobs.
 4. The frontend polls `world-map/manifest.json` until it sees the exact uploaded `mapVersion`. It accepts only `deepzoom` sources, validates raster dimensions and the canonical world coordinate geometry, then decodes the preview image before switching the active map.
