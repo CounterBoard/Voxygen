@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createUserRegistrationService } from "../bot/src/features/users/registration-service.js";
 
-function createHarness({ changes = 1, locked = false, currentUser = null } = {}) {
+function createHarness({ changes = 1, locked = false, currentUser = null, duplicateNickname = false, nicknameConflict = false } = {}) {
   const calls = { sql: [], telegram: [], roleLookups: [] };
   const DB = {
     prepare(sql) {
@@ -13,10 +13,12 @@ function createHarness({ changes = 1, locked = false, currentUser = null } = {})
         async first() {
           calls.sql.push({ method: "first", sql: this.sql, values: this.values });
           if (this.sql.includes("SELECT mc_nickname, status FROM users")) return currentUser;
+          if (this.sql.includes("lower(trim(mc_nickname))")) return duplicateNickname ? { telegram_id: 2002 } : null;
           return locked && this.sql.includes("account_deletion_locks") ? { locked: 1 } : null;
         },
         async run() {
           calls.sql.push({ method: "run", sql: this.sql, values: this.values });
+          if (nicknameConflict && (this.sql.includes("INSERT INTO users") || this.sql.includes("UPDATE users SET status = ?"))) throw new Error("mc_nickname already claimed");
           return { meta: { changes } };
         },
       };
@@ -118,4 +120,37 @@ test("nickname moderation repeats the inspector deletion-lock guard inside the s
   const update = h.calls.sql.find(call => call.method === "run");
   assert.match(update.sql, /NOT EXISTS\s*\(SELECT 1 FROM account_deletion_locks WHERE telegram_id = \?\)/);
   assert.deepEqual(update.values, ["verified", 2002, 1001]);
+});
+
+
+test("registration rejects a nickname already used with different casing", async () => {
+  const h = createHarness({ duplicateNickname: true });
+  const result = await claim(h.service, h.env);
+
+  assert.equal(result.status, 409);
+  assert.match(result.body.error, /уже привязан/);
+  assert.equal(h.calls.sql.some(call => call.method === "run"), false);
+  assert.equal(h.calls.telegram.length, 0);
+});
+
+test("registration maps a concurrent case-insensitive nickname trigger conflict to HTTP 409", async () => {
+  const h = createHarness({ nicknameConflict: true });
+  const result = await claim(h.service, h.env);
+
+  assert.equal(result.status, 409);
+  assert.match(result.body.error, /уже привязан/);
+  assert.equal(h.calls.telegram.length, 0);
+});
+
+test("nickname moderation reports a case-insensitive conflict instead of failing the webhook", async () => {
+  const h = createHarness({ nicknameConflict: true, currentUser: { mc_nickname: "PlayerMC", status: "pending" } });
+  const result = await h.service.handleNicknameCallback(h.env, {
+    id: "callback-duplicate",
+    data: "nickname_ok:2002",
+    from: { id: 1001, username: "player" },
+    message: { chat: { id: "9001" }, message_id: 20 },
+  }, true);
+
+  assert.deepEqual(result.body, { ok: true, ignored: true, reason: "nickname_already_claimed" });
+  assert.match(h.calls.telegram[0].payload.text, /уже привязан/);
 });
