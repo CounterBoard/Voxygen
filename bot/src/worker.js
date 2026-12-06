@@ -205,7 +205,6 @@ const {
   ensureWorldTables,
   isTerritoryManager,
   json,
-  getTerritoryManagerRows,
   notifyTerritoryManagers,
   escapeHtml,
 });
