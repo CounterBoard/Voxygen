@@ -106,7 +106,7 @@ test("cached approved screenshot delivery returns JPEG bytes without Telegram lo
   const response = await h.serveScreenshot({}, h.env, "shot-1");
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Content-Type"), "image/jpeg");
-  assert.equal(response.headers.get("Cache-Control"), "public, max-age=31536000, immutable");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.equal(new TextDecoder().decode(await response.arrayBuffer()), "jpeg-bytes");
   assert.equal(h.calls.telegram.length, 0);
 });
@@ -131,6 +131,7 @@ test("uncached approved screenshot delivery uses the centralized Telegram file h
   const response = await h.serveScreenshot({}, h.env, "shot-1");
   assert.equal(response.status, 200);
   assert.equal(await response.text(), "telegram-image");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.equal(h.calls.telegram[0][1], "getFile");
   assert.equal(h.calls.files[0][1], "photos/screenshot.jpg");
 });
@@ -282,4 +283,19 @@ test("Telegram screenshot callback rechecks deletion lock atomically with modera
   assert.ok(update);
   assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=\?/);
   assert.deepEqual(update.values.slice(3), ["shot-1", 44, 1, 44]);
+});
+
+
+test("screenshot image responses are never cached beyond a moderation or deletion change", async () => {
+  const cached = harness({ screenshot: {
+    id: "shot-1", status: "approved", file_id: "file-1", image_data: btoa("jpeg-bytes"),
+  } });
+  const cachedResponse = await cached.serveScreenshot({}, cached.env, "shot-1");
+  assert.equal(cachedResponse.headers.get("Cache-Control"), "no-store");
+
+  const uncached = harness({ screenshot: {
+    id: "shot-2", status: "approved", file_id: "file-2", image_data: null,
+  } });
+  const uncachedResponse = await uncached.serveScreenshot({}, uncached.env, "shot-2");
+  assert.equal(uncachedResponse.headers.get("Cache-Control"), "no-store");
 });
