@@ -31,10 +31,12 @@ async function finalizeTerritoryApproval(env, chatId, id, name, owner, x, z, isG
     SET name=?,owner_input=?,coords=?,accent=?,status='approved',
         owner_telegram_id=?,owner_telegram_username=?,is_government=?
     WHERE id=? AND status='pending'
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
   `).bind(
     name.trim(),isGovernment?'Multi-Punk':owner.trim(),`X ${nx} / Z ${nz}`,accent,
     isGovernment?null:(ownerUser?Number(ownerUser.telegram_id):null),
-    isGovernment?null:(ownerUsername||null),isGovernment?1:0,id
+    isGovernment?null:(ownerUsername||null),isGovernment?1:0,id,
+    ownerUser?.telegram_id ? Number(ownerUser.telegram_id) : -1
   ).run();
 
   if(!result.meta?.changes){
