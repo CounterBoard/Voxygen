@@ -136,12 +136,14 @@ Regression coverage: `tests/theme-ui-contract.test.js` verifies root binding, ef
 
 ## Semantic status and contrast roles
 
-The status palette distinguishes success and warning border roles in addition
-to their foreground and soft-background roles. Primary action foreground
-contrast is defined by `--theme-color-action-primary-contrast`; components
-should consume this token rather than assuming white text. The legacy
-`--mint-strong` alias was removed after its remaining consumers were assigned
-the appropriate success or warning border role.
+The token contract keeps separate semantic names for success and warning
+foreground, soft-background, border and glow roles. In the current Vox CSS,
+warning values alias the corresponding success/mint values, so the two states
+remain distinct in meaning but are not visually separated by color. Primary
+action foreground contrast is defined by
+`--theme-color-action-primary-contrast`; components should consume this token
+rather than assuming white text. The legacy `--mint-strong` alias was removed
+after its remaining consumers were assigned the appropriate semantic token names.
 
 
 ## Semantic hover and confirmation treatments
