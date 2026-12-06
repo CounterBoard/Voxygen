@@ -120,7 +120,7 @@ async function runMapPublishScenario({ dispatchStatus = 204, failD1Batch = false
 
   try {
     const response = await saveMapSettings(request, env, "test-request-id");
-    return { response, events };
+    return { response, events, requests };
   } finally {
     globalThis.fetch = originalFetch;
     if (originalFixedLengthStream === undefined) delete globalThis.FixedLengthStream;
