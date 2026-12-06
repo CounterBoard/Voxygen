@@ -29,8 +29,8 @@ The request is cancelled on cleanup so an old selected territory cannot update t
 ## Screenshot transport and moderation
 
 - The browser resizes the longest image edge to at most 1280 px and encodes JPEG at quality 0.70 before upload. The Worker accepts only JPEG and rejects files above 10 MB.
-- For ordinary territories, user screenshots are sent to the current founder/mayors in Telegram for moderation; the screenshot row remains pending until an authorized manager or the main inspector approves or rejects it. Inspector uploads are approved directly.
-- Government-territory screenshots bypass Telegram moderation and are stored directly as approved image data, with a post-compression limit of 900 KB.
+- On ordinary territories, verified residents submit screenshots for founder/mayor moderation; founder/mayor uploads are approved directly. Inspectors retain their direct-approval path.
+- Only the main inspector may upload to government territories. Those screenshots bypass Telegram moderation and are stored directly as approved image data, with a post-compression limit of 900 KB.
 - The Worker attempts to cache Telegram-hosted screenshot bytes in D1 when the downloaded image is at most 850 KB. If no cache is available, the public image route retrieves the file from Telegram through the shared `telegramFile` transport helper.
 - Bot API multipart upload and file download URLs are centralized in `bot/src/telegram/api.js`; the screenshot service receives the helpers through Worker composition.
 
@@ -38,7 +38,7 @@ The request is cancelled on cleanup so an old selected territory cannot update t
 
 - Rating remains available only to users with a verified nickname, and the existing inspector/owner distinction is preserved.
 - Government territories continue to hide donation and resident-list actions.
-- Main-inspector screenshot deletion and owner screenshot actions remain governed by the existing child-panel rules.
+- Screenshot authors may delete their own approved screenshots. The main inspector retains global deletion access; founders/mayors may delete screenshots on their own ordinary territories. Upload controls are limited to ordinary-territory owners/managers, residents and inspectors, and to the main inspector on government territories.
 - Award slots keep their existing ordering and modal details.
 - Child panels keep their existing API routes, Telegram authentication headers, payloads, confirmations and toast callbacks.
 - The root app remains responsible for returning to the previous route, including the existing return-to-events flow.
