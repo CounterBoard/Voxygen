@@ -91,6 +91,12 @@ test("date wheel component retains scroll snapping, touch settling and date-fiel
   assert.match(dateFieldsSource,/daysInSelectedMonth/);
   assert.match(dateFieldsSource,/includeYear\?/);
   assert.match(dateFieldsSource,/function EventDateTimeFields\(/);
+  assert.match(dateFieldsSource,/onKeyDown=\{handleKeyDown\}/);
+  assert.match(dateFieldsSource,/event\.key==='ArrowUp'/);
+  assert.match(dateFieldsSource,/event\.key==='ArrowDown'/);
+  assert.match(dateFieldsSource,/event\.key==='Home'/);
+  assert.match(dateFieldsSource,/event\.key==='End'/);
+  assert.match(dateFieldsSource,/aria-orientation="vertical"/);
 });
 
 test("event screens, creation, editing and management live in the events feature module",()=>{
