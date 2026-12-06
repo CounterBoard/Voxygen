@@ -400,7 +400,7 @@ export async function initializeWorldTables(env, {
       AND EXISTS(SELECT 1 FROM users existing
         WHERE existing.telegram_id<>NEW.telegram_id
           AND COALESCE(existing.status,'')<>'removed'
-          AND lower(trim(COALESCE(existing.mc_nickname,'')))=lower(trim(NEW.mc_nickname)))
+          AND lower(trim(existing.mc_nickname))=lower(trim(NEW.mc_nickname)))
     BEGIN SELECT RAISE(ABORT,'mc_nickname already claimed'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_users_nickname_normalized_update
     BEFORE UPDATE OF mc_nickname,status ON users
@@ -409,7 +409,7 @@ export async function initializeWorldTables(env, {
       AND EXISTS(SELECT 1 FROM users existing
         WHERE existing.telegram_id<>OLD.telegram_id
           AND COALESCE(existing.status,'')<>'removed'
-          AND lower(trim(COALESCE(existing.mc_nickname,'')))=lower(trim(NEW.mc_nickname)))
+          AND lower(trim(existing.mc_nickname))=lower(trim(NEW.mc_nickname)))
     BEGIN SELECT RAISE(ABORT,'mc_nickname already claimed'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_visual_discount_operations_deletion_lock_insert
     BEFORE INSERT ON visual_discount_operations WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.actor_telegram_id)
