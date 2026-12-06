@@ -154,7 +154,7 @@ test("HTTP screenshot moderation rechecks verified manager rights inside the sta
   assert.ok(update);
   assert.match(update.sql, /u.status='verified'/);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
-  assert.deepEqual(update.values.slice(3), ["shot-1", 44, 0, 44]);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 0, 44]);
 });
 
 test("main inspector screenshot moderation keeps its configured role branch", async () => {
@@ -209,7 +209,7 @@ test("Telegram screenshot moderation rechecks manager rights in the callback upd
   const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
   assert.ok(update);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
-  assert.deepEqual(update.values.slice(3), ["shot-1", 0, 44]);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 44, 0, 44]);
   assert.deepEqual(h.calls.roleLookups[0], [h.env, "44", "reviewer"]);
 });
 
@@ -245,7 +245,7 @@ test("Telegram screenshot callback SQL relies only on main-inspector or current-
   const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE screenshots"));
   assert.ok(update);
   assert.doesNotMatch(update.sql, /requested_by_id/);
-  assert.deepEqual(update.values.slice(3), ["shot-1", 0, 44]);
+  assert.deepEqual(update.values.slice(3), ["shot-1", 44, 0, 44]);
 });
 
 
