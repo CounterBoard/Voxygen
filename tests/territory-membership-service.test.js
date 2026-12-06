@@ -136,7 +136,7 @@ test("a verified user's invitation is delivered once and marked sent only after 
   const inviteBatch = h.calls.batches.find(batch => batch.some(query => query.sql.includes("INSERT INTO city_invites")));
   assert.ok(inviteBatch);
   const cancel = inviteBatch[0], insert = inviteBatch[1];
-  assert.match(cancel.sql, /NOT EXISTS\\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=\\?\\)/);
+  assert.match(cancel.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=\?\)/);
   assert.match(insert.sql, /u.status='verified'/);
   assert.match(insert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(insert.values.slice(-2), [7, "city-1"]);
