@@ -219,7 +219,10 @@ test("deleting an issued award closes its equipment slot and compacts later slot
   assert.deepEqual(await response.json(), { ok: true, deleted: true, awardId: "award-1" });
   assert.equal(batch.length, 2);
   assert.match(batch[0].sql, /DELETE FROM territory_awards/);
-  assert.match(batch[1].sql, /slot_index=slot_index-1/);
+  assert.match(batch[1].sql, /ROW_NUMBER\(\) OVER \(ORDER BY slot_index,id\)-1/);
+  assert.match(batch[1].sql, /WHERE territory_id=\? AND slot_index IS NOT NULL AND changes\(\)=1/);
+  assert.deepEqual(batch[1].values, ["city-1", "city-1"]);
+  assert.doesNotMatch(batch[1].sql, /slot_index>\?/);
 });
 
 test("deleting an award pack returns not-found without issuing a delete batch", async () => {
