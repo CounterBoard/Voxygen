@@ -16,3 +16,14 @@ test("manager owner handoff UPDATE rechecks target account", () => {
   assert.ok(normalized.includes("UPDATE territories SET owner_telegram_id=?,owner_telegram_username=?,owner_input=? WHERE id=? AND status='approved' AND owner_telegram_id=? AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)"), "owner replacement must keep the approved-territory and manager relation guards");
   assert.ok(normalized.includes("SELECT telegram_id,telegram_username,mc_nickname FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>''"), "owner handoff must recheck the next owner account and nickname");
 });
+
+test("main-inspector owner replacement turns the previous founder into a resident", () => {
+  const ownerUpdateStart = administration.indexOf("async function updateTerritoryOwner");
+  const ownerUpdateEnd = administration.indexOf("async function updateTerritoryManager", ownerUpdateStart);
+  const handler = administration.slice(ownerUpdateStart, ownerUpdateEnd);
+  assert.ok(ownerUpdateStart >= 0 && ownerUpdateEnd > ownerUpdateStart);
+  assert.match(handler, /INSERT OR IGNORE INTO city_memberships\(telegram_id,territory_id,joined_at\)/);
+  assert.match(handler, /SELECT \?,\?,\? WHERE EXISTS\(SELECT 1 FROM territories WHERE id=\? AND owner_telegram_id=\?\)/);
+  assert.match(handler, /DELETE FROM territory_managers WHERE telegram_id=\? AND territory_id=\?/);
+  assert.match(handler, /Вы остались жителем города/);
+});
