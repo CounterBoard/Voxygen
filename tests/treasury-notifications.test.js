@@ -24,6 +24,7 @@ function makeTreasuryHarness({ userId = 1001, nickname = "DonorMC", replay = fal
             financialReads += 1;
             return replay ? savedOperation : financialReads === 1 ? null : savedOperation;
           }
+          if (this.sql.includes("SELECT 1 AS active_manager FROM territories")) return { active_manager: 1 };
           if (this.sql.includes("SELECT id,name,owner_telegram_id,is_government FROM territories")) return { id: "city-1", name: "North Harbor", owner_telegram_id: 9001, is_government: 0 };
           if (this.sql.includes("SELECT id,name FROM territories")) return { id: "city-1", name: "North Harbor" };
           if (this.sql.includes("SELECT 1 FROM city_memberships")) return { telegram_id: userId };
