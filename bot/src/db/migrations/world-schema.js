@@ -1,4 +1,4 @@
-const WORLD_SCHEMA_VERSION = '2026-12-v44';
+const WORLD_SCHEMA_VERSION = '2026-12-v45';
 
 export async function initializeWorldTables(env, {
   ensureManagerChangeTables,
@@ -393,6 +393,24 @@ export async function initializeWorldTables(env, {
     locked_at INTEGER NOT NULL,
     reason TEXT NOT NULL DEFAULT 'managed_delete'
   )`).run();
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_users_mc_nickname_normalized ON users(lower(trim(mc_nickname)))`).run();
+  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_users_nickname_normalized_insert
+    BEFORE INSERT ON users
+    WHEN trim(COALESCE(NEW.mc_nickname,''))<>'' AND COALESCE(NEW.status,'')<>'removed'
+      AND EXISTS(SELECT 1 FROM users existing
+        WHERE existing.telegram_id<>NEW.telegram_id
+          AND COALESCE(existing.status,'')<>'removed'
+          AND lower(trim(COALESCE(existing.mc_nickname,'')))=lower(trim(NEW.mc_nickname)))
+    BEGIN SELECT RAISE(ABORT,'mc_nickname already claimed'); END`).run();
+  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_users_nickname_normalized_update
+    BEFORE UPDATE OF mc_nickname,status ON users
+    WHEN trim(COALESCE(NEW.mc_nickname,''))<>'' AND COALESCE(NEW.status,'')<>'removed'
+      AND (NEW.status IN ('pending','verified') OR NEW.mc_nickname<>OLD.mc_nickname)
+      AND EXISTS(SELECT 1 FROM users existing
+        WHERE existing.telegram_id<>OLD.telegram_id
+          AND COALESCE(existing.status,'')<>'removed'
+          AND lower(trim(COALESCE(existing.mc_nickname,'')))=lower(trim(NEW.mc_nickname)))
+    BEGIN SELECT RAISE(ABORT,'mc_nickname already claimed'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_visual_discount_operations_deletion_lock_insert
     BEFORE INSERT ON visual_discount_operations WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.actor_telegram_id)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
