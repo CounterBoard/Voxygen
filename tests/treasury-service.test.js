@@ -239,7 +239,7 @@ test("treasury donation rechecks an active non-government territory and excludes
   assert.match(debit.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(debit.sql, /status='approved' AND COALESCE\(is_government,0\)<>1/);
   assert.match(debit.sql, /t.owner_telegram_id IS NOT NULL AND NOT EXISTS\(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=t.owner_telegram_id\)/);
-  assert.match(debit.sql, /territory_managers tm WHERE tm.territory_id=t.id AND NOT EXISTS\(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=tm.telegram_id\)/);
+  assert.match(debit.sql, /territory_managers tm WHERE tm.territory_id=t.id\s+AND NOT EXISTS\(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=tm.telegram_id\)/);
   assert.equal(debit.values[4], 1001);
   assert.equal(debit.values.at(-1), "territory-1");
   const managerLookup = h.calls.sql.find(call => call.sql.includes("SELECT 1 AS active_manager FROM territories"));
