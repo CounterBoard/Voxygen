@@ -155,7 +155,7 @@ test("financial operation identifiers retain strict length and character bounds"
 
 
 function createTreasuryRouteHarness() {
-  const calls = { batches: [], notifications: [] };
+  const calls = { batches: [], notifications: [], sql: [] };
   let operationReads = 0;
   let operation = null;
   const DB = {
@@ -165,9 +165,11 @@ function createTreasuryRouteHarness() {
         values: [],
         bind(...values) { this.values = values; return this; },
         async first() {
+          calls.sql.push({ method: "first", sql: this.sql, values: this.values });
           if (this.sql.includes("SELECT id,name FROM territories WHERE id=? AND status='approved'")) {
             return { id: "territory-1", name: "North", is_government: 0 };
           }
+          if (this.sql.includes("SELECT 1 AS active_manager FROM territories")) return { active_manager: 1 };
           if (this.sql.includes("SELECT id,name,owner_telegram_id,is_government FROM territories")) {
             return { id: "territory-1", name: "North", owner_telegram_id: 1001, is_government: 0 };
           }
@@ -200,7 +202,6 @@ function createTreasuryRouteHarness() {
     ensureWorldTables: async () => {},
     isTerritoryManager: async () => true,
     json: (body, status = 200) => ({ body, status }),
-    getTerritoryManagerRows: async () => [{ telegram_id: 1001 }],
     notifyTerritoryManagers: async (...args) => calls.notifications.push(args),
     escapeHtml: value => String(value),
   });
@@ -232,16 +233,19 @@ test("treasury deposit rechecks current membership or manager role and deletion 
   assert.deepEqual(debit.values.slice(6), ["territory-1", 1001, "territory-1", 1001, "territory-1", 1001]);
 });
 
-test("treasury donation rechecks an active non-government territory and its manager list atomically", async () => {
+test("treasury donation rechecks an active non-government territory and excludes deletion-locked managers atomically", async () => {
   const h = createTreasuryRouteHarness();
   await runTreasuryRoute(h.service, h.DB, "donate");
   const debit = h.calls.batches[0][1];
   assert.match(debit.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(debit.sql, /status='approved' AND COALESCE\(is_government,0\)<>1/);
-  assert.match(debit.sql, /t.owner_telegram_id IS NOT NULL OR EXISTS\(/);
-  assert.match(debit.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.match(debit.sql, /t.owner_telegram_id IS NOT NULL AND NOT EXISTS\(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=t.owner_telegram_id\)/);
+  assert.match(debit.sql, /territory_managers tm WHERE tm.territory_id=t.id\s+AND NOT EXISTS\(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=tm.telegram_id\)/);
   assert.equal(debit.values[4], 1001);
   assert.equal(debit.values.at(-1), "territory-1");
+  const managerLookup = h.calls.sql.find(call => call.sql.includes("SELECT 1 AS active_manager FROM territories"));
+  assert.match(managerLookup.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=t.owner_telegram_id\)/);
+  assert.match(managerLookup.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=tm.telegram_id\)/);
 });
 
 test("treasury withdrawal rechecks manager role and active territory at the balance update", async () => {

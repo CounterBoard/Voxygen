@@ -5,7 +5,6 @@ export function createTreasuryService({
   ensureWorldTables,
   isTerritoryManager,
   json,
-  getTerritoryManagerRows,
   notifyTerritoryManagers,
   escapeHtml,
 } = {}) {
@@ -91,7 +90,13 @@ export function createTreasuryService({
     const territory=await env.DB.prepare(`SELECT id,name,owner_telegram_id,is_government FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first();
     if(!territory)return json({ok:false,error:'City not found'},404);
     if(Number(territory.is_government||0)===1)return json({ok:false,error:'Для государственной территории донат недоступен'},400);
-    const managers=await getTerritoryManagerRows(env,territoryId); if(!managers.length)return json({ok:false,error:'У города пока нет основателя/мэра'},409);
+    const activeManager=await env.DB.prepare(`SELECT 1 AS active_manager FROM territories t
+      WHERE t.id=? AND t.status='approved' AND (
+        (t.owner_telegram_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=t.owner_telegram_id))
+        OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=tm.telegram_id))
+      ) LIMIT 1`).bind(territoryId).first();
+    if(!activeManager)return json({ok:false,error:'У города пока нет основателя/мэра'},409);
     await env.DB.prepare(`INSERT OR IGNORE INTO user_currency(telegram_id,balance) SELECT ?,0 WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(userId,userId).run();
     await env.DB.prepare(`INSERT OR IGNORE INTO city_treasury(territory_id,balance,updated_at) VALUES(?,?,?)`).bind(territoryId,0,Date.now()).run();
     const transfer=await executeIdempotentFinancialTransfer(env,{
@@ -100,8 +105,10 @@ export function createTreasuryService({
         AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
         AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
         AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved' AND COALESCE(is_government,0)<>1)
-        AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND (t.owner_telegram_id IS NOT NULL OR EXISTS(
-          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id)))`).bind(amount,userId,amount,userId,userId,territoryId,territoryId),
+        AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND (
+          (t.owner_telegram_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=t.owner_telegram_id))
+          OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id
+            AND NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=tm.telegram_id))))`).bind(amount,userId,amount,userId,userId,territoryId,territoryId),
       creditStatement:env.DB.prepare(`INSERT INTO city_treasury(territory_id,balance,updated_at) SELECT ?,?,? WHERE changes()=1 ON CONFLICT(territory_id) DO UPDATE SET balance=city_treasury.balance+excluded.balance,updated_at=excluded.updated_at`).bind(territoryId,amount,Date.now())
     });
     if(transfer.error)return json({ok:false,error:transfer.error},transfer.status||500);
