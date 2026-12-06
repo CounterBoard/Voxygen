@@ -227,6 +227,16 @@ test("event publishing, reminders and manager workflows reject deletion races", 
 });
 
 
+test("failed Telegram ID rekey cannot disable recruitment announcements", async () => {
+  const userManagement = await readUserManagementSource();
+  const update = userManagement.slice(userManagement.indexOf("async function updateManagedUser"), userManagement.indexOf("async function purgeLegacyRemovedUsers"));
+  const rekey = update.indexOf("await rekeyManagedUserId(env,");
+  const recruitmentCleanup = update.indexOf("await hideRecruitmentIfContactLost(env,row.territory_id,currentId,oldUser.telegram_username||'')");
+  const rejectedRekey = update.indexOf("return json({ok:false,error:error?.message||'Не удалось изменить Telegram ID'},409)");
+  assert.ok(rekey >= 0 && recruitmentCleanup > rekey, "recruitment contact cleanup must run only after the identity batch succeeds");
+  assert.ok(rejectedRekey > rekey && rejectedRekey < recruitmentCleanup, "a rejected identity transfer must return before touching recruitment");
+});
+
 test("Telegram ID rekey transfers personal settings and event state atomically", async () => {
   const rekey = await readIdentityTransferSource();
   for (const table of ["user_preferences","territory_notification_preferences","event_reminders","event_create_requests"]) {
