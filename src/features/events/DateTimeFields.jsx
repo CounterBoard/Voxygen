@@ -30,11 +30,23 @@ export function EventWheelColumn({ label, value, options, onChange }) {
     if(Number(option.value)!==Number(value))onChange(option.value);
     const node=scrollerRef.current;if(node){syncRef.current=true;node.scrollTop=index*rowHeight;requestAnimationFrame(()=>{syncRef.current=false;});}
   }
+  function handleKeyDown(event){
+    const currentIndex=options.findIndex(option=>Number(option.value)===Number(value));
+    let nextIndex;
+    if(event.key==='ArrowUp')nextIndex=Math.max(0,(currentIndex<0?0:currentIndex)-1);
+    else if(event.key==='ArrowDown')nextIndex=Math.min(options.length-1,(currentIndex<0?0:currentIndex)+1);
+    else if(event.key==='Home')nextIndex=0;
+    else if(event.key==='End')nextIndex=options.length-1;
+    else return;
+    event.preventDefault();
+    const option=options[nextIndex];
+    if(option)choose(option,nextIndex);
+  }
   return <label style={{display:'block',minWidth:0,flex:1}}>
     <span style={{display:'block',fontSize:10.5,color:'var(--theme-color-text-muted)',fontWeight:750,textAlign:'center',marginBottom: 4}}>{label}</span>
     <div style={{position:'relative',height:108,borderRadius:12,overflow:'hidden',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)'}}>
       <div aria-hidden="true" style={{position:'absolute',zIndex:1,left:4,right:4,top:36,height:36,borderRadius:9,border:'1px solid var(--theme-color-action-primary-border)',background:'var(--theme-color-action-primary-soft)',pointerEvents:'none'}}/>
-      <div ref={scrollerRef} onScroll={handleScroll} onPointerDown={startInteraction} onPointerUp={endInteraction} onPointerCancel={endInteraction} onTouchStart={startInteraction} onTouchEnd={endInteraction} role="listbox" aria-label={label} aria-activedescendant={`${label}-${value}`} tabIndex={0} style={{position:'relative',height:108,overflowY:'auto',overscrollBehaviorY:'contain',scrollSnapType:'y mandatory',scrollbarWidth:'none',touchAction:'pan-y',boxSizing:'border-box'}}>
+      <div ref={scrollerRef} onScroll={handleScroll} onPointerDown={startInteraction} onPointerUp={endInteraction} onPointerCancel={endInteraction} onTouchStart={startInteraction} onTouchEnd={endInteraction} onKeyDown={handleKeyDown} role="listbox" aria-label={label} aria-orientation="vertical" aria-activedescendant={`${label}-${value}`} tabIndex={0} style={{position:'relative',height:108,overflowY:'auto',overscrollBehaviorY:'contain',scrollSnapType:'y mandatory',scrollbarWidth:'none',touchAction:'pan-y',boxSizing:'border-box'}}>
         <div aria-hidden="true" style={{height:36,scrollSnapAlign:'none'}}/>
         {options.map((option,index)=><div key={option.value} id={`${label}-${option.value}`} role="option" aria-selected={Number(option.value)===Number(value)} onClick={()=>choose(option,index)} style={{height:36,boxSizing:'border-box',display:'flex',alignItems:'center',justifyContent:'center',scrollSnapAlign:'center',fontSize:label==='Месяц'?11:(Number(option.value)===Number(value)?15:13),fontWeight:Number(option.value)===Number(value)?850:550,color:Number(option.value)===Number(value)?'var(--theme-color-text-primary)':'var(--theme-color-text-muted)',userSelect:'none',cursor:'pointer'}}>{option.label}</div>)}
         <div aria-hidden="true" style={{height:36,scrollSnapAlign:'none'}}/>
