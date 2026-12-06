@@ -7,6 +7,8 @@ const worker = await readFile(new URL("../bot/src/worker.js", import.meta.url), 
 
 test("territory notifications preserve explicit preferences and default manager-only delivery", () => {
   assert.ok(source.includes("await ensureUserPreferenceTables(env)"));
+  assert.ok(source.includes("async function isAccountDeletionLocked"));
+  assert.ok(source.includes("if (await isAccountDeletionLocked(env, uid)) return false"));
   assert.ok(source.includes("if (explicit) return Number(explicit.enabled) === 1"));
   assert.ok(source.includes("if (await isTerritoryManager(env, tid, uid)) return true"));
   assert.ok(source.includes("return false"));
@@ -22,6 +24,7 @@ test("direct membership notices reach every current manager without preference f
   assert.ok(direct.includes("getTerritoryManagerRows(env, territoryId)"));
   assert.ok(direct.includes("telegram(env, 'sendMessage'"));
   assert.doesNotMatch(direct, /shouldReceiveTerritoryNotification/);
+  assert.ok(direct.includes("await isAccountDeletionLocked(env, chatId)"));
 });
 
 test("purchase notifications use the configured banker and remain best-effort", () => {
