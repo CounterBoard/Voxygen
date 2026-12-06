@@ -224,7 +224,7 @@ User-facing award placement is implemented separately in `bot/src/features/award
 ### Territory-manager award placement
 
 - `POST /api/customization/city/award` requires an authenticated user, an approved non-government territory and territory-manager permissions.
-- The selected award must belong to the requested territory. An equipped award is removed from its slot and later slots are compacted in one D1 batch.
+- The selected award must belong to the requested territory. An equipped award is removed only if its slot still matches the value read for the request; the remaining slots are re-numbered contiguously from their actual post-update order in the same D1 batch. A stale concurrent unequip returns HTTP 409 instead of shifting from an outdated slot.
 - Equipping uses a conditional update that assigns the next slot only while fewer than four awards are equipped. Both equip and unequip writes recheck the actor's verified owner/manager relationship, approved-territory status and non-government restriction inside D1; a role revoked after the initial check cannot change placement. Unequip also compares the current slot with the initially observed slot and recomputes all remaining slots after a successful change, preventing concurrent toggles from leaving gaps. A concurrent request that already equipped the same award returns its current slot; a fifth distinct award receives HTTP 409.
 - The placement service is separate from main-inspector pack/grant administration. `http/router.js` keeps the route and receives the existing authorization and database helpers through Worker composition.
 
