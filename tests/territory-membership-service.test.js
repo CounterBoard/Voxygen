@@ -360,7 +360,10 @@ test("a newly verified nickname receives its stored invitation exactly once", as
   assert.deepEqual(binding.values, [99, "Player"]);
   assert.equal(h.calls.telegram.length, 1);
   assert.equal(h.calls.telegram[0][1], "sendMessage");
-  assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_claimed_at")));
+  const claim = h.calls.runs.find(query => query.sql.includes("SET notification_claimed_at"));
+  assert.ok(claim);
+  assert.ok(claim.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
+  assert.equal(claim.values.at(-1), 99);
   assert.ok(h.calls.runs.some(query => query.sql.includes("SET notification_sent_at")));
 });
 
@@ -496,7 +499,7 @@ test("a deletion lock appearing before invite notification claim prevents Telegr
 
   const claim = h.calls.runs.find(query => query.sql.includes("SET notification_claimed_at"));
   assert.ok(claim);
-  assert.match(claim.sql, /NOT EXISTS\\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=\\?\\)/);
+  assert.ok(claim.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
   assert.equal(claim.values.at(-1), 99);
   assert.equal(h.calls.telegram.length, 0);
 });
