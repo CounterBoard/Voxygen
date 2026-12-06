@@ -90,12 +90,13 @@ test("personal customization purchases atomically reject deletion-locked buyers"
 });
 
 
+
 test("customization purchase revalidates item availability, price, visibility and discount inside the debit batch", () => {
-  const body = bodyOf("purchaseCustomizationItem").replace(/\\s+/g, " ");
-  assert.equal((body.match(/current_item\\.active=1/g) || []).length, 2);
-  assert.equal((body.match(/current_item\\.price=\\?/g) || []).length, 2);
-  assert.equal((body.match(/FROM customization_discounts d WHERE d\\.item_id=current_item\\.id AND d\\.expires_at>\\?/g) || []).length, 2);
-  assert.equal((body.match(/COALESCE\\(current_item\\.government_marker,0\\)<>1/g) || []).length, 2);
-  assert.equal((body.match(/COALESCE\\(current_item\\.hidden_from_users,0\\)<>1/g) || []).length, 2);
+  const body = bodyOf("purchaseCustomizationItem").replace(/\s+/g, " ");
+  assert.equal((body.match(/current_item\.active=1/g) || []).length, 2);
+  assert.equal((body.match(/current_item\.price=\?/g) || []).length, 2);
+  assert.equal((body.match(/FROM customization_discounts d WHERE d\.item_id=current_item\.id AND d\.expires_at>\?/g) || []).length, 2);
+  assert.equal((body.match(/COALESCE\(current_item\.government_marker,0\)<>1/g) || []).length, 2);
+  assert.equal((body.match(/COALESCE\(current_item\.hidden_from_users,0\)<>1/g) || []).length, 2);
   assert.match(body, /Товар или условия покупки изменились/);
 });
