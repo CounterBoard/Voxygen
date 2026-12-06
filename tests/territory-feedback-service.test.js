@@ -23,6 +23,7 @@ function harness(overrides = {}) {
           if (this.sql.includes("FROM city_memberships")) return overrides.membership || null;
           if (this.sql.includes("FROM ratings") || this.sql.includes("FROM inspector_ratings")) return overrides.previousRating || null;
           if (this.sql.includes("FROM comments c LEFT JOIN comment_replies")) return overrides.comment || null;
+          if (this.sql.includes("FROM comments WHERE id")) return overrides.commentRow ?? { telegram_id: 44, territory_id: "city-1" };
           if (this.sql.includes("FROM comments c JOIN territories")) return overrides.replyComment || null;
           if (this.sql.includes("FROM comment_replies cr JOIN comments")) return overrides.replyRow || null;
           return null;
@@ -186,7 +187,7 @@ test("manager reply edit fails closed after a role change", async () => {
 
 
 test("review edit rechecks the author's deletion lock in the UPDATE statement", async () => {
-  const h = harness();
+  const h = harness({ comment: { telegram_id: 44, replied_comment_id: null } });
   const result = await h.updateComment(request({ commentId: "comment-1", text: "Updated" }), h.env);
   assert.deepEqual(result.body, { ok: true, text: "Updated" });
   const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE comments SET text"));
