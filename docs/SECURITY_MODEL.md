@@ -46,7 +46,7 @@
 
 Критические проверки выполняются на сервере. UI может скрывать недоступные действия для удобства, но это не security boundary.
 
-Роль главного инспектора не выводится из клиентского payload. `INSPECTOR_CHAT_ID` может задаваться Telegram ID либо username; фактическое значение хранится в Cloudflare Worker secret.
+Роль главного инспектора не выводится из клиентского payload. `INSPECTOR_CHAT_ID` может задаваться Telegram ID либо username; фактическое значение хранится в Cloudflare Worker secret. Удаление главного инспектора запрещено для обоих вариантов настройки: административная операция сравнивает числовой ID и нормализованный username из каталога пользователей.
 
 ## 4. Публичные маршруты и отдельная защита webhook
 
@@ -59,7 +59,7 @@
 | `GET /api/territories` | Только утверждённые территории и связанный публичный payload |
 | `GET /api/comments` | Комментарии только для утверждённой территории |
 | `GET /api/screenshots` | Только approved screenshots утверждённых территорий |
-| `GET /api/screenshots/{id}` | Выдача только при approved screenshot и approved parent territory |
+| `GET /api/screenshots/{id}` | Выдача только при approved screenshot и approved parent territory; ответ `no-store`, чтобы отклонение/удаление не оставляло изображение в browser cache |
 | `GET /api/map`, `HEAD /api/map` | Legacy image fallback; основной map loader использует публичный map-assets manifest/tiles |
 | `GET /api/faq` | Публичный текст FAQ |
 | `GET /api/customization/items/{id}/image` | Публичный image asset визуала |
@@ -79,7 +79,7 @@
 - `TELEGRAM_WEBHOOK_SECRET` должен быть настроен и соответствовать допустимому формату. При отсутствии/некорректной конфигурации Worker возвращает 503 (fail-closed).
 - При отсутствии или неверном заголовке возвращается 403 до разбора update.
 - Для actor с активным `account_deletion_locks` webhook прекращает обработку до синхронизации пользователя, банковских команд и callback handlers.
-- Callback-и с административными префиксами дополнительно проверяют роль; бизнес-операции повторно проверяют права внутри соответствующих сервисов.
+- Callback-и с административными префиксами дополнительно проверяют роль; бизнес-операции повторно проверяют права внутри соответствующих сервисов. Команды скидок банкира защищены отдельными D1 triggers на `visual_discount_operations.actor_telegram_id`, поскольку их dispatch выполняется до общей проверки банковского обработчика.
 
 Webhook secret должен совпадать с `secret_token`, установленным при регистрации Telegram webhook. Не отключайте ingress guard для «временного» восстановления.
 
@@ -90,9 +90,13 @@ Webhook secret должен совпадать с `secret_token`, установ
 - Lock устанавливается до очистки связанных записей.
 - `requireUser` возвращает 409 с кодом `ACCOUNT_DELETION_IN_PROGRESS` для заблокированного аккаунта.
 - Telegram webhook игнорирует действия заблокированного actor до побочных операций.
-- D1 triggers блокируют повторное создание или изменение выбранных связей для locked identity: users, user_directory, inspectors, memberships, manager roles, territory ownership, currency, inventory, financial operations, invitations, manager workflows, ratings, comments, screenshots, event state и других защищённых записей.
+- D1 triggers блокируют повторное создание или изменение выбранных связей для locked identity: users, user_directory, inspectors, memberships, manager roles, territory ownership, currency, inventory, financial operations, invitations, manager workflows, ratings, comments, screenshots, event state, banker visual-discount operations и других защищённых записей.
+- Восстановление владельца и одобрение территории исключают аккаунты с активным lock из выбора/назначения основателя; проверка кандидата повторяется непосредственно в SQL.
+- Уведомления не должны продолжать доставляться удаляемым аккаунтам: территориальные рассылки, прямые сообщения управляющим, объявления об ивентах и приглашения используют фильтр/claim с повторной проверкой `account_deletion_locks` в D1.
 - Cleanup выполняется поэтапно. Если обязательный этап падает, lock сохраняется; повторная административная попытка продолжает идемпотентную очистку.
 - Lock снимается только после успешного завершения удаления пользователя и каталожной записи.
+- HTTP-модерация и удаление скриншотов, как и Telegram callback модерация, повторно проверяют lock действующего пользователя внутри `UPDATE`/`DELETE`; предварительного `requireUser` недостаточно для защиты от гонки.
+- Для публичных screenshot image URLs установлен `Cache-Control: no-store`: браузер должен заново проверить статус в D1 при следующем запросе после модерации/удаления.
 
 Не удаляйте lock вручную и не обходите его через SQL/админский UI. Для восстановления используйте штатный повторный cleanup после устранения причины ошибки.
 
