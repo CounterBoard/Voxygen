@@ -1,6 +1,6 @@
 # Treasury and gem withdrawals
 
-**Updated:** 2026-12-04
+**Updated:** 2026-12-06
 
 ## Module boundaries
 
