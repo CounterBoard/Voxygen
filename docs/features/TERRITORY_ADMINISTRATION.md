@@ -56,3 +56,8 @@ The API router retains HTTP method/path dispatch; Worker composes the service ha
 
 - `tests/manager-assignment-account-guard.test.js` checks that the assignment INSERT and primary-owner handoff SQL retain their in-statement account/role guards. It now reads the extracted administration service.
 - `tests/manager-transition-account-guard.test.js` continues to exercise the separate manager-change transition service.
+
+
+### Полное удаление территории
+
+Удаление территории выполняется одним D1 batch. Помимо членства, управляющих, голосований, приглашений и настроек, операция удаляет связанные отзывы и ответы, оценки игроков и инспекторов, скриншоты и записи о выданных достижениях. Финансовый журнал расходов самоцветов сохраняется как история операций; таблицы с настроенными внешними ключами очищаются каскадно.
