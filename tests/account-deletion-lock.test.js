@@ -260,3 +260,12 @@ test("Telegram webhook ignores locked actors before any message or callback muta
   assert.ok(gate < webhook.indexOf("handleBankMessage"), "locked actors must not reach bank command processing");
   assert.ok(webhook.includes("account_deletion_in_progress"));
 });
+
+
+test("banker visual discount operations are protected by database deletion-lock triggers", async () => {
+  const schema = await readFile(new URL("../bot/src/db/migrations/world-schema.js", import.meta.url), "utf8");
+  assert.ok(schema.includes("guard_visual_discount_operations_deletion_lock_insert"));
+  assert.ok(schema.includes("NEW.actor_telegram_id"));
+  assert.ok(schema.includes("guard_visual_discount_operations_deletion_lock_update"));
+  assert.ok(schema.includes("OLD.actor_telegram_id OR telegram_id=NEW.actor_telegram_id"));
+});

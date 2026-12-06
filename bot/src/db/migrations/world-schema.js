@@ -374,6 +374,12 @@ export async function initializeWorldTables(env, {
     locked_at INTEGER NOT NULL,
     reason TEXT NOT NULL DEFAULT 'managed_delete'
   )`).run();
+  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_visual_discount_operations_deletion_lock_insert
+    BEFORE INSERT ON visual_discount_operations WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.actor_telegram_id)
+    BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
+  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_visual_discount_operations_deletion_lock_update
+    BEFORE UPDATE ON visual_discount_operations WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.actor_telegram_id OR telegram_id=NEW.actor_telegram_id)
+    BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_user_directory_deletion_lock_insert
     BEFORE INSERT ON user_directory WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.telegram_id)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();

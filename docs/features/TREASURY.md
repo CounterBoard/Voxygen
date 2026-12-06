@@ -22,6 +22,7 @@ A withdrawal must be a safe positive integer and may not exceed 1,000,000,000 ge
 - Only a message from `BANKER_TELEGRAM_ID` in that user's private chat is accepted for bank/discount command processing. The treasury handler routes discount commands to the customization handler.
 - Player targets resolve through the existing `users` and `user_directory` lookup and must identify exactly one Telegram user. Approved territory names are checked first; ambiguous territory names are rejected rather than interpreted as player names.
 - Each accepted bank command reserves its Telegram `update_id` in `bank_transactions`. Replayed updates with a terminal ledger status do not perform another balance change.
+- Visual-discount commands use a separate `visual_discount_operations` idempotency ledger. Its actor ID is protected by D1 insert/update triggers against active account-deletion locks; a locked banker's command is rejected before discounts are applied.
 - The balance update and transition of the ledger row to `success` or `rejected` are committed in one D1 batch. User balance changes also require the target account not to be deletion-locked.
 - Territory debits notify eligible founders/mayors who enabled territory notifications, excluding the banker; territory credits retain the established manager/resident notification behavior.
 - User balance changes retain the recipient notification and the banker's private receipt. A processing failure keeps the ledger row retryable and returns a retryable webhook error.
@@ -46,4 +47,4 @@ A withdrawal must be a safe positive integer and may not exceed 1,000,000,000 ge
 
 ## Validation
 
-The relevant automated coverage is in `tests/security-and-bank.test.js`, `tests/financial-atomicity.test.js`, `tests/telegram-bank-handler.test.js`, `tests/treasury-service.test.js`, `tests/treasury-telegram-withdrawal.test.js` and `tests/telegram-bank-handler.test.js`, `tests/treasury-notifications.test.js` and `tests/telegram-formatting.test.js`. Preserve these tests when changing command syntax, permission checks, transfer idempotency, lock predicates or notification behavior.
+The relevant automated coverage is in `tests/security-and-bank.test.js`, `tests/financial-atomicity.test.js`, `tests/telegram-bank-handler.test.js`, `tests/visual-discount-handler.test.js`, `tests/treasury-service.test.js`, `tests/treasury-telegram-withdrawal.test.js` and `tests/telegram-bank-handler.test.js`, `tests/treasury-notifications.test.js` and `tests/telegram-formatting.test.js`. Preserve these tests when changing command syntax, permission checks, transfer idempotency, lock predicates or notification behavior.
