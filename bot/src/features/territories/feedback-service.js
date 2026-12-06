@@ -156,7 +156,6 @@ async function replyToComment(request, env) {
     SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id
       JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
       AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id)
-        AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id)
       WHERE c.id=? AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
         SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(commentId,actorId,text,now,actorId,commentId).run();
   const created=Number(inserted.meta?.changes||0)>0;
@@ -207,6 +206,7 @@ async function deleteReply(request, env) {
   const deleted=await env.DB.prepare(`DELETE FROM comment_replies WHERE comment_id=? AND EXISTS(
     SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id JOIN users u ON u.telegram_id=? AND u.status='verified'
       AND trim(COALESCE(u.mc_nickname,''))<>''
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id)
     WHERE c.id=comment_replies.comment_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
       SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id))
   )`).bind(commentId,Number(auth.user.id)).run();
