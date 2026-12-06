@@ -4,6 +4,7 @@ import { createTerritoryAwardPlacementService } from "../bot/src/features/awards
 
 function createHarness({
   auth = { user: { id: 101, username: "manager" } },
+  role = "user",
   territory = { id: "city-1", is_government: 0 },
   isManager = true,
   award = { id: "award-1", slot_index: null },
@@ -62,6 +63,7 @@ function createHarness({
       calls.managerChecks.push({ territoryId, userId });
       return typeof isManager === "function" ? isManager() : isManager;
     },
+    getRoleByTelegramId: async () => role,
     json: (body, status = 200) => ({ body, status }),
   });
   const env = { DB };
@@ -148,12 +150,12 @@ test("unequipping an award clears its slot and compacts later slots in one D1 ba
   assert.match(h.calls.batches[0][0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(h.calls.batches[0][0].sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.match(h.calls.batches[0][0].sql, /slot_index=\? AND EXISTS/);
-  assert.deepEqual(h.calls.batches[0][0].values, ["award-1", "city-1", 1, 101, "city-1"]);
+  assert.deepEqual(h.calls.batches[0][0].values, ["award-1", "city-1", 1, 101, "city-1", 0]);
   assert.match(h.calls.batches[0][1].sql, /ROW_NUMBER\(\) OVER \(ORDER BY slot_index,id\)-1/);
   assert.match(h.calls.batches[0][1].sql, /changes\(\)=1/);
   assert.match(h.calls.batches[0][1].sql, /u.status='verified'/);
   assert.match(h.calls.batches[0][1].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
-  assert.deepEqual(h.calls.batches[0][1].values, ["city-1", "city-1", 101, "city-1"]);
+  assert.deepEqual(h.calls.batches[0][1].values, ["city-1", "city-1", 101, "city-1", 0]);
   assert.equal(h.calls.runs.length, 0);
 });
 
@@ -172,7 +174,7 @@ test("equipping an award assigns the next ordered slot with an atomic four-slot 
   assert.match(h.calls.runs[0].sql, /u.status='verified'/);
   assert.match(h.calls.runs[0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(h.calls.runs[0].sql, /territory_managers tm WHERE tm.territory_id=t.id/);
-  assert.deepEqual(h.calls.runs[0].values, ["city-1", "award-1", "city-1", "city-1", 101, "city-1"]);
+  assert.deepEqual(h.calls.runs[0].values, ["city-1", "award-1", "city-1", "city-1", 101, "city-1", 0]);
   assert.equal(h.calls.placementReads, 1);
 });
 
@@ -249,6 +251,24 @@ test("unequip rejects a stale slot read when another request changed the placeme
   assert.match(result.body.error, /Размещение награды изменилось/);
   assert.match(h.calls.batches[0][0].sql, /slot_index=\?/);
   assert.match(h.calls.batches[0][1].sql, /ROW_NUMBER\(\) OVER/);
-  assert.deepEqual(h.calls.batches[0][0].values, ["award-1", "city-1", 1, 101, "city-1"]);
-  assert.deepEqual(h.calls.batches[0][1].values, ["city-1", "city-1", 101, "city-1"]);
+  assert.deepEqual(h.calls.batches[0][0].values, ["award-1", "city-1", 1, 101, "city-1", 0]);
+  assert.deepEqual(h.calls.batches[0][1].values, ["city-1", "city-1", 101, "city-1", 0]);
+});
+
+test("main inspector can place and remove awards on government territories", async () => {
+  const h = createHarness({
+    role: "main_inspector",
+    territory: { id: "city-1", is_government: 1 },
+    award: { id: "award-1", slot_index: null },
+    updateChanges: 1,
+  });
+  const result = await h.toggleTerritoryAwardPlacement(
+    h.request({ territoryId: "city-1", awardId: "award-1" }),
+    h.env
+  );
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.equipped, true);
+  assert.equal(h.calls.managerChecks.length, 0);
+  assert.equal(h.calls.runs[0].values.at(-1), 1);
+  assert.match(h.calls.runs[0].sql, /COALESCE\(t\.is_government,0\)=1 AND \?=1/);
 });
