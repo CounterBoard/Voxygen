@@ -13,6 +13,7 @@ function buildStaleDestinationOwnerTransferStatements(env,territoryId,staleOwner
     JOIN users u ON u.telegram_id=tm.telegram_id AND u.status='verified'
     WHERE tm.territory_id=territories.id AND tm.telegram_id<>?
       AND trim(COALESCE(u.mc_nickname,''))<>''
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=tm.telegram_id)
     ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1`;
   const update=env.DB.prepare(`UPDATE territories SET
     owner_telegram_id=(${eligibleManager}),
@@ -20,11 +21,13 @@ function buildStaleDestinationOwnerTransferStatements(env,territoryId,staleOwner
       JOIN users u ON u.telegram_id=tm.telegram_id AND u.status='verified'
       WHERE tm.territory_id=territories.id AND tm.telegram_id<>?
         AND trim(COALESCE(u.mc_nickname,''))<>''
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=tm.telegram_id)
       ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1),
     owner_input=COALESCE((SELECT u.mc_nickname FROM territory_managers tm
       JOIN users u ON u.telegram_id=tm.telegram_id AND u.status='verified'
       WHERE tm.territory_id=territories.id AND tm.telegram_id<>?
         AND trim(COALESCE(u.mc_nickname,''))<>''
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=tm.telegram_id)
       ORDER BY tm.granted_at ASC,tm.telegram_id ASC LIMIT 1),'')
     WHERE id=? AND status='approved' AND owner_telegram_id=?`)
     .bind(staleId,staleId,staleId,territory,staleId);
