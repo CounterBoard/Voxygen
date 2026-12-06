@@ -242,7 +242,7 @@ async function handleScreenshotCallback(env, callbackQuery) {
 
   const actorId = String(callbackQuery.from?.id || "");
   const role = await getRoleByTelegramId(env, actorId, callbackQuery.from?.username || "");
-  const isFounder = await isTerritoryManager(env,screenshot.territory_id,actorId) || actorId === String(screenshot.requested_by_id || "");
+  const isFounder = await isTerritoryManager(env,screenshot.territory_id,actorId);
 
   if (role !== "main_inspector" && !isFounder) {
     await telegram(env, "answerCallbackQuery", {
@@ -258,14 +258,13 @@ async function handleScreenshotCallback(env, callbackQuery) {
     UPDATE screenshots
     SET status = ?, moderated_by = ?, moderated_at = ?
     WHERE id = ? AND status = 'pending' AND (
-      ?=1 OR EXISTS(SELECT 1 FROM territories t WHERE t.id=screenshots.territory_id AND CAST(t.requested_by_id AS TEXT)=?)
-      OR EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
+      ?=1 OR EXISTS(SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
         AND trim(COALESCE(u.mc_nickname,''))<>'' WHERE t.id=screenshots.territory_id AND t.status='approved'
         AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
           SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))
     )
   `).bind(approved ? "approved" : "rejected", Number(actorId), Date.now(), screenshotId,
-    role === 'main_inspector' ? 1 : 0, actorId, Number(actorId)).run();
+    role === 'main_inspector' ? 1 : 0, Number(actorId)).run();
   if (!Number(changed.meta?.changes || 0)) {
     await telegram(env, "answerCallbackQuery", {
       callback_query_id: callbackQuery.id,
