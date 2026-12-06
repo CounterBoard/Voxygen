@@ -68,11 +68,11 @@ export async function applyBankBalanceChange(env, { updateId, targetType, target
   const debit = direction === 'debit';
   const balanceUpdate = treasury
     ? (debit
-      ? env.DB.prepare(`UPDATE city_treasury SET balance=balance-?,updated_at=? WHERE territory_id=? AND balance>=? AND EXISTS(SELECT 1 FROM bank_transactions WHERE update_id=? AND status='processing')`).bind(amount,now,String(targetId),amount,updateId)
-      : env.DB.prepare(`UPDATE city_treasury SET balance=balance+?,updated_at=? WHERE territory_id=? AND EXISTS(SELECT 1 FROM bank_transactions WHERE update_id=? AND status='processing')`).bind(amount,now,String(targetId),updateId))
+      ? env.DB.prepare(`UPDATE city_treasury SET balance=balance-?,updated_at=? WHERE territory_id=? AND balance>=? AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved') AND EXISTS(SELECT 1 FROM bank_transactions b WHERE b.update_id=? AND b.status='processing' AND NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=b.actor_telegram_id))`).bind(amount,now,String(targetId),amount,String(targetId),updateId)
+      : env.DB.prepare(`UPDATE city_treasury SET balance=balance+?,updated_at=? WHERE territory_id=? AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved') AND EXISTS(SELECT 1 FROM bank_transactions b WHERE b.update_id=? AND b.status='processing' AND NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=b.actor_telegram_id))`).bind(amount,now,String(targetId),String(targetId),updateId))
     : (debit
-      ? env.DB.prepare(`UPDATE user_currency SET balance=balance-? WHERE telegram_id=? AND balance>=? AND EXISTS(SELECT 1 FROM bank_transactions WHERE update_id=? AND status='processing') AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(amount,Number(targetId),amount,updateId,Number(targetId))
-      : env.DB.prepare(`UPDATE user_currency SET balance=balance+? WHERE telegram_id=? AND EXISTS(SELECT 1 FROM bank_transactions WHERE update_id=? AND status='processing') AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(amount,Number(targetId),updateId,Number(targetId)));
+      ? env.DB.prepare(`UPDATE user_currency SET balance=balance-? WHERE telegram_id=? AND balance>=? AND EXISTS(SELECT 1 FROM bank_transactions b WHERE b.update_id=? AND b.status='processing' AND NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=b.actor_telegram_id)) AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(amount,Number(targetId),amount,updateId,Number(targetId))
+      : env.DB.prepare(`UPDATE user_currency SET balance=balance+? WHERE telegram_id=? AND EXISTS(SELECT 1 FROM bank_transactions b WHERE b.update_id=? AND b.status='processing' AND NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=b.actor_telegram_id)) AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(amount,Number(targetId),updateId,Number(targetId)));
   const balanceTable = treasury ? 'city_treasury' : 'user_currency';
   const balanceWhere = treasury ? 'territory_id=?' : 'telegram_id=?';
   const ledgerTargetId = treasury ? null : Number(targetId);
@@ -128,9 +128,15 @@ export function createTelegramBankHandler({
     if (!Number.isSafeInteger(updateId) || updateId < 0 || !chatId || !messageId) return json({ ok: true, handled: 'bank_invalid_update' });
     await ensureWorldTables(env);
     await ensureEventsTables(env);
+    const actorId=Number(message.from.id);
+    const actorLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(actorId).first();
+    if(actorLock){
+      await telegram(env,'sendMessage',{chat_id:chatId,text:'Операция недоступна: аккаунт банкира находится в процессе удаления.',reply_to_message_id:messageId});
+      return json({ok:true,handled:'bank_actor_deletion_locked'});
+    }
     const now = Date.now(), transactionId = crypto.randomUUID();
     const inserted = await env.DB.prepare(`INSERT OR IGNORE INTO bank_transactions(id,update_id,chat_id,message_id,actor_telegram_id,target_query,amount,direction,status,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,?,?, 'processing',?,?)`).bind(transactionId,updateId,chatId,messageId,Number(message.from.id),command.target,command.amount,command.direction,now,now).run();
+      SELECT ?,?,?,?,?,?,?,?, 'processing',?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(transactionId,updateId,chatId,messageId,actorId,command.target,command.amount,command.direction,now,now,actorId).run();
     if (!inserted.meta?.changes) {
       const existing = await env.DB.prepare(`SELECT status FROM bank_transactions WHERE update_id=? LIMIT 1`).bind(updateId).first();
       // A previous Worker may have stopped after reserving the update. Reprocessing is safe:
@@ -149,7 +155,8 @@ export function createTelegramBankHandler({
       }
       if (cityResult.matches.length === 1) {
         const city = cityResult.matches[0];
-        await env.DB.prepare(`INSERT OR IGNORE INTO city_treasury(territory_id,balance,updated_at) VALUES(?,?,?)`).bind(city.id,0,Date.now()).run();
+        await env.DB.prepare(`INSERT OR IGNORE INTO city_treasury(territory_id,balance,updated_at)
+          SELECT ?,0,? WHERE EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved')`).bind(city.id,Date.now(),city.id).run();
         const ledgerDirection = command.direction === 'debit' ? 'treasury_debit' : 'treasury_credit';
         const transfer = await applyBankBalanceChange(env,{
           updateId,targetType:'treasury',targetId:city.id,amount:command.amount,direction:command.direction,
