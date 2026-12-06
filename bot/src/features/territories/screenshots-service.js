@@ -26,12 +26,15 @@ async function uploadScreenshot(request, env) {
   const territory=await env.DB.prepare(`SELECT id,name,owner_telegram_id,owner_telegram_username,is_government FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first();if(!territory)return json({ok:false,error:'City not found'},404);
   const role=await getRoleByTelegramId(env,user.id,user.username);
   const isGovernment=Number(territory.is_government||0)===1;
+  if(isGovernment&&role!=='main_inspector')return json({ok:false,error:'Добавлять скриншоты государственных территорий может только главный инспектор'},403);
   const managers=await getTerritoryManagerRows(env,territoryId); const founderId=Number(managers[0]?.telegram_id||territory.owner_telegram_id||0);
   if(role==='user'&&!founderId&&!isGovernment)return json({ok:false,error:'У города пока не привязан Telegram основателя/мэра'},409);
   const isManager=await isTerritoryManager(env,territoryId,user.id);
+  const membership=await env.DB.prepare(`SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,Number(user.id)).first();
+  if(!isGovernment&&role==='user'&&!isManager&&!membership)return json({ok:false,error:'Добавлять скриншоты обычной территории могут только её основатель/мэр и жители'},403);
   const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||isManager||role==='inspector'||role==='main_inspector')?'approved':'pending';
-  // Government screenshots do not need Telegram moderation. Store the prepared file
-  // directly so any authorized user can add them even though the territory has no owner.
+  // Government screenshots are reserved for the main inspector and are stored directly
+  // as approved image data because government territories have no owner or managers.
   if(isGovernment){
     try{
       const bytes=new Uint8Array(await file.arrayBuffer());
