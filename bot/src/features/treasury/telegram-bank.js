@@ -139,6 +139,13 @@ export function createTelegramBankHandler({
       SELECT ?,?,?,?,?,?,?,?, 'processing',?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(transactionId,updateId,chatId,messageId,actorId,command.target,command.amount,command.direction,now,now,actorId).run();
     if (!inserted.meta?.changes) {
       const existing = await env.DB.prepare(`SELECT status FROM bank_transactions WHERE update_id=? LIMIT 1`).bind(updateId).first();
+      if(!existing){
+        const locked=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(actorId).first();
+        if(locked){
+          await telegram(env,'sendMessage',{chat_id:chatId,text:'Операция недоступна: аккаунт банкира находится в процессе удаления.',reply_to_message_id:messageId});
+          return json({ok:true,handled:'bank_actor_deletion_locked'});
+        }
+      }
       // A previous Worker may have stopped after reserving the update. Reprocessing is safe:
       // balance changes and the final ledger status are committed together below.
       if (String(existing?.status||'') !== 'processing') return json({ ok: true, handled: 'bank_duplicate' });
