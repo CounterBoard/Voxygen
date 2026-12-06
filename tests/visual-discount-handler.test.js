@@ -8,6 +8,7 @@ function createHarness({
   claimed = true,
   activeDiscountCount = 1,
   telegramFailure = false,
+  deletionLocked = false,
 } = {}) {
   const calls = { sql: [], batches: [], telegram: [], ensured: 0 };
   const DB = {
@@ -32,6 +33,7 @@ function createHarness({
     },
     async batch(statements) {
       calls.batches.push(statements);
+      if (deletionLocked) throw new Error("account deletion in progress");
       const changes = claimed ? [1, 1, 1, 1, 1] : [0, 0, 0, 0, 0];
       return statements.map((_, index) => ({ meta: { changes: changes[index] || 0 } }));
     },
@@ -164,4 +166,15 @@ test("Telegram receipt failures do not undo a completed discount operation", asy
   const result = await h.handler(h.env, h.update, h.message, allDiscount);
   assert.deepEqual(result.body, { ok: true, handled: "bank_visual_discount_set", count: 1 });
   assert.equal(h.calls.batches.length, 1);
+});
+
+
+test("a banker discount command is rejected when deletion begins before the D1 batch", async () => {
+  const h = createHarness({ items: [{ id: "visual-1", name: "Blue Banner" }], deletionLocked: true });
+  const result = await h.handler(h.env, h.update, h.message, allDiscount);
+
+  assert.deepEqual(result.body, { ok: true, handled: "bank_visual_discount_actor_deletion_locked" });
+  assert.equal(h.calls.batches.length, 1);
+  assert.equal(h.calls.telegram.length, 1);
+  assert.match(h.calls.telegram[0].payload.text, /аккаунт банкира находится в процессе удаления/);
 });
