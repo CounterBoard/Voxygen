@@ -77,7 +77,7 @@ must retain their meaning:
 
 - primary: primary actions, selection and active navigation;
 - success: successful completion and positive confirmation;
-- warning: caution and attention, distinct from success;
+- warning: caution and attention as a distinct semantic state; the current Vox pack aliases its visual tokens to success/mint;
 - danger: destructive actions and errors;
 - info: neutral informational emphasis.
 
@@ -269,9 +269,9 @@ component-local custom properties rather than being treated as theme roles.
 
 ## 17. Explicit semantic border and action contrast roles
 
-Success and warning states now have separate border tokens instead of sharing
-the ambiguous legacy mint-strength alias. This keeps toast borders and curator
-score borders aligned with success, while warning toast borders follow warning.
+Success and warning retain separate semantic token names, but the current Vox
+CSS maps the warning border to the success/mint border. Warning therefore keeps
+its own state meaning without a separate visual border color in this theme.
 Primary-action inline styles use the theme's action-contrast token rather than
 hard-coded white. Status foregrounds and the protected gem color remain
 independent semantic roles.
@@ -280,10 +280,12 @@ independent semantic roles.
 ## 18. Theme-aware overlays and state-control contrast
 
 Modal scrims, full-screen overlays, primary-action focus rings, and status
-button contrast now use dedicated theme roles. Warning buttons preserve their
-warning background, warning contrast foreground, warning border and warning
-glow; they are no longer styled as success actions. Primary and success
-controls consume their own contrast tokens. This migration deliberately leaves
+button contrast now use dedicated theme roles. Warning buttons consume the
+warning-specific token names, which currently alias the success/mint background,
+foreground, border and glow in the Vox pack. Their warning meaning remains
+separate in behavior and messaging, but the current theme does not visually
+distinguish them from success by color. Primary and success controls consume
+their own contrast tokens. This migration deliberately leaves
 Minecraft formatting, visual-equipment palette values, territory colors and the
 gem content color unchanged.
 
@@ -327,8 +329,9 @@ decorative effects. Do not confuse these interface treatments with the
 colors or pixels of user-provided visual assets.
 
 
-Toast elevation is consistent across success, warning, and error states;
-status colors remain distinct. Form focus combines the semantic focus ring
+Toast elevation is consistent across success, warning, and error states.
+Success and warning remain distinct semantic states, but their current Vox
+color tokens resolve to the same mint values; danger remains red. Form focus combines the semantic focus ring
 with a neutral theme shadow. The account switcher uses the shared card radius
 and a theme-controlled internal padding role.
 
