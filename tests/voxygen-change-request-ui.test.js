@@ -28,7 +28,7 @@ test('add-territory modal keeps equal viewport insets and scrolls above the mobi
 test('main inspector profile exposes only banner and awards for government territories', () => {
   assert.match(app, /MainInspectorGovernmentAppearancePanel/);
   assert.doesNotMatch(governmentAppearance, /Оформление государственных территорий/);
-  assert.match(governmentAppearance, /Оформление территории/);
+  assert.doesNotMatch(governmentAppearance, /Оформление территории/);
   assert.match(governmentAppearance, /Баннер/);
   assert.match(governmentAppearance, /Награды/);
   assert.doesNotMatch(governmentAppearance, />Метка</);
