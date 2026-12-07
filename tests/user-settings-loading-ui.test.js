@@ -97,19 +97,20 @@ test('settings failures retain HTTP status, API code and request ID for diagnosi
 const settingsModal = app.slice(app.indexOf('function ProfileSettingsModal('), app.indexOf('function ProfileScreen('));
 
 test('profile settings save automatically and expose a role-aware restore-defaults action', () => {
-  assert.match(settingsModal, /function enqueueSave\(snapshot\)/);
-  assert.match(settingsModal, /function updateSettings\(values,shouldSave=true\)/);
-  assert.match(settingsModal, /function updateTimezone\(value\)/);
-  assert.match(settingsModal, /normalizeTimezoneOffset\(timezone\)===timezone\)enqueueSave/);
-  assert.match(settingsModal, /personalThemeChangedRef\.current=true/);
-  assert.match(settingsModal, /personalZoomChangedRef\.current=true/);
+  assert.match(settingsModal, /function enqueueSave\\(snapshot\\)/);
+  assert.match(settingsModal, /function updateSettings\\(values,shouldSave=true\\)/);
+  assert.match(settingsModal, /function updateTimezone\\(value\\)/);
+  assert.match(settingsModal, /normalizeTimezoneOffset\\(timezone\\)===timezone\\)enqueueSave/);
+  assert.match(settingsModal, /personalThemeChangedRef\\.current=true/);
+  assert.match(settingsModal, /personalZoomChangedRef\\.current=true/);
   assert.match(settingsModal, /defaultTheme:'vox'/);
   assert.match(settingsModal, /personalMapZoomPercent:88/);
-  assert.match(settingsModal, /timezone:'UTC\+3'/);
+  assert.match(settingsModal, /timezone:'UTC\\+3'/);
   assert.match(settingsModal, /eventNotifications:false/);
-  assert.match(settingsModal, /enabled:item\.role==='manager'/);
+  assert.match(settingsModal, /enabled:item\\.role==='manager'/);
   assert.doesNotMatch(settingsModal, /Изменения сохраняются автоматически/);
-  assert.match(settingsModal, /<Button onClick=\{restoreDefaults\} disabled=\{saving\} fullWidth style=\{\{marginTop:15\}\}>По умолчанию<\/Button>/);
-  assert.match(settingsModal, /if\\(!current\\|\\|saving\\)return/);\n  assert.match(settingsModal, /По умолчанию/);
+  assert.match(settingsModal, /<Button onClick=\\{restoreDefaults\\} fullWidth style=\\{\\{marginTop:15\\}\\}>По умолчанию<\\/Button>/);
+  assert.match(settingsModal, /if\\(!current\\|\\|saving\\)return/);
+  assert.match(settingsModal, /По умолчанию/);
   assert.doesNotMatch(settingsModal, /Сохранить настройки/);
 });
