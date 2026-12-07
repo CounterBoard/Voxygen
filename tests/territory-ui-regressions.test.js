@@ -36,7 +36,7 @@ test("review card uses one consistent eight-pixel gap for header buttons, review
 });
 
 test("event cover removal uses equal eight-pixel spacing above and below the remove button", () => {
-  assert.match(events, /marginTop: 8\}\><img src=\{form\.imageData\} alt="Предпросмотр обложки"/);
+  assert.match(events, /marginTop: 8\}\}\><img src=\{form\.imageData\} alt="Предпросмотр обложки"/);
   assert.match(events, /width:'100%',marginTop:8,border:'1px solid var\(--theme-color-status-danger-border\)'[\s\S]*?>Убрать обложку/);
   assert.match(events, /minHeight:47,marginTop: 8/);
   assert.match(events, /style=\{\{marginTop:8,marginBottom:0\}\}><img src=\{form\.imageData\} alt="Обложка"/);
