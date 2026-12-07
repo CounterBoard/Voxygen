@@ -47,6 +47,7 @@ function createHarness({
   const service = createTerritoryMembershipService({
     requireUser: async () => auth,
     ensureWorldTables: async () => { calls.ensureWorld += 1; },
+    getRoleByTelegramId: async () => 'user',
     json: (body, status = 200) => ({ body, status }),
     normalizeMcNickname: value => String(value ?? "").trim(),
     isTerritoryManager: async (...args) => {
