@@ -262,19 +262,61 @@ async function manageTerritoryResident(request, env) {
         AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved' AND is_government=0)`).bind(targetId,territoryId,now,targetId,targetId,territoryId).run();
     if(!inserted.meta?.changes)return json({ok:false,error:'Не удалось добавить жителя. Обновите список и повторите действие.'},409);
   } else if(action==='promote'){
-    if(isManager)return json({ok:true,unchanged:true});
+    const ownerMissing=!Number(territory.owner_telegram_id||0);
+    if(isManager){
+      if(ownerMissing){
+        await env.DB.prepare(`UPDATE territories SET owner_telegram_id=?,owner_telegram_username=?,owner_input=?
+          WHERE id=? AND status='approved' AND is_government=0 AND COALESCE(owner_telegram_id,0)=0
+            AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
+            AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
+            AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`)
+          .bind(targetId,target.telegram_username||null,target.mc_nickname,territoryId,territoryId,targetId,targetId,targetId).run();
+        const repaired=await env.DB.prepare(`SELECT owner_telegram_id FROM territories WHERE id=?`).bind(territoryId).first();
+        if(Number(repaired?.owner_telegram_id||0)===targetId&&typeof ensureFirstCityMarker==='function'){
+          try{await ensureFirstCityMarker(env,territoryId)}catch(error){console.error('First city marker repair after main-inspector owner recovery:',territoryId,error)}
+          return json({ok:true,unchanged:true,ownerAssigned:true});
+        }
+      }
+      return json({ok:true,unchanged:true});
+    }
     if(!member)return json({ok:false,error:'Житель не найден в этой территории'},404);
-    await env.DB.batch([
+    const promotionStatements=[
       env.DB.prepare(`INSERT OR IGNORE INTO territory_managers(territory_id,telegram_id,granted_by,granted_at)
         SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=?)
           AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
           AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
           AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved' AND is_government=0)`)
         .bind(territoryId,targetId,Number(auth.user.id),now,territoryId,targetId,targetId,targetId,territoryId),
-      env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=? AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)`).bind(territoryId,targetId,territoryId,targetId),
+    ];
+    if(ownerMissing)promotionStatements.push(
+      env.DB.prepare(`UPDATE territories SET owner_telegram_id=?,owner_telegram_username=?,owner_input=?
+        WHERE id=? AND status='approved' AND is_government=0 AND COALESCE(owner_telegram_id,0)=0
+          AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
+          AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`)
+        .bind(targetId,target.telegram_username||null,target.mc_nickname,territoryId,territoryId,targetId,targetId,targetId)
+    );
+    promotionStatements.push(
+      env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?
+        AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
+        AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved' AND COALESCE(owner_telegram_id,0)<>0)`)
+        .bind(territoryId,targetId,territoryId,targetId,territoryId)
+    );
+    await env.DB.batch(promotionStatements);
+    const [fresh,freshMember,freshTerritory]=await Promise.all([
+      env.DB.prepare(`SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,targetId).first(),
+      env.DB.prepare(`SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,targetId).first(),
+      env.DB.prepare(`SELECT owner_telegram_id FROM territories WHERE id=?`).bind(territoryId).first(),
     ]);
-    const fresh=await env.DB.prepare(`SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,targetId).first();
-    if(!fresh&&!isOwner)return json({ok:false,error:'Не удалось повысить жителя'},409);
+    if(!fresh||freshMember||!Number(freshTerritory?.owner_telegram_id||0)){
+      if(ownerMissing&&!Number(freshTerritory?.owner_telegram_id||0)){
+        await env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=? AND telegram_id=? AND NOT EXISTS(SELECT 1 FROM territories WHERE id=? AND COALESCE(owner_telegram_id,0)<>0)`).bind(territoryId,targetId,territoryId).run();
+      }
+      return json({ok:false,error:'Не удалось повысить жителя и назначить основателя/мэра. Обновите список и повторите действие.'},409);
+    }
+    if(ownerMissing&&Number(freshTerritory.owner_telegram_id)===targetId&&typeof ensureFirstCityMarker==='function'){
+      try{await ensureFirstCityMarker(env,territoryId)}catch(error){console.error('First city marker assignment after first main-inspector promotion:',territoryId,error)}
+    }
   } else if(action==='demote'){
     if(!isManager)return json({ok:false,error:'Основатель/мэр не найден'},404);
     if(isOwner){
