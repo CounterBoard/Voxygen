@@ -154,20 +154,21 @@ async function reopenNicknameRegistration(request, env) {
   }
 
   const now = Date.now();
-  const result = await env.DB.prepare(`UPDATE users SET status='rejected'
-    WHERE telegram_id=? AND status='verified'
-      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
-      AND NOT EXISTS(SELECT 1 FROM territories WHERE owner_telegram_id=? AND status='approved')
-      AND NOT EXISTS(SELECT 1 FROM territory_managers WHERE telegram_id=?)
-      AND NOT EXISTS(SELECT 1 FROM city_memberships WHERE telegram_id=?)`)
-    .bind(telegramId,telegramId,telegramId,telegramId,telegramId).run();
-  if (!Number(result.meta?.changes || 0)) {
+  const transition = await env.DB.batch([
+    env.DB.prepare(`UPDATE users SET status='rejected'
+      WHERE telegram_id=? AND status='verified'
+        AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+        AND NOT EXISTS(SELECT 1 FROM territories WHERE owner_telegram_id=? AND status='approved')
+        AND NOT EXISTS(SELECT 1 FROM territory_managers WHERE telegram_id=?)
+        AND NOT EXISTS(SELECT 1 FROM city_memberships WHERE telegram_id=?)`)
+      .bind(telegramId,telegramId,telegramId,telegramId,telegramId),
+    env.DB.prepare(`UPDATE user_directory SET hidden=1,updated_at=?
+      WHERE telegram_id=? AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='rejected')`)
+      .bind(now,telegramId,telegramId),
+  ]);
+  if (!Number(transition?.[0]?.meta?.changes || 0)) {
     return json({ ok: false, error: 'Состояние аккаунта изменилось или связано с территорией. Обновите данные и повторите проверку.' }, 409);
   }
-
-  await env.DB.prepare(`UPDATE user_directory SET hidden=1,updated_at=?
-    WHERE telegram_id=? AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='rejected')`)
-    .bind(now,telegramId,telegramId).run();
 
   let notificationSent = false;
   try {
