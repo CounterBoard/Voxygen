@@ -11,7 +11,9 @@ class ManagerTransitionD1 {
       bind: (...args) => { values = args; return {
         first: async () => {
           if (normalized.includes("SELECT id,name,owner_telegram_id FROM territories")) return { id: "t-1", name: "Test", owner_telegram_id: null };
-          if (normalized.includes("SELECT telegram_id,telegram_username,mc_nickname FROM users")) return { telegram_id: 42, telegram_username: "resident", mc_nickname: "Player" };\n          if (normalized.includes("SELECT owner_telegram_id FROM territories")) return { owner_telegram_id: this.ownerId };\n          if (normalized.includes("SELECT 1 FROM territory_managers")) return this.manager ? { 1: 1 } : null;
+          if (normalized.includes("SELECT telegram_id,telegram_username,mc_nickname FROM users")) return { telegram_id: 42, telegram_username: "resident", mc_nickname: "Player" };
+          if (normalized.includes("SELECT owner_telegram_id FROM territories")) return { owner_telegram_id: this.ownerId };
+          if (normalized.includes("SELECT 1 FROM territory_managers")) return this.manager ? { 1: 1 } : null;
           if (normalized.includes("SELECT 1 FROM city_memberships")) return this.member ? { 1: 1 } : null;
           return null;
         },
