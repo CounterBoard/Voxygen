@@ -247,6 +247,10 @@ export function createApiRouter(handlers = {}) {
           return updateTerritoryManager(request, env);
         }
     
+        if (url.pathname === "/api/admin/territories/resident" && request.method === "POST") {
+          return manageTerritoryResident(request, env);
+        }
+    
         if (url.pathname === "/api/user-settings" && request.method === "GET") {
           return getUserSettings(request, env);
         }
