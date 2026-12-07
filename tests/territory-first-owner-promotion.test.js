@@ -89,7 +89,8 @@ test("promoting the first resident assigns the actual owner and ensures the firs
   assert.equal(h.calls.batches.length, 1);
   assert.equal(h.calls.batches[0].length, 3);
   assert.match(h.calls.batches[0][0].sql, /owner_telegram_id IS NULL/);
-  assert.match(h.calls.batches[0][0].sql, /NOT EXISTS\(SELECT 1 FROM territory_managers/);
+  assert.equal(h.calls.batches[0][0].values.length, 8);
+  assert.doesNotMatch(h.calls.batches[0][0].sql, /NOT EXISTS\(SELECT 1 FROM territory_managers/);
   assert.deepEqual(h.calls.firstMarker, [[h.env, "city-1"]]);
 });
 
