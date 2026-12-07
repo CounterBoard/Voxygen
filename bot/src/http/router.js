@@ -54,6 +54,7 @@ export function createApiRouter(handlers = {}) {
     updateTerritoryCoords,
     updateTerritoryOwner,
     updateTerritoryManager,
+    manageTerritoryResident,
     getUserSettings,
     saveUserSettings,
     getAdminGlobalSettings,
@@ -244,6 +245,10 @@ export function createApiRouter(handlers = {}) {
     
         if (url.pathname === "/api/admin/territories/manager" && request.method === "POST") {
           return updateTerritoryManager(request, env);
+        }
+    
+        if (url.pathname === "/api/admin/territories/resident" && request.method === "POST") {
+          return manageTerritoryResident(request, env);
         }
     
         if (url.pathname === "/api/user-settings" && request.method === "GET") {

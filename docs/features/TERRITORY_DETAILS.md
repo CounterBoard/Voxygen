@@ -62,3 +62,10 @@ The main inspector profile includes a separate appearance panel for every approv
 Screenshot records in the territory detail payload also include the uploader's current role. This is used to render inspector author nicknames in the Mint/success color without storing a stale role snapshot on the screenshot row.
 
 **Regression coverage:** `tests/customization-city-appearance.test.js`, `tests/territory-award-placement-service.test.js`, `tests/territory-read-service.test.js` and `tests/voxygen-change-request-ui.test.js`.
+
+
+## Government appearance follow-up (2026-12-07)
+
+- The redundant **Government territory appearance** heading is omitted; each government territory card is identified by its territory name.
+- Selecting a banner color always generates a new pattern, including when the same color is selected again. The selected swatch uses an explicit Mint focus ring.
+- After a banner update the profile reloads the persisted color/pattern pair. The appearance card also listens for the `voxygen:awards-changed` event so awards granted in the adjacent inspector panel immediately appear in the government-territory award inventory.

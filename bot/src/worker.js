@@ -394,6 +394,9 @@ const {
   telegramMultipart,
   telegramFile,
   evaluateAchievementsForTerritory,
+  notifyTerritoryManagers,
+  escapeHtml,
+  stripMinecraftFormatting,
   json,
   withCors,
 });
@@ -547,6 +550,7 @@ const {
 } = createTerritoryMembershipService({
   requireUser,
   ensureWorldTables,
+  getRoleByTelegramId,
   json,
   normalizeMcNickname,
   isTerritoryManager,
@@ -606,6 +610,7 @@ const {
   demoteManager,
   updateTerritoryOwner,
   updateTerritoryManager,
+  manageTerritoryResident,
 } = createTerritoryAdministrationService({
   requireUser,
   requireMainInspector,
@@ -707,6 +712,7 @@ const apiRouter = createApiRouter({
   updateTerritoryCoords,
   updateTerritoryOwner,
   updateTerritoryManager,
+  manageTerritoryResident,
   getUserSettings,
   saveUserSettings,
   getAdminGlobalSettings,

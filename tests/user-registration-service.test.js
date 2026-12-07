@@ -83,7 +83,7 @@ test("nickname approval callback passes the Telegram username to inspector role 
   const h = createHarness({ changes: 1, currentUser: { mc_nickname: "PlayerMC", status: "verified" } });
   const result = await h.service.handleNicknameCallback(h.env, {
     id: "callback-1",
-    data: "approve:2002",
+    data: "nickname_ok:2002",
     from: { id: 1001, username: "player" },
     message: { chat: { id: "9001" }, message_id: 17 },
   }, true);
@@ -153,4 +153,22 @@ test("nickname moderation reports a case-insensitive conflict instead of failing
 
   assert.deepEqual(result.body, { ok: true, ignored: true, reason: "nickname_already_claimed" });
   assert.match(h.calls.telegram[0].payload.text, /уже привязан/);
+});
+
+test("nickname rejection follows the reject callback action and notifies the applicant", async () => {
+  const h = createHarness({ changes: 1, currentUser: { mc_nickname: "PlayerMC", status: "rejected" } });
+  const result = await h.service.handleNicknameCallback(h.env, {
+    id: "callback-reject",
+    data: "nickname_no:2002",
+    from: { id: 1001, username: "player" },
+    message: { chat: { id: "9001" }, message_id: 21 },
+  }, true);
+
+  assert.deepEqual(result.body, { ok: true });
+  const update = h.calls.sql.find(call => call.method === "run" && call.sql.includes("UPDATE users SET status = ?"));
+  assert.deepEqual(update.values, ["rejected", 2002, 1001]);
+  const applicantNotice = h.calls.telegram.find(call => call.method === "sendMessage" && String(call.payload.chat_id) === "2002");
+  assert.ok(applicantNotice);
+  assert.match(applicantNotice.payload.text, /Заявка на регистрацию отклонена/);
+  assert.doesNotMatch(applicantNotice.payload.text, /подтверждён/);
 });

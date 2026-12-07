@@ -679,11 +679,33 @@ function AddTerritoryModal({ onClose, onSubmit, isMainInspector = false }) {
   const [name, setName] = useState('');
   const [owner, setOwner] = useState('');
   const [coords, setCoords] = useState('');
+  const [viewport, setViewport] = useState(() => ({
+    height: typeof window !== 'undefined' ? (window.visualViewport?.height || window.innerHeight) : 640,
+    top: typeof window !== 'undefined' ? (window.visualViewport?.offsetTop || 0) : 0,
+  }));
   const { closing, requestClose } = useAnimatedClose(onClose, 175);
+
+  useEffect(() => {
+    const visualViewport = window.visualViewport;
+    const updateViewport = () => setViewport({
+      height: visualViewport?.height || window.innerHeight,
+      top: visualViewport?.offsetTop || 0,
+    });
+    updateViewport();
+    visualViewport?.addEventListener('resize', updateViewport);
+    visualViewport?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    return () => {
+      visualViewport?.removeEventListener('resize', updateViewport);
+      visualViewport?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+    };
+  }, []);
 
   return (
     <div className={`atlas-overlay${closing ? ' atlas-closing' : ''}`} style={{
-      position: 'fixed', inset: 0, background: 'var(--theme-color-overlay-scrim)', zIndex: 60,
+      position: 'fixed', top: viewport.top, left: 0, right: 0, height: viewport.height,
+      background: 'var(--theme-color-overlay-scrim)', zIndex: 60,
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12, boxSizing: 'border-box',
     }} onClick={requestClose}>
       <div
@@ -692,7 +714,8 @@ function AddTerritoryModal({ onClose, onSubmit, isMainInspector = false }) {
         style={{
           width: 'min(var(--theme-modal-max-width), 100%)', maxWidth: 'var(--theme-modal-max-width)', minHeight: 0, margin: 'auto', boxSizing: 'border-box',
           background: 'var(--theme-color-surface)', borderRadius: 'var(--theme-radius-modal)',
-          border: '1px solid var(--theme-color-border)', padding: 'var(--theme-modal-content-padding)', maxHeight: 'min(var(--theme-modal-max-height-form), var(--theme-modal-viewport-safe-height), calc(100dvh - 24px))', overflowY: 'auto',
+          border: '1px solid var(--theme-color-border)', padding: 'var(--theme-modal-content-padding)',
+          maxHeight: `min(var(--theme-modal-max-height-form), ${Math.max(120, viewport.height - 24)}px)`, overflowY: 'auto',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -749,7 +772,7 @@ function MainInspectorPanel({ initData, onMapSaved, territories = [], onTerritor
   return <div style={{marginTop: 12}}>
     <ManagedInspectorsPanel initData={initData} onError={setError} onNotice={showNotice} ui={{Field,apiErrorMessage,safeCaughtError}} />
 
-    <div style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding: 'var(--theme-space-4)',marginBottom: 12}}><div style={{display:'flex',alignItems:'center',gap: 8,marginBottom: 10}}><Trash2 size={16} color="var(--theme-color-status-danger)"/><div className="atlas-display" style={{fontSize:16,fontWeight:700}}>Города</div><span style={{marginLeft: 'auto',fontSize:11,color:'var(--theme-color-text-muted)'}}>{territories.length}</span></div>{territories.length===0?<div style={{fontSize:12,color:'var(--theme-color-text-muted)'}}>Городов пока нет.</div>:territories.map(city=><div key={city.id} style={{display:'flex',alignItems:'center',gap: 6,padding: '10px 0',borderTop:'1px solid var(--theme-color-border)'}}><div style={{flex:1,minWidth:0}}><MinecraftText text={city.name} as="div" style={{fontSize:13,fontWeight:700}}/><div style={{fontSize:11,color:'var(--theme-color-text-muted)'}}><MinecraftText text={city.owner}/> · {formatTerritoryCoords(city.coords)}</div></div><button onClick={()=>moveCity(city)} className="press" style={{border:'1px solid var(--theme-color-border)',background:'var(--theme-color-surface-raised)',color:'var(--theme-color-text-primary)',borderRadius:9,padding: '6px 8px',fontSize:11}}>Коорд.</button><button onClick={()=>changeFounder(city)} className="press" style={{border:'1px solid var(--theme-color-border)',background:'var(--theme-color-surface-raised)',color:'var(--theme-color-status-success)',borderRadius:9,padding: '6px 8px',fontSize:11}}>Мэр</button><button onClick={()=>deleteCity(city.id)} className="press" style={{border:'none',background:'var(--theme-color-status-danger-soft)',color:'var(--theme-color-status-danger)',borderRadius:9,padding: '6px 8px'}}><Trash2 size={14}/></button></div>)}</div>
+    <div style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding: 'var(--theme-space-4)',marginBottom: 12}}><div style={{display:'flex',alignItems:'center',gap: 8,marginBottom: 10}}><Trash2 size={16} color="var(--theme-color-status-danger)"/><div className="atlas-display" style={{fontSize:16,fontWeight:700}}>Города</div><span style={{marginLeft: 'auto',fontSize:11,color:'var(--theme-color-text-muted)'}}>{territories.length}</span></div>{territories.length===0?<div style={{fontSize:12,color:'var(--theme-color-text-muted)'}}>Городов пока нет.</div>:territories.map(city=><div key={city.id} style={{display:'flex',alignItems:'center',gap: 6,padding: '10px 0',borderTop:'1px solid var(--theme-color-border)'}}><div style={{flex:1,minWidth:0}}><MinecraftText text={city.name} as="div" style={{fontSize:13,fontWeight:700}}/><div style={{fontSize:11,color:'var(--theme-color-text-muted)'}}><MinecraftText text={city.owner}/> · {formatTerritoryCoords(city.coords)}</div></div><button onClick={()=>moveCity(city)} className="press" style={{border:'1px solid var(--theme-color-border)',background:'var(--theme-color-surface-raised)',color:'var(--theme-color-text-primary)',borderRadius:9,padding: '6px 8px',fontSize:11}}>Коорд.</button><button onClick={()=>changeFounder(city)} className="press" style={{border:'1px solid var(--theme-color-border)',background:'var(--theme-color-surface-raised)',color:'var(--theme-color-status-success)',borderRadius:9,padding: '6px 8px',fontSize:11}}>Редактировать</button><button onClick={()=>deleteCity(city.id)} className="press" style={{border:'none',background:'var(--theme-color-status-danger-soft)',color:'var(--theme-color-status-danger)',borderRadius:9,padding: '6px 8px'}}><Trash2 size={14}/></button></div>)}</div>
     <WorldMapUploadPanel initData={initData} onMapSaved={onMapSaved} onError={setError} onNotice={showNotice} safeCaughtError={safeCaughtError} />
     <ManagedUsersPanel initData={initData} onError={setError} onNotice={showNotice} ui={{Field,MinecraftText,apiErrorMessage,safeCaughtError}} />
     <div style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding: 'var(--theme-space-4)',marginBottom: 12}}>
@@ -769,46 +792,107 @@ function MainInspectorPanel({ initData, onMapSaved, territories = [], onTerritor
 }
 
 function MainInspectorManagersModal({city,initData,onClose,onSaved}){
-  const makeRows=()=>((Array.isArray(city?.managers)?city.managers:[]).map(m=>({
-    telegram_id:Number(m.telegram_id),
-    mc_nickname:m.mc_nickname||'',
-    telegram_username:String(m.telegram_username||'').replace(/^@/,''),
-    username:String(m.telegram_username||'').replace(/^@/,'')
-    ,skin_url:m.skin_url||null
-  })));
-  const [rows,setRows]=useState(makeRows);
-  const [savingId,setSavingId]=useState(null);
-  const [ownerAssignTelegramId,setOwnerAssignTelegramId]=useState('');
+  const [managers,setManagers]=useState([]);
+  const [members,setMembers]=useState([]);
+  const [identifier,setIdentifier]=useState('');
+  const [loading,setLoading]=useState(true);
+  const [busyAction,setBusyAction]=useState('');
   const [error,setError]=useState('');
-  useEffect(()=>setRows(makeRows()),[city?.id,city?.managers]);
-  async function save(row){
-    const username=String(row.username||'').trim().replace(/^@+/,'');
+
+  async function load(){
     try{
-      setSavingId(row.telegram_id); setError('');
-      const r=await fetch(`${API_BASE}/api/admin/territories/manager`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData,territoryId:city.id,currentTelegramId:Number(row.telegram_id),username})});
-      const d=await r.json().catch(() => null);
-      if(!r.ok||!d.ok)throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));
-      const next=Array.isArray(d.managers)?d.managers.map(m=>({telegram_id:Number(m.telegram_id),mc_nickname:m.mc_nickname||'',telegram_username:String(m.telegram_username||'').replace(/^@/,''),username:String(m.telegram_username||'').replace(/^@/,'')})):[];
-      setRows(next);
-      onSaved?.(username?'Основатель/мэр изменён':'Основатель/мэр понижен');
-    }catch(e){setError(safeCaughtError(e, 'Не удалось изменить основателя/мэра'))}finally{setSavingId(null)}
+      setLoading(true);setError('');
+      const response=await fetch(`${API_BASE}/api/city/management?territoryId=${encodeURIComponent(city.id)}`,{
+        headers:{'X-Telegram-Init-Data':initData},cache:'no-store'
+      });
+      const data=await response.json().catch(()=>null);
+      if(!response.ok||!data?.ok)throw new Error(apiErrorMessage(response,data,'Не удалось загрузить состав территории.'));
+      setManagers(Array.isArray(data.managers)?data.managers:[]);
+      setMembers(Array.isArray(data.members)?data.members:[]);
+    }catch(caught){
+      setError(safeCaughtError(caught,'Не удалось загрузить состав территории.'));
+    }finally{
+      setLoading(false);
+    }
   }
-  return <SimpleModal title={<>Основатели/мэры · <MinecraftText text={city?.name||''}/></>} onClose={onClose}>
-    <div style={{fontSize:12,color:'var(--theme-color-text-muted)',marginBottom: 12}}>Измените Telegram username нужного человека. Пустое поле — понижение. Новый username должен принадлежать подтверждённому пользователю.</div>
-    {rows.length===0?<div><div style={{fontSize:13,color:'var(--theme-color-text-muted)',padding: '4px 0 10px'}}>Основателей/мэров сейчас нет. Назначить нового может только главный инспектор.</div><Field value={ownerAssignTelegramId} onChange={e=>setOwnerAssignTelegramId(e.target.value.replace(/\D/g,''))} inputMode="numeric" placeholder="Telegram ID нового основателя/мэра" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: '10px 12px',color:'var(--theme-color-text-primary)',fontSize:13,marginBottom: 8}}/><button onClick={async()=>{const telegramId=Number(ownerAssignTelegramId);if(!Number.isSafeInteger(telegramId)||telegramId<=0){setError('Укажите корректный Telegram ID');return}try{setSavingId('owner');setError('');const r=await fetch(`${API_BASE}/api/admin/territories/owner`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData,territoryId:city.id,telegramId})});const d=await r.json().catch(() => null);if(!r.ok||!d.ok)throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));setOwnerAssignTelegramId('');const next=Array.isArray(d.managers)?d.managers.map(m=>({telegram_id:Number(m.telegram_id),mc_nickname:m.mc_nickname||'',telegram_username:String(m.telegram_username||'').replace(/^@/,''),username:String(m.telegram_username||'').replace(/^@/,'')})):d.owner?[{telegram_id:Number(d.owner.telegram_id),mc_nickname:d.owner.mc_nickname||'',telegram_username:String(d.owner.telegram_username||'').replace(/^@/,''),username:String(d.owner.telegram_username||'').replace(/^@/,'')}]:[];setRows(next);onSaved?.('Основатель/мэр назначен')}catch(e){setError(safeCaughtError(e, 'Не удалось назначить основателя/мэра'))}finally{setSavingId(null)}}} disabled={savingId==='owner'} className="press" style={{width:'100%',border:'none',borderRadius:10,padding: '10px 12px',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:700}}>{savingId==='owner'?'Назначение…':'Назначить основателя/мэра'}</button></div>:<div style={{display:'flex',flexDirection:'column',gap: 10}}>
-      {rows.map(row=><div key={row.telegram_id} style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-control)',padding: 'var(--theme-space-3)'}}>
-        <div style={{display:'flex',alignItems:'center',gap: 8,marginBottom: 8}}>
-          <AvatarHead nickname={row.mc_nickname} skinUrl={row.skin_url} size={40}/>
-          <div style={{flex:1,minWidth:0}}><MinecraftText text={row.mc_nickname||'Без ника'} style={{fontSize:13,fontWeight:700}}/><div style={{fontSize:10.5,color:'var(--theme-color-status-success)'}}>Основатель/мэр</div></div>
-          <ShieldCheck size={18} color="var(--theme-color-status-success)"/>
+
+  useEffect(()=>{load();},[city?.id,initData]);
+
+  async function perform(action,telegramId=null){
+    if(busyAction)return;
+    const value=String(identifier||'').trim();
+    if(action==='add'&&!value){setError('Укажите никнейм, username или Telegram ID.');return;}
+    try{
+      setBusyAction(action+':'+String(telegramId||''));
+      setError('');
+      const response=await fetch(`${API_BASE}/api/admin/territories/resident`,{
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},
+        body:JSON.stringify({initData,territoryId:city.id,action,telegramId,identifier:action==='add'?value:undefined})
+      });
+      const data=await response.json().catch(()=>null);
+      if(!response.ok||!data?.ok)throw new Error(apiErrorMessage(response,data,'Не удалось изменить состав территории.'));
+      if(action==='add')setIdentifier('');
+      await load();
+      onSaved?.(action==='add'?'Житель добавлен':action==='promote'?'Житель повышен до основателя/мэра':action==='demote'?'Основатель/мэр понижен до жителя':'Пользователь удалён из территории');
+    }catch(caught){
+      setError(safeCaughtError(caught,'Не удалось изменить состав территории.'));
+    }finally{
+      setBusyAction('');
+    }
+  }
+
+  const isGovernment=Number(city?.is_government||0)===1;
+  return <SimpleModal title={<>Управление территорией · <MinecraftText text={city?.name||''}/></>} onClose={onClose}>
+    {isGovernment
+      ? <div style={{fontSize:12,color:'var(--theme-color-text-muted)',lineHeight:1.5}}>У государственной территории нет основателей, мэров и списка жителей.</div>
+      : <>
+        <div style={{fontSize:12,color:'var(--theme-color-text-muted)',marginBottom:12}}>Изменения применяются сразу, без отправки запросов на подтверждение. Добавить пользователя можно по Minecraft-никнейму, Telegram username или Telegram ID.</div>
+        {loading&&<div role="status" style={{fontSize:12,color:'var(--theme-color-text-muted)',padding:'10px 0'}}>Загрузка состава территории…</div>}
+        {!loading&&<div style={{marginBottom:14}}>
+          <div style={{fontSize:13,fontWeight:750,marginBottom:8}}>Основатели/мэры · {managers.length}</div>
+          {managers.length===0
+            ? <div style={{fontSize:12,color:'var(--theme-color-text-muted)',padding:'8px 0'}}>Основателей/мэров пока нет.</div>
+            : <div style={{display:'flex',flexDirection:'column',gap:6}}>
+              {managers.map(manager=><div key={manager.telegram_id} style={{display:'flex',alignItems:'center',gap:8,padding:'8px 0',borderTop:'1px solid var(--theme-color-border)'}}>
+                <AvatarHead nickname={manager.mc_nickname} skinUrl={manager.skin_url} size={34}/>
+                <div style={{flex:1,minWidth:0}}>
+                  <MinecraftText text={manager.mc_nickname||'Без ника'} style={{fontSize:12.5,fontWeight:700}}/>
+                  <div style={{fontSize:10.5,color:'var(--theme-color-text-muted)'}}>{manager.telegram_username?'@'+String(manager.telegram_username).replace(/^@/,''):'Username не указан'}</div>
+                </div>
+                <button type="button" onClick={()=>perform('demote',manager.telegram_id)} disabled={Boolean(busyAction)} className="press" style={{border:0,borderRadius:8,padding:'7px 8px',background:'var(--theme-color-status-warning-soft)',color:'var(--theme-color-status-warning)',fontSize:10.5,fontWeight:700,opacity:busyAction?0.55:1}}>Понизить</button>
+                <button type="button" onClick={()=>perform('remove',manager.telegram_id)} disabled={Boolean(busyAction)} className="press" style={{border:0,borderRadius:8,padding:'7px 8px',background:'var(--theme-color-status-danger-soft)',color:'var(--theme-color-status-danger)',fontSize:10.5,fontWeight:700,opacity:busyAction?0.55:1}}>Удалить</button>
+              </div>)}
+            </div>}
+        </div>}
+        {!loading&&<div style={{marginBottom:14}}>
+          <div style={{fontSize:13,fontWeight:750,marginBottom:8}}>Жители · {members.length}</div>
+          {members.length===0
+            ? <div style={{fontSize:12,color:'var(--theme-color-text-muted)',padding:'8px 0'}}>Жителей пока нет.</div>
+            : <div style={{display:'flex',flexDirection:'column',gap:6}}>
+              {members.map(member=><div key={member.telegram_id} style={{display:'flex',alignItems:'center',gap:8,padding:'8px 0',borderTop:'1px solid var(--theme-color-border)'}}>
+                <AvatarHead nickname={member.mc_nickname} skinUrl={member.skin_url} size={34}/>
+                <div style={{flex:1,minWidth:0}}>
+                  <MinecraftText text={member.mc_nickname||'Без ника'} style={{fontSize:12.5,fontWeight:700}}/>
+                  <div style={{fontSize:10.5,color:'var(--theme-color-text-muted)'}}>{member.telegram_username?'@'+String(member.telegram_username).replace(/^@/,''):'Username не указан'}</div>
+                </div>
+                <button type="button" onClick={()=>perform('promote',member.telegram_id)} disabled={Boolean(busyAction)} className="press" style={{border:0,borderRadius:8,padding:'7px 8px',background:'var(--theme-color-status-success-soft)',color:'var(--theme-color-status-success)',fontSize:10.5,fontWeight:700,opacity:busyAction?0.55:1}}>Повысить</button>
+                <button type="button" onClick={()=>perform('remove',member.telegram_id)} disabled={Boolean(busyAction)} className="press" style={{border:0,borderRadius:8,padding:'7px 8px',background:'var(--theme-color-status-danger-soft)',color:'var(--theme-color-status-danger)',fontSize:10.5,fontWeight:700,opacity:busyAction?0.55:1}}>Удалить</button>
+              </div>)}
+            </div>}
+        </div>}
+        <div style={{borderTop:'1px solid var(--theme-color-border)',paddingTop:12}}>
+          <div style={{fontSize:13,fontWeight:750,marginBottom:8}}>Добавить жителя</div>
+          <div style={{display:'flex',alignItems:'stretch',gap:8}}>
+            <Field value={identifier} onChange={event=>setIdentifier(event.target.value)} placeholder="Никнейм, @username или Telegram ID" containerStyle={{flex:1,minWidth:0,marginBottom:0}} style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding:'10px 12px',color:'var(--theme-color-text-primary)',fontSize:12.5}}/>
+            <button type="button" onClick={()=>perform('add')} disabled={Boolean(busyAction)||!identifier.trim()} className="press" style={{border:0,borderRadius:10,padding:'0 14px',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:750,opacity:busyAction||!identifier.trim()?0.55:1}}>Добавить</button>
+          </div>
         </div>
-        <Field value={row.username} onChange={e=>setRows(v=>v.map(x=>x.telegram_id===row.telegram_id?{...x,username:e.target.value}:x))} placeholder="Telegram username" autoCapitalize="none" autoCorrect="off" spellCheck={false} style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: '10px 12px',color:'var(--theme-color-text-primary)',fontSize:13,marginBottom: 8}}/>
-        <button onClick={()=>save(row)} disabled={savingId===row.telegram_id} className="press" style={{width:'100%',border:'none',borderRadius:10,padding: '10px 12px',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:700}}>{savingId===row.telegram_id?'Сохранение…':'Сохранить'}</button>
-      </div>)}
-    </div>}
-    {error&&<div style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop: 10}}>{error}</div>}
+      </>}
+    {error&&<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop:10}}>{error}<button type="button" onClick={load} className="press" style={{marginLeft:8,border:0,background:'transparent',color:'var(--theme-color-action-primary)',fontWeight:700}}>Повторить</button></div>}
   </SimpleModal>;
 }
+
 function InventoryGrid({items=[],equippedId=null,onEquip,showEquip=false,emptyText='Инвентарь пуст.',columns=4,aspectRatio='1 / 1',imageFit='contain'}){
   return <div>{items.length===0?<div style={{fontSize:12,color:'var(--theme-color-text-muted)'}}>{emptyText}</div>:<div style={{display:'grid',gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gap: 8}}>{items.map((item,i)=>{
     const equipped=String(item.item_id)===String(equippedId);
@@ -896,6 +980,7 @@ function ToggleField({ checked, onChange, disabled = false, label, description }
       }}/></button>
   </div>;
 }
+
 
 function ProfileSettingsModal({ initData, onClose, onSaved }) {
   const [settings,setSettings] = useState(null);
@@ -1024,8 +1109,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         {(settings.territories||[]).length>0&&<div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 4}}>Уведомления территорий</div>}
         {(settings.territories||[]).map(item=><div key={item.id} style={{borderBottom:'1px solid var(--theme-color-border)'}}><ToggleField label={<span>Территория <MinecraftText text={item.name}/></span>} description={item.role==='manager'?'Основатель/мэр':'Житель'} checked={Boolean(item.enabled)} onChange={enabled=>changeTerritory(item.id,enabled)}/></div>)}
         {error&&<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop:10}}>{error}</div>}
-        <div role="status" aria-live="polite" style={{fontSize:11,color:'var(--theme-color-text-muted)',marginTop:12}}>{saving?'Сохранение изменений…':'Изменения сохраняются автоматически'}</div>
-        <Button variant="neutral" onClick={restoreDefaults} disabled={saving} fullWidth style={{marginTop:10}}>По умолчанию</Button>
+        <Button onClick={restoreDefaults} disabled={saving} fullWidth style={{marginTop:15}}>По умолчанию</Button>
       </>}
     </div>
   </div>;

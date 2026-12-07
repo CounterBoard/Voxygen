@@ -49,3 +49,8 @@ The route paths, methods, multipart fields, response shapes and status codes rem
 - Screenshot author labels prefer Minecraft nickname and use the uploader's current role. Inspector and main-inspector nicknames are rendered in Mint.
 
 **Regression coverage:** `tests/territory-screenshots-service.test.js`, `tests/territory-screenshots-ui.test.js`, `tests/territory-read-service.test.js` and `tests/voxygen-change-request-ui.test.js`.
+
+
+## Direct-upload notification behavior (2026-12-07)
+
+Founder/mayor screenshots are stored directly after client-side JPEG compression and no longer generate a Telegram confirmation message to the uploader. After the screenshot is saved, the territory activity notification is sent to the territory's managers and residents who have enabled notifications for that territory; the uploader is excluded. Minecraft formatting codes are stripped from territory and author names before the message is composed. Resident submissions still follow the existing moderation flow.

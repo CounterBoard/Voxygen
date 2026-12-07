@@ -78,3 +78,8 @@ The **По умолчанию** action restores the following values:
 The retired global `allNotifications` switch remains a compatibility field and is not used for these per-territory defaults. The default action applies the role-aware territory preference to every territory currently listed for the user.
 
 **Regression coverage:** `tests/user-settings-loading-ui.test.js` protects automatic saving, the default values and the role-aware reset behavior.
+
+
+## Settings control presentation (2026-12-07)
+
+Automatic saving remains unchanged. The modal does not add a separate autosave/status caption; the **По умолчанию** action retains the existing primary button recipe and changes only its label and action to restore defaults.

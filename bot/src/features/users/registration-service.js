@@ -87,10 +87,17 @@ async function handleNicknameCallback(env, callbackQuery, approved) {
     await telegram(env, "answerCallbackQuery", { callback_query_id: callbackQuery.id, text: "⛔ Недостаточно прав", show_alert: true });
     return json({ ok: true });
   }
-  const parts = String(callbackQuery.data || "").split(":");
+  const callbackData = String(callbackQuery.data || '');
+  const action = callbackData.split(':')[0];
+  if (action !== 'nickname_ok' && action !== 'nickname_no') {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callbackQuery.id, text: "Неизвестное действие", show_alert: true });
+    return json({ ok: true, ignored: true, reason: "invalid_nickname_action" });
+  }
+  const decisionApproved = action === 'nickname_ok';
+  const parts = callbackData.split(":");
   const telegramId = Number(parts[1]);
   if (!Number.isSafeInteger(telegramId) || telegramId <= 0) return json({ ok: false, error: "Invalid Telegram ID" }, 400);
-  const status = approved ? "verified" : "rejected";
+  const status = decisionApproved ? "verified" : "rejected";
   let result;
   try{
     result=await env.DB.prepare(
@@ -114,7 +121,7 @@ async function handleNicknameCallback(env, callbackQuery, approved) {
 
   const changed = Number(result.meta?.changes || 0) > 0;
   const actuallyVerified = currentUser?.status === "verified";
-  const callbackText = approved
+  const callbackText = decisionApproved
     ? (actuallyVerified ? "Ник подтверждён" : "Заявка уже обработана")
     : (changed ? "Заявка отклонена" : "Заявка уже обработана");
 
@@ -123,7 +130,7 @@ async function handleNicknameCallback(env, callbackQuery, approved) {
     text: callbackText
   });
   try { await telegram(env, "editMessageReplyMarkup", { chat_id: callbackQuery.message.chat.id, message_id: callbackQuery.message.message_id, reply_markup: { inline_keyboard: [] } }); } catch {}
-  if (actuallyVerified && currentUser?.mc_nickname) {
+  if (decisionApproved && actuallyVerified && currentUser?.mc_nickname) {
     try {
       await telegram(env, "sendMessage", {
         chat_id: telegramId,
@@ -131,7 +138,7 @@ async function handleNicknameCallback(env, callbackQuery, approved) {
         parse_mode: "HTML"
       });
     } catch (error) { console.error("Could not notify nickname applicant:", error); }
-  } else if (!approved && changed) {
+  } else if (!decisionApproved && changed && currentUser?.status === 'rejected') {
     try {
       await telegram(env, "sendMessage", {
         chat_id: telegramId,

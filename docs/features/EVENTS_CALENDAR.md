@@ -60,3 +60,8 @@ This split does not change event routes, payloads, database schema, cron order o
 - The add-territory modal uses equal 12 px outer insets and a scrollable height capped by the dynamic viewport minus those insets, keeping its lower edge above the mobile keyboard when the visual viewport contracts.
 
 **Regression coverage:** `tests/events-toast-ui.test.js`, `tests/events-date-time.test.js` and `tests/voxygen-change-request-ui.test.js`.
+
+
+## Event cover edit control (2026-12-07)
+
+The **Remove cover** action in the event edit form is a full-width destructive button matching the create-form control. Its spacing above and below is balanced. The add-territory modal now tracks `window.visualViewport` resize/scroll events, uses the visible viewport's top and height, and keeps 12 px insets on all sides while the keyboard is open.

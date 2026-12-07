@@ -31,3 +31,8 @@ The service receives visual-equipment reconciliation and achievement evaluation 
 When the main inspector explicitly assigns a new founder/mayor through `updateTerritoryOwner`, the handoff batch inserts the previous founder into `city_memberships` after the owner update succeeds, removes the previous founder's manager row, and removes any duplicate membership/manager rows for the new founder. The previous founder therefore remains a resident rather than losing all relationship to the territory. The same resident restoration is preserved when a current owner is demoted through the manager-change workflow and ownership is transferred to a verified manager.
 
 **Regression coverage:** `tests/manager-assignment-account-guard.test.js` and `tests/territory-manager-change-service.test.js`. This behavior already existed in the current implementation; the December 6 work adds explicit regression assertions and documents the contract rather than changing the ownership algorithm.
+
+
+## Main-inspector territory member editor (2026-12-07)
+
+The **Редактировать** action in the main inspector's **Cities** list opens the territory member editor. It loads current founders/mayors and residents, and allows direct promotion, demotion, removal and resident addition without manager voting/confirmation requests. The add field resolves a verified user by Minecraft nickname, Telegram username or Telegram ID. Main-inspector access to the membership read endpoint is read-only; mutations use the main-inspector-only `POST /api/admin/territories/resident` route. Demoting/removing the current owner transfers ownership to another manager when available; otherwise the territory is left without an owner.

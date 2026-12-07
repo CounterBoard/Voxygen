@@ -8,6 +8,7 @@
 export function createTerritoryMembershipService({
   requireUser,
   ensureWorldTables,
+  getRoleByTelegramId,
   json,
   normalizeMcNickname,
   isTerritoryManager,
@@ -135,16 +136,20 @@ async function sendResidentInviteOnce(env, invite, cityName) {
 async function getCityManagement(request, env, url) {
   const auth=await requireUser(request,env); if(auth.error)return auth.error; await ensureWorldTables(env);
   const territoryId=String(url.searchParams.get('territoryId')||'').trim(); const territory=await env.DB.prepare(`SELECT id,name,owner_telegram_id FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first(); if(!territory)return json({ok:false,error:'City not found'},404);
-  const isManager=await isTerritoryManager(env,territoryId,auth.user.id);
-  const isMember=!!(await env.DB.prepare(`SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,Number(auth.user.id)).first());
-  if(!isManager&&!isMember)return json({ok:false,error:'Недостаточно прав'},403);
+  const [isManager,role,isMember]=await Promise.all([
+    isTerritoryManager(env,territoryId,auth.user.id),
+    getRoleByTelegramId(env,auth.user.id,auth.user.username),
+    env.DB.prepare(`SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,Number(auth.user.id)).first().then(Boolean),
+  ]);
+  const isMainInspector=role==='main_inspector';
+  if(!isManager&&!isMember&&!isMainInspector)return json({ok:false,error:'Недостаточно прав'},403);
   const [members,invites,managers,recruitment]=await Promise.all([
     env.DB.prepare(`SELECT cm.telegram_id,u.mc_nickname,u.telegram_username,u.xuid,u.skin_texture_id,cm.joined_at FROM city_memberships cm LEFT JOIN users u ON u.telegram_id=cm.telegram_id WHERE cm.territory_id=? ORDER BY cm.joined_at ASC`).bind(territoryId).all(),
-    isManager ? env.DB.prepare(`SELECT ci.id,ci.target_telegram_id,ci.target_nickname,ci.invite_type,ci.created_at FROM city_invites ci WHERE ci.territory_id=? AND ci.status='pending' ORDER BY ci.created_at DESC`).bind(territoryId).all() : Promise.resolve({results:[]}),
+    (isManager||isMainInspector) ? env.DB.prepare(`SELECT ci.id,ci.target_telegram_id,ci.target_nickname,ci.invite_type,ci.created_at FROM city_invites ci WHERE ci.territory_id=? AND ci.status='pending' ORDER BY ci.created_at DESC`).bind(territoryId).all() : Promise.resolve({results:[]}),
     getTerritoryManagerRows(env,territoryId),
     env.DB.prepare(`SELECT contact_username FROM recruitment WHERE territory_id=?`).bind(territoryId).first(),
   ]);
-  return json({ok:true,owner:isManager,isManager,members:(members.results||[]).map(m=>({...m,skin_url:skinUrlFromTexture(m.skin_texture_id,m.mc_nickname)})),invites:invites.results||[],managers,managerCount:managers.length,recruitmentUsername:recruitment?.contact_username||''});
+  return json({ok:true,owner:isManager||isMainInspector,isManager:isManager||isMainInspector,members:(members.results||[]).map(m=>({...m,skin_url:skinUrlFromTexture(m.skin_texture_id,m.mc_nickname)})),invites:invites.results||[],managers,managerCount:managers.length,recruitmentUsername:recruitment?.contact_username||''});
 }
 
 async function cancelResidentInvite(request, env) {

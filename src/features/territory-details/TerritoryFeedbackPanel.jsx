@@ -181,7 +181,7 @@ export function TerritoryFeedbackPanel({
           const isMyComment = String(r.telegram_id || '') === String(tgUser?.id || '');
           const isResidentReviewer = r.telegram_id != null && (t.resident_telegram_ids || []).some(id => String(id) === String(r.telegram_id));
           return <div key={r.id} className="atlas-review-card" style={{ background: 'var(--theme-color-surface)', border: '1px solid var(--theme-color-border)', borderRadius: 'var(--theme-radius-control)', padding: 'var(--theme-space-3)', animationDelay: `${Math.min(reviewIndex * 24, 144)}ms` }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
               <MinecraftText text={r.mc_nickname || r.author_mc_nickname || r.author || r.telegram_username || 'Пользователь'} style={{fontSize:13,fontWeight:600}}/>
               
               {(r.role === 'inspector' || r.role === 'main_inspector') && <span style={{ fontSize: 10, color: 'var(--theme-color-status-success)', background: 'var(--theme-color-status-success-soft)', border: '1px solid var(--theme-color-status-success)', borderRadius: 999, padding: '2px 6px', fontWeight: 700 }}>Инспектор</span>}
