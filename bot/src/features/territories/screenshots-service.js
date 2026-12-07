@@ -18,6 +18,7 @@ export function createTerritoryScreenshotsService({
   telegramFile,
   evaluateAchievementsForTerritory,
   notifyTerritoryManagers,
+  notifyTerritoryPhoto,
   escapeHtml,
   stripMinecraftFormatting,
   json,
@@ -103,7 +104,7 @@ async function uploadScreenshot(request, env) {
     const cleanTerritory=stripMinecraftFormatting(territory.name)||'Территория';
     const cleanAuthor=stripMinecraftFormatting(authorNickname||username)||'Пользователь';
     const notification=`📷 <b>Новый скриншот</b>\n\n🏙 ${escapeHtml(cleanTerritory)}\n👤 ${escapeHtml(cleanAuthor)}`;
-    await notifyTerritoryManagers(env,territoryId,notification,Number(user.id));
+    await notifyTerritoryPhoto(env,territoryId,file,notification,Number(user.id),{filename:'screenshot.jpg',parse_mode:'HTML'});
     await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
     return json({ok:true,screenshot:{id:screenshotId,status:'approved',url:`/api/screenshots/${screenshotId}`}});
   }
