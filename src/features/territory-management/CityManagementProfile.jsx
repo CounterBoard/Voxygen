@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { API_BASE } from '../../config/api.js';
-import { getBannerGradient, getRandomBannerGradientId } from '../../../shared/customization-visuals.js';
+import { getBannerGradient } from '../../../shared/customization-visuals.js';
 import { ColorDot, VISUAL_COLORS } from '../customization/VisualColorPicker.jsx';
 import { TerritoryAwardIcon } from '../territory-awards/TelegramSticker.jsx';
 import { Pencil, UserPlus, ChevronUp, X, Clock } from 'lucide-react';
@@ -53,7 +53,7 @@ export function CityManagementProfile({territory,managerTerritories=[],initData,
   async function changeBannerColor(value){
     if(readOnly||bannerSaving||!inventory)return;
     const previous={bannerColor:inventory.bannerColor||'none',bannerGradient:inventory.bannerGradient||'aurora'};
-    const next={bannerColor:value,bannerGradient:getRandomBannerGradientId()};
+    const next={bannerColor:value,bannerGradient:previous.bannerGradient};
     setError('');
     setBannerSaving(true);
     // Update locally before sending the request so the preview has no network delay.
@@ -63,8 +63,8 @@ export function CityManagementProfile({territory,managerTerritories=[],initData,
       const response=await fetch(`${API_BASE}/api/customization/city`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({initData,territoryId:territory.id,bannerColor:next.bannerColor,bannerGradient:next.bannerGradient})});
       const data=await response.json().catch(()=>null);
       if(!response.ok||!data?.ok)throw new Error(apiErrorMessage(response,data,'Не удалось сохранить баннер территории.'));
+      await load();
       setNotice('Баннер территории обновлён');setNoticeType('success');setNoticeRevision(value=>value+1);
-      // The public territory refresh reads the exact same pair saved above.
       onChanged?.();
     }catch(error){
       inventoryVersionRef.current+=1;
