@@ -4,6 +4,7 @@ export function createManagerChangeService({
   hideRecruitmentIfContactLost,
   notifyTerritoryManagers,
   evaluateAchievementsForTerritory,
+  ensureFirstCityMarker,
 } = {}) {
   async function applyManagerChange(env,{territoryId,targetId,action,initiatorId=null}) {
     const territory=await env.DB.prepare(`SELECT id,name,owner_telegram_id FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first();
@@ -16,29 +17,67 @@ export function createManagerChangeService({
     if(action==='promote'){
       const manager=await env.DB.prepare(`SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,targetId).first();
       const member=await env.DB.prepare(`SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,targetId).first();
-      if(manager&&!member) return true; // idempotent retry after a prior successful commit
+      const ownerMissing=!Number(territory.owner_telegram_id||0);
+      if(manager&&!member) {
+        // Repair a legacy manager-only territory whose owner fields were never
+        // assigned when its first resident was promoted.
+        if(ownerMissing){
+          const existingManager=await env.DB.prepare(`SELECT telegram_id,telegram_username,mc_nickname FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'' LIMIT 1`).bind(targetId).first();
+          if(!existingManager)return false;
+          await env.DB.prepare(`UPDATE territories SET owner_telegram_id=?,owner_telegram_username=?,owner_input=?
+            WHERE id=? AND status='approved' AND COALESCE(owner_telegram_id,0)=0
+              AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
+              AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`)
+            .bind(targetId,existingManager.telegram_username||null,existingManager.mc_nickname,territoryId,territoryId,targetId,targetId).run();
+          const repaired=await env.DB.prepare(`SELECT owner_telegram_id FROM territories WHERE id=?`).bind(territoryId).first();
+          if(Number(repaired?.owner_telegram_id||0)===targetId&&typeof ensureFirstCityMarker==='function'){
+            try{await ensureFirstCityMarker(env,territoryId)}catch(error){console.error('First city marker repair after owner recovery:',territoryId,error)}
+          }
+        }
+        return true;
+      }
       if(!member)return false;
 
-      await env.DB.batch([
+      const targetUser=ownerMissing
+        ? await env.DB.prepare(`SELECT telegram_id,telegram_username,mc_nickname FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'' LIMIT 1`).bind(targetId).first()
+        : null;
+      if(ownerMissing&&!targetUser)return false;
+      const promotionStatements=[
         env.DB.prepare(`INSERT OR IGNORE INTO territory_managers(territory_id,telegram_id,granted_by,granted_at)
           SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=?) AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
             AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
               AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
               AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?)))`)
           .bind(territoryId,targetId,Number(initiatorId||targetId),now,territoryId,targetId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0),Number(initiatorId||0)),
+      ];
+      if(ownerMissing)promotionStatements.push(
+        env.DB.prepare(`UPDATE territories SET owner_telegram_id=?,owner_telegram_username=?,owner_input=?
+          WHERE id=? AND status='approved' AND COALESCE(owner_telegram_id,0)=0
+            AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
+            AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
+            AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`)
+          .bind(targetId,targetUser.telegram_username||null,targetUser.mc_nickname,territoryId,territoryId,targetId,targetId,targetId)
+      );
+      promotionStatements.push(
         env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?
           AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
             AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
+              AND COALESCE(t.owner_telegram_id,0)<>0
               AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
               AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?)))`)
-          .bind(territoryId,targetId,territoryId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0),Number(initiatorId||0)),
-      ]);
-      const [freshManager,freshMember]=await Promise.all([
+          .bind(territoryId,targetId,territoryId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0),Number(initiatorId||0))
+      );
+      await env.DB.batch(promotionStatements);
+      const [freshManager,freshMember,freshTerritory]=await Promise.all([
         env.DB.prepare(`SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,targetId).first(),
         env.DB.prepare(`SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,targetId).first(),
+        env.DB.prepare(`SELECT owner_telegram_id FROM territories WHERE id=?`).bind(territoryId).first(),
       ]);
-      changed=Boolean(freshManager&&!freshMember);
+      changed=Boolean(freshManager&&!freshMember&&Number(freshTerritory?.owner_telegram_id||0)!==0);
       if(!changed)return false;
+      if(ownerMissing&&Number(freshTerritory?.owner_telegram_id||0)===targetId&&typeof ensureFirstCityMarker==='function'){
+        try{await ensureFirstCityMarker(env,territoryId)}catch(error){console.error('First city marker assignment after first owner promotion:',territoryId,error)}
+      }
       try{await telegram(env,'sendMessage',{chat_id:targetId,text:`✅ Вы стали основателем/мэром города «${escapeHtml(territory.name)}». Теперь у вас те же права управления городом.`,parse_mode:'HTML'})}catch{}
     } else if(targetWasOwner) {
       const nextOwnerId=Number(initiatorId||0)===Number(targetId)
