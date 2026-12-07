@@ -19,6 +19,7 @@ export function createTerritoryScreenshotsService({
   evaluateAchievementsForTerritory,
   notifyTerritoryManagers,
   notifyTerritoryPhoto,
+  notifyTerritoryPhoto,
   escapeHtml,
   stripMinecraftFormatting,
   json,
@@ -144,7 +145,7 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   }
 
   const screenshot = await env.DB.prepare(`
-    SELECT s.*, t.owner_telegram_id, t.requested_by_id
+    SELECT s.*, t.owner_telegram_id, t.requested_by_id, t.name AS territory_name
     FROM screenshots s
     JOIN territories t ON t.id = s.territory_id
     WHERE s.id = ?
@@ -322,6 +323,14 @@ async function handleScreenshotCallback(env, callbackQuery) {
       reply_markup: { inline_keyboard: [] },
     });
   } catch {}
+
+  if (approved && screenshot.file_id) {
+    const cleanTerritory = stripMinecraftFormatting(screenshot.territory_name) || 'Территория';
+    const cleanAuthor = stripMinecraftFormatting(screenshot.author_mc_nickname || screenshot.telegram_username) || 'Пользователь';
+    const notification = `📷 <b>Скриншот добавлен</b>\\n\\n🏙 ${escapeHtml(cleanTerritory)}\\n👤 ${escapeHtml(cleanAuthor)}`;
+    await notifyTerritoryPhoto(env, screenshot.territory_id, String(screenshot.file_id), notification,
+      Number(screenshot.telegram_id), { parse_mode: 'HTML', residentsOnly: true });
+  }
 
   return json({ ok: true });
 }
