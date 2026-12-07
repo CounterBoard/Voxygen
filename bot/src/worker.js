@@ -550,6 +550,7 @@ const {
 } = createTerritoryMembershipService({
   requireUser,
   ensureWorldTables,
+  getRoleByTelegramId,
   json,
   normalizeMcNickname,
   isTerritoryManager,
