@@ -272,10 +272,13 @@ async function manageTerritoryResident(request, env) {
             AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`)
           .bind(targetId,target.telegram_username||null,target.mc_nickname,territoryId,territoryId,targetId,targetId,targetId).run();
         const repaired=await env.DB.prepare(`SELECT owner_telegram_id FROM territories WHERE id=?`).bind(territoryId).first();
-        if(Number(repaired?.owner_telegram_id||0)===targetId&&typeof ensureFirstCityMarker==='function'){
-          try{await ensureFirstCityMarker(env,territoryId)}catch(error){console.error('First city marker repair after main-inspector owner recovery:',territoryId,error)}
+        if(Number(repaired?.owner_telegram_id||0)===targetId){
+          if(typeof ensureFirstCityMarker==='function'){
+            try{await ensureFirstCityMarker(env,territoryId)}catch(error){console.error('First city marker repair after main-inspector owner recovery:',territoryId,error)}
+          }
           return json({ok:true,unchanged:true,ownerAssigned:true});
         }
+        if(!Number(repaired?.owner_telegram_id||0))return json({ok:false,error:'Не удалось назначить фактического основателя/мэра. Повторите действие.'},409);
       }
       return json({ok:true,unchanged:true});
     }
