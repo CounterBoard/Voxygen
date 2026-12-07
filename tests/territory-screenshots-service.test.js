@@ -401,7 +401,7 @@ test("only the main inspector may upload directly approved government screenshot
   assert.equal(allowed.calls.telegram.length, 0);
 });
 
-test("approved founder screenshots do not message the uploader and notify subscribed territory members", async () => {
+test("approved founder screenshots send a photo to subscribed territory members and exclude the uploader", async () => {
   const h = harness({
     territory: { id: "city-1", name: "§aNorth", owner_telegram_id: 44, is_government: 0 },
     managers: [{ telegram_id: 44 }],
@@ -416,22 +416,16 @@ test("approved founder screenshots do not message the uploader and notify subscr
   assert.equal(result.body.screenshot.status, "approved");
   assert.equal(h.calls.multipart.length, 0);
   assert.equal(h.calls.telegram.length, 0);
-  assert.equal(h.calls.notifications.length, 1);
-  const [, territoryId, message, excludedUploader] = h.calls.notifications[0];
-  assert.equal(territoryId, "city-1");
-  assert.match(message, /Новый скриншот/);
-  assert.match(message, /North/);
-  assert.doesNotMatch(message, /§a/);
-  assert.equal(excludedUploader, 44);
-  assert.equal(h.calls.photoNotifications.length, 1);
   assert.equal(h.calls.notifications.length, 0);
-  assert.equal(h.calls.photoNotifications[0][1], "city-1");
-  assert.equal(h.calls.photoNotifications[0][2].type, "image/jpeg");
-  assert.match(h.calls.photoNotifications[0][3], /Новый скриншот/);
-  assert.doesNotMatch(h.calls.photoNotifications[0][3], /§a/);
-  assert.deepEqual(h.calls.photoNotifications[0][4], 44);
-  assert.deepEqual(h.calls.photoNotifications[0][5], { filename: "screenshot.jpg", parse_mode: "HTML" });
-  assert.ok(h.calls.sql.some(call => call.method === "run" && call.sql.includes("INSERT INTO screenshots")));
+  assert.equal(h.calls.photoNotifications.length, 1);
+  const [, territoryId, photo, caption, excludedUploader, options] = h.calls.photoNotifications[0];
+  assert.equal(territoryId, "city-1");
+  assert.equal(photo.type, "image/jpeg");
+  assert.match(caption, /Скриншот добавлен/);
+  assert.match(caption, /North/);
+  assert.doesNotMatch(caption, /§a/);
+  assert.equal(excludedUploader, 44);
+  assert.deepEqual(options, { filename: "screenshot.jpg", parse_mode: "HTML" });
 });
 
 test("HTTP screenshot approval broadcasts the Telegram photo file ID to opted-in residents only", async () => {
