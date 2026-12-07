@@ -30,7 +30,8 @@ export function createManagerChangeService({
               AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`)
             .bind(targetId,existingManager.telegram_username||null,existingManager.mc_nickname,territoryId,territoryId,targetId,targetId).run();
           const repaired=await env.DB.prepare(`SELECT owner_telegram_id FROM territories WHERE id=?`).bind(territoryId).first();
-          if(Number(repaired?.owner_telegram_id||0)===targetId&&typeof ensureFirstCityMarker==='function'){
+          if(Number(repaired?.owner_telegram_id||0)!==targetId)return false;
+          if(typeof ensureFirstCityMarker==='function'){
             try{await ensureFirstCityMarker(env,territoryId)}catch(error){console.error('First city marker repair after owner recovery:',territoryId,error)}
           }
         }
