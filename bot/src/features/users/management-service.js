@@ -104,14 +104,24 @@ async function addManagedUser(request, env) {
   // registration/recovery). Choose the users write from the actual users row,
   // not from user_directory, so recovery updates instead of colliding on
   // users.telegram_id and surfacing a generic 500.
-  const statements=[existingUser
-    ? env.DB.prepare(`UPDATE users SET telegram_username=?,mc_nickname=?,status='verified',xuid=?,skin_texture_id=? WHERE telegram_id=? AND status<>'removed'`).bind(username,nickname,xuid,textureId,telegramId)
-    : env.DB.prepare(`INSERT INTO users (telegram_id,telegram_username,mc_nickname,status,created_at,xuid,skin_texture_id) VALUES (?,?,?,?,?,?,?)`).bind(telegramId,username,nickname,'verified',now,xuid,textureId)];
-  statements.push(existing
-    ? env.DB.prepare(`UPDATE user_directory SET telegram_username=?,mc_nickname=?,auto_linked=0,hidden=0,updated_at=? WHERE id=?`).bind(username,nickname,now,directoryId)
-    : env.DB.prepare(`INSERT INTO user_directory (id,telegram_id,telegram_username,mc_nickname,auto_linked,hidden,created_at,updated_at) VALUES (?,?,?,?,0,0,?,?)`).bind(directoryId,telegramId,username,nickname,now,now));
-  statements.push(env.DB.prepare(`DELETE FROM pre_registered_users WHERE (telegram_username IS NOT NULL AND lower(telegram_username)=lower(?)) OR (mc_nickname=? AND hidden=0)`).bind(username||'',nickname));
-  try{await env.DB.batch(statements)}catch(error){
+  const userWrite=existingUser
+    ? env.DB.prepare(`UPDATE users SET telegram_username=?,mc_nickname=?,status='verified',xuid=?,skin_texture_id=? WHERE telegram_id=? AND status<>'removed' AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(username,nickname,xuid,textureId,telegramId,telegramId)
+    : env.DB.prepare(`INSERT INTO users (telegram_id,telegram_username,mc_nickname,status,created_at,xuid,skin_texture_id) SELECT ?,?,?,?, ?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(telegramId,username,nickname,'verified',now,xuid,textureId,telegramId);
+  const directoryWrite=existing
+    ? env.DB.prepare(`UPDATE user_directory SET telegram_username=?,mc_nickname=?,auto_linked=0,hidden=0,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified') AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(username,nickname,now,directoryId,telegramId,telegramId)
+    : env.DB.prepare(`INSERT INTO user_directory (id,telegram_id,telegram_username,mc_nickname,auto_linked,hidden,created_at,updated_at) SELECT ?,?,?,?,0,0,?,? WHERE EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified') AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(directoryId,telegramId,username,nickname,now,now,telegramId,telegramId);
+  const statements=[
+    userWrite,
+    directoryWrite,
+    env.DB.prepare(`DELETE FROM pre_registered_users WHERE ((telegram_username IS NOT NULL AND lower(telegram_username)=lower(?)) OR (mc_nickname=? AND hidden=0)) AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified') AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(username||'',nickname,telegramId,telegramId),
+  ];
+  try{
+    const writes=await env.DB.batch(statements);
+    if(Number(writes?.[0]?.meta?.changes||0)!==1||Number(writes?.[1]?.meta?.changes||0)!==1){
+      const lock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
+      return json({ok:false,error:lock?'Аккаунт находится в процессе удаления':'Не удалось восстановить запись пользователя. Обновите список и повторите действие.'},409);
+    }
+  }catch(error){
     if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
     if(/mc_nickname already claimed|UNIQUE constraint failed: users\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
     throw error;
