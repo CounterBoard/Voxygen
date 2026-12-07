@@ -1,7 +1,7 @@
 # Territory ratings and reviews
 
 **Status:** current implementation  
-**Updated:** 2026-12-06  
+**Updated:** 2026-12-07  
 **UI source:** `src/features/territory-details/TerritoryFeedbackPanel.jsx`  
 **Backend service:** `bot/src/features/territories/feedback-service.js`; **API dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`
 
@@ -56,3 +56,10 @@ The territory detail page embeds a feedback panel for rating territories and man
 - Nickname confirmation controls in the unauthenticated profile state use a full-width field and full-width confirmation action within the profile's existing horizontal inset.
 
 **Regression coverage:** `tests/territory-feedback-service.test.js`, `tests/territory-feedback-ui.test.js` and `tests/voxygen-change-request-ui.test.js`.
+
+
+## Review card spacing (2026-12-07)
+
+Review cards use a single vertical flex layout with an 8 px gap between the author/action row, review text or edit field, manager reply and reply composer. The author/action row and review text/edit field no longer combine independent bottom margins, so the distance below the review text and edit field matches the distance around the edit/delete controls.
+
+**Regression coverage:** `tests/territory-ui-regressions.test.js`.
