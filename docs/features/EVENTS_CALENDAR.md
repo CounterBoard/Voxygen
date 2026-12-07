@@ -1,7 +1,7 @@
 # Events and calendar modules
 
 **Status:** current implementation  
-**Updated:** 2026-12-06
+**Updated:** 2026-12-07
 
 ## Module boundaries
 
@@ -64,4 +64,7 @@ This split does not change event routes, payloads, database schema, cron order o
 
 ## Event cover edit control (2026-12-07)
 
-The **Remove cover** action in the event edit form is a full-width destructive button matching the create-form control. Its spacing above and below is balanced. The add-territory modal now tracks `window.visualViewport` resize/scroll events, uses the visible viewport's top and height, and keeps 12 px insets on all sides while the keyboard is open.
+The **Remove cover** action in the event create/edit forms is a full-width destructive button. The vertical gap above and below it is 8 px; the edit form removes the duplicate wrapper bottom margin and uses the same 8 px gap before its save row. The add-territory modal tracks both `window.visualViewport` resize/scroll and Telegram WebApp `viewportChanged` events, uses the smallest current visible-height signal, scrolls the focused field into view when the keyboard opens, and retains equal content insets at the bottom.
+
+
+**Regression coverage:** `tests/territory-ui-regressions.test.js` covers cover-button spacing and the Telegram/visual viewport keyboard contract.
