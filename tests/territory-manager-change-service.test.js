@@ -47,7 +47,10 @@ function createHarness({
       if (batchTransition === "promote") {
         state.manager = true;
         state.member = false;
-      } else if (batchTransition === "promote-ownerless") {\n        state.manager = true;\n        state.member = false;\n        state.ownerId = Number(targetId);\n      } else if (batchTransition === "demote" || batchTransition === "owner-demote") {
+      } else if (batchTransition === "promote-ownerless") {
+        state.manager = true;
+        state.member = false;
+        state.ownerId = Number(targetId);\n      } else if (batchTransition === "demote" || batchTransition === "owner-demote") {
         state.manager = false;
         state.member = true;
         if (batchTransition === "owner-demote") state.ownerId = Number(nextOwner?.telegram_id || 0);
