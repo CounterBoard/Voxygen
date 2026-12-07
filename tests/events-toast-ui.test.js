@@ -39,9 +39,10 @@ test('event creation success can repeat with the same text and still restarts it
 });
 
 test('event creation collapses after publish and cover removal matches the reminder delete control', () => {
-  assert.match(events, /onPublished=\{async\(\)=>\{await load\(\);setCreateExpanded\(false\);\}\}/);
+  assert.match(events, /onPublished=\\{async\\(\\)=>\\{await load\\(\\);setCreateExpanded\\(false\\);\\}\\}/);
   assert.match(events, /Убрать обложку/);
-  assert.match(events, /width:'100%',marginTop:6,border:'1px solid var\(--theme-color-status-danger-border\)',borderRadius:10/);
+  assert.match(events, /width:'100%',marginTop:8,border:'1px solid var\\(--theme-color-status-danger-border\\)',borderRadius:10/);
+  assert.match(events, /minHeight:47,marginTop: 8/);
 });
 
 test('event coordinate fields preserve spaces while the user is typing', () => {
