@@ -1,7 +1,7 @@
 # Territory screenshots
 
 **Status:** current implementation  
-**Updated:** 2026-12-06  
+**Updated:** 2026-12-07  
 **UI source:** `src/features/territory-details/TerritoryScreenshotsPanel.jsx`  
 **API source:** `bot/src/features/territories/screenshots-service.js` (composed by `bot/src/worker.js`)
 
