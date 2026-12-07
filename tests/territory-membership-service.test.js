@@ -5,6 +5,7 @@ import { createTerritoryMembershipService } from "../bot/src/features/territorie
 function createHarness({
   auth = { user: { id: 7, username: "manager" } },
   manager = true,
+  role = 'user',
   first = () => null,
   all = () => ({ results: [] }),
   run = () => ({ meta: { changes: 1 } }),
@@ -47,7 +48,7 @@ function createHarness({
   const service = createTerritoryMembershipService({
     requireUser: async () => auth,
     ensureWorldTables: async () => { calls.ensureWorld += 1; },
-    getRoleByTelegramId: async () => 'user',
+    getRoleByTelegramId: async () => role,
     json: (body, status = 200) => ({ body, status }),
     normalizeMcNickname: value => String(value ?? "").trim(),
     isTerritoryManager: async (...args) => {
@@ -503,4 +504,21 @@ test("a deletion lock appearing before invite notification claim prevents Telegr
   assert.ok(claim.sql.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
   assert.equal(claim.values.at(-1), 99);
   assert.equal(h.calls.telegram.length, 0);
+});
+
+test("main inspector can read a territory's complete membership list without being a member", async () => {
+  const h = createHarness({
+    manager: false,
+    role: "main_inspector",
+    first: query => query.sql.includes("FROM territories") ? { id: "city-1", name: "Test City", owner_telegram_id: 7 } : null,
+    all: query => query.sql.includes("FROM city_memberships") ? { results: [{ telegram_id: 99, mc_nickname: "Resident" }] } : { results: [] },
+  });
+  const url = new URL("https://voxygen.test/api/city/management?territoryId=city-1");
+  const result = await h.getCityManagement({}, h.env, url);
+
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.isManager, true);
+  assert.equal(result.body.owner, true);
+  assert.equal(result.body.members.length, 1);
+  assert.equal(result.body.members[0].mc_nickname, "Resident");
 });
