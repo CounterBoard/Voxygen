@@ -92,15 +92,19 @@ test("promoting the first resident assigns the actual owner and ensures the firs
   assert.deepEqual(h.calls.firstMarker, [[h.env, "city-1"]]);
 });
 
-test("promotion does not silently choose an owner when orphaned manager rows already exist", async () => {
+test("main inspector selection assigns the first owner even when other manager rows already exist", async () => {
   const h = createHarness({ managers: [{ telegram_id: 17, role: "founder" }] });
   const result = await h.service.manageTerritoryResident(
     h.request({ territoryId: "city-1", action: "promote", telegramId: 42 }),
     h.env,
   );
 
-  assert.equal(result.status, 409);
-  assert.match(result.body.error, /не назначен владелец/);
-  assert.equal(h.calls.batches.length, 0);
-  assert.equal(h.calls.firstMarker.length, 0);
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { ok: true, action: "promote", telegramId: 42 });
+  assert.equal(h.state.ownerId, 42);
+  assert.equal(h.state.manager, true);
+  assert.equal(h.state.member, false);
+  assert.equal(h.calls.batches.length, 1);
+  assert.equal(h.calls.batches[0].length, 3);
+  assert.deepEqual(h.calls.firstMarker, [[h.env, "city-1"]]);
 });
