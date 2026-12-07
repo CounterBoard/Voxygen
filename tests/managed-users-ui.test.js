@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 const panel = readFileSync(new URL('../src/features/admin-tools/ManagedUsersPanel.jsx', import.meta.url), 'utf8');
+const router = readFileSync(new URL('../bot/src/http/router.js', import.meta.url), 'utf8');
+const worker = readFileSync(new URL('../bot/src/worker.js', import.meta.url), 'utf8');
 const inspectorStart = app.indexOf('function MainInspectorPanel(');
 const inspectorEnd = app.indexOf('function MainInspectorManagersModal(', inspectorStart);
 const inspector = app.slice(inspectorStart, inspectorEnd);
@@ -44,4 +46,14 @@ test('managed users retain validation, editable fields and operation loading sta
   assert.match(panel, /disabled=\{userSaving\}/);
   assert.match(panel, /Пользователь добавлен\. Username появится после входа в Voxygen\./);
   assert.match(panel, /Данные сохранены\. Username обновится после входа пользователя\./);
+});
+
+
+test('main inspector can recover an incorrectly verified nickname registration by Telegram ID without relying on the directory list', () => {
+  assert.match(panel, /recoveryTelegramId/);
+  assert.match(panel, /\/api\/admin\/users\/reopen-nickname-registration/);
+  assert.match(panel, /Восстановить подачу заявки/);
+  assert.match(panel, /window\.confirm\('Сбросить ошибочное подтверждение никнейма\?/);
+  assert.match(router, /url\.pathname === "\/api\/admin\/users\/reopen-nickname-registration"/);
+  assert.match(worker, /reopenNicknameRegistration,/);
 });
