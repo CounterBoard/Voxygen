@@ -712,6 +712,7 @@ const apiRouter = createApiRouter({
   updateTerritoryCoords,
   updateTerritoryOwner,
   updateTerritoryManager,
+  manageTerritoryResident,
   getUserSettings,
   saveUserSettings,
   getAdminGlobalSettings,
