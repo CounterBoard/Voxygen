@@ -50,7 +50,8 @@ function createHarness({
       } else if (batchTransition === "promote-ownerless") {
         state.manager = true;
         state.member = false;
-        state.ownerId = Number(targetId);\n      } else if (batchTransition === "demote" || batchTransition === "owner-demote") {
+        state.ownerId = Number(targetId);
+      } else if (batchTransition === "demote" || batchTransition === "owner-demote") {
         state.manager = false;
         state.member = true;
         if (batchTransition === "owner-demote") state.ownerId = Number(nextOwner?.telegram_id || 0);
@@ -63,7 +64,8 @@ function createHarness({
     escapeHtml: value => String(value ?? ""),
     hideRecruitmentIfContactLost: async (...args) => { calls.recruitmentCleanup.push(args); },
     notifyTerritoryManagers: async (...args) => { calls.managerNotifications.push(args); },
-    evaluateAchievementsForTerritory: async (...args) => { calls.achievementEvaluations.push(args); },\n    ensureFirstCityMarker: async (...args) => { calls.firstCityMarkers.push(args); },
+    evaluateAchievementsForTerritory: async (...args) => { calls.achievementEvaluations.push(args); },
+    ensureFirstCityMarker: async (...args) => { calls.firstCityMarkers.push(args); },
   });
   return { ...service, DB, calls, env: { DB }, targetId };
 }
