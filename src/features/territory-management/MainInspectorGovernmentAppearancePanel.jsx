@@ -146,7 +146,6 @@ export function MainInspectorGovernmentAppearancePanel({ initData, territories =
   if (!governmentTerritories.length) return null;
   return (
     <div style={{ marginTop: 12, marginBottom: 12 }}>
-      <div className="atlas-display" style={{ fontSize: 16, fontWeight: 800, marginBottom: 8 }}>
       {governmentTerritories.map(territory => (
         <GovernmentTerritoryAppearanceCard key={territory.id} territory={territory} initData={initData} onChanged={onTerritoriesChanged} ui={ui} />
       ))}
