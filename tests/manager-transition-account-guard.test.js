@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { applyManagerChange } from "../bot/src/worker.js";
 
 class ManagerTransitionD1 {
-  constructor() { this.manager = false; this.member = true; this.batchStatements = []; }
+  constructor() { this.manager = false; this.member = true; this.ownerId = null; this.batchStatements = []; }
   prepare(sql) {
     let values = [];
     const normalized = sql.replace(/\\s+/g, " ").trim();
@@ -11,7 +11,7 @@ class ManagerTransitionD1 {
       bind: (...args) => { values = args; return {
         first: async () => {
           if (normalized.includes("SELECT id,name,owner_telegram_id FROM territories")) return { id: "t-1", name: "Test", owner_telegram_id: null };
-          if (normalized.includes("SELECT 1 FROM territory_managers")) return this.manager ? { 1: 1 } : null;
+          if (normalized.includes("SELECT telegram_id,telegram_username,mc_nickname FROM users")) return { telegram_id: 42, telegram_username: "resident", mc_nickname: "Player" };\n          if (normalized.includes("SELECT owner_telegram_id FROM territories")) return { owner_telegram_id: this.ownerId };\n          if (normalized.includes("SELECT 1 FROM territory_managers")) return this.manager ? { 1: 1 } : null;
           if (normalized.includes("SELECT 1 FROM city_memberships")) return this.member ? { 1: 1 } : null;
           return null;
         },
@@ -26,7 +26,7 @@ class ManagerTransitionD1 {
   }
   async batch(statements) {
     this.batchStatements = statements.map(x => x.statement);
-    this.manager = true; this.member = false;
+    this.manager = true; this.member = false; this.ownerId = 42;
     return statements.map(() => ({ meta: { changes: 1 } }));
   }
 }
