@@ -438,7 +438,7 @@ test("HTTP screenshot approval broadcasts the Telegram photo file ID to opted-in
   const h = harness({
     screenshot: {
       id: "shot-1", territory_id: "city-1", telegram_id: 44, telegram_username: "reviewer",
-      mc_nickname: "§bPlayer", territory_name: "§aNorth", status: "pending", file_id: "file-1",
+      author_mc_nickname: "§bPlayer", territory_name: "§aNorth", status: "pending", file_id: "file-1",
     },
     role: "user",
     isManager: true,
@@ -462,7 +462,7 @@ test("Telegram screenshot approval broadcasts the photo after removing moderatio
   const h = harness({
     screenshot: {
       id: "shot-1", territory_id: "city-1", telegram_id: 44, telegram_username: "reviewer",
-      mc_nickname: "§bPlayer", territory_name: "§aNorth", status: "pending", file_id: "file-1",
+      author_mc_nickname: "§bPlayer", territory_name: "§aNorth", status: "pending", file_id: "file-1",
     },
     role: "user",
     isManager: true,
