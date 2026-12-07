@@ -6,15 +6,16 @@ function recoveryHarness({ user = { telegram_id: 3001, telegram_username: "playe
   const calls = { first: [], batches: [], telegram: [] };
   const DB = {
     prepare(sql) {
-      const statement = { sql: String(sql), values: [] };
       return {
-        bind(...values) { statement.values = values; return this; },
+        sql: String(sql),
+        values: [],
+        bind(...values) { this.values = values; return this; },
         async first() {
-          calls.first.push(statement);
-          if (statement.sql.includes("account_deletion_locks")) return locked ? { locked: 1 } : null;
-          if (statement.sql.includes("lower(trim(mc_nickname))")) return null;
-          if (statement.sql.includes("FROM users WHERE telegram_id=?")) return user;
-          if (statement.sql.includes("FROM user_directory WHERE telegram_id=?")) return directory;
+          calls.first.push({ sql: this.sql, values: this.values });
+          if (this.sql.includes("account_deletion_locks")) return locked ? { locked: 1 } : null;
+          if (this.sql.includes("lower(trim(mc_nickname))")) return null;
+          if (this.sql.includes("FROM users WHERE telegram_id=?")) return user;
+          if (this.sql.includes("FROM user_directory WHERE telegram_id=?")) return directory;
           return null;
         },
         async run() { return { meta: { changes: 1 } }; },
