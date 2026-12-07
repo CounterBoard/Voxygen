@@ -119,7 +119,7 @@ test("user registration schema installs case-insensitive nickname guards and an 
   assert.ok(schema.includes("lower(trim(existing.mc_nickname))=lower(trim(NEW.mc_nickname))"));
 });
 
-function createNicknameRecoveryHarness({ status = "verified", locked = false, territoryRelation = null, telegramOk = true } = {}) {
+function createNicknameRecoveryHarness({ status = "verified", locked = false, territoryRelation = null, telegramOk = true, inspector = false, mainInspector = "" } = {}) {
   const calls = { queries: [], runs: [], batches: [], telegram: [] };
   const DB = {
     prepare(sql) {
@@ -134,6 +134,7 @@ function createNicknameRecoveryHarness({ status = "verified", locked = false, te
               if (query.sql.includes("SELECT telegram_id,telegram_username,mc_nickname,status")) {
                 return { telegram_id: 3001, telegram_username: "player", mc_nickname: "WrongNick", status };
               }
+              if (query.sql.includes("FROM inspectors")) return inspector ? { telegram_id: 3001 } : null;
               if (query.sql.includes("account_deletion_locks")) return locked ? { locked: 1 } : null;
               if (query.sql.includes("owner_telegram_id=?")) return territoryRelation === "owner" ? { 1: 1 } : null;
               if (query.sql.includes("FROM territory_managers")) return territoryRelation === "manager" ? { 1: 1 } : null;
@@ -176,7 +177,7 @@ function createNicknameRecoveryHarness({ status = "verified", locked = false, te
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ telegramId: 3001 }),
   });
-  return { service, calls, env: { DB }, request };
+  return { service, calls, env: { DB, INSPECTOR_CHAT_ID: mainInspector }, request };
 }
 
 test("main inspector can safely reopen an incorrectly verified nickname registration by Telegram ID", async () => {
@@ -214,4 +215,18 @@ test("nickname registration recovery respects account deletion locks", async () 
   assert.equal(result.status, 409);
   assert.match(result.body.error, /процессе удаления/);
   assert.equal(h.calls.batches.length, 0);
+});
+
+test("nickname registration recovery refuses inspector and main-inspector accounts", async () => {
+  const inspectorHarness = createNicknameRecoveryHarness({ inspector: true });
+  const inspectorResult = await inspectorHarness.service.reopenNicknameRegistration(inspectorHarness.request(), inspectorHarness.env);
+  assert.equal(inspectorResult.status, 409);
+  assert.match(inspectorResult.body.error, /полномочия инспектора/);
+  assert.equal(inspectorHarness.calls.batches.length, 0);
+
+  const mainHarness = createNicknameRecoveryHarness({ mainInspector: "3001" });
+  const mainResult = await mainHarness.service.reopenNicknameRegistration(mainHarness.request(), mainHarness.env);
+  assert.equal(mainResult.status, 403);
+  assert.match(mainResult.body.error, /главного инспектора/);
+  assert.equal(mainHarness.calls.batches.length, 0);
 });
