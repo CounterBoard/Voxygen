@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTerritoryScreenshotsService } from "../bot/src/features/territories/screenshots-service.js";
 
 function harness(overrides = {}) {
-  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], notifications: [], ensured: 0 };
+  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], notifications: [], photoNotifications: [], ensured: 0 };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -52,6 +52,7 @@ function harness(overrides = {}) {
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
     evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
     notifyTerritoryManagers: async (...args) => { calls.notifications.push(args); },
+    notifyTerritoryPhoto: async (...args) => { calls.photoNotifications.push(args); return 1; },
     escapeHtml: value => String(value ?? '').replace(/[&<>\"]/g, ''),
     stripMinecraftFormatting: value => String(value ?? '').replace(/§[0-9A-FK-ORa-fk-or]/g, ''),
     json: (body, status = 200) => ({ body, status }),
@@ -366,8 +367,10 @@ test("territory managers may publish their own screenshots without messaging the
   assert.equal(result.body.screenshot.status, "approved");
   assert.equal(h.calls.multipart.length, 0);
   assert.equal(h.calls.telegram.length, 0);
-  assert.equal(h.calls.notifications.length, 1);
-  assert.equal(h.calls.notifications[0][3], 44);
+  assert.equal(h.calls.photoNotifications.length, 1);
+  assert.equal(h.calls.notifications.length, 0);
+  assert.equal(h.calls.photoNotifications[0][4], 44);
+  assert.equal(h.calls.photoNotifications[0][2].type, 'image/jpeg');
 });
 
 test("non-residents cannot submit screenshots to an ordinary territory", async () => {
@@ -420,5 +423,13 @@ test("approved founder screenshots do not message the uploader and notify subscr
   assert.match(message, /North/);
   assert.doesNotMatch(message, /§a/);
   assert.equal(excludedUploader, 44);
+  assert.equal(h.calls.photoNotifications.length, 1);
+  assert.equal(h.calls.notifications.length, 0);
+  assert.equal(h.calls.photoNotifications[0][1], "city-1");
+  assert.equal(h.calls.photoNotifications[0][2].type, "image/jpeg");
+  assert.match(h.calls.photoNotifications[0][3], /Новый скриншот/);
+  assert.doesNotMatch(h.calls.photoNotifications[0][3], /§a/);
+  assert.deepEqual(h.calls.photoNotifications[0][4], 44);
+  assert.deepEqual(h.calls.photoNotifications[0][5], { filename: "screenshot.jpg", parse_mode: "HTML" });
   assert.ok(h.calls.sql.some(call => call.method === "run" && call.sql.includes("INSERT INTO screenshots")));
 });
