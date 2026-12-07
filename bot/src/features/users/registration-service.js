@@ -123,14 +123,14 @@ async function handleNicknameCallback(env, callbackQuery, approved) {
   const actuallyVerified = currentUser?.status === "verified";
   const callbackText = decisionApproved
     ? (actuallyVerified ? "Ник подтверждён" : "Заявка уже обработана")
-    : (changed ? "Заявка отклонена" : "Заявка уже обработана");
+    : (changed ? "Заявка отклонена" : currentUser?.status === "verified" ? "Пользователь уже подтверждён; откройте управление пользователями" : "Заявка уже обработана");
 
   await telegram(env, "answerCallbackQuery", {
     callback_query_id: callbackQuery.id,
     text: callbackText
   });
   try { await telegram(env, "editMessageReplyMarkup", { chat_id: callbackQuery.message.chat.id, message_id: callbackQuery.message.message_id, reply_markup: { inline_keyboard: [] } }); } catch {}
-  if (decisionApproved && actuallyVerified && currentUser?.mc_nickname) {
+  if (decisionApproved && changed && actuallyVerified && currentUser?.mc_nickname) {
     try {
       await telegram(env, "sendMessage", {
         chat_id: telegramId,
@@ -146,7 +146,7 @@ async function handleNicknameCallback(env, callbackQuery, approved) {
       });
     } catch (error) { console.error("Could not notify nickname applicant:", error); }
   }
-  if (actuallyVerified) {
+  if (decisionApproved && changed && actuallyVerified) {
     try { await syncGeyserSkinForUser(env,telegramId,currentUser?.mc_nickname,null); } catch(error){ console.error('Geyser skin sync after nickname approval:',error); }
     await notifyPendingInvitesForUser(env, telegramId);
   }
