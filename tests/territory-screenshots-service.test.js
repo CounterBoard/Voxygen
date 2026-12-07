@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTerritoryScreenshotsService } from "../bot/src/features/territories/screenshots-service.js";
 
 function harness(overrides = {}) {
-  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], ensured: 0 };
+  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], notifications: [], ensured: 0 };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -51,6 +51,9 @@ function harness(overrides = {}) {
     telegramMultipart: async (...args) => { calls.multipart.push(args); return { response: { ok: true }, data: { ok: true, result: { photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
     evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
+    notifyTerritoryManagers: async (...args) => { calls.notifications.push(args); },
+    escapeHtml: value => String(value ?? '').replace(/[&<>\"]/g, ''),
+    stripMinecraftFormatting: value => String(value ?? '').replace(/§[0-9A-FK-ORa-fk-or]/g, ''),
     json: (body, status = 200) => ({ body, status }),
     withCors: response => response,
   });
@@ -390,4 +393,29 @@ test("only the main inspector may upload directly approved government screenshot
   assert.equal(allowedResult.body.ok, true);
   assert.equal(allowedResult.body.screenshot.status, "approved");
   assert.equal(allowed.calls.telegram.length, 0);
+});
+
+test("approved founder screenshots do not message the uploader and notify subscribed territory members", async () => {
+  const h = harness({
+    territory: { id: "city-1", name: "§aNorth", owner_telegram_id: 44, is_government: 0 },
+    managers: [{ telegram_id: 44 }],
+    role: "user",
+  });
+  const form = new FormData();
+  form.append("territoryId", "city-1");
+  form.append("photo", new File([new Uint8Array([1, 2, 3])], "screenshot.jpg", { type: "image/jpeg" }));
+  const result = await h.uploadScreenshot({ formData: async () => form }, h.env);
+
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.screenshot.status, "approved");
+  assert.equal(h.calls.multipart.length, 0);
+  assert.equal(h.calls.telegram.length, 0);
+  assert.equal(h.calls.notifications.length, 1);
+  const [, territoryId, message, excludedUploader] = h.calls.notifications[0];
+  assert.equal(territoryId, "city-1");
+  assert.match(message, /Новый скриншот/);
+  assert.match(message, /North/);
+  assert.doesNotMatch(message, /§a/);
+  assert.equal(excludedUploader, 44);
+  assert.ok(h.calls.sql.some(call => call.method === "run" && call.sql.includes("INSERT INTO screenshots")));
 });
