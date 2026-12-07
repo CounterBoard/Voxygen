@@ -13,7 +13,7 @@ function createHarness({
 } = {}) {
   const calls = {
     prepared: [], batches: [], telegram: [], managerNotifications: [],
-    recruitmentCleanup: [], achievementEvaluations: [],
+    recruitmentCleanup: [], achievementEvaluations: [], firstCityMarkers: [],
   };
   const DB = {
     prepare(sql) {
