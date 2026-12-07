@@ -37,3 +37,15 @@ test("purchase notifications use the configured banker and remain best-effort", 
   assert.ok(worker.includes("createTelegramNotificationsService"));
   assert.ok(worker.includes("notifyBankerOfPurchase,"));
 });
+
+
+test("territory photo notifications send one photo with caption to subscribed recipients and exclude the uploader", () => {
+  assert.ok(source.includes("async function notifyTerritoryPhoto"));
+  assert.ok(source.includes("form.append('photo', photo, options.filename || 'screenshot.jpg')"));
+  assert.ok(source.includes("telegramMultipart(env, 'sendPhoto', form)"));
+  assert.ok(source.includes("String(recipient.telegram_id) === String(excludeId)"));
+  assert.ok(source.includes("await shouldReceiveTerritoryNotification(env, territoryId, recipient.telegram_id)"));
+  assert.ok(source.includes("notifyTerritoryPhoto,"));
+  assert.ok(worker.includes("notifyTerritoryPhoto,"));
+  assert.ok(worker.includes("telegramMultipart,"));
+});
