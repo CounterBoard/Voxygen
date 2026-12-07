@@ -610,6 +610,7 @@ const {
   demoteManager,
   updateTerritoryOwner,
   updateTerritoryManager,
+  manageTerritoryResident,
 } = createTerritoryAdministrationService({
   requireUser,
   requireMainInspector,
