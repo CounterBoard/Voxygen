@@ -104,7 +104,8 @@ async function uploadScreenshot(request, env) {
     const cleanTerritory=stripMinecraftFormatting(territory.name)||'Территория';
     const cleanAuthor=stripMinecraftFormatting(authorNickname||username)||'Пользователь';
     const notification=`📷 <b>Скриншот добавлен</b>\n\n🏙 ${escapeHtml(cleanTerritory)}\n👤 ${escapeHtml(cleanAuthor)}`;
-    await notifyTerritoryPhoto(env,territoryId,file,notification,Number(user.id),{filename:'screenshot.jpg',parse_mode:'HTML'});
+    try { await notifyTerritoryPhoto(env,territoryId,file,notification,Number(user.id),{filename:'screenshot.jpg',parse_mode:'HTML'}); }
+    catch(error) { console.error('Direct screenshot photo notification failed:',territoryId,error); }
     await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
     return json({ok:true,screenshot:{id:screenshotId,status:'approved',url:`/api/screenshots/${screenshotId}`}});
   }
@@ -340,8 +341,12 @@ async function handleScreenshotCallback(env, callbackQuery) {
     const cleanTerritory = stripMinecraftFormatting(screenshot.territory_name) || 'Территория';
     const cleanAuthor = stripMinecraftFormatting(screenshot.author_mc_nickname || screenshot.telegram_username) || 'Пользователь';
     const notification = `📷 <b>Скриншот добавлен</b>\n\n🏙 ${escapeHtml(cleanTerritory)}\n👤 ${escapeHtml(cleanAuthor)}`;
-    await notifyTerritoryPhoto(env, screenshot.territory_id, String(screenshot.file_id), notification,
-      Number(screenshot.telegram_id), { parse_mode: 'HTML', residentsOnly: true });
+    try {
+      await notifyTerritoryPhoto(env, screenshot.territory_id, String(screenshot.file_id), notification,
+        Number(screenshot.telegram_id), { parse_mode: 'HTML', residentsOnly: true });
+    } catch (error) {
+      console.error('Approved screenshot callback photo notification failed:', screenshot.territory_id, error);
+    }
   }
 
   return json({ ok: true });
