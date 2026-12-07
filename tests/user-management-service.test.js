@@ -118,3 +118,95 @@ test("user registration schema installs case-insensitive nickname guards and an 
   assert.ok(schema.includes("existing.telegram_id<>OLD.telegram_id"));
   assert.ok(schema.includes("lower(trim(existing.mc_nickname))=lower(trim(NEW.mc_nickname))"));
 });
+
+function createNicknameRecoveryHarness({ status = "verified", locked = false, territoryRelation = null, telegramOk = true } = {}) {
+  const calls = { queries: [], runs: [], telegram: [] };
+  const DB = {
+    prepare(sql) {
+      const query = { sql: String(sql), values: [] };
+      return {
+        bind(...values) {
+          query.values = values;
+          return {
+            async first() {
+              calls.queries.push(query);
+              if (query.sql.includes("SELECT telegram_id,telegram_username,mc_nickname,status")) {
+                return { telegram_id: 3001, telegram_username: "player", mc_nickname: "WrongNick", status };
+              }
+              if (query.sql.includes("account_deletion_locks")) return locked ? { locked: 1 } : null;
+              if (query.sql.includes("FROM territories WHERE owner_telegram_id")) return territoryRelation === "owner" ? { 1: 1 } : null;
+              if (query.sql.includes("FROM territory_managers")) return territoryRelation === "manager" ? { 1: 1 } : null;
+              if (query.sql.includes("FROM city_memberships")) return territoryRelation === "member" ? { 1: 1 } : null;
+              return null;
+            },
+            async run() {
+              calls.runs.push(query);
+              if (query.sql.includes("UPDATE users SET status='rejected'")) return { meta: { changes: 1 } };
+              return { meta: { changes: 1 } };
+            },
+          };
+        },
+      };
+    },
+  };
+  const service = createUserManagementService({
+    requireMainInspector: async () => ({ user: { id: 1, username: "chief" } }),
+    ensureWorldTables: async () => {},
+    ensureUserDirectoryTable: async () => {},
+    json: (body, status = 200) => ({ body, status }),
+    normalizeUsername: value => String(value || "").replace(/^@+/, "").trim(),
+    telegram: async (_env, method, payload) => {
+      calls.telegram.push({ method, payload });
+      return { response: { ok: telegramOk }, data: { ok: telegramOk } };
+    },
+    syncGeyserSkinForUser: async () => null,
+    skinUrlFromTexture: () => null,
+    repairOrphanedTerritoryOwnersForUser: async () => {},
+    rekeyManagedUserId: async () => {},
+    hideRecruitmentIfContactLost: async () => {},
+    removeManagedUserRelations: async () => {},
+  });
+  const request = () => new Request("https://voxygen.test/api/admin/users/reopen-nickname-registration", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ telegramId: 3001 }),
+  });
+  return { service, calls, env: { DB }, request };
+}
+
+test("main inspector can safely reopen an incorrectly verified nickname registration by Telegram ID", async () => {
+  const h = createNicknameRecoveryHarness();
+  const result = await h.service.reopenNicknameRegistration(h.request(), h.env);
+
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { ok: true, telegramId: 3001, status: "rejected", notificationSent: true });
+  const update = h.calls.runs.find(query => query.sql.includes("UPDATE users SET status='rejected'"));
+  assert.ok(update);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM territories WHERE owner_telegram_id/);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM territory_managers/);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM city_memberships/);
+  assert.deepEqual(update.values, [3001, 3001, 3001, 3001, 3001]);
+  assert.ok(h.calls.runs.some(query => query.sql.includes("UPDATE user_directory SET hidden=1")));
+  assert.equal(h.calls.telegram[0].method, "sendMessage");
+  assert.equal(h.calls.telegram[0].payload.chat_id, 3001);
+});
+
+test("nickname registration recovery refuses accounts with territory ownership or membership relations", async () => {
+  for (const relation of ["owner", "manager", "member"]) {
+    const h = createNicknameRecoveryHarness({ territoryRelation: relation });
+    const result = await h.service.reopenNicknameRegistration(h.request(), h.env);
+    assert.equal(result.status, 409);
+    assert.match(result.body.error, /связаны с управлением или членством территории/);
+    assert.equal(h.calls.runs.length, 0);
+    assert.equal(h.calls.telegram.length, 0);
+  }
+});
+
+test("nickname registration recovery respects account deletion locks", async () => {
+  const h = createNicknameRecoveryHarness({ locked: true });
+  const result = await h.service.reopenNicknameRegistration(h.request(), h.env);
+  assert.equal(result.status, 409);
+  assert.match(result.body.error, /процессе удаления/);
+  assert.equal(h.calls.runs.length, 0);
+});
