@@ -13,6 +13,7 @@ function createHarness({ managers = [] } = {}) {
         bind(...values) {
           query.values = values;
           return {
+            sql: query.sql,
             async first() {
               if (query.sql.includes("SELECT id,name,owner_telegram_id,owner_telegram_username,is_government")) {
                 return { id: "city-1", name: "Test City", owner_telegram_id: state.ownerId, owner_telegram_username: null, is_government: 0 };
