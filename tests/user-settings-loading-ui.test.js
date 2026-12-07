@@ -108,7 +108,8 @@ test('profile settings save automatically and expose a role-aware restore-defaul
   assert.match(settingsModal, /timezone:'UTC\+3'/);
   assert.match(settingsModal, /eventNotifications:false/);
   assert.match(settingsModal, /enabled:item\.role==='manager'/);
-  assert.match(settingsModal, /Изменения сохраняются автоматически/);
+  assert.doesNotMatch(settingsModal, /Изменения сохраняются автоматически/);
+  assert.match(settingsModal, /<Button onClick=\{restoreDefaults\} disabled=\{saving\} fullWidth style=\{\{marginTop:15\}\}>По умолчанию<\/Button>/);
   assert.match(settingsModal, /По умолчанию/);
   assert.doesNotMatch(settingsModal, /Сохранить настройки/);
 });
