@@ -1,7 +1,7 @@
 # User registration and nickname moderation
 
 **Status:** current implementation  
-**Updated:** 2026-12-06  
+**Updated:** 2026-12-07  
 **Runtime:** `bot/src/features/users/registration-service.js`
 
 ## Responsibility
@@ -19,7 +19,7 @@ The API router owns `POST /api/profile/claim` method/path dispatch. Worker compo
 - Inspector notification still happens after the pending row is persisted. Missing inspector configuration returns HTTP 500; Telegram delivery failure returns HTTP 502 and does not silently report success.
 - Only main inspectors and inspectors may process nickname callbacks. Unauthorized callbacks are answered and ignored. The callback passes the Telegram username into role resolution, preserving main-inspector access when configuration uses a username instead of a numeric Telegram ID.
 - Callback handling checks the acting inspector's deletion lock before role resolution and repeats that guard inside the pending-only status UPDATE, closing the race between webhook dispatch and the moderation write. Approval also passes through the normalized nickname trigger; if another account claimed a case-variant nickname first, the callback is answered with a clear conflict instead of failing the webhook. Existing target-account deletion-lock errors, already-processed/idempotent response text, markup removal and applicant notification behavior remain intact.
-- Skin synchronization and pending-invitation delivery occur only after the account is actually verified. Skin errors remain best-effort and do not undo approval.
+- Skin synchronization and pending-invitation delivery occur only after the account is actually verified. Skin errors remain best-effort and do not undo approval. These approval-only side effects also require the callback action itself to be `nickname_ok`; a stale `nickname_no` callback must never trigger skin synchronization or pending-invitation delivery merely because the account is already verified. A stale rejection callback does not silently downgrade an already verified account; recovery of an incorrectly verified account must be an explicit inspector operation.
 
 ## Regression coverage
 
