@@ -31,6 +31,7 @@ export function createApiRouter(handlers = {}) {
     claimNickname,
     listManagedUsers,
     addManagedUser,
+    reopenNicknameRegistration,
     updateManagedUser,
     deleteManagedUser,
     listInspectors,
@@ -156,6 +157,9 @@ export function createApiRouter(handlers = {}) {
         }
         if (url.pathname === "/api/admin/users" && request.method === "POST") {
           return addManagedUser(request, env);
+        }
+        if (url.pathname === "/api/admin/users/reopen-nickname-registration" && request.method === "POST") {
+          return reopenNicknameRegistration(request, env);
         }
         if (url.pathname.startsWith("/api/admin/users/update/") && request.method === "POST") {
           return updateManagedUser(request, env, url.pathname.split("/").pop());
