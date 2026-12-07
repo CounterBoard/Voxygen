@@ -4,6 +4,12 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 const panel = readFileSync(new URL('../src/features/territory-management/CityManagementProfile.jsx', import.meta.url), 'utf8');
+const governmentAppearance = readFileSync(new URL('../src/features/territory-management/MainInspectorGovernmentAppearancePanel.jsx', import.meta.url), 'utf8');
+const feedback = readFileSync(new URL('../src/features/territory-details/TerritoryFeedbackPanel.jsx', import.meta.url), 'utf8');
+const events = readFileSync(new URL('../src/features/events/Events.jsx', import.meta.url), 'utf8');
+const membershipService = readFileSync(new URL('../bot/src/features/territories/membership-service.js', import.meta.url), 'utf8');
+const administrationService = readFileSync(new URL('../bot/src/features/territories/administration-service.js', import.meta.url), 'utf8');
+const router = readFileSync(new URL('../bot/src/http/router.js', import.meta.url), 'utf8');
 
 test('territory management module retains the editable and resident read-only root mounts', () => {
   assert.match(app, /import \{ CityManagementProfile \} from '\.\/features\/territory-management\/CityManagementProfile\.jsx'/);
@@ -116,4 +122,52 @@ test('two-manager demotion reports immediate role change while larger groups rep
   assert.match(panel, /function demoteManager\(id\)\{if\(window\.confirm\([\s\S]*?data=>data\.immediate\?'Основатель\/мэр понижен до жителя':'Голосование за понижение запущено'/);
   const postHelper = panel.slice(panel.indexOf('async function post('), panel.indexOf('async function changeBannerColor'));
   assert.match(postHelper, /typeof success==='function'\?success\(d\):success/);
+});
+
+test('main inspector can directly manage residents and managers from the territory editor', () => {
+  assert.match(app, /function MainInspectorManagersModal\(/);
+  assert.match(app, /\/api\/city\/management\?territoryId=/);
+  assert.match(app, /\/api\/admin\/territories\/resident/);
+  assert.match(app, /perform\('add'\)/);
+  assert.match(app, /perform\('promote',member\.telegram_id\)/);
+  assert.match(app, /perform\('demote',manager\.telegram_id\)/);
+  assert.match(app, /perform\('remove'/);
+  assert.match(app, /Редактировать<\/button>/);
+  assert.match(membershipService, /const isMainInspector=role==='main_inspector'/);
+  assert.match(administrationService, /async function manageTerritoryResident\(/);
+  assert.match(administrationService, /lower\(trim\(COALESCE\(mc_nickname/);
+  assert.match(administrationService, /lower\(replace\(COALESCE\(telegram_username/);
+  assert.match(router, /\/api\/admin\/territories\/resident/);
+});
+
+test('government territory appearance refreshes issued awards and changes pattern on repeated color selection', () => {
+  assert.doesNotMatch(governmentAppearance, /Оформление государственных территорий/);
+  assert.match(governmentAppearance, /voxygen:awards-changed/);
+  assert.match(governmentAppearance, /previousGradient/);
+  assert.match(governmentAppearance, /nextGradient === previousGradient/);
+  assert.match(governmentAppearance, /await load\(\);\s*setNotice\('Баннер обновлён'\)/);
+  assert.match(governmentAppearance, /selected=\{String\(bannerColor\) === value\}/);
+});
+
+test('review text and edit field keep the same lower spacing as the action row upper spacing', () => {
+  assert.match(feedback, /gap: 6, marginBottom: 8 }}>[\s\S]*?<MinecraftText text=\{r\.mc_nickname/);
+  assert.match(feedback, /editingCommentText[\s\S]*?marginBottom:8/);
+});
+
+test('event cover removal is a full-width button with balanced vertical spacing', () => {
+  assert.match(events, /marginTop:8,marginBottom:8/);
+  assert.match(events, /minHeight:44,marginTop:8,border:'1px solid var\(--theme-color-status-danger-border\)/);
+});
+
+test('add-territory modal follows the visible viewport when the mobile keyboard opens', () => {
+  assert.match(app, /window\.visualViewport/);
+  assert.match(app, /visualViewport\?\.addEventListener\('resize'/);
+  assert.match(app, /height: viewport\.height/);
+  assert.match(app, /Math\.max\(120, viewport\.height - 24\)/);
+});
+
+test('settings default action keeps the original button recipe and has no autosave status caption', () => {
+  assert.match(app, /<Button onClick=\{restoreDefaults\} disabled=\{saving\} fullWidth style=\{\{marginTop:15\}\}>По умолчанию<\/Button>/);
+  assert.doesNotMatch(app, /Изменения сохраняются автоматически/);
+  assert.doesNotMatch(app, /Сохранение изменений…/);
 });
