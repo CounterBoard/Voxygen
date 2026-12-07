@@ -49,9 +49,9 @@ test('screenshot thumbnails continue to open through the parent-owned lightbox',
 
 
 test("territory screenshot panel receives the main-inspector flag exactly once", () => {
-  const start = territoryDetail.indexOf("<TerritoryScreenshotsPanel");
-  const end = territoryDetail.indexOf("/>", start);
+  const start = detail.indexOf("<TerritoryScreenshotsPanel");
+  const end = detail.indexOf("/>", start);
   assert.ok(start >= 0 && end > start);
-  const props = territoryDetail.slice(start, end);
+  const props = detail.slice(start, end);
   assert.equal((props.match(/isMainInspector=/g) || []).length, 1);
 });
