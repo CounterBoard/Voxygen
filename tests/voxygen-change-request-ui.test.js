@@ -17,14 +17,17 @@ test('add-territory modal keeps equal viewport insets and scrolls above the mobi
   const end = app.indexOf('// Interactive Vox map', start);
   const modal = app.slice(start - 1200, end);
   assert.match(modal, /padding: 12, boxSizing: 'border-box'/);
-  assert.match(modal, /calc\(100dvh - 24px\)/);
+  assert.match(modal, /window\.visualViewport/);
+  assert.match(modal, /visualViewport\?\.addEventListener\('resize'/);
+  assert.match(modal, /height: viewport\.height/);
+  assert.match(modal, /Math\.max\(120, viewport\.height - 24\)/);
   assert.match(modal, /overflowY: 'auto'/);
   assert.match(modal, /margin: 'auto'/);
 });
 
 test('main inspector profile exposes only banner and awards for government territories', () => {
   assert.match(app, /MainInspectorGovernmentAppearancePanel/);
-  assert.match(governmentAppearance, /Оформление государственных территорий/);
+  assert.doesNotMatch(governmentAppearance, /Оформление государственных территорий/);
   assert.match(governmentAppearance, /Оформление территории/);
   assert.match(governmentAppearance, /Баннер/);
   assert.match(governmentAppearance, /Награды/);
