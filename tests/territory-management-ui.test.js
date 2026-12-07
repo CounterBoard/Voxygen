@@ -140,11 +140,12 @@ test('main inspector can directly manage residents and managers from the territo
   assert.match(router, /\/api\/admin\/territories\/resident/);
 });
 
-test('government territory appearance refreshes issued awards and changes pattern on repeated color selection', () => {
+test('government territory appearance refreshes issued awards and preserves pattern on repeated color selection', () => {
   assert.doesNotMatch(governmentAppearance, /Оформление государственных территорий/);
   assert.match(governmentAppearance, /voxygen:awards-changed/);
-  assert.match(governmentAppearance, /previousGradient/);
-  assert.match(governmentAppearance, /nextGradient === previousGradient/);
+  assert.doesNotMatch(governmentAppearance, /getRandomBannerGradientId|previousGradient|nextGradient ===/);
+  assert.match(governmentAppearance, /bannerGradient: appearance\.bannerGradient \|\| 'aurora'/);
+  assert.match(governmentAppearance, /await onChanged\?\.\(\)/);
   assert.match(governmentAppearance, /await load\(\);\s*setNotice\('Баннер обновлён'\)/);
   assert.match(governmentAppearance, /selected=\{String\(bannerColor\) === value\}/);
 });
