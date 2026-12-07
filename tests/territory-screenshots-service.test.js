@@ -433,3 +433,51 @@ test("approved founder screenshots do not message the uploader and notify subscr
   assert.deepEqual(h.calls.photoNotifications[0][5], { filename: "screenshot.jpg", parse_mode: "HTML" });
   assert.ok(h.calls.sql.some(call => call.method === "run" && call.sql.includes("INSERT INTO screenshots")));
 });
+
+test("HTTP screenshot approval broadcasts the Telegram photo file ID to opted-in residents only", async () => {
+  const h = harness({
+    screenshot: {
+      id: "shot-1", territory_id: "city-1", telegram_id: 44, telegram_username: "reviewer",
+      author_mc_nickname: "§bPlayer", territory_name: "§aNorth", status: "pending", file_id: "file-1",
+    },
+    role: "user",
+    isManager: true,
+  });
+  const result = await h.moderateScreenshot({ json: async () => ({ approve: true }) }, h.env, "shot-1");
+
+  assert.equal(result.body.ok, true);
+  assert.equal(h.calls.photoNotifications.length, 1);
+  const [, territoryId, photo, caption, excludedUploader, options] = h.calls.photoNotifications[0];
+  assert.equal(territoryId, "city-1");
+  assert.equal(photo, "file-1");
+  assert.match(caption, /Скриншот добавлен/);
+  assert.match(caption, /North/);
+  assert.match(caption, /Player/);
+  assert.doesNotMatch(caption, /§[ab]/);
+  assert.equal(excludedUploader, 44);
+  assert.deepEqual(options, { parse_mode: "HTML", residentsOnly: true });
+});
+
+test("Telegram screenshot approval broadcasts the photo after removing moderation buttons", async () => {
+  const h = harness({
+    screenshot: {
+      id: "shot-1", territory_id: "city-1", telegram_id: 44, telegram_username: "reviewer",
+      author_mc_nickname: "§bPlayer", territory_name: "§aNorth", status: "pending", file_id: "file-1",
+    },
+    role: "user",
+    isManager: true,
+  });
+  const result = await h.handleScreenshotCallback(h.env, {
+    id: "callback-approved-photo",
+    data: "screenshot_ok:shot-1",
+    from: { id: 1001, username: "manager" },
+    message: { chat: { id: 1001 }, message_id: 55 },
+  });
+
+  assert.equal(result.body.ok, true);
+  assert.equal(h.calls.photoNotifications.length, 1);
+  assert.equal(h.calls.photoNotifications[0][2], "file-1");
+  assert.equal(h.calls.photoNotifications[0][4], 44);
+  assert.deepEqual(h.calls.photoNotifications[0][5], { parse_mode: "HTML", residentsOnly: true });
+  assert.ok(h.calls.telegram.some(call => call[1] === "editMessageReplyMarkup"));
+});
