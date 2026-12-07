@@ -13,9 +13,9 @@ test('nickname confirmation input and action occupy the full available profile w
 });
 
 test('add-territory modal keeps equal viewport insets and scrolls above the mobile keyboard', () => {
-  const start = app.indexOf('Добавить территорию');
+  const start = app.indexOf('function AddTerritoryModal(');
   const end = app.indexOf('// Interactive Vox map', start);
-  const modal = app.slice(start - 1200, end);
+  const modal = app.slice(start, end);
   assert.match(modal, /padding: 12, boxSizing: 'border-box'/);
   assert.match(modal, /window\.visualViewport/);
   assert.match(modal, /visualViewport\?\.addEventListener\('resize'/);
