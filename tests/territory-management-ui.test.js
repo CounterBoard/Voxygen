@@ -151,24 +151,30 @@ test('government territory appearance refreshes issued awards and preserves patt
 });
 
 test('review text and edit field keep the same lower spacing as the action row upper spacing', () => {
-  assert.match(feedback, /gap: 6, marginBottom: 8 }}>[\s\S]*?<MinecraftText text=\{r\.mc_nickname/);
-  assert.match(feedback, /editingCommentText[\s\S]*?marginBottom:8/);
+  assert.match(feedback, /display:'flex',flexDirection:'column',gap:8/);
+  assert.match(feedback, /gap: 6, marginBottom: 0 }}>[\\s\\S]*?<MinecraftText text=\\{r\\.mc_nickname/);
+  assert.match(feedback, /editingCommentText[\\s\\S]*?marginBottom:0/);
 });
 
 test('event cover removal is a full-width button with balanced vertical spacing', () => {
-  assert.match(events, /marginTop:8,marginBottom:8/);
-  assert.match(events, /minHeight:44,marginTop:8,border:'1px solid var\(--theme-color-status-danger-border\)/);
+  assert.match(events, /marginTop:8,marginBottom:0/);
+  assert.match(events, /minHeight:44,marginTop:8,border:'1px solid var\\(--theme-color-status-danger-border\\)/);
+  assert.match(events, /minHeight:47,marginTop: 8/);
 });
 
 test('add-territory modal follows the visible viewport when the mobile keyboard opens', () => {
-  assert.match(app, /window\.visualViewport/);
-  assert.match(app, /visualViewport\?\.addEventListener\('resize'/);
-  assert.match(app, /height: viewport\.height/);
-  assert.match(app, /Math\.max\(120, viewport\.height - 24\)/);
+  assert.match(app, /window\\.visualViewport/);
+  assert.match(app, /visualViewport\\?\\.addEventListener\\('resize'/);
+  assert.match(app, /webApp\\?\\.onEvent\\?\\.\\('viewportChanged'/);
+  assert.match(app, /active\\.scrollIntoView\\?\\.\\(\\{ block: 'nearest'/);
+  assert.match(app, /height: viewport\\.height/);
+  assert.match(app, /Math\\.max\\(120, viewport\\.height - 24\\)/);
 });
 
-test('settings default action keeps the original button recipe and has no autosave status caption', () => {
-  assert.match(app, /<Button onClick=\{restoreDefaults\} disabled=\{saving\} fullWidth style=\{\{marginTop:15\}\}>По умолчанию<\/Button>/);
+test('settings default action keeps its appearance while autosave is in progress', () => {
+  assert.match(app, /<Button onClick=\\{restoreDefaults\\} fullWidth style=\\{\\{marginTop:15\\}\\}>По умолчанию<\\/Button>/);
+  assert.match(app, /if\\(!current\\|\\|saving\\)return/);
+  assert.doesNotMatch(app, /disabled=\\{saving\\} fullWidth style=\\{\\{marginTop:15\\}\\}>По умолчанию/);
   assert.doesNotMatch(app, /Изменения сохраняются автоматически/);
   assert.doesNotMatch(app, /Сохранение изменений…/);
 });
