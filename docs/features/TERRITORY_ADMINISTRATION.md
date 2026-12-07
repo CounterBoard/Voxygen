@@ -1,7 +1,7 @@
 # Territory administration
 
 **Status:** current implementation  
-**Updated:** 2026-12-04  
+**Updated:** 2026-12-07  
 **Runtime:** `bot/src/features/territories/administration-service.js`
 
 ## Responsibility
@@ -31,6 +31,9 @@ The API router retains HTTP method/path dispatch; Worker composes the service ha
 - The voter count and required majority are calculated from the same existing manager-list semantics. A zero-voter transition is applied immediately through `applyManagerChange`; otherwise a pending request is persisted with the existing 24-hour expiry and vote threshold.
 - Existing duplicate pending/finalizing request checks, request IDs, notifications, callback payloads, response bodies and deletion-lock error mapping are unchanged.
 - The manager-change service continues to own the actual promote/demote transition and its conditional SQL.
+- When the main inspector promotes a resident on an approved non-government territory that has neither a primary owner nor any manager rows, the promotion atomically assigns that resident to `territories.owner_telegram_id`, `owner_telegram_username` and `owner_input`, creates the manager row, and removes duplicate resident membership. The write is guarded by the observed empty-owner/empty-manager state, verified user status, resident membership and deletion-lock checks.
+- The first-owner transition is verified after the D1 batch. Only after the owner, manager and membership state is consistent does the service initialize the first city marker. If manager rows already exist while the primary owner is missing, the inspector action returns a conflict rather than guessing which existing manager should own the territory.
+- `tests/territory-first-owner-promotion.test.js` covers first-owner assignment, marker initialization and the orphaned-manager conflict path.
 
 ### Primary founder reassignment
 
