@@ -17,6 +17,9 @@ export function createTerritoryScreenshotsService({
   telegramMultipart,
   telegramFile,
   evaluateAchievementsForTerritory,
+  notifyTerritoryManagers,
+  escapeHtml,
+  stripMinecraftFormatting,
   json,
   withCors,
 } = {}) {
@@ -67,34 +70,21 @@ async function uploadScreenshot(request, env) {
     }
     if(!tgData) return json({ok:false,error:'Не удалось отправить скриншот основателям/мэрам'},502);
   } else {
-    const tgForm=new FormData();tgForm.append('chat_id',String(user.id));tgForm.append('photo',file,'screenshot.jpg');
-    tgForm.append('caption',`📷 Скриншот добавлен\n\n🏙 ${territory.name}`);
-    const {response,data}=await telegramMultipart(env,'sendPhoto',tgForm);
-    if(!response.ok||!data?.ok)return json({ok:false,error:'Не удалось отправить скриншот в Telegram',details:data?.description||'Telegram API error',telegram:data},502);
-    tgData=data;
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(bytes.byteLength>900000)return json({ok:false,error:'Скриншот слишком большой после сжатия'},413);
+    let binary='';
+    const chunk=0x8000;
+    for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+    const imageData=btoa(binary);
+    const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
+    await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,'',null,'approved',imageData,Date.now()).run();
+    const cleanTerritory=stripMinecraftFormatting(territory.name)||'Территория';
+    const cleanAuthor=stripMinecraftFormatting(authorNickname||username)||'Пользователь';
+    const notification=`📷 <b>Новый скриншот</b>\n\n🏙 ${escapeHtml(cleanTerritory)}\n👤 ${escapeHtml(cleanAuthor)}`;
+    await notifyTerritoryManagers(env,territoryId,notification,Number(user.id));
+    await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
+    return json({ok:true,screenshot:{id:screenshotId,status:'approved',url:`/api/screenshots/${screenshotId}`}});
   }
-  const photo=Array.isArray(tgData.result?.photo)?tgData.result.photo[tgData.result.photo.length-1]:null;if(!photo?.file_id)return json({ok:false,error:'Telegram did not return file_id'},502);
-  let imageData=null;
-  try {
-    const tgFile=await telegram(env,'getFile',{file_id:photo.file_id});
-    const filePath=tgFile.data?.result?.file_path;
-    if(filePath){
-      const imageResponse=await telegramFile(env,filePath);
-      if(imageResponse.ok){
-        const bytes=new Uint8Array(await imageResponse.arrayBuffer());
-        if(bytes.byteLength<=850000){
-          let binary='';
-          const chunk=0x8000;
-          for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
-          imageData=btoa(binary);
-        }
-      }
-    }
-  } catch(error) { console.error('Screenshot cache error:',error); }
-  const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
-  await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,photo.file_id,photo.file_unique_id||null,status,imageData,Date.now()).run();
-  if(status==='approved') await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
-  return json({ok:true,screenshot:{id:screenshotId,status,url:`/api/screenshots/${screenshotId}`}});
 }
 async function getScreenshots(request, env, url) {
   await ensureWorldTables(env);
