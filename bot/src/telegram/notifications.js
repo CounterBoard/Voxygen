@@ -67,21 +67,29 @@ async function notifyTerritoryPhoto(env, territoryId, photo, caption, excludeId 
   // notices, but delivers the image and caption as one Telegram message.
   const recipients = new Map();
   if (!options.residentsOnly) {
-    for (const manager of await getTerritoryManagerRows(env, territoryId)) {
-      recipients.set(String(manager.telegram_id), { telegram_id: Number(manager.telegram_id), manager: true });
+    try {
+      for (const manager of await getTerritoryManagerRows(env, territoryId)) {
+        recipients.set(String(manager.telegram_id), { telegram_id: Number(manager.telegram_id), manager: true });
+      }
+    } catch (error) {
+      console.error('Territory photo manager recipient lookup failed:', territoryId, error);
     }
   }
   if (!options.managersOnly) {
-    const residents = await env.DB.prepare(`SELECT telegram_id FROM city_memberships WHERE territory_id=?`).bind(String(territoryId)).all();
-    for (const resident of residents.results || []) {
-      if (!recipients.has(String(resident.telegram_id))) recipients.set(String(resident.telegram_id), { telegram_id: Number(resident.telegram_id), manager: false });
+    try {
+      const residents = await env.DB.prepare(`SELECT telegram_id FROM city_memberships WHERE territory_id=?`).bind(String(territoryId)).all();
+      for (const resident of residents.results || []) {
+        if (!recipients.has(String(resident.telegram_id))) recipients.set(String(resident.telegram_id), { telegram_id: Number(resident.telegram_id), manager: false });
+      }
+    } catch (error) {
+      console.error('Territory photo resident recipient lookup failed:', territoryId, error);
     }
   }
   let delivered = 0;
   for (const recipient of recipients.values()) {
     if (excludeId !== null && excludeId !== undefined && String(recipient.telegram_id) === String(excludeId)) continue;
-    if (!(await shouldReceiveTerritoryNotification(env, territoryId, recipient.telegram_id))) continue;
     try {
+      if (!(await shouldReceiveTerritoryNotification(env, territoryId, recipient.telegram_id))) continue;
       let result;
       if (typeof photo === 'string') {
         result = await telegram(env, 'sendPhoto', {
