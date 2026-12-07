@@ -128,7 +128,7 @@ Existing Telegram init-data headers, payloads, role-dependent controls, account-
 - Both the main-inspector government-territory editor and the ordinary territory management profile reload the persisted appearance after a successful write. The main-inspector editor also awaits the parent territory refresh before its final read.
 - The main-inspector government appearance card does not repeat the extra `Оформление территории` section heading above its banner controls.
 
-**Regression coverage:** `tests/territory-ui-regressions.test.js`.
+**Regression coverage:** `tests/territory-ui-regressions.test.js` and `tests/government-territory-appearance-read.test.js`.
 
 ## Government territory appearance
 
