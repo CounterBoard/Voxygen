@@ -103,7 +103,7 @@ async function uploadScreenshot(request, env) {
     await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,'',null,'approved',imageData,Date.now()).run();
     const cleanTerritory=stripMinecraftFormatting(territory.name)||'Территория';
     const cleanAuthor=stripMinecraftFormatting(authorNickname||username)||'Пользователь';
-    const notification=`📷 <b>Новый скриншот</b>\n\n🏙 ${escapeHtml(cleanTerritory)}\n👤 ${escapeHtml(cleanAuthor)}`;
+    const notification=`📷 <b>Скриншот добавлен</b>\n\n🏙 ${escapeHtml(cleanTerritory)}\n👤 ${escapeHtml(cleanAuthor)}`;
     await notifyTerritoryPhoto(env,territoryId,file,notification,Number(user.id),{filename:'screenshot.jpg',parse_mode:'HTML'});
     await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
     return json({ok:true,screenshot:{id:screenshotId,status:'approved',url:`/api/screenshots/${screenshotId}`}});
@@ -186,7 +186,7 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
     await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot:',error));
     if (screenshot.file_id) {
       const cleanTerritory = stripMinecraftFormatting(screenshot.territory_name) || 'Территория';
-      const cleanAuthor = stripMinecraftFormatting(screenshot.mc_nickname || screenshot.telegram_username) || 'Пользователь';
+      const cleanAuthor = stripMinecraftFormatting(screenshot.author_mc_nickname || screenshot.telegram_username) || 'Пользователь';
       const notification = `📷 <b>Скриншот добавлен</b>\\n\\n🏙 ${escapeHtml(cleanTerritory)}\\n👤 ${escapeHtml(cleanAuthor)}`;
       try {
         await notifyTerritoryPhoto(env, screenshot.territory_id, String(screenshot.file_id), notification,
@@ -338,7 +338,7 @@ async function handleScreenshotCallback(env, callbackQuery) {
 
   if (approved && screenshot.file_id) {
     const cleanTerritory = stripMinecraftFormatting(screenshot.territory_name) || 'Территория';
-    const cleanAuthor = stripMinecraftFormatting(screenshot.mc_nickname || screenshot.telegram_username) || 'Пользователь';
+    const cleanAuthor = stripMinecraftFormatting(screenshot.author_mc_nickname || screenshot.telegram_username) || 'Пользователь';
     const notification = `📷 <b>Скриншот добавлен</b>\n\n🏙 ${escapeHtml(cleanTerritory)}\n👤 ${escapeHtml(cleanAuthor)}`;
     await notifyTerritoryPhoto(env, screenshot.territory_id, String(screenshot.file_id), notification,
       Number(screenshot.telegram_id), { parse_mode: 'HTML', residentsOnly: true });
