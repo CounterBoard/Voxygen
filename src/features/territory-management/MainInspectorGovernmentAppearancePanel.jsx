@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { API_BASE } from '../../config/api.js';
-import { getBannerGradient, getRandomBannerGradientId } from '../../../shared/customization-visuals.js';
+import { getBannerGradient } from '../../../shared/customization-visuals.js';
 import { ColorDot, VISUAL_COLORS } from '../customization/VisualColorPicker.jsx';
 import { TerritoryAwardIcon } from '../territory-awards/TelegramSticker.jsx';
 
@@ -42,14 +42,8 @@ function GovernmentTerritoryAppearanceCard({ territory, initData, onChanged, ui 
   async function changeBannerColor(color) {
     if (!appearance || bannerSaving) return;
     const previous = appearance;
-    const gradientIds = ['aurora','prism','nebula','sunset','crystal','horizon','ribbons','velvet','orbit','flare'];
-    const previousGradient = String(appearance.bannerGradient || 'aurora');
-    let nextGradient = getRandomBannerGradientId();
-    if (nextGradient === previousGradient) {
-      const previousIndex = gradientIds.indexOf(previousGradient);
-      nextGradient = gradientIds[(previousIndex + 1 + gradientIds.length) % gradientIds.length];
-    }
-    const next = { ...appearance, bannerColor: color, bannerGradient: nextGradient };
+    // Selecting a colour changes only the colour; the user's banner pattern is preserved.
+    const next = { ...appearance, bannerColor: color, bannerGradient: appearance.bannerGradient || 'aurora' };
     setAppearance(next);
     setBannerSaving(true);
     setError('');
@@ -62,9 +56,9 @@ function GovernmentTerritoryAppearanceCard({ territory, initData, onChanged, ui 
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.ok) throw new Error(apiErrorMessage(response, data, 'Не удалось сохранить баннер государственной территории.'));
+      try { await onChanged?.(); } catch {}
       await load();
       setNotice('Баннер обновлён');
-      onChanged?.();
     } catch (caught) {
       setAppearance(previous);
       setError(safeCaughtError(caught, 'Не удалось сохранить баннер государственной территории.'));
@@ -106,7 +100,6 @@ function GovernmentTerritoryAppearanceCard({ territory, initData, onChanged, ui 
         {MinecraftText ? <MinecraftText text={territory.name} /> : territory.name}
       </div>
       <div style={{ background: 'var(--theme-color-surface-raised)', border: '1px solid var(--theme-color-border)', borderRadius: 'var(--theme-radius-control)', padding: 10 }}>
-        <div style={{ fontSize: 13, fontWeight: 750, marginBottom: 8 }}>Оформление территории</div>
         {loading && !appearance ? <div role="status" style={{ fontSize: 12, color: 'var(--theme-color-text-muted)', padding: '8px 0' }}>Загрузка оформления…</div> : <>
           <div style={{ borderTop: '1px solid var(--theme-color-border)', paddingTop: 9 }}>
             <div style={{ fontSize: 11.5, color: 'var(--theme-color-text-muted)', marginBottom: 7 }}>Баннер</div>
