@@ -242,7 +242,6 @@ async function manageTerritoryResident(request, env) {
     targetId=Number(target.telegram_id);
   }
   if(!Number.isSafeInteger(targetId)||targetId<=0)return json({ok:false,error:'Некорректный Telegram ID'},400);
-  if(targetId===Number(auth.user.id))return json({ok:false,error:'Нельзя изменить собственный состав территории'},400);
   const locks=await env.DB.prepare(`SELECT telegram_id FROM account_deletion_locks WHERE telegram_id IN (?,?)`).bind(Number(auth.user.id),targetId).all();
   if((locks.results||[]).length)return json({ok:false,error:'Один из аккаунтов находится в процессе удаления'},409);
   if(!target)target=await env.DB.prepare(`SELECT telegram_id,telegram_username,mc_nickname,status FROM users WHERE telegram_id=? LIMIT 1`).bind(targetId).first();
@@ -272,7 +271,7 @@ async function manageTerritoryResident(request, env) {
           AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
           AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved' AND is_government=0)`)
         .bind(territoryId,targetId,Number(auth.user.id),now,territoryId,targetId,targetId,targetId,territoryId),
-      env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?`).bind(territoryId,targetId),
+      env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=? AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)`).bind(territoryId,targetId,territoryId,targetId),
     ]);
     const fresh=await env.DB.prepare(`SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=? LIMIT 1`).bind(territoryId,targetId).first();
     if(!fresh&&!isOwner)return json({ok:false,error:'Не удалось повысить жителя'},409);
@@ -315,6 +314,7 @@ async function manageTerritoryResident(request, env) {
         await env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=? AND telegram_id=?`).bind(territoryId,targetId).run();
       }
       await hideRecruitmentIfContactLost(env,territoryId,targetId);
+      await env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?`).bind(territoryId,targetId).run();
     } else {
       const removed=await env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?`).bind(territoryId,targetId).run();
       if(!removed.meta?.changes)return json({ok:false,error:'Житель не найден в этой территории'},404);
