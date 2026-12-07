@@ -893,6 +893,95 @@ function MainInspectorManagersModal({city,initData,onClose,onSaved}){
   </SimpleModal>;
 }
 
+function InventoryGrid({items=[],equippedId=null,onEquip,showEquip=false,emptyText='Инвентарь пуст.',columns=4,aspectRatio='1 / 1',imageFit='contain'}){
+  return <div>{items.length===0?<div style={{fontSize:12,color:'var(--theme-color-text-muted)'}}>{emptyText}</div>:<div style={{display:'grid',gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`,gap: 8}}>{items.map((item,i)=>{
+    const equipped=String(item.item_id)===String(equippedId);
+    const image=<div className={equipped?'atlas-inventory-image--equipped':'atlas-inventory-image'} style={{width:'100%',aspectRatio,display:'flex',alignItems:'center',justifyContent:'center',boxSizing:'border-box',border:equipped?'2px solid #6EE7B7':'1px solid var(--theme-color-border)',borderRadius:12,overflow:'hidden',background:equipped?'rgba(110,231,183,.18)':'var(--theme-color-surface-raised)',boxShadow:equipped?'inset 0 0 0 1px rgba(110,231,183,.2),0 0 0 1px rgba(110,231,183,.12)':'none'}}>{item.image_data?<img src={item.image_data} alt="" draggable={false} style={{display:'block',width:'100%',height:'100%',objectFit:imageFit}}/>:<Sparkles size={24} color="var(--theme-color-text-muted)"/>}</div>;
+    const style={display:'block',width:'100%',minWidth:0,padding:0,margin:0,border:0,borderRadius:12,background:'transparent',cursor:showEquip?'pointer':'default',animationDelay:`${Math.min(i*28,168)}ms`};
+    return showEquip
+      ? <button type="button" key={`${item.item_id}-${item.telegram_id||''}-${i}`} onClick={()=>onEquip?.(item.item_id)} aria-label={`Выбрать визуал: ${item.name}`} className="press atlas-item-reveal atlas-inventory-item" style={style}>{image}</button>
+      : <div key={`${item.item_id}-${item.telegram_id||''}-${i}`} className="atlas-item-reveal atlas-inventory-item" style={style} aria-label={item.name}>{image}</div>;
+  })}</div>}</div>;
+}
+function ProfileInventory({initData,role,tgUser,territory}={}){
+  const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+  async function load(){
+    try{
+      setLoading(true);setError('');
+      const url=territory?`${API_BASE}/api/customization?scope=profile&territoryId=${encodeURIComponent(territory.id)}`:`${API_BASE}/api/customization?scope=profile`;
+      const r=await fetch(url,{headers:{'X-Telegram-Init-Data':initData},cache:'no-store'}),d=await r.json().catch(() => null);
+      if(!r.ok||!d?.ok)throw new Error(apiErrorMessage(r,d,"Операция не выполнена."));
+      setData(d);
+    }catch(e){setError(safeCaughtError(e,'Не удалось загрузить визуал'));}
+    finally{setLoading(false);}
+  }
+  useEffect(()=>{load()},[initData,territory?.id]);
+  const items=territory?(data?.cityInventory||[]):(data?.myItems||[]);
+  const hasCategory=(item,category)=>String(item.category_name||'').trim().toLowerCase()===category||String(item.categories_text||'').toLowerCase().split(',').map(value=>value.trim()).includes(category);
+  const markers=items.filter(item=>hasCategory(item,'метка'));
+  const otherItems=items.filter(item=>!hasCategory(item,'метка'));
+  return <div className="atlas-page-panel" style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding: 10,marginBottom: 8}}>
+    <div className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom: 4}}>{territory?<>Инвентарь визуала — <MinecraftText text={territory.name}/></>:'Покупки'}</div>
+    {loading&&!data?<div role="status" style={{fontSize:12,color:'var(--theme-color-text-muted)',padding: '8px 0'}}>Загрузка покупок…</div>
+      : error&&!data?<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',padding: '8px 0'}}>{error}</div>
+      : items.length===0?<div style={{fontSize:12,color:'var(--theme-color-text-muted)'}}>{territory?'Инвентарь визуала пуст.':'Покупок пока нет.'}</div>
+      : <div style={{display:'flex',flexDirection:'column',gap: 8}}>
+          {markers.length>0&&<InventoryGrid items={markers} columns={4} aspectRatio="1 / 1" imageFit="contain"/>}
+          {otherItems.length>0&&<InventoryGrid items={otherItems} columns={4} aspectRatio="1 / 1" imageFit="contain"/>}
+        </div>}
+  </div>;
+}
+
+function TreasuryCard({city,initData,tgUser,onToast}={}){
+  const [data,setData]=useState(null),[amount,setAmount]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0);
+  async function load(){if(!city)return;try{setError('');const r=await fetch(`${API_BASE}/api/treasury?territoryId=${encodeURIComponent(city.id)}`,{headers:{'X-Telegram-Init-Data':initData},cache:'no-store'}),d=await r.json().catch(() => null);if(!r.ok||!d.ok)throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));setData(d)}catch(e){setError(safeCaughtError(e, 'Не удалось загрузить казну'))}}
+  useEffect(()=>{load()},[city?.id,initData]);
+  async function deposit(){const n=Math.floor(Number(amount));if(!Number.isSafeInteger(n)||n<=0){setError('');return}const operation=getFinancialOperationToken('treasury-deposit',city.id,n);if(operation.blocked){setError(`Предыдущая операция на ${operation.amount} сц ещё не подтверждена. Верните прежнюю сумму и повторите попытку.`);return}try{setBusy(true);setError('');setNotice('');const r=await fetch(`${API_BASE}/api/treasury/deposit`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({initData,territoryId:city.id,amount:n,operationId:operation.id})}),d=await r.json().catch(()=>null);if(!r.ok||!d?.ok){if([400,401,403,404,422].includes(r.status))clearFinancialOperationToken(operation);throw new Error(apiErrorMessage(r,d,"Операция не выполнена."));}clearFinancialOperationToken(operation);setData(d);setAmount('');setNotice('Казна пополнена');setNoticeRevision(value=>value+1);window.dispatchEvent(new Event('voxygen:currency-changed'))}catch(e){const message=safeCaughtError(e, 'Не удалось пополнить казну');if(/недостаточно самоцветов/i.test(message)){setError('');onToast?.('Недостаточно самоцветов','error');}else setError(message)}finally{setBusy(false)}}
+  if(!city)return null;
+  return <div className="atlas-page-panel" style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding: 10,marginBottom: 8}}>
+    <div className="atlas-display" style={{fontSize:18,fontWeight:800,marginBottom: 4}}>Казна: <MinecraftText text={city.name}/></div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap: 8,marginBottom: 8}}>
+      <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:14,padding: 10}}><div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>В казне</div><div className="atlas-display" style={{fontSize:22,fontWeight:800,color:'var(--content-color-gem)',display:'flex',alignItems:'center',gap: 6}}>{data?.balance??0}<GemHex/></div></div>
+      <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:14,padding: 10}}><div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Ваш баланс</div><div className="atlas-display" style={{fontSize:22,fontWeight:800,color:'var(--content-color-gem)',display:'flex',alignItems:'center',gap: 6}}>{data?.personal_balance??0}<GemHex/></div></div>
+    </div>
+    <div className="atlas-treasury-deposit-row" style={{display:'flex',alignItems:'stretch',gap: 8,width:'100%',boxSizing:'border-box'}}><div style={{flex:'1 1 auto',minWidth:0,marginBottom: 0}}><Field value={amount} onChange={e=>setAmount(e.target.value.replace(/\D/g,''))} inputMode="numeric" placeholder="Количество сц" style={{width:'100%'}}/></div><Button onClick={deposit} disabled={busy||!amount} size="md" style={{flex:'0 0 120px',width:120,minWidth:120,maxWidth:120,height:'var(--theme-control-height)',minHeight:'var(--theme-control-height)',padding: '0 10px',fontSize:13,whiteSpace:'nowrap',transform:'none'}}>{busy?'…':'Пополнить'}</Button></div>
+    {error&&<div style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop: 8}}>{error}</div>}
+    {notice&&<FixedToast revision={noticeRevision} message={notice}/>}
+  </div>;
+}
+function ToggleField({ checked, onChange, disabled = false, label, description }) {
+  return <div style={{
+    display:'flex', alignItems:'center', gap: 'var(--theme-toggle-row-gap)',
+    padding: 'var(--theme-toggle-row-padding) 0', opacity:disabled?0.48:1,
+  }}>
+    <div style={{flex:1,minWidth:0}}>
+      <div style={{
+        fontSize:'var(--theme-toggle-label-size)',fontWeight:'var(--theme-toggle-label-weight)',
+        color:'var(--theme-color-text-primary)',lineHeight:'var(--theme-toggle-label-line-height)',
+      }}>{label}</div>
+      {description&&<div style={{
+        fontSize:'var(--theme-toggle-description-size)',color:'var(--theme-color-text-muted)',
+        lineHeight:'var(--theme-toggle-description-line-height)',marginTop: 'var(--theme-toggle-description-gap)',
+      }}>{description}</div>}
+    </div>
+    <button type="button" role="switch" aria-checked={Boolean(checked)} disabled={disabled}
+      onClick={()=>onChange(!checked)} className="press" style={{
+        width:'var(--theme-toggle-track-width)',height:'var(--theme-toggle-track-height)',
+        borderRadius:'var(--theme-radius-pill)',
+        border:`1px solid ${checked?'var(--theme-recipe-toggle-track-on-border)':'var(--theme-recipe-toggle-track-off-border)'}`,
+        background:checked?'var(--theme-recipe-toggle-track-on-bg)':'var(--theme-recipe-toggle-track-off-bg)',
+        padding: 'var(--theme-toggle-track-inset)',display:'flex',alignItems:'center',
+        justifyContent:checked?'flex-end':'flex-start',flexShrink:0,cursor:disabled?'default':'pointer',
+      }}><span style={{
+        width:'var(--theme-toggle-thumb-size)',height:'var(--theme-toggle-thumb-size)',
+        borderRadius:'var(--theme-radius-pill)',
+        background:checked?'var(--theme-recipe-toggle-thumb-on-bg)':'var(--theme-recipe-toggle-thumb-off-bg)',
+        display:'block',transition:'all var(--theme-motion-tap) var(--theme-ease-interactive)',
+      }}/></button>
+  </div>;
+}
+
+
 function ProfileSettingsModal({ initData, onClose, onSaved }) {
   const [settings,setSettings] = useState(null);
   const settingsRef = useRef(null);
