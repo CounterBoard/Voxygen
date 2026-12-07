@@ -1024,8 +1024,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         {(settings.territories||[]).length>0&&<div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 4}}>Уведомления территорий</div>}
         {(settings.territories||[]).map(item=><div key={item.id} style={{borderBottom:'1px solid var(--theme-color-border)'}}><ToggleField label={<span>Территория <MinecraftText text={item.name}/></span>} description={item.role==='manager'?'Основатель/мэр':'Житель'} checked={Boolean(item.enabled)} onChange={enabled=>changeTerritory(item.id,enabled)}/></div>)}
         {error&&<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop:10}}>{error}</div>}
-        <div role="status" aria-live="polite" style={{fontSize:11,color:'var(--theme-color-text-muted)',marginTop:12}}>{saving?'Сохранение изменений…':'Изменения сохраняются автоматически'}</div>
-        <Button variant="neutral" onClick={restoreDefaults} disabled={saving} fullWidth style={{marginTop:10}}>По умолчанию</Button>
+        <Button onClick={restoreDefaults} disabled={saving} fullWidth style={{marginTop:15}}>По умолчанию</Button>
       </>}
     </div>
   </div>;
