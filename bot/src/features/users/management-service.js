@@ -114,6 +114,75 @@ async function addManagedUser(request, env) {
   return json({ok:true,user:{id:directoryId,telegram_id:telegramId,telegram_username:username,mc_nickname:nickname,skin_texture_id:textureId,skin_url:skinUrlFromTexture(textureId,nickname)}});
 }
 
+async function reopenNicknameRegistration(request, env) {
+  const auth = await requireMainInspector(request, env);
+  if (auth.error) return auth.error;
+  await ensureWorldTables(env);
+  await ensureUserDirectoryTable(env);
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ ok: false, error: 'Invalid JSON' }, 400); }
+
+  const telegramId = Number(body?.telegramId);
+  if (!Number.isSafeInteger(telegramId) || telegramId <= 0) {
+    return json({ ok: false, error: 'Укажите корректный Telegram ID' }, 400);
+  }
+
+  const current = await env.DB.prepare(`SELECT telegram_id,telegram_username,mc_nickname,status
+    FROM users WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
+  if (!current) return json({ ok: false, error: 'Пользователь не найден в базе' }, 404);
+  if (current.status !== 'verified') {
+    return json({ ok: false, error: current.status === 'rejected'
+      ? 'Заявка уже отклонена. Пользователь может отправить новый никнейм самостоятельно.'
+      : 'Восстановить можно только ошибочно подтверждённую заявку.' }, 409);
+  }
+
+  const deletionLock = await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks
+    WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
+  if (deletionLock) return json({ ok: false, error: 'Аккаунт находится в процессе удаления' }, 409);
+
+  // Do not revoke a verified account while it owns or manages a territory, or
+  // is a resident. That would leave ownership and access relations orphaned.
+  const ownership = await env.DB.prepare(`SELECT 1 FROM territories
+    WHERE owner_telegram_id=? AND status='approved' LIMIT 1`).bind(telegramId).first();
+  const manager = await env.DB.prepare(`SELECT 1 FROM territory_managers
+    WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
+  const membership = await env.DB.prepare(`SELECT 1 FROM city_memberships
+    WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
+  if (ownership || manager || membership) {
+    return json({ ok: false, error: 'Нельзя сбросить регистрацию: пользователь связан с управлением или членством территории. Сначала безопасно перенесите эти права.' }, 409);
+  }
+
+  const now = Date.now();
+  const result = await env.DB.prepare(`UPDATE users SET status='rejected'
+    WHERE telegram_id=? AND status='verified'
+      AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+      AND NOT EXISTS(SELECT 1 FROM territories WHERE owner_telegram_id=? AND status='approved')
+      AND NOT EXISTS(SELECT 1 FROM territory_managers WHERE telegram_id=?)
+      AND NOT EXISTS(SELECT 1 FROM city_memberships WHERE telegram_id=?)`)
+    .bind(telegramId,telegramId,telegramId,telegramId,telegramId).run();
+  if (!Number(result.meta?.changes || 0)) {
+    return json({ ok: false, error: 'Состояние аккаунта изменилось или связано с территорией. Обновите данные и повторите проверку.' }, 409);
+  }
+
+  await env.DB.prepare(`UPDATE user_directory SET hidden=1,updated_at=?
+    WHERE telegram_id=? AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='rejected')`)
+    .bind(now,telegramId,telegramId).run();
+
+  let notificationSent = false;
+  try {
+    const sent = await telegram(env, 'sendMessage', {
+      chat_id: telegramId,
+      text: '⚠️ Инспектор восстановил возможность подать заявку на Minecraft-никнейм. Откройте профиль Voxygen и отправьте актуальный никнейм повторно.',
+    });
+    notificationSent = Boolean(sent?.response?.ok && sent?.data?.ok);
+  } catch (error) {
+    console.error('Could not notify user after nickname registration recovery:', telegramId, error);
+  }
+
+  return json({ ok: true, telegramId, status: 'rejected', notificationSent });
+}
+
 async function updateManagedUser(request, env, userDirectoryId) {
   const auth = await requireMainInspector(request, env);
   if (auth.error) return auth.error;
@@ -293,6 +362,7 @@ async function deleteManagedUser(request, env, userDirectoryId) {
     syncUserDirectory,
     listManagedUsers,
     addManagedUser,
+    reopenNicknameRegistration,
     updateManagedUser,
     purgeLegacyRemovedUsers,
     deleteManagedUser,
