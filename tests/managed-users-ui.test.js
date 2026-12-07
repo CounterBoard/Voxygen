@@ -42,6 +42,7 @@ test('managed users retain validation, editable fields and operation loading sta
   assert.match(panel, /setEditingUserId\(user\.id\)/);
   assert.match(panel, /setEditingUserId\(null\)/);
   assert.match(panel, /disabled=\{userSaving\}/);
-  assert.match(panel, /Пользователь добавлен\. Username появится после входа в Voxygen\./);
+  assert.match(panel, /Пользователь добавлен или восстановлен\. Username появится после входа в Voxygen\./);
+  assert.match(panel, /Добавить \/ восстановить пользователя/);
   assert.match(panel, /Данные сохранены\. Username обновится после входа пользователя\./);
 });
