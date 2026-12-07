@@ -46,10 +46,11 @@ export function createManagerChangeService({
       const promotionStatements=[
         env.DB.prepare(`INSERT OR IGNORE INTO territory_managers(territory_id,telegram_id,granted_by,granted_at)
           SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=?) AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
+            AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
             AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
               AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
               AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?)))`)
-          .bind(territoryId,targetId,Number(initiatorId||targetId),now,territoryId,targetId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0),Number(initiatorId||0)),
+          .bind(territoryId,targetId,Number(initiatorId||targetId),now,territoryId,targetId,targetId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0),Number(initiatorId||0)),
       ];
       if(ownerMissing)promotionStatements.push(
         env.DB.prepare(`UPDATE territories SET owner_telegram_id=?,owner_telegram_username=?,owner_input=?
@@ -62,11 +63,12 @@ export function createManagerChangeService({
       promotionStatements.push(
         env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?
           AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
+            AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
             AND EXISTS(SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
               AND COALESCE(t.owner_telegram_id,0)<>0
               AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
               AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?)))`)
-          .bind(territoryId,targetId,territoryId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0),Number(initiatorId||0))
+          .bind(territoryId,targetId,territoryId,targetId,targetId,territoryId,Number(initiatorId||0),Number(initiatorId||0),Number(initiatorId||0))
       );
       await env.DB.batch(promotionStatements);
       const [freshManager,freshMember,freshTerritory]=await Promise.all([
@@ -75,7 +77,12 @@ export function createManagerChangeService({
         env.DB.prepare(`SELECT owner_telegram_id FROM territories WHERE id=?`).bind(territoryId).first(),
       ]);
       changed=Boolean(freshManager&&!freshMember&&Number(freshTerritory?.owner_telegram_id||0)!==0);
-      if(!changed)return false;
+      if(!changed){
+        if(ownerMissing&&!Number(freshTerritory?.owner_telegram_id||0)){
+          try{await env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=? AND telegram_id=? AND NOT EXISTS(SELECT 1 FROM territories WHERE id=? AND COALESCE(owner_telegram_id,0)<>0)`).bind(territoryId,targetId,territoryId).run()}catch(error){console.error('Failed to roll back first-manager promotion without owner:',territoryId,targetId,error)}
+        }
+        return false;
+      }
       if(ownerMissing&&Number(freshTerritory?.owner_telegram_id||0)===targetId&&typeof ensureFirstCityMarker==='function'){
         try{await ensureFirstCityMarker(env,territoryId)}catch(error){console.error('First city marker assignment after first owner promotion:',territoryId,error)}
       }
