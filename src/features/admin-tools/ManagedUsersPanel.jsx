@@ -53,8 +53,8 @@ export function ManagedUsersPanel({ initData, onError, onNotice, ui = {} }) {
       setNewMcNickname('');
       setNewTelegramId('');
       onNotice?.(d.user?.telegram_username
-        ? `Пользователь добавлен: @${String(d.user.telegram_username).replace(/^@/, '')}`
-        : 'Пользователь добавлен. Username появится после входа в Voxygen.');
+        ? `Пользователь добавлен или восстановлен: @${String(d.user.telegram_username).replace(/^@/, '')}`
+        : 'Пользователь добавлен или восстановлен. Username появится после входа в Voxygen.');
       await loadUsers();
     } catch (e) {
       onError?.(safeCaughtError(e, 'Не удалось добавить пользователя'));
