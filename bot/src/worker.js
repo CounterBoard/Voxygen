@@ -586,6 +586,7 @@ const { applyManagerChange } = createManagerChangeService({
   hideRecruitmentIfContactLost,
   notifyTerritoryManagers,
   evaluateAchievementsForTerritory,
+  ensureFirstCityMarker,
 });
 const {
   claimManagerChangeFinalization,
