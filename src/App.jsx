@@ -679,26 +679,37 @@ function AddTerritoryModal({ onClose, onSubmit, isMainInspector = false }) {
   const [name, setName] = useState('');
   const [owner, setOwner] = useState('');
   const [coords, setCoords] = useState('');
+  const modalRef = useRef(null);
   const [viewport, setViewport] = useState(() => ({
-    height: typeof window !== 'undefined' ? (window.visualViewport?.height || window.innerHeight) : 640,
+    height: typeof window !== 'undefined' ? Math.min(window.visualViewport?.height || window.innerHeight, window.Telegram?.WebApp?.viewportHeight || window.innerHeight) : 640,
     top: typeof window !== 'undefined' ? (window.visualViewport?.offsetTop || 0) : 0,
   }));
   const { closing, requestClose } = useAnimatedClose(onClose, 175);
 
   useEffect(() => {
     const visualViewport = window.visualViewport;
-    const updateViewport = () => setViewport({
-      height: visualViewport?.height || window.innerHeight,
-      top: visualViewport?.offsetTop || 0,
-    });
+    const webApp = window.Telegram?.WebApp;
+    const updateViewport = () => {
+      const candidates = [visualViewport?.height, webApp?.viewportHeight, window.innerHeight]
+        .map(Number).filter(value => Number.isFinite(value) && value > 0);
+      const height = candidates.length ? Math.min(...candidates) : 640;
+      const top = Number.isFinite(Number(visualViewport?.offsetTop)) ? Number(visualViewport?.offsetTop) : 0;
+      setViewport(current => current.height === height && current.top === top ? current : { height, top });
+      const active = document.activeElement;
+      if (active && modalRef.current?.contains(active)) {
+        window.requestAnimationFrame(() => active.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+      }
+    };
     updateViewport();
     visualViewport?.addEventListener('resize', updateViewport);
     visualViewport?.addEventListener('scroll', updateViewport);
     window.addEventListener('resize', updateViewport);
+    webApp?.onEvent?.('viewportChanged', updateViewport);
     return () => {
       visualViewport?.removeEventListener('resize', updateViewport);
       visualViewport?.removeEventListener('scroll', updateViewport);
       window.removeEventListener('resize', updateViewport);
+      webApp?.offEvent?.('viewportChanged', updateViewport);
     };
   }, []);
 
@@ -710,12 +721,13 @@ function AddTerritoryModal({ onClose, onSubmit, isMainInspector = false }) {
     }} onClick={requestClose}>
       <div
         onClick={(e) => e.stopPropagation()}
+        ref={modalRef}
         className={`atlas-modal-shell${closing ? ' atlas-closing' : ''}`}
         style={{
           width: 'min(var(--theme-modal-max-width), 100%)', maxWidth: 'var(--theme-modal-max-width)', minHeight: 0, margin: 'auto', boxSizing: 'border-box',
           background: 'var(--theme-color-surface)', borderRadius: 'var(--theme-radius-modal)',
-          border: '1px solid var(--theme-color-border)', padding: 'var(--theme-modal-content-padding)',
-          maxHeight: `min(var(--theme-modal-max-height-form), ${Math.max(120, viewport.height - 24)}px)`, overflowY: 'auto',
+          border: '1px solid var(--theme-color-border)', padding: 'var(--theme-modal-content-padding)', paddingBottom: 'var(--theme-modal-content-padding)',
+          maxHeight: `min(var(--theme-modal-max-height-form), ${Math.max(120, viewport.height - 24)}px)`, overflowY: 'auto', overscrollBehavior:'contain', WebkitOverflowScrolling:'touch', scrollPaddingBottom:'var(--theme-modal-content-padding)',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
