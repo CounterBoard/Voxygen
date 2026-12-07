@@ -146,7 +146,7 @@ async function handleNicknameCallback(env, callbackQuery, approved) {
       });
     } catch (error) { console.error("Could not notify nickname applicant:", error); }
   }
-  if (actuallyVerified) {
+  if (decisionApproved && actuallyVerified) {
     try { await syncGeyserSkinForUser(env,telegramId,currentUser?.mc_nickname,null); } catch(error){ console.error('Geyser skin sync after nickname approval:',error); }
     await notifyPendingInvitesForUser(env, telegramId);
   }
