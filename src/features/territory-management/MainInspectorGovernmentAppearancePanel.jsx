@@ -31,12 +31,25 @@ function GovernmentTerritoryAppearanceCard({ territory, initData, onChanged, ui 
     }
   }
 
-  useEffect(() => { if (initData && territory?.id) load(); }, [initData, territory?.id]);
+  useEffect(() => {
+    if (!initData || !territory?.id) return;
+    load();
+    const refreshAwards = () => load();
+    window.addEventListener('voxygen:awards-changed', refreshAwards);
+    return () => window.removeEventListener('voxygen:awards-changed', refreshAwards);
+  }, [initData, territory?.id]);
 
   async function changeBannerColor(color) {
-    if (!appearance || bannerSaving || String(appearance.bannerColor || 'none') === color) return;
+    if (!appearance || bannerSaving) return;
     const previous = appearance;
-    const next = { ...appearance, bannerColor: color, bannerGradient: getRandomBannerGradientId() };
+    const gradientIds = ['aurora','prism','nebula','sunset','crystal','horizon','ribbons','velvet','orbit','flare'];
+    const previousGradient = String(appearance.bannerGradient || 'aurora');
+    let nextGradient = getRandomBannerGradientId();
+    if (nextGradient === previousGradient) {
+      const previousIndex = gradientIds.indexOf(previousGradient);
+      nextGradient = gradientIds[(previousIndex + 1 + gradientIds.length) % gradientIds.length];
+    }
+    const next = { ...appearance, bannerColor: color, bannerGradient: nextGradient };
     setAppearance(next);
     setBannerSaving(true);
     setError('');
@@ -49,6 +62,7 @@ function GovernmentTerritoryAppearanceCard({ territory, initData, onChanged, ui 
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.ok) throw new Error(apiErrorMessage(response, data, 'Не удалось сохранить баннер государственной территории.'));
+      await load();
       setNotice('Баннер обновлён');
       onChanged?.();
     } catch (caught) {
@@ -132,7 +146,7 @@ export function MainInspectorGovernmentAppearancePanel({ initData, territories =
   if (!governmentTerritories.length) return null;
   return (
     <div style={{ marginTop: 12, marginBottom: 12 }}>
-      <div className="atlas-display" style={{ fontSize: 16, fontWeight: 800, marginBottom: 8 }}>Оформление государственных территорий</div>
+      <div className="atlas-display" style={{ fontSize: 16, fontWeight: 800, marginBottom: 8 }}>
       {governmentTerritories.map(territory => (
         <GovernmentTerritoryAppearanceCard key={territory.id} territory={territory} initData={initData} onChanged={onTerritoriesChanged} ui={ui} />
       ))}
