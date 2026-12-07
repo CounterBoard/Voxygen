@@ -23,6 +23,7 @@ The Worker composes the module once and injects its handlers into territory, ach
 - Accounts with an active `account_deletion_locks` row are excluded from both preference-based territory broadcasts and direct manager notices, even before cleanup removes their memberships.
 - Direct membership notices go to every current manager, intentionally bypassing resident preference checks. Recipient lookup and per-recipient Telegram failures are logged and do not throw into the membership mutation.
 - Territory send failures return false; broadcast failures are logged and processing continues to other recipients.
+- Territory photo broadcasts use the same manager/resident recipient set, per-territory notification preferences and account-deletion-lock checks as text broadcasts. They deliver `sendPhoto` with a caption (multipart `File` uploads for direct manager uploads, or an existing Telegram `file_id` after moderation), and can target residents only when managers already received the moderation photo.
 - Banker purchase notices use `BANKER_TELEGRAM_ID`, preserve the buyer/contact/item/price/payment message formatting and remain best-effort so a Telegram outage cannot roll back a completed purchase.
 - Existing parse modes, reply markup, HTML escaping and notification text remain unchanged.
 
