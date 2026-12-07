@@ -1,7 +1,7 @@
 # Territory administration
 
 **Status:** current implementation  
-**Updated:** 2026-12-04  
+**Updated:** 2026-12-07  
 **Runtime:** `bot/src/features/territories/administration-service.js`
 
 ## Responsibility
@@ -30,7 +30,11 @@ The API router retains HTTP method/path dispatch; Worker composes the service ha
 - Demotion cannot leave a territory without at least one other founder/mayor.
 - The voter count and required majority are calculated from the same existing manager-list semantics. A zero-voter transition is applied immediately through `applyManagerChange`; otherwise a pending request is persisted with the existing 24-hour expiry and vote threshold.
 - Existing duplicate pending/finalizing request checks, request IDs, notifications, callback payloads, response bodies and deletion-lock error mapping are unchanged.
-- The manager-change service continues to own the actual promote/demote transition and its conditional SQL.
+- When a promotion creates the first manager for a territory whose `owner_telegram_id` is empty, the promoted verified resident is also assigned as the primary owner in the same D1 batch: `owner_telegram_id`, `owner_telegram_username` and `owner_input` are populated. The resident-membership row is removed only after an owner exists.
+- First-owner assignment is applied in immediate and voted manager promotions. A legacy manager-only territory can also be repaired when its existing manager is promoted again while owner fields are empty.
+- After first-owner assignment, Worker calls `ensureFirstCityMarker` so the territory's first available map marker is initialized. Existing owners are never overwritten by a later promotion.
+- The main inspector's direct resident-promotion action follows the same first-owner and marker rules, including a post-write owner/member read before reporting success.
+- The manager-change service continues to own the regular founder/mayor promote/demote transition and its conditional SQL.
 
 ### Primary founder reassignment
 
@@ -55,7 +59,7 @@ The API router retains HTTP method/path dispatch; Worker composes the service ha
 ## Regression coverage
 
 - `tests/manager-assignment-account-guard.test.js` checks that the assignment INSERT and primary-owner handoff SQL retain their in-statement account/role guards. It now reads the extracted administration service.
-- `tests/manager-transition-account-guard.test.js` continues to exercise the separate manager-change transition service.
+- `tests/manager-transition-account-guard.test.js` continues to exercise the separate manager-change transition service; `tests/territory-manager-change-service.test.js` and `tests/territory-first-owner-assignment.test.js` cover first-owner persistence and marker initialization.
 
 
 ### Полное удаление территории
