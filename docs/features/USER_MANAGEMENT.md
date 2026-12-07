@@ -1,7 +1,7 @@
 # User and account management
 
 **Status:** current implementation  
-**Updated:** 2026-12-06  
+**Updated:** 2026-12-07  
 **Runtime:** `bot/src/features/users/management-service.js`
 
 ## Responsibility
@@ -30,6 +30,8 @@ The API router owns HTTP method/path dispatch. Worker composes this service and 
 ### Registration and pre-registration claims
 
 - Inspector authorization, positive Telegram ID and non-empty Minecraft nickname validation remain unchanged. Nickname comparisons are case-insensitive after trimming; managed-user creation and pre-registration claims return HTTP 409 for a duplicate normalized nickname.
+- Admin add/restore distinguishes the `users` row from the `user_directory` row. When a pending, rejected or verified account exists without a directory row, it updates the existing `users` record and inserts the directory record in one D1 batch rather than colliding on `users.telegram_id` and returning a generic 500. Existing directory rows are updated/unhidden.
+- Both user and directory writes repeat the account-deletion-lock guard inside the batch. The pre-registration cleanup runs only when the account remains verified and unlocked. `removed` rows are rejected rather than resurrected through this UI.
 - Deletion locks are checked before account registration; trigger-backed race protection and the existing D1 batch remain authoritative.
 - Telegram username lookup and skin resolution retain their existing best-effort behavior. A skin-provider outage does not block account registration.
 - Pre-registration claims continue to reject duplicate visible directory IDs and active verified/pending accounts, preserve stored XUID/texture data, hide the source pre-registration row and create the user/directory rows in one batch.
@@ -52,5 +54,5 @@ The API router owns HTTP method/path dispatch. Worker composes this service and 
 
 ## Regression coverage
 
-- `tests/account-deletion-lock.test.js` covers lock checks for registration/editing, directory sync, account deletion and legacy purge; `tests/user-management-service.test.js` covers main-inspector deletion protection for both numeric-ID and username configuration, plus case-insensitive duplicate preflight and write-time conflict handling.
+- `tests/account-deletion-lock.test.js` covers lock checks for registration/editing, directory sync, account deletion and legacy purge; `tests/user-management-service.test.js` covers main-inspector deletion protection for both numeric-ID and username configuration, plus case-insensitive duplicate preflight and write-time conflict handling; `tests/user-management-recovery.test.js` covers missing-directory recovery, existing-directory updates and the removed-account guard.
 - `tests/rekey-owner-handoff.test.js`, `tests/orphaned-owner-repair.test.js` and `tests/account-owner-handoff.test.js` continue to cover the delegated identity/ownership/cleanup transactions.
