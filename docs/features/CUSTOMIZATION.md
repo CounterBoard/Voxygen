@@ -134,6 +134,8 @@ Existing Telegram init-data headers, payloads, role-dependent controls, account-
 
 The main inspector profile exposes a dedicated appearance editor for each approved government territory. The editor intentionally contains only **Banner** and **Awards**; government markers are not available in this interface.
 
+The editor reads from `GET /api/customization/city?territoryId=...`, which authorizes the main-inspector role for government territories and returns the persisted banner fields and `territoryAwards`. The manager-scoped profile catalog endpoint is not suitable for this screen because the main inspector is not a government-territory manager or resident.
+
 The city-appearance read/write service recognizes the configured main-inspector role for government territories. Banner updates are allowed only when the request contains banner fields and no marker field. Award placement uses the same four-slot ordering and toggle endpoint as ordinary territories, with the authorization split: main inspector for government territories, current founder/mayor for ordinary territories. This does not grant the main inspector manager-only customization access on ordinary territories.
 
 **Regression coverage:** `tests/customization-city-appearance.test.js`, `tests/territory-award-placement-service.test.js` and `tests/voxygen-change-request-ui.test.js`.
