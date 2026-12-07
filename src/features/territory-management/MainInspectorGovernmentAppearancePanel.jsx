@@ -17,7 +17,7 @@ function GovernmentTerritoryAppearanceCard({ territory, initData, onChanged, ui 
     try {
       setLoading(true);
       setError('');
-      const response = await fetch(`${API_BASE}/api/customization/city?territoryId=${encodeURIComponent(territory.id)}`, {
+      const response = await fetch(`${API_BASE}/api/customization?scope=profile&territoryId=${encodeURIComponent(territory.id)}`, {
         headers: { 'X-Telegram-Init-Data': initData },
         cache: 'no-store',
       });
