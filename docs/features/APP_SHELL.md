@@ -1,7 +1,7 @@
 # Frontend application shell and screen composition
 
 **Status:** current implementation  
-**Updated:** 2026-12-06  
+**Updated:** 2026-12-07  
 **Entry points:** `src/main.jsx`, `src/App.jsx`
 
 ## Purpose and bootstrap
@@ -82,6 +82,13 @@ The architectural direction is to keep reducing the responsibilities left in `Ap
 - Feature-specific presentation belongs beside the feature. Global theme tokens and reusable shell rules belong in `src/theme/`.
 
 Do not hardcode a new feature's colors when an existing semantic theme token expresses the same role. Read [the design-system documentation](../design-system/DESIGN.md) and [interface rules](../design-system/INTERFACE_RULES.md) before introducing new shared styling.
+
+## Add-territory modal and settings reset behavior
+
+- The add-territory modal listens to `visualViewport` resize/scroll and Telegram WebApp `viewportChanged` events. It sizes itself against the current visible viewport, scrolls the focused field into view when the keyboard opens, and preserves equal horizontal and bottom content padding.
+- The settings **По умолчанию** action remains visually enabled during autosave. Its handler ignores duplicate reset attempts while a save is in progress instead of applying the disabled-button opacity state.
+
+**Regression coverage:** `tests/territory-ui-regressions.test.js`.
 
 ## Regression coverage
 
