@@ -47,7 +47,7 @@ function createHarness({
       if (batchTransition === "promote") {
         state.manager = true;
         state.member = false;
-      } else if (batchTransition === "demote" || batchTransition === "owner-demote") {
+      } else if (batchTransition === "promote-ownerless") {\n        state.manager = true;\n        state.member = false;\n        state.ownerId = Number(targetId);\n      } else if (batchTransition === "demote" || batchTransition === "owner-demote") {
         state.manager = false;
         state.member = true;
         if (batchTransition === "owner-demote") state.ownerId = Number(nextOwner?.telegram_id || 0);
@@ -60,7 +60,7 @@ function createHarness({
     escapeHtml: value => String(value ?? ""),
     hideRecruitmentIfContactLost: async (...args) => { calls.recruitmentCleanup.push(args); },
     notifyTerritoryManagers: async (...args) => { calls.managerNotifications.push(args); },
-    evaluateAchievementsForTerritory: async (...args) => { calls.achievementEvaluations.push(args); },
+    evaluateAchievementsForTerritory: async (...args) => { calls.achievementEvaluations.push(args); },\n    ensureFirstCityMarker: async (...args) => { calls.firstCityMarkers.push(args); },
   });
   return { ...service, DB, calls, env: { DB }, targetId };
 }
@@ -237,4 +237,29 @@ test("owner demotion revalidates the initiator within the owner update", async (
   assert.match(update.sql, /owner_telegram_id=\? OR EXISTS\(SELECT 1 FROM territory_managers WHERE territory_id=\? AND telegram_id=\?\)/);
   assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.deepEqual(update.values.slice(-4), [7, 7, "t-1", 7]);
+});
+
+
+test("first manager promotion atomically assigns territory ownership and initializes the city marker", async () => {
+  const h = createHarness({
+    territory: { id: "t-1", name: "Test City", owner_telegram_id: null },
+    state: { manager: false, member: true, ownerId: null },
+    nextOwner: { telegram_id: 42, telegram_username: "resident", mc_nickname: "FirstOwner" },
+    batchTransition: "promote-ownerless",
+  });
+
+  const changed = await h.applyManagerChange(h.env, {
+    territoryId: "t-1", targetId: 42, action: "promote", initiatorId: 9,
+  });
+
+  assert.equal(changed, true);
+  assert.equal(h.calls.batches.length, 1);
+  assert.equal(h.calls.batches[0].length, 3);
+  const ownerUpdate = h.calls.batches[0].find(statement => statement.sql.includes("UPDATE territories SET owner_telegram_id"));
+  assert.ok(ownerUpdate);
+  assert.deepEqual(ownerUpdate.values.slice(0, 5), [42, "resident", "FirstOwner", "t-1", "t-1"]);
+  assert.match(ownerUpdate.sql, /COALESCE\(owner_telegram_id,0\)=0/);
+  assert.match(ownerUpdate.sql, /EXISTS\(SELECT 1 FROM territory_managers/);
+  assert.equal(h.calls.firstCityMarkers.length, 1);
+  assert.deepEqual(h.calls.firstCityMarkers[0], [h.env, "t-1"]);
 });
