@@ -139,6 +139,7 @@ const {
   shouldReceiveTerritoryNotification,
   sendTerritoryNotificationToUser,
   notifyTerritoryManagers,
+  notifyTerritoryPhoto,
   notifyTerritoryManagersDirect,
   notifyBankerOfPurchase,
 } = createTelegramNotificationsService({
@@ -146,6 +147,7 @@ const {
   isTerritoryManager,
   getTerritoryManagerRows,
   telegram,
+  telegramMultipart,
   escapeHtml,
   formatTelegramNickname,
 });
@@ -395,6 +397,7 @@ const {
   telegramFile,
   evaluateAchievementsForTerritory,
   notifyTerritoryManagers,
+  notifyTerritoryPhoto,
   escapeHtml,
   stripMinecraftFormatting,
   json,
