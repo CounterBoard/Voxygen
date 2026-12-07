@@ -302,8 +302,9 @@ async function manageTerritoryResident(request, env) {
     promotionStatements.push(
       env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?
         AND EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?)
-        AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved' AND COALESCE(owner_telegram_id,0)<>0)`)
-        .bind(territoryId,targetId,territoryId,targetId,territoryId)
+        AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+          AND EXISTS(SELECT 1 FROM territories WHERE id=? AND status='approved' AND COALESCE(owner_telegram_id,0)<>0)`)
+        .bind(territoryId,targetId,territoryId,targetId,targetId,territoryId)
     );
     await env.DB.batch(promotionStatements);
     const [fresh,freshMember,freshTerritory]=await Promise.all([
