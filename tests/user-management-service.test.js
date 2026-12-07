@@ -128,13 +128,14 @@ function createNicknameRecoveryHarness({ status = "verified", locked = false, te
         bind(...values) {
           query.values = values;
           return {
+            sql: query.sql,
             async first() {
               calls.queries.push(query);
               if (query.sql.includes("SELECT telegram_id,telegram_username,mc_nickname,status")) {
                 return { telegram_id: 3001, telegram_username: "player", mc_nickname: "WrongNick", status };
               }
               if (query.sql.includes("account_deletion_locks")) return locked ? { locked: 1 } : null;
-              if (query.sql.includes("FROM territories WHERE owner_telegram_id")) return territoryRelation === "owner" ? { 1: 1 } : null;
+              if (query.sql.includes("owner_telegram_id=?")) return territoryRelation === "owner" ? { 1: 1 } : null;
               if (query.sql.includes("FROM territory_managers")) return territoryRelation === "manager" ? { 1: 1 } : null;
               if (query.sql.includes("FROM city_memberships")) return territoryRelation === "member" ? { 1: 1 } : null;
               return null;
