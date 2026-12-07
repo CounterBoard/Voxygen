@@ -5,10 +5,6 @@ import { createUserManagementService } from "../bot/src/features/users/managemen
 
 function createHarness({ inspectorId, targetUsername, targetId = 9001 } = {}) {
   const calls = [];
-  DB.batch = async statements => {
-    calls.batches.push(statements);
-    return statements.map(() => ({ meta: { changes: 1 } }));
-  };
   const service = createUserManagementService({
     requireMainInspector: async () => ({ user: { id: 1, username: "chief" } }),
     ensureWorldTables: async () => {},
@@ -153,6 +149,10 @@ function createNicknameRecoveryHarness({ status = "verified", locked = false, te
       };
     },
   };
+  DB.batch = async statements => {
+    calls.batches.push(statements);
+    return statements.map(() => ({ meta: { changes: 1 } }));
+  };
   const service = createUserManagementService({
     requireMainInspector: async () => ({ user: { id: 1, username: "chief" } }),
     ensureWorldTables: async () => {},
@@ -212,5 +212,5 @@ test("nickname registration recovery respects account deletion locks", async () 
   const result = await h.service.reopenNicknameRegistration(h.request(), h.env);
   assert.equal(result.status, 409);
   assert.match(result.body.error, /процессе удаления/);
-  assert.equal(h.calls.runs.length, 0);
+  assert.equal(h.calls.batches.length, 0);
 });
