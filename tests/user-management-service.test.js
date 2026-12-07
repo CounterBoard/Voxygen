@@ -5,6 +5,10 @@ import { createUserManagementService } from "../bot/src/features/users/managemen
 
 function createHarness({ inspectorId, targetUsername, targetId = 9001 } = {}) {
   const calls = [];
+  DB.batch = async statements => {
+    calls.batches.push(statements);
+    return statements.map(() => ({ meta: { changes: 1 } }));
+  };
   const service = createUserManagementService({
     requireMainInspector: async () => ({ user: { id: 1, username: "chief" } }),
     ensureWorldTables: async () => {},
@@ -120,7 +124,7 @@ test("user registration schema installs case-insensitive nickname guards and an 
 });
 
 function createNicknameRecoveryHarness({ status = "verified", locked = false, territoryRelation = null, telegramOk = true } = {}) {
-  const calls = { queries: [], runs: [], telegram: [] };
+  const calls = { queries: [], runs: [], batches: [], telegram: [] };
   const DB = {
     prepare(sql) {
       const query = { sql: String(sql), values: [] };
@@ -180,14 +184,14 @@ test("main inspector can safely reopen an incorrectly verified nickname registra
 
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { ok: true, telegramId: 3001, status: "rejected", notificationSent: true });
-  const update = h.calls.runs.find(query => query.sql.includes("UPDATE users SET status='rejected'"));
+  const update = h.calls.batches[0]?.[0];
   assert.ok(update);
   assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM territories WHERE owner_telegram_id/);
   assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM territory_managers/);
   assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM city_memberships/);
   assert.deepEqual(update.values, [3001, 3001, 3001, 3001, 3001]);
-  assert.ok(h.calls.runs.some(query => query.sql.includes("UPDATE user_directory SET hidden=1")));
+  assert.match(h.calls.batches[0]?.[1]?.sql || "", /UPDATE user_directory SET hidden=1/);
   assert.equal(h.calls.telegram[0].method, "sendMessage");
   assert.equal(h.calls.telegram[0].payload.chat_id, 3001);
 });
@@ -198,7 +202,7 @@ test("nickname registration recovery refuses accounts with territory ownership o
     const result = await h.service.reopenNicknameRegistration(h.request(), h.env);
     assert.equal(result.status, 409);
     assert.match(result.body.error, /связаны с управлением или членством территории/);
-    assert.equal(h.calls.runs.length, 0);
+    assert.equal(h.calls.batches.length, 0);
     assert.equal(h.calls.telegram.length, 0);
   }
 });
