@@ -679,11 +679,33 @@ function AddTerritoryModal({ onClose, onSubmit, isMainInspector = false }) {
   const [name, setName] = useState('');
   const [owner, setOwner] = useState('');
   const [coords, setCoords] = useState('');
+  const [viewport, setViewport] = useState(() => ({
+    height: typeof window !== 'undefined' ? (window.visualViewport?.height || window.innerHeight) : 640,
+    top: typeof window !== 'undefined' ? (window.visualViewport?.offsetTop || 0) : 0,
+  }));
   const { closing, requestClose } = useAnimatedClose(onClose, 175);
+
+  useEffect(() => {
+    const visualViewport = window.visualViewport;
+    const updateViewport = () => setViewport({
+      height: visualViewport?.height || window.innerHeight,
+      top: visualViewport?.offsetTop || 0,
+    });
+    updateViewport();
+    visualViewport?.addEventListener('resize', updateViewport);
+    visualViewport?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    return () => {
+      visualViewport?.removeEventListener('resize', updateViewport);
+      visualViewport?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+    };
+  }, []);
 
   return (
     <div className={`atlas-overlay${closing ? ' atlas-closing' : ''}`} style={{
-      position: 'fixed', inset: 0, background: 'var(--theme-color-overlay-scrim)', zIndex: 60,
+      position: 'fixed', top: viewport.top, left: 0, right: 0, height: viewport.height,
+      background: 'var(--theme-color-overlay-scrim)', zIndex: 60,
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12, boxSizing: 'border-box',
     }} onClick={requestClose}>
       <div
@@ -692,7 +714,8 @@ function AddTerritoryModal({ onClose, onSubmit, isMainInspector = false }) {
         style={{
           width: 'min(var(--theme-modal-max-width), 100%)', maxWidth: 'var(--theme-modal-max-width)', minHeight: 0, margin: 'auto', boxSizing: 'border-box',
           background: 'var(--theme-color-surface)', borderRadius: 'var(--theme-radius-modal)',
-          border: '1px solid var(--theme-color-border)', padding: 'var(--theme-modal-content-padding)', maxHeight: 'min(var(--theme-modal-max-height-form), var(--theme-modal-viewport-safe-height), calc(100dvh - 24px))', overflowY: 'auto',
+          border: '1px solid var(--theme-color-border)', padding: 'var(--theme-modal-content-padding)',
+          maxHeight: `min(var(--theme-modal-max-height-form), ${Math.max(120, viewport.height - 24)}px)`, overflowY: 'auto',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
