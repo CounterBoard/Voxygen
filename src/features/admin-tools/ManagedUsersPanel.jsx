@@ -9,6 +9,7 @@ export function ManagedUsersPanel({ initData, onError, onNotice, ui = {} }) {
   const [userSaving, setUserSaving] = useState(false);
   const [newMcNickname, setNewMcNickname] = useState('');
   const [newTelegramId, setNewTelegramId] = useState('');
+  const [recoveryTelegramId, setRecoveryTelegramId] = useState('');
   const [editingUserId, setEditingUserId] = useState(null);
   const [editingUser, setEditingUser] = useState({ mcNickname: '', telegramId: '' });
 
@@ -58,6 +59,35 @@ export function ManagedUsersPanel({ initData, onError, onNotice, ui = {} }) {
       await loadUsers();
     } catch (e) {
       onError?.(safeCaughtError(e, 'Не удалось добавить пользователя'));
+    } finally {
+      setUserSaving(false);
+    }
+  }
+
+  async function reopenNicknameRegistration() {
+    const tid = Number(recoveryTelegramId.trim());
+    if (!Number.isSafeInteger(tid) || tid <= 0) {
+      onError?.('Укажите корректный Telegram ID');
+      return;
+    }
+    if (!window.confirm('Сбросить ошибочное подтверждение никнейма? Пользователь сможет отправить новую заявку.')) return;
+    try {
+      setUserSaving(true);
+      onError?.('');
+      const r = await fetch(`${API_BASE}/api/admin/users/reopen-nickname-registration`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData, telegramId: tid }),
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !d?.ok) throw new Error(apiErrorMessage(r, d, 'Не удалось восстановить регистрацию.'));
+      setRecoveryTelegramId('');
+      onNotice?.(d.notificationSent
+        ? 'Регистрация сброшена. Пользователю отправлено уведомление о повторной подаче заявки.'
+        : 'Регистрация сброшена, но Telegram не подтвердил доставку уведомления пользователю.');
+      await loadUsers();
+    } catch (e) {
+      onError?.(safeCaughtError(e, 'Не удалось восстановить регистрацию'));
     } finally {
       setUserSaving(false);
     }
@@ -141,6 +171,12 @@ export function ManagedUsersPanel({ initData, onError, onNotice, ui = {} }) {
       <Field value={newMcNickname} onChange={e=>setNewMcNickname(e.target.value)} placeholder="Никнейм в Minecraft" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: '10px 12px',color:'var(--theme-color-text-primary)',marginBottom: 8}}/>
       <Field value={newTelegramId} onChange={e=>setNewTelegramId(e.target.value.replace(/\D/g,''))} inputMode="numeric" placeholder="Telegram ID" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: '10px 12px',color:'var(--theme-color-text-primary)',marginBottom: 8}}/>
       <button onClick={addUser} disabled={userSaving} className="press" style={{width:'100%',border:'none',borderRadius:10,padding: '10px 12px',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:700}}>{userSaving?'Сохранение…':'Добавить пользователя'}</button>
+      <div style={{borderTop:'1px solid var(--theme-color-border)',marginTop:12,paddingTop:12}}>
+        <div style={{fontSize:13,fontWeight:700,marginBottom:4}}>Не найден пользователь с ошибочно подтверждённым никнеймом?</div>
+        <div style={{fontSize:12,color:'var(--theme-color-text-muted)',marginBottom:8}}>Введите его Telegram ID. Действие вернёт регистрацию в отклонённое состояние, чтобы пользователь смог подать новый никнейм. Аккаунты, связанные с управлением или членством территории, защищены от такого сброса.</div>
+        <Field value={recoveryTelegramId} onChange={e=>setRecoveryTelegramId(e.target.value.replace(/\D/g,''))} inputMode="numeric" placeholder="Telegram ID для восстановления" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding:'10px 12px',color:'var(--theme-color-text-primary)',marginBottom:8}}/>
+        <button onClick={reopenNicknameRegistration} disabled={userSaving} className="press" style={{width:'100%',border:'1px solid var(--theme-color-border)',borderRadius:10,padding:'10px 12px',background:'var(--theme-color-surface-raised)',color:'var(--theme-color-text-primary)',fontWeight:700}}>Восстановить подачу заявки</button>
+      </div>
       {usersLoading?null:managedUsers.length===0?<div style={{fontSize:12,color:'var(--theme-color-text-muted)',marginTop: 12}}>Подтверждённых пользователей пока нет.</div>:<div style={{marginTop: 12}}>{managedUsers.map(u=>{
         const editing=editingUserId===u.id;
         return <div key={u.id} style={{padding: '12px 0',borderTop:'1px solid var(--theme-color-border)'}}>
