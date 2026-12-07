@@ -10,6 +10,7 @@
 - Resident uploads continue to send the photo to managers for moderation. After approval, opted-in residents receive the approved screenshot as a photo using the Telegram `file_id`; managers are not sent a duplicate because they already received the moderation photo.
 - Territory and author names are stripped of Minecraft formatting before HTML escaping and caption composition.
 - Photo delivery remains best-effort; saving or approving the screenshot is not rolled back if Telegram delivery fails.
+- Remove a duplicate `isMainInspector` prop from the screenshot panel invocation so the production build no longer emits the duplicate JSX attribute warning.
 
 ## Regression coverage
 
