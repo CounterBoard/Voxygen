@@ -137,6 +137,18 @@ async function reopenNicknameRegistration(request, env) {
       : 'Восстановить можно только ошибочно подтверждённую заявку.' }, 409);
   }
 
+  const configuredMainInspector = String(env.INSPECTOR_CHAT_ID || '').trim();
+  const configuredMainUsername = configuredMainInspector.replace(/^@+/, '').toLowerCase();
+  const targetUsername = normalizeUsername(current.telegram_username || '').replace(/^@+/, '').toLowerCase();
+  const isMainInspector = String(telegramId) === configuredMainInspector || (
+    !!configuredMainInspector && !/^[-]?\\d+$/.test(configuredMainInspector) &&
+    !!targetUsername && targetUsername === configuredMainUsername
+  );
+  if (isMainInspector) return json({ ok: false, error: 'Регистрацию главного инспектора сбросить нельзя' }, 403);
+  const inspector = await env.DB.prepare('SELECT telegram_id FROM inspectors WHERE telegram_id=?')
+    .bind(telegramId).first();
+  if (inspector) return json({ ok: false, error: 'Сначала снимите с пользователя полномочия инспектора' }, 409);
+
   const deletionLock = await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks
     WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
   if (deletionLock) return json({ ok: false, error: 'Аккаунт находится в процессе удаления' }, 409);
@@ -144,7 +156,7 @@ async function reopenNicknameRegistration(request, env) {
   // Do not revoke a verified account while it owns or manages a territory, or
   // is a resident. That would leave ownership and access relations orphaned.
   const ownership = await env.DB.prepare(`SELECT 1 FROM territories
-    WHERE owner_telegram_id=? AND status='approved' LIMIT 1`).bind(telegramId).first();
+    WHERE owner_telegram_id=? LIMIT 1`).bind(telegramId).first();
   const manager = await env.DB.prepare(`SELECT 1 FROM territory_managers
     WHERE telegram_id=? LIMIT 1`).bind(telegramId).first();
   const membership = await env.DB.prepare(`SELECT 1 FROM city_memberships
@@ -158,7 +170,7 @@ async function reopenNicknameRegistration(request, env) {
     env.DB.prepare(`UPDATE users SET status='rejected'
       WHERE telegram_id=? AND status='verified'
         AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
-        AND NOT EXISTS(SELECT 1 FROM territories WHERE owner_telegram_id=? AND status='approved')
+        AND NOT EXISTS(SELECT 1 FROM territories WHERE owner_telegram_id=?)
         AND NOT EXISTS(SELECT 1 FROM territory_managers WHERE telegram_id=?)
         AND NOT EXISTS(SELECT 1 FROM city_memberships WHERE telegram_id=?)`)
       .bind(telegramId,telegramId,telegramId,telegramId,telegramId),
