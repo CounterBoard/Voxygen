@@ -359,12 +359,15 @@ test("territory residents may submit screenshots for manager approval", async ()
   assert.equal(h.calls.multipart[0][1], "sendPhoto");
 });
 
-test("territory managers may publish their own screenshots without moderation", async () => {
+test("territory managers may publish their own screenshots without messaging themselves", async () => {
   const h = harness({ role: "user", isManager: true, membership: false });
   const result = await h.uploadScreenshot(screenshotUploadRequest(), h.env);
   assert.equal(result.body.ok, true);
   assert.equal(result.body.screenshot.status, "approved");
-  assert.equal(h.calls.multipart[0][2].get("chat_id"), "44");
+  assert.equal(h.calls.multipart.length, 0);
+  assert.equal(h.calls.telegram.length, 0);
+  assert.equal(h.calls.notifications.length, 1);
+  assert.equal(h.calls.notifications[0][3], 44);
 });
 
 test("non-residents cannot submit screenshots to an ordinary territory", async () => {
