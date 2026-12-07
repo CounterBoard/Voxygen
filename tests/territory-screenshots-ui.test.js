@@ -46,3 +46,12 @@ test('screenshot thumbnails continue to open through the parent-owned lightbox',
   assert.match(panel, /onOpenShot\?\.\(approved\.findIndex\(item => item\.id === shot\.id\), shot\)/);
   assert.match(detail, /<Lightbox shots=\{approved\} index=\{lightboxIndex\} mode="view"/);
 });
+
+
+test("territory screenshot panel receives the main-inspector flag exactly once", () => {
+  const start = territoryDetail.indexOf("<TerritoryScreenshotsPanel");
+  const end = territoryDetail.indexOf("/>", start);
+  assert.ok(start >= 0 && end > start);
+  const props = territoryDetail.slice(start, end);
+  assert.equal((props.match(/isMainInspector=/g) || []).length, 1);
+});
