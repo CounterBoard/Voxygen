@@ -66,8 +66,10 @@ async function notifyTerritoryPhoto(env, territoryId, photo, caption, excludeId 
   // Photo activity uses the same manager/resident preference rules as text
   // notices, but delivers the image and caption as one Telegram message.
   const recipients = new Map();
-  for (const manager of await getTerritoryManagerRows(env, territoryId)) {
-    recipients.set(String(manager.telegram_id), { telegram_id: Number(manager.telegram_id), manager: true });
+  if (!options.residentsOnly) {
+    for (const manager of await getTerritoryManagerRows(env, territoryId)) {
+      recipients.set(String(manager.telegram_id), { telegram_id: Number(manager.telegram_id), manager: true });
+    }
   }
   if (!options.managersOnly) {
     const residents = await env.DB.prepare(`SELECT telegram_id FROM city_memberships WHERE territory_id=?`).bind(String(territoryId)).all();
@@ -80,12 +82,22 @@ async function notifyTerritoryPhoto(env, territoryId, photo, caption, excludeId 
     if (excludeId !== null && excludeId !== undefined && String(recipient.telegram_id) === String(excludeId)) continue;
     if (!(await shouldReceiveTerritoryNotification(env, territoryId, recipient.telegram_id))) continue;
     try {
-      const form = new FormData();
-      form.append('chat_id', String(recipient.telegram_id));
-      form.append('photo', photo, options.filename || 'screenshot.jpg');
-      if (caption) form.append('caption', String(caption));
-      if (options.parse_mode) form.append('parse_mode', String(options.parse_mode));
-      const result = await telegramMultipart(env, 'sendPhoto', form);
+      let result;
+      if (typeof photo === 'string') {
+        result = await telegram(env, 'sendPhoto', {
+          chat_id: recipient.telegram_id,
+          photo: photo.trim(),
+          caption: String(caption || ''),
+          parse_mode: options.parse_mode || 'HTML',
+        });
+      } else {
+        const form = new FormData();
+        form.append('chat_id', String(recipient.telegram_id));
+        form.append('photo', photo, options.filename || 'screenshot.jpg');
+        if (caption) form.append('caption', String(caption));
+        if (options.parse_mode) form.append('parse_mode', String(options.parse_mode));
+        result = await telegramMultipart(env, 'sendPhoto', form);
+      }
       if (result.response.ok && result.data?.ok) delivered += 1;
       else console.error('Territory photo notification rejected by Telegram:', territoryId, recipient.telegram_id, result.data?.error_code || result.response.status, result.data?.description || '');
     } catch (error) {
