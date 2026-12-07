@@ -182,7 +182,20 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   ).run();
   if (!Number(changed.meta?.changes || 0)) return json({ok:false,error:'Скриншот уже обработан'},409);
 
-  if(approve) await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot:',error));
+  if(approve) {
+    await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot:',error));
+    if (screenshot.file_id) {
+      const cleanTerritory = stripMinecraftFormatting(screenshot.territory_name) || 'Территория';
+      const cleanAuthor = stripMinecraftFormatting(screenshot.author_mc_nickname || screenshot.telegram_username) || 'Пользователь';
+      const notification = `📷 <b>Скриншот добавлен</b>\\n\\n🏙 ${escapeHtml(cleanTerritory)}\\n👤 ${escapeHtml(cleanAuthor)}`;
+      try {
+        await notifyTerritoryPhoto(env, screenshot.territory_id, String(screenshot.file_id), notification,
+          Number(screenshot.telegram_id), { parse_mode: 'HTML', residentsOnly: true });
+      } catch (error) {
+        console.error('Approved screenshot resident photo notification failed:', screenshot.territory_id, error);
+      }
+    }
+  }
   return json({ ok: true, status: approve ? "approved" : "rejected" });
 }
 
@@ -249,7 +262,7 @@ async function handleScreenshotCallback(env, callbackQuery) {
   }
 
   const screenshot = await env.DB.prepare(`
-    SELECT s.*, t.owner_telegram_id, t.requested_by_id
+    SELECT s.*, t.owner_telegram_id, t.requested_by_id, t.name AS territory_name
     FROM screenshots s JOIN territories t ON t.id = s.territory_id
     WHERE s.id = ?
   `).bind(screenshotId).first();
