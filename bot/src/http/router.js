@@ -54,6 +54,7 @@ export function createApiRouter(handlers = {}) {
     updateTerritoryCoords,
     updateTerritoryOwner,
     updateTerritoryManager,
+    manageTerritoryResident,
     getUserSettings,
     saveUserSettings,
     getAdminGlobalSettings,
