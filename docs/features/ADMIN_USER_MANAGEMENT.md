@@ -42,5 +42,5 @@ Errors and success notices are forwarded to the same `MainInspectorPanel` feedba
 
 - Recovery is restricted to the main inspector and looks up the account directly by Telegram ID, not by `user_directory` membership.
 - Only an account currently in `verified` state can be reset. The operation changes its status to `rejected` without deleting the user row or changing its nickname, so the existing claim endpoint can accept a new nickname on the next submission.
-- Recovery is blocked while an account-deletion lock exists or while the account owns an approved territory, appears in `territory_managers`, or has a `city_memberships` row. This avoids orphaning territory ownership, management or resident relations.
+- Recovery is blocked while an account-deletion lock exists or while the account is the owner of any territory, appears in `territory_managers` or `city_memberships`, or is itself an inspector/main inspector. This avoids orphaning territory ownership, management or resident relations.
 - The user-directory row is hidden after the reset. Telegram notification is best-effort and its delivery result is returned to the UI; a notification failure does not roll back the registration reset.
