@@ -1,13 +1,13 @@
 # Main inspector user administration
 
 **Status:** current implementation  
-**Updated:** 2026-12-06  
+**Updated:** 2026-12-07  
 **UI source:** `src/features/admin-tools/ManagedUsersPanel.jsx`  
 **API service:** `bot/src/features/users/management-service.js`; **API dispatch:** `bot/src/http/router.js` — `/api/admin/users` routes
 
 ## Purpose
 
-The main inspector can maintain the managed-user directory. The panel lists verified and pre-registered entries, adds users by Minecraft nickname and Telegram ID, edits those values, and removes an entry. Deleting a verified account is an account-lifecycle operation: the backend locks the account, cleans up its active relations, deletes its profile and directory row, then releases the lock. A pre-registered entry is hidden rather than physically deleted. See [the account-management lifecycle](./USER_MANAGEMENT.md) for the backend invariants and failure behavior.
+The main inspector can maintain the managed-user directory. The panel lists verified and pre-registered entries, adds or restores users by Minecraft nickname and Telegram ID, edits those values, and removes an entry. Deleting a verified account is an account-lifecycle operation: the backend locks the account, cleans up its active relations, deletes its profile and directory row, then releases the lock. A pre-registered entry is hidden rather than physically deleted. See [the account-management lifecycle](./USER_MANAGEMENT.md) for the backend invariants and failure behavior.
 
 ## Request contracts
 
