@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createUserRegistrationService } from "../bot/src/features/users/registration-service.js";
 
 function createHarness({ changes = 1, locked = false, currentUser = null, duplicateNickname = false, nicknameConflict = false } = {}) {
-  const calls = { sql: [], telegram: [], roleLookups: [] };
+  const calls = { sql: [], telegram: [], roleLookups: [], skinSyncs: [], pendingInviteNotifications: [] };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -36,8 +36,8 @@ function createHarness({ changes = 1, locked = false, currentUser = null, duplic
       return { response: { ok: true }, data: { ok: true } };
     },
     getRoleByTelegramId: async (...args) => { calls.roleLookups.push(args); return args[2] === "player" ? "main_inspector" : "user"; },
-    syncGeyserSkinForUser: async () => {},
-    notifyPendingInvitesForUser: async () => {},
+    syncGeyserSkinForUser: async (...args) => { calls.skinSyncs.push(args); },
+    notifyPendingInvitesForUser: async (...args) => { calls.pendingInviteNotifications.push(args); },
   });
   return { DB, service, calls, env: { INSPECTOR_CHAT_ID: "9001", DB } };
 }
@@ -171,4 +171,19 @@ test("nickname rejection follows the reject callback action and notifies the app
   assert.ok(applicantNotice);
   assert.match(applicantNotice.payload.text, /Заявка на регистрацию отклонена/);
   assert.doesNotMatch(applicantNotice.payload.text, /подтверждён/);
+});
+
+test("a stale rejection callback cannot run nickname-approval side effects for an already verified account", async () => {
+  const h = createHarness({ changes: 0, currentUser: { mc_nickname: "PlayerMC", status: "verified" } });
+  const result = await h.service.handleNicknameCallback(h.env, {
+    id: "callback-stale-reject",
+    data: "nickname_no:2002",
+    from: { id: 1001, username: "player" },
+    message: { chat: { id: "9001" }, message_id: 22 },
+  }, false);
+
+  assert.deepEqual(result.body, { ok: true });
+  assert.equal(h.calls.skinSyncs.length, 0);
+  assert.equal(h.calls.pendingInviteNotifications.length, 0);
+  assert.equal(h.calls.telegram.some(call => call.method === "sendMessage" && String(call.payload.chat_id) === "2002"), false);
 });
