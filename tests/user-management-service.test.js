@@ -129,6 +129,7 @@ function createNicknameRecoveryHarness({ status = "verified", locked = false, te
           query.values = values;
           return {
             sql: query.sql,
+            values: query.values,
             async first() {
               calls.queries.push(query);
               if (query.sql.includes("SELECT telegram_id,telegram_username,mc_nickname,status")) {
@@ -203,7 +204,7 @@ test("nickname registration recovery refuses accounts with territory ownership o
     const h = createNicknameRecoveryHarness({ territoryRelation: relation });
     const result = await h.service.reopenNicknameRegistration(h.request(), h.env);
     assert.equal(result.status, 409);
-    assert.match(result.body.error, /связаны с управлением или членством территории/);
+    assert.match(result.body.error, /связан с управлением или членством территории/);
     assert.equal(h.calls.batches.length, 0);
     assert.equal(h.calls.telegram.length, 0);
   }
