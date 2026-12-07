@@ -1,7 +1,7 @@
 # Customization screen and visual editor
 
 **Status:** current implementation  
-**Updated:** 2026-12-06  
+**Updated:** 2026-12-07  
 **UI source:** `src/features/customization/CustomizationScreen.jsx`  
 **Shared palette:** `src/features/customization/VisualColorPicker.jsx`  
 **Backend composition:** `bot/src/worker.js` constructs `bot/src/features/customization/catalog-service.js`, `admin-service.js`, `achievements.js`, `purchase-service.js`, `city-appearance-service.js`, `visual-equipment-service.js` and the shared `category-maintenance.js` helper. **HTTP dispatch:** `bot/src/http/router.js`. Telegram discount and inventory handling live in their respective customization feature modules.
@@ -120,6 +120,15 @@ Existing Telegram init-data headers, payloads, role-dependent controls, account-
 ## Regression coverage
 
 `tests/customization-ui.test.js` checks the module boundary, account-scope and stale-response guards, API routes/payloads, purchase and editor operations, palette sharing and event refresh behavior. `tests/telegram-visual-inventory.test.js` covers inspector grant/removal dispatch, target resolution, territory-vs-player precedence, deletion-lock behavior and side-effect wiring. Existing theme and award UI contract tests also load the extracted customization/palette modules where they verify the shared styling contracts.
+
+## Territory banner selection behavior
+
+- Selecting a banner colour changes only `bannerColor`; it preserves the territory's current `bannerGradient` pattern. Colour selection must never rotate through random patterns or introduce a new purple gradient as a side effect.
+- The selected palette dot retains its mint border and outline after the save completes, including when the same colour is tapped again.
+- Both the main-inspector government-territory editor and the ordinary territory management profile reload the persisted appearance after a successful write. The main-inspector editor also awaits the parent territory refresh before its final read.
+- The main-inspector government appearance card does not repeat the extra `Оформление территории` section heading above its banner controls.
+
+**Regression coverage:** `tests/territory-ui-regressions.test.js`.
 
 ## Government territory appearance
 
