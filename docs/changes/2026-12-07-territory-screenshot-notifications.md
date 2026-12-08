@@ -14,5 +14,5 @@
 
 ## Regression coverage
 
-- `tests/territory-screenshots-service.test.js` covers photo notification arguments, uploader exclusion and moderation flow.
+- `tests/territory-screenshots-service.test.js` covers photo notification arguments, uploader exclusion, moderation flow, and exact caption line breaks.
 - `tests/telegram-notifications-service.test.js` exercises multipart photo delivery, Telegram file-ID delivery, preference filtering and resident-only broadcasts.
