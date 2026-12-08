@@ -447,6 +447,7 @@ test("HTTP screenshot approval broadcasts the Telegram photo file ID to opted-in
   assert.match(caption, /Скриншот добавлен/);
   assert.match(caption, /North/);
   assert.match(caption, /Player/);
+  assert.equal(caption, "📷 <b>Скриншот добавлен</b>\n\n🏙 North\n👤 Player");
   assert.doesNotMatch(caption, /§[ab]/);
   assert.equal(excludedUploader, 44);
   assert.deepEqual(options, { parse_mode: "HTML", residentsOnly: true });
