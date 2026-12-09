@@ -1,7 +1,7 @@
 # Customization screen and visual editor
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-10  
 **UI source:** `src/features/customization/CustomizationScreen.jsx`; government-territory appearance editor: `src/features/territory-management/MainInspectorGovernmentAppearancePanel.jsx`  
 **Shared palette:** `src/features/customization/VisualColorPicker.jsx`  
 **Backend composition:** `bot/src/worker.js` constructs `bot/src/features/customization/catalog-service.js`, `admin-service.js`, `achievements.js`, `purchase-service.js`, `city-appearance-service.js`, `visual-equipment-service.js` and the shared `category-maintenance.js` helper. **HTTP dispatch:** `bot/src/http/router.js`. Telegram discount and inventory handling live in their respective customization feature modules.
@@ -63,7 +63,7 @@ The module retains the existing API operations:
 - The read endpoint requires an authenticated manager for an approved ordinary territory. For an approved government territory, only the main inspector may read its banner settings and complete award inventory; marker inventory is not returned for government territories.
 - The write endpoint keeps the owner/manager rule for ordinary territories. Government-territory banner updates are main-inspector-only, and any `markerItemId` field is rejected for a government territory. Banner colors and gradient presets are restricted to explicit allowlists.
 - Award placement remains manager-only for ordinary territories. The main inspector may place/remove awards on government territories; the four-slot limit and ordered slot compaction remain unchanged.
-- Changing a banner color must preserve the currently selected gradient template unless a new template is explicitly supplied.
+- Each banner color selection chooses a new pattern template, including when the currently selected color is pressed again. The new template is chosen from the shared gradient catalogue while excluding the current template, so the visible pattern always changes. Founder/mayor and main-inspector government-territory editors use the same random-selection helper.
 - A selected marker must be an active, non-government visual tagged `метка` and available through the territory, the requesting manager, a resident, or a territory manager. Sending an empty marker ID clears the selection.
 - Marker and banner fields are written through the existing `city_customization` upsert. Omitted fields retain the previous partial-update behavior; the route request/response contract is unchanged.
 - The upsert itself rechecks that the actor is still a verified owner/manager of the approved non-government territory. If the role is revoked between the initial authorization check and the write, the statement changes no rows and the API returns `403` rather than persisting stale authorization.

@@ -67,3 +67,9 @@ test('review authors are displayed by Minecraft nickname, never Telegram usernam
   assert.doesNotMatch(panel, /r\.author \|\| r\.telegram_username/);
 });
 
+test('review edit spacing follows the 12px card inset rhythm from author label to field and below it', () => {
+  assert.match(panel, /padding: 'var\(--theme-space-3\)'/);
+  assert.match(panel, /marginBottom: editingCommentId===r\.id \? 'var\(--theme-space-3\)' : 4/);
+  assert.match(panel, /marginBottom:'var\(--theme-space-3\)',width:'100%',boxSizing:'border-box',alignItems:'stretch'/);
+});
+

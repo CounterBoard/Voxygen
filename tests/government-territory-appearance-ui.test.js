@@ -18,10 +18,10 @@ test('government territory editor exposes only banner and awards under the reque
   assert.doesNotMatch(panel, /Метка/);
 });
 
-test('changing a government banner color preserves the current gradient template', () => {
-  assert.match(panel, /const next = \{ \.\.\.appearance, bannerColor: color \}/);
-  assert.match(panel, /bannerGradient: next\.bannerGradient \|\| 'aurora'/);
-  assert.doesNotMatch(panel, /getRandomBannerGradientId/);
+test('every government banner color selection changes the pattern, including reselecting the same color', () => {
+  assert.match(panel, /getRandomBannerGradientId\\(Math\\.random, appearance\\.bannerGradient \\|\\| 'aurora'\\)/);
+  assert.match(panel, /bannerGradient: next\\.bannerGradient/);
+  assert.match(panel, /selected=\\{String\\(bannerColor\\) === value\\}/);
 });
 
 test('government award placement uses the protected territory award endpoint', () => {

@@ -34,10 +34,13 @@ test("banner gradient catalogue keeps ten stable IDs with names matching the new
   assert.ok(BANNER_GRADIENT_TEMPLATES.some(item=>item.label==="Треугольная мозаика"));
   assert.ok(BANNER_GRADIENT_TEMPLATES.some(item=>item.label==="Треугольная мозаика"));
 });
-test("random banner gradient selection covers the first and last template safely",()=>{
+test("random banner gradient selection covers the first and last template and can exclude the current pattern",()=>{
   assert.equal(getRandomBannerGradientId(()=>0),"aurora");
   assert.equal(getRandomBannerGradientId(()=>0.999999),"flare");
   assert.equal(getRandomBannerGradientId(()=>Number.NaN),"aurora");
+  assert.equal(getRandomBannerGradientId(()=>0,"aurora"),"prism");
+  assert.equal(getRandomBannerGradientId(()=>0.999999,"aurora"),"flare");
+  assert.notEqual(getRandomBannerGradientId(()=>0.42,"nebula"),"nebula");
 });
 test("all ten templates generate distinct abstract SVG compositions while retaining the original eight patterns",()=>{
   const svgs=BANNER_GRADIENT_TEMPLATES.map(item=>decodeGradient(getBannerGradient("turquoise",item.id)));

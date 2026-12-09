@@ -511,6 +511,8 @@ The only approved local spacing values are **4, 6, 8, 10, 12, 15, 18, 20, 24 and
 | Form label → field | 4 px |
 | Hint/error → field | 4 px |
 | Separate field groups | 12 px |
+| Review author → review edit field | 12 px (`--theme-space-3`) |
+| Review edit field → following content | 12 px (`--theme-space-3`) |
 | Event create/edit form inner inset | 15 px |
 | Modal content inset | 15 px |
 | Events page top inset before “Создать ивент” | 15 px (same as page horizontal inset) |

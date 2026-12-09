@@ -255,10 +255,12 @@ function shiftHue([r,g,b],offset) {
 function blendRgb(from,to,amount){return from.map((value,index)=>value+(to[index]-value)*amount);}
 function toHex(rgb){return `#${rgb.map(value=>Math.round(value).toString(16).padStart(2,"0")).join("")}`;}
 
-export function getRandomBannerGradientId(random=Math.random) {
+export function getRandomBannerGradientId(random=Math.random,excludeId=null) {
+  const candidates=excludeId?BANNER_GRADIENT_TEMPLATES.filter(item=>item.id!==excludeId):BANNER_GRADIENT_TEMPLATES;
+  const available=candidates.length?candidates:BANNER_GRADIENT_TEMPLATES;
   const sample=typeof random==="function"?Number(random()):0;
   const safe=Number.isFinite(sample)?Math.max(0,Math.min(0.999999999,sample)):0;
-  return BANNER_GRADIENT_TEMPLATES[Math.floor(safe*BANNER_GRADIENT_TEMPLATES.length)].id;
+  return available[Math.floor(safe*available.length)].id;
 }
 
 export function getBannerGradientTones(color) {

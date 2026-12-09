@@ -1,7 +1,7 @@
 # Territory ratings and reviews
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-10  
 **UI source:** `src/features/territory-details/TerritoryFeedbackPanel.jsx`  
 **Backend service:** `bot/src/features/territories/feedback-service.js`; **API dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`
 
@@ -42,9 +42,10 @@ The territory detail page embeds a feedback panel for rating territories and man
 - Only the review author or main inspector can delete a review; a review with a manager reply cannot be edited.
 - Only territory managers can create, edit or delete replies. The first reply still notifies the review author. Each reply INSERT/UPDATE/DELETE also rechecks the actor's verified owner/manager relationship, approved-territory status and absence of an account-deletion lock inside the write statement. Review edits and review/reply deletions likewise recheck the acting account's deletion lock at the write boundary, closing races where deletion starts after the initial authentication check.
 - Review-list responses provide the nickname snapshot as `mc_nickname`; the frontend displays that nickname and never substitutes `telegram_username` when rendering an author.
+- In review edit mode, the gap from the author's nickname row to the edit field and the gap below the edit field both use the 12 px `--theme-space-3` spacing token, matching the review card's inner inset.
 - Existing approved-territory filtering, response field names and reply normalization are preserved. Individual rating rows are no longer exposed through a separate unauthenticated list endpoint; aggregate scores and the viewer's own rating continue to be returned by `GET /api/territories`.
 
 ## Regression coverage
 
 - `tests/territory-feedback-service.test.js` covers rating permissions/side effects, review quota atomicity, reply-protected review editing, write-time manager authorization for replies and review-list response shape.
-- `tests/territory-feedback-ui.test.js` covers frontend routes, payloads, cooldown behavior, role-specific controls, nickname-only author labels and full-width edit rows with square confirmation actions.
+- `tests/territory-feedback-ui.test.js` covers frontend routes, payloads, cooldown behavior, role-specific controls, nickname-only author labels, full-width edit rows with square confirmation actions and the 12 px edit-mode spacing rhythm.
