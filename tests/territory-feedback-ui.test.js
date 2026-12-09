@@ -67,10 +67,10 @@ test('review authors are displayed by Minecraft nickname, never Telegram usernam
   assert.doesNotMatch(panel, /r\.author \|\| r\.telegram_username/);
 });
 
-test("review text and edit field keep 12px spacing below, matching the card inset", () => {
+test("review text and edit field leave only the card bottom inset", () => {
   assert.match(panel, /padding: 'var\(--theme-space-3\)'/);
   assert.match(panel, /marginBottom: editingCommentId===r\.id \? 'var\(--theme-space-3\)' : 4/);
-  assert.match(panel, /marginBottom:'var\(--theme-space-3\)',width:'100%',boxSizing:'border-box',alignItems:'stretch'/);
-  assert.match(panel, /fontSize: 13, lineHeight: 1\.4, marginBottom: 'var\(--theme-space-3\)'/);
+  assert.match(panel, /marginBottom:0,width:'100%',boxSizing:'border-box',alignItems:'stretch'/);
+  assert.match(panel, /fontSize: 13, lineHeight: 1\.4, marginBottom: 0/);
 });
 

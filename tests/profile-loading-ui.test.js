@@ -39,7 +39,7 @@ test('profile role and status mapping remain distinct for members, inspectors an
   assert.match(hook, /nextProfile\.status === 'rejected' \|\| !nextProfile\.nickname/);
   assert.match(hook, /nickname: data\.profile\.status === 'rejected' \? '' : \(data\.profile\.mc_nickname \|\| ''\)/);
   assert.doesNotMatch(app, /Заявка отклонена — укажите другой ник/);
-  assert.match(app, /profile\.nickname\|\|'Ник не указан'/);
+  assert.match(app, /profile\.nickname\|\|'Minecraft никнейм'/);
   assert.match(hook, /setProfileLoadState\('error'\)/);
   assert.match(hook, /profileLoadedOnceRef\.current/);
 });
@@ -85,7 +85,7 @@ test('unverified profile nickname request uses the full available width for its 
   assert.match(profileScreen, /Отправить на подтверждение/);
 });
 
-test('profile changes only the two requested nickname labels and preserves the field hint', () => {
+test('profile keeps the muted status label and original field hint while updating the large fallback title', () => {
   const start = app.indexOf('function ProfileScreen(');
   const end = app.indexOf('function HomeScreen(', start);
   const profileScreen = app.slice(start, end);
