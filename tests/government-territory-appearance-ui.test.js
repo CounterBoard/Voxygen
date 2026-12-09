@@ -19,9 +19,9 @@ test('government territory editor exposes only banner and awards under the reque
 });
 
 test('every government banner color selection changes the pattern, including reselecting the same color', () => {
-  assert.match(panel, /getRandomBannerGradientId\\(Math\\.random, appearance\\.bannerGradient \\|\\| 'aurora'\\)/);
-  assert.match(panel, /bannerGradient: next\\.bannerGradient/);
-  assert.match(panel, /selected=\\{String\\(bannerColor\\) === value\\}/);
+  assert.ok(panel.includes("getRandomBannerGradientId(Math.random, appearance.bannerGradient || 'aurora')"));
+  assert.ok(panel.includes("bannerGradient: next.bannerGradient"));
+  assert.ok(panel.includes("selected={String(bannerColor) === value}"));
 });
 
 test('government award placement uses the protected territory award endpoint', () => {
