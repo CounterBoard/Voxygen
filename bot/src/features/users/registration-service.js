@@ -135,7 +135,7 @@ async function handleNicknameCallback(env, callbackQuery, approved) {
     try {
       await telegram(env, "sendMessage", {
         chat_id: telegramId,
-        text: "❌ Заявка на регистрацию отклонена инспектором."
+        text: "❌ Заявка на регистрацию отклонена"
       });
     } catch (error) { console.error("Could not notify nickname applicant:", error); }
   }
