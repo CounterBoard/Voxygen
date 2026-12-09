@@ -65,7 +65,9 @@ export function useTelegramProfile({ initialTelegramId, onTelegramIdentityChange
 
       if (data.profile) {
         const nextProfile = {
-          nickname: data.profile.mc_nickname || '',
+          // A rejected nickname is retained in storage for moderation history,
+          // but must not be shown to the applicant as their current profile name.
+          nickname: data.profile.status === 'rejected' ? '' : (data.profile.mc_nickname || ''),
           status: data.profile.status || 'none',
           skinUrl: data.profile.skin_url || null,
           xuid: data.profile.xuid || null,
