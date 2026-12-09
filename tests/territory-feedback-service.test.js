@@ -189,7 +189,7 @@ test("manager reply edit fails closed after a role change", async () => {
 test("review edit rechecks the author's deletion lock in the UPDATE statement", async () => {
   const h = harness({ comment: { telegram_id: 44, replied_comment_id: null } });
   const result = await h.updateComment(request({ commentId: "comment-1", text: "Updated" }), h.env);
-  assert.deepEqual(result.body, { ok: true, text: "Updated" });
+  assert.deepEqual(result.body, { ok: true, text: "Updated", role: "user" });
   const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE comments SET text"));
   assert.ok(update);
   assert.match(update.sql, /role=\?/);
