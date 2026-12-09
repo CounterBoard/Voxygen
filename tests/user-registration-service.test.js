@@ -154,3 +154,20 @@ test("nickname moderation reports a case-insensitive conflict instead of failing
   assert.deepEqual(result.body, { ok: true, ignored: true, reason: "nickname_already_claimed" });
   assert.match(h.calls.telegram[0].payload.text, /уже привязан/);
 });
+
+test("nickname rejection keeps the account rejected and notifies the applicant", async () => {
+  const h = createHarness({ changes: 1, currentUser: { mc_nickname: "PlayerMC", status: "rejected" } });
+  const result = await h.service.handleNicknameCallback(h.env, {
+    id: "callback-reject",
+    data: "nickname_no:2002",
+    from: { id: 1001, username: "player" },
+    message: { chat: { id: "9001" }, message_id: 21 },
+  }, false);
+
+  assert.deepEqual(result.body, { ok: true });
+  const update = h.calls.sql.find(call => call.method === "run");
+  assert.match(update.sql, /SET status = \? WHERE telegram_id = \? AND status = 'pending'/);
+  assert.deepEqual(update.values, ["rejected", 2002, 1001]);
+  assert.ok(h.calls.telegram.some(call => call.method === "sendMessage" && call.payload.chat_id === 2002 && call.payload.text.includes("Заявка на регистрацию отклонена")));
+  assert.equal(h.calls.telegram.some(call => call.method === "sendMessage" && String(call.payload.text).includes("подтверждён инспектором")), false);
+});
