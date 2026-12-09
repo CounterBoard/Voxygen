@@ -538,6 +538,8 @@ const {
 const {
   inviteResident,
   getCityManagement,
+  getMainInspectorCityManagement,
+  manageMainInspectorCityRoster,
   cancelResidentInvite,
   removeResident,
   leaveTerritory,
@@ -546,6 +548,7 @@ const {
   deliverPendingInviteNotifications,
 } = createTerritoryMembershipService({
   requireUser,
+  requireMainInspector,
   ensureWorldTables,
   json,
   normalizeMcNickname,
@@ -746,6 +749,8 @@ const apiRouter = createApiRouter({
   promoteResident,
   demoteManager,
   getCityManagement,
+  getMainInspectorCityManagement,
+  manageMainInspectorCityRoster,
   saveRecruitment,
   setRecruitmentContact,
   webhook,

@@ -1,7 +1,7 @@
 # Territory management screen
 
 **Status:** current implementation  
-**Updated:** 2026-12-06  
+**Updated:** 2026-12-10  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`  
 **Related editor:** `RecruitmentManagement` (same module)  
 **API dispatch:** `bot/src/http/router.js`; **composition root:** `bot/src/worker.js`; **backend handlers:** `creation-service.js`, `read-service.js`, `recruitment-service.js`, `membership-service.js`, `administration-service.js`, `manager-change-service.js` and `manager-change-voting-service.js` under `bot/src/features/territories/`
@@ -14,7 +14,9 @@ The territory management screen is used by territory owners/managers to manage t
 
 | Action | Request |
 | --- | --- |
-| Load managers/members/invites | `GET /api/city/management?territoryId=...` with `X-Telegram-Init-Data`, `cache: no-store` |
+| Load managers/members/invites for an owner/manager | `GET /api/city/management?territoryId=...` with `X-Telegram-Init-Data`, `cache: no-store` |
+| Main-inspector city roster | `GET /api/admin/territories/management?territoryId=...` with `X-Telegram-Init-Data`, `cache: no-store` |
+| Main-inspector direct roster mutation | `POST /api/admin/territories/roster` with `{ initData, territoryId, action, telegramId }` or `{ initData, territoryId, action: 'add_resident', identifier }` |
 | Load personal/territory inventory | `GET /api/customization?territoryId=...` with the same auth header and no-store cache |
 | Generic management updates | Existing POST routes under `/api/admin/territories/*`, `/api/city/*` and `/api/recruitment/contact`; the shared helper sends `{ initData, ...body }` |
 | Save banner | `POST /api/customization/city` with `territoryId`, `bannerColor` and a newly selected `bannerGradient` |
@@ -32,15 +34,17 @@ Note: the current frontend callsite also sends `scope=profile`, but `catalog-ser
 
 `CityManagementProfile` owns loaded managers, members, invitations, territory inventory, edit drafts, banner/marker/award mutation queues and local notices/errors. Marker and award selections are applied to the local inventory before network requests; queued POSTs preserve the same order as the user's taps, and a final GET reconciles the optimistic state. Its nested `RecruitmentManagement` editor owns the recruitment description and enabled draft.
 
-The root app continues to supply the shared UI primitives/error helpers through the `ui` adapter and keeps the two original mount modes:
+The root app continues to supply the shared UI primitives/error helpers through the `ui` adapter and supports three mount modes:
 - editable mode for the user's managed territories;
-- `readOnly` mode for territories where the user is a resident.
+- `readOnly` mode for territories where the user is a resident;
+- `mainInspectorMode` opened from the main-inspector profile's **Города → Редактировать** action. It reuses the same city-management component but loads only the roster, without requiring the inspector to be a city member or manager.
 
 The module reports successful management changes through `onChanged`, allowing the parent profile to refresh the territory list. The root remains responsible for the overall profile/navigation state.
 
 ## Invariants
 
 - Editable controls remain hidden/disabled in resident read-only mode; the resident can still use the existing leave-territory action.
+- Main-inspector roster mode is protected by the main-inspector authorization guard. It lists current managers and residents, allows direct promotion, demotion and removal, and adds residents by Minecraft nickname, Telegram username (@username or username) or Telegram ID. These operations do not create city invites, Telegram approval messages or manager-change votes. A verified Voxygen account with a confirmed Minecraft nickname is required; ambiguous identifiers fail closed.
 - In a city with exactly two managers, one manager's confirmed demotion of the other is applied immediately; if additional eligible managers can vote, the existing voting flow remains in place. If the demoted manager owns the city, ownership transfers to the initiating manager before the target becomes a resident.
 - Member/manager/invite data still refreshes from the same management endpoint after POST operations.
 - Banner changes remain optimistic and roll back to the previous color/gradient if saving fails.
@@ -48,11 +52,11 @@ The module reports successful management changes through `onChanged`, allowing t
 - Award slot changes update the local inventory and success/removal notification immediately. Requests are serialized in click order so rapid clicks are not discarded or applied out of order; the inventory is reconciled from the server after the queue completes.
 - If a save fails, the authoritative inventory is reloaded and the error is shown. A server-side 409 still surfaces the four-award limit.
 - Recruitment description visibility and publish/hide actions keep their original read-only behavior.
-- Public HTTP paths and payloads, authorization rules, database tables and persistence contracts remain unchanged; `http/router.js` retains route dispatch and Worker supplies the composed handlers.
+- Existing owner/manager routes, payloads and voting rules remain unchanged. The main-inspector-only roster routes are additive and delegate to membership-service.js; http/router.js retains route dispatch and Worker supplies the composed handlers.
 
 ## Regression coverage
 
-`tests/territory-management-ui.test.js` checks both root mount modes, the initial authenticated reads, mutation payloads, banner rollback, immediate marker/award state changes, serialized background saves, four-slot handling, recruitment saving and resident leave flow. Existing theme UI contracts continue to inspect the extracted editor module.
+`tests/territory-management-ui.test.js` checks the owner/resident mount modes and the main-inspector direct roster mode, plus authenticated reads, mutation payloads, banner rollback, marker/award state changes, serialized saves, recruitment and resident leave. `tests/main-inspector-city-roster.test.js` covers the protected roster reads and direct membership/role operations.
 
 
 ## Backend ownership

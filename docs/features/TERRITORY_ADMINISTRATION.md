@@ -61,3 +61,5 @@ The API router retains HTTP method/path dispatch; Worker composes the service ha
 ### Полное удаление территории
 
 Удаление территории выполняется одним D1 batch. Помимо членства, управляющих, голосований, приглашений и настроек, операция удаляет связанные отзывы и ответы, оценки игроков и инспекторов, скриншоты и записи о выданных достижениях. Финансовый журнал расходов самоцветов сохраняется как история операций; таблицы с настроенными внешними ключами очищаются каскадно.
+
+- Main-inspector direct city-roster editing is implemented by membership-service.js: add/remove residents and promote/demote managers without invitation or voting workflows.

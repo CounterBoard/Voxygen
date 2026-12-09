@@ -638,3 +638,5 @@ The bottom-navigation geometry is 69 px plus safe-area inset. The notification's
 - Text and icons inside the selected Purple area are white; inactive options retain muted text. The selected color change is animated together with the indicator movement.
 - Both controls keep their existing overall placement, dimensions, and rounded geometry. Reduced-motion preference disables the indicator transition.
 - Toast plates are now substantially darker: 45% semantic soft color mixed with 55% black for success, error and warning. No blur or backdrop filtering is added; the page behind the toast remains sharp.
+
+- The manager reply publish icon button is 32 × 32 px, solid primary purple with the primary-contrast (white) icon, and uses the same 10 px radius as the adjacent reply field so both controls fit the shared review-card container.

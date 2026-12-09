@@ -93,6 +93,8 @@ export function createApiRouter(handlers = {}) {
     promoteResident,
     demoteManager,
     getCityManagement,
+    getMainInspectorCityManagement,
+    manageMainInspectorCityRoster,
     saveRecruitment,
     setRecruitmentContact,
     webhook,
@@ -340,6 +342,8 @@ export function createApiRouter(handlers = {}) {
         if (url.pathname === '/api/city/leave' && request.method === 'POST') { return leaveTerritory(request, env); }
         if (url.pathname === '/api/city/promote-resident' && request.method === 'POST') { return promoteResident(request, env); }
         if (url.pathname === '/api/city/demote-manager' && request.method === 'POST') { return demoteManager(request, env); }
+        if (url.pathname === '/api/admin/territories/management' && request.method === 'GET') { return getMainInspectorCityManagement(request, env, url); }
+        if (url.pathname === '/api/admin/territories/roster' && request.method === 'POST') { return manageMainInspectorCityRoster(request, env); }
         if (url.pathname === '/api/city/management' && request.method === 'GET') {
           return getCityManagement(request, env, url);
         }

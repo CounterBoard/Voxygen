@@ -192,8 +192,9 @@ test("review edit rechecks the author's deletion lock in the UPDATE statement", 
   assert.deepEqual(result.body, { ok: true, text: "Updated" });
   const update = h.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE comments SET text"));
   assert.ok(update);
+  assert.match(update.sql, /role=\?/);
   assert.match(update.sql, /account_deletion_locks WHERE telegram_id=\?/);
-  assert.deepEqual(update.values, ["Updated", "comment-1", 44, 44]);
+  assert.deepEqual(update.values, ["Updated", "user", "comment-1", 44, 44]);
 });
 
 test("review and reply deletion recheck the actor's deletion lock in their write statements", async () => {
@@ -231,3 +232,18 @@ test("manager reply update and deletion recheck the manager's deletion lock at w
   const remove = deletion.calls.sql.find(query => query.method === "run" && query.sql.includes("DELETE FROM comment_replies"));
   assert.match(remove.sql, /account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id/);
 });
+
+test("review edit refreshes the author's current inspector role", async () => {
+  const promoted = harness({ role: "inspector", comment: { telegram_id: 44, replied_comment_id: null } });
+  const promotedResult = await promoted.updateComment(request({ commentId: "comment-1", text: "Updated" }), promoted.env);
+  assert.deepEqual(promotedResult.body, { ok: true, text: "Updated", role: "inspector" });
+  const promotedUpdate = promoted.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE comments SET text"));
+  assert.deepEqual(promotedUpdate.values, ["Updated", "inspector", "comment-1", 44, 44]);
+
+  const demoted = harness({ role: "user", comment: { telegram_id: 44, replied_comment_id: null } });
+  const demotedResult = await demoted.updateComment(request({ commentId: "comment-1", text: "Updated again" }), demoted.env);
+  assert.deepEqual(demotedResult.body, { ok: true, text: "Updated again", role: "user" });
+  const demotedUpdate = demoted.calls.sql.find(query => query.method === "run" && query.sql.includes("UPDATE comments SET text"));
+  assert.deepEqual(demotedUpdate.values, ["Updated again", "user", "comment-1", 44, 44]);
+});
+

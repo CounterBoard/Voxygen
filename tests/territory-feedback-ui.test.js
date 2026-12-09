@@ -74,3 +74,10 @@ test("review text and edit field leave only the card bottom inset", () => {
   assert.match(panel, /fontSize: 13, lineHeight: 1\.4, marginBottom: 0/);
 });
 
+test('editing a review reloads its current role and the reply publish action is solid purple with a white icon', () => {
+  assert.match(panel, /const refreshed = await fetch/);
+  assert.match(panel, /reviews: refreshedData\.comments \|\| \[\]/);
+  assert.match(panel, /borderRadius: 10, background: 'var\(--theme-color-action-primary\)', color: 'var\(--theme-color-action-primary-contrast\)'/);
+  assert.match(panel, /<Send size=\{13\} \/>/);
+});
+

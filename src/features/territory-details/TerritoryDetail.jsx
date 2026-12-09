@@ -108,6 +108,7 @@ const approved = (t.screenshots || []).filter(s => s.status === 'approved');
           isOwner={isOwner}
           isGovernment={isGovernment}
           isMainInspector={isMainInspector}
+          currentUserId={tgUser?.id}
           onTerritoryChange={setT}
           onOpenShot={(index, shot) => { setLightboxIndex(index); setLightbox({ shot }); }}
           onCloseLightbox={() => setLightbox(null)}

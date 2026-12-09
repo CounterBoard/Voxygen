@@ -117,3 +117,19 @@ test('two-manager demotion reports immediate role change while larger groups rep
   const postHelper = panel.slice(panel.indexOf('async function post('), panel.indexOf('async function changeBannerColor'));
   assert.match(postHelper, /typeof success==='function'\?success\(d\):success/);
 });
+
+test('main inspector city editor reuses the territory roster UI with direct, no-confirmation actions', () => {
+  assert.match(app, /Редактировать/);
+  assert.match(app, /CityManagementProfile territory=\{managerModalCity\} initData=\{initData\} mainInspectorMode/);
+  assert.match(panel, /mainInspectorMode=false/);
+  assert.match(panel, /\/api\/admin\/territories\/management\?territoryId=/);
+  assert.match(panel, /\/api\/admin\/territories\/roster/);
+  assert.match(panel, /placeholder="Minecraft-ник, @username или Telegram ID"/);
+  assert.match(panel, /postRoster\('add_resident'/);
+  assert.match(panel, /postRoster\('promote'/);
+  assert.match(panel, /postRoster\('demote'/);
+  assert.match(panel, /postRoster\('remove'/);
+  assert.match(panel, /Повысить/);
+  assert.match(panel, /Понизить/);
+});
+

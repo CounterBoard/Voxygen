@@ -35,7 +35,7 @@ function ReplyBox({ onSend, iconBtn }) {
       <button
         onClick={() => { if (val.trim()) { onSend(val.trim()); setVal(''); } }}
         className="press"
-        style={{ ...iconBtn('var(--theme-color-action-primary-soft)', 'var(--theme-color-action-primary)'), width: 32, height: 32 }}
+        style={{ width: 32, height: 32, minWidth: 32, flex: '0 0 32px', padding: 0, border: 'none', borderRadius: 10, background: 'var(--theme-color-action-primary)', color: 'var(--theme-color-action-primary-contrast)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
       >
         <Send size={13} />
       </button>
@@ -133,7 +133,10 @@ export function TerritoryFeedbackPanel({
       const r = await fetch(`${API_BASE}/api/comments/update`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData, commentId: id, text }) });
       const d = await r.json().catch(() => null);
       if (!r.ok || !d.ok) throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));
-      setTerritory(v => ({ ...v, reviews: (v.reviews || []).map(x => x.id === id ? { ...x, text } : x) }));
+      setTerritory(v => ({ ...v, reviews: (v.reviews || []).map(x => x.id === id ? { ...x, text, role: d.role || 'user' } : x) }));
+      const refreshed = await fetch(`${API_BASE}/api/comments?territoryId=${encodeURIComponent(t.id)}`, { cache: 'no-store' });
+      const refreshedData = await refreshed.json().catch(() => null);
+      if (refreshed.ok && refreshedData?.ok) setTerritory(v => ({ ...v, reviews: refreshedData.comments || [] }));
       setEditingCommentId(null); setEditingCommentText(''); flash('Комментарий изменён');
     } catch (e) { flash(safeCaughtError(e, 'Не удалось изменить комментарий')); }
   }

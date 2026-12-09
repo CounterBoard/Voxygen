@@ -37,6 +37,7 @@ export function TerritoryScreenshotsPanel({
   isOwner,
   isGovernment,
   isMainInspector,
+  currentUserId,
   onTerritoryChange,
   onOpenShot,
   onCloseLightbox,
@@ -45,7 +46,7 @@ export function TerritoryScreenshotsPanel({
 }) {
   const { apiErrorMessage, safeCaughtError, SectionTitle, ShotThumb } = ui;
   const fileInputRef = useRef(null);
-  const canDeleteShot = isMainInspector || (!isGovernment && isOwner);
+  const canDeleteShot = shot => isMainInspector || String(shot?.telegram_id || '') === String(currentUserId || '') || (!isGovernment && isOwner);
 
   async function deleteShot(id) {
     try {
@@ -94,7 +95,7 @@ export function TerritoryScreenshotsPanel({
         {approved.map((shot, shotIndex) => (
           <div key={shot.id} className="atlas-shot-reveal" style={{ position: 'relative', flexShrink: 0, animationDelay: `${Math.min(shotIndex * 35, 175)}ms` }}>
             <ShotThumb shot={shot} onOpen={() => onOpenShot?.(approved.findIndex(item => item.id === shot.id), shot)} />
-            {canDeleteShot && <button onClick={() => deleteShot(shot.id)} className="press" style={{ position: 'absolute', right: 3, top: 3, width: 24, height: 24, border: 'none', borderRadius: '50%', background: 'rgba(0,0,0,.72)', color: 'var(--theme-color-text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={12} /></button>}
+            {canDeleteShot(shot) && <button onClick={() => deleteShot(shot.id)} className="press" style={{ position: 'absolute', right: 3, top: 3, width: 24, height: 24, border: 'none', borderRadius: '50%', background: 'rgba(0,0,0,.72)', color: 'var(--theme-color-text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={12} /></button>}
           </div>
         ))}
         {hasNickname && (!isOwner || isGovernment) && <>
