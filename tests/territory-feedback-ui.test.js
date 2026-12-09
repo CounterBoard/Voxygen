@@ -54,3 +54,16 @@ test('role-specific review actions and reply input styling remain in the extract
   assert.match(panel, /marginBottom: 0/);
   assert.match(panel, /onFlash\?\.\(message\)/);
 });
+
+test('review and reply editing controls use full-width flexible fields and square confirmation actions', () => {
+  assert.match(panel, /containerStyle=\{\{flex:'1 1 auto',minWidth:0,marginBottom:0\}\}/);
+  assert.match(panel, /width:44,height:44,minWidth:44,flex:'0 0 44px'/);
+  assert.match(panel, /Подтвердить изменение отзыва/);
+  assert.match(panel, /Подтвердить изменение ответа/);
+});
+
+test('review authors are displayed by Minecraft nickname, never Telegram username', () => {
+  assert.match(panel, /r\.mc_nickname \|\| r\.author_mc_nickname \|\| 'Пользователь'/);
+  assert.doesNotMatch(panel, /r\.author \|\| r\.telegram_username/);
+});
+

@@ -7,7 +7,7 @@
 
 ## Purpose
 
-The territory detail page embeds a feedback panel for rating territories and managing reviews. The backend service owns rating persistence and score aggregation inputs, review creation/edit/removal, manager replies and review listing. Screenshot upload, moderation, deletion and image delivery are owned by `bot/src/features/territories/screenshots-service.js`.
+The territory detail page embeds a feedback panel for rating territories and managing reviews. The backend service owns rating persistence and score aggregation inputs, review creation/edit/removal, manager replies and review listing. Review authors are displayed by their Minecraft nickname (`mc_nickname` / the stored author nickname); Telegram usernames are not a fallback for review identity. Screenshot upload, moderation, deletion and image delivery are owned by `bot/src/features/territories/screenshots-service.js`.
 
 ## Request contracts
 
@@ -41,9 +41,10 @@ The territory detail page embeds a feedback panel for rating territories and man
 - Review creation still enforces the five-review per-user/per-territory quota in the INSERT statement, then notifies managers and evaluates achievements.
 - Only the review author or main inspector can delete a review; a review with a manager reply cannot be edited.
 - Only territory managers can create, edit or delete replies. The first reply still notifies the review author. Each reply INSERT/UPDATE/DELETE also rechecks the actor's verified owner/manager relationship, approved-territory status and absence of an account-deletion lock inside the write statement. Review edits and review/reply deletions likewise recheck the acting account's deletion lock at the write boundary, closing races where deletion starts after the initial authentication check.
+- Review-list responses provide the nickname snapshot as `mc_nickname`; the frontend displays that nickname and never substitutes `telegram_username` when rendering an author.
 - Existing approved-territory filtering, response field names and reply normalization are preserved. Individual rating rows are no longer exposed through a separate unauthenticated list endpoint; aggregate scores and the viewer's own rating continue to be returned by `GET /api/territories`.
 
 ## Regression coverage
 
 - `tests/territory-feedback-service.test.js` covers rating permissions/side effects, review quota atomicity, reply-protected review editing, write-time manager authorization for replies and review-list response shape.
-- `tests/territory-feedback-ui.test.js` continues to cover frontend routes, payloads, cooldown behavior and role-specific controls.
+- `tests/territory-feedback-ui.test.js` covers frontend routes, payloads, cooldown behavior, role-specific controls, nickname-only author labels and full-width edit rows with square confirmation actions.

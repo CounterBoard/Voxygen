@@ -73,3 +73,15 @@ test('profile skin resolution is scheduled in the background and does not block 
   assert.doesNotMatch(getMe, /await syncGeyserSkinForUser\(/);
   assert.match(getMe, /ctx && typeof ctx\.waitUntil==='function'\) ctx\.waitUntil\(repairTask\)/);
 });
+
+test('unverified profile nickname request uses the full available width for its field and action', () => {
+  const start = app.indexOf('function ProfileScreen(');
+  const end = app.indexOf('function HomeScreen(', start);
+  const profileScreen = app.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(profileScreen, /flexDirection:'column',gap:8,width:'100%',minWidth:0/);
+  assert.match(profileScreen, /containerStyle=\{\{width:'100%',marginBottom:0\}\}/);
+  assert.match(profileScreen, /width:'100%',minHeight:44,boxSizing:'border-box'/);
+  assert.match(profileScreen, /Отправить на подтверждение/);
+});
+

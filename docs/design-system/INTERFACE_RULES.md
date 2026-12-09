@@ -126,6 +126,8 @@ Do not copy this exception to every textarea. Other forms retain the default wra
 - Independent sections should share a common left/right content edge.
 - Avoid multiple competing margin sources. Choose one owner for vertical distance: parent `gap`, child margin, or explicit spacer.
 - Use full available width for page-level form rows unless a narrower width is an intentional constraint.
+- When a profile form stacks a field and its submit action, both controls span the full content width; the field wrapper must also be flexible/full-width rather than relying only on the native input width.
+- Inline edit rows use a flexible field (`flex: 1 1 auto`, `min-width: 0`) and a stable square confirmation action. Review/reply edit confirmation targets use 44 × 44 px geometry.
 - Preserve safe-area space and scrollability; do not solve a spacing issue by clipping content.
 
 ## 3. Geometry: controls, corners and viewports
@@ -141,6 +143,7 @@ Do not copy this exception to every textarea. Other forms retain the default wra
 | Territory page exit and screenshot Lightbox close controls | 44 × 44 px |
 | Resident promotion/removal controls | 34 × 34 px |
 | Review publish action | 44 × 44 px, square |
+| Review/reply edit confirmation action | 44 × 44 px, square |
 | Territory resident-add icon action | 44 × 44 px |
 
 The actual screen-specific contracts above may deliberately override the generic 40 px icon-button token. A requested 44 px touch target must not silently become 40 px.

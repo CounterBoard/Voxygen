@@ -4,6 +4,7 @@ import { createTerritoryAwardPlacementService } from "../bot/src/features/awards
 
 function createHarness({
   auth = { user: { id: 101, username: "manager" } },
+  role = "user",
   territory = { id: "city-1", is_government: 0 },
   isManager = true,
   award = { id: "award-1", slot_index: null },
@@ -62,6 +63,7 @@ function createHarness({
       calls.managerChecks.push({ territoryId, userId });
       return typeof isManager === "function" ? isManager() : isManager;
     },
+    getRoleByTelegramId: async () => role,
     json: (body, status = 200) => ({ body, status }),
   });
   const env = { DB };
@@ -252,3 +254,36 @@ test("unequip rejects a stale slot read when another request changed the placeme
   assert.deepEqual(h.calls.batches[0][0].values, ["award-1", "city-1", 1, 101, "city-1"]);
   assert.deepEqual(h.calls.batches[0][1].values, ["city-1", "city-1", 101, "city-1"]);
 });
+
+test("main inspector can place awards on government territories", async () => {
+  const h = createHarness({
+    role: "main_inspector",
+    territory: { id: "city-1", is_government: 1 },
+    award: { id: "award-1", slot_index: null },
+  });
+  const result = await h.toggleTerritoryAwardPlacement(
+    h.request({ territoryId: "city-1", awardId: "award-1" }),
+    h.env
+  );
+
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.equipped, true);
+  assert.equal(h.calls.managerChecks.length, 0);
+  assert.match(h.calls.runs[0].sql, /COALESCE\(t\.is_government,0\)=1/);
+});
+
+test("non-main-inspectors cannot place awards on government territories", async () => {
+  const h = createHarness({
+    role: "user",
+    territory: { id: "city-1", is_government: 1 },
+  });
+  const result = await h.toggleTerritoryAwardPlacement(
+    h.request({ territoryId: "city-1", awardId: "award-1" }),
+    h.env
+  );
+
+  assert.equal(result.status, 403);
+  assert.equal(h.calls.managerChecks.length, 0);
+  assert.equal(h.calls.runs.length, 0);
+});
+

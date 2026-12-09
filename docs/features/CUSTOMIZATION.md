@@ -2,7 +2,7 @@
 
 **Status:** current implementation  
 **Updated:** 2026-12-03  
-**UI source:** `src/features/customization/CustomizationScreen.jsx`  
+**UI source:** `src/features/customization/CustomizationScreen.jsx`; government-territory appearance editor: `src/features/territory-management/MainInspectorGovernmentAppearancePanel.jsx`  
 **Shared palette:** `src/features/customization/VisualColorPicker.jsx`  
 **Backend composition:** `bot/src/worker.js` constructs `bot/src/features/customization/catalog-service.js`, `admin-service.js`, `achievements.js`, `purchase-service.js`, `city-appearance-service.js`, `visual-equipment-service.js` and the shared `category-maintenance.js` helper. **HTTP dispatch:** `bot/src/http/router.js`. Telegram discount and inventory handling live in their respective customization feature modules.
 
@@ -39,8 +39,9 @@ The module retains the existing API operations:
 - `PATCH /api/customization/items/:id` to edit a visual;
 - `POST /api/customization/items/visibility` to change catalog visibility;
 - `POST /api/customization/items/reorder` and `POST /api/customization/tags/reorder` for ordering;
-- `GET /api/customization/city?territoryId=...` to read a manager's territory appearance, eligible markers, award placements and recruitment contact;
-- `POST /api/customization/city` to update the territory marker, banner color or banner gradient. Both routes delegate to `bot/src/features/customization/city-appearance-service.js`.
+- `GET /api/customization/city?territoryId=...` to read an ordinary territory's manager appearance or a government territory's banner and award placements for the main inspector. Marker inventory is returned only for ordinary territories;
+- `POST /api/customization/city` to update an ordinary territory's marker/banner or a government territory's banner (main inspector only; marker fields are rejected). Both routes delegate to `bot/src/features/customization/city-appearance-service.js`;
+- `POST /api/customization/city/award` to place/remove territory awards. Ordinary territories remain manager-only; government-territory placement is main-inspector-only.
 - `POST /api/customization/purchase` to purchase an item. The route delegates to `bot/src/features/customization/purchase-service.js`.
 
 ## Image delivery
@@ -59,8 +60,10 @@ The module retains the existing API operations:
 
 ## Territory appearance API
 
-- The read endpoint requires an authenticated manager of an approved territory. It returns the selected marker and banner settings, markers available from territory inventory and manager/member personal inventories, award placements, and the recruitment contact only while recruitment is enabled.
-- The write endpoint keeps the manager-only rule and rejects government territories. Banner colors and gradient presets are restricted to explicit allowlists.
+- The read endpoint requires an authenticated manager for an approved ordinary territory. For an approved government territory, only the main inspector may read its banner settings and complete award inventory; marker inventory is not returned for government territories.
+- The write endpoint keeps the owner/manager rule for ordinary territories. Government-territory banner updates are main-inspector-only, and any `markerItemId` field is rejected for a government territory. Banner colors and gradient presets are restricted to explicit allowlists.
+- Award placement remains manager-only for ordinary territories. The main inspector may place/remove awards on government territories; the four-slot limit and ordered slot compaction remain unchanged.
+- Changing a banner color must preserve the currently selected gradient template unless a new template is explicitly supplied.
 - A selected marker must be an active, non-government visual tagged `метка` and available through the territory, the requesting manager, a resident, or a territory manager. Sending an empty marker ID clears the selection.
 - Marker and banner fields are written through the existing `city_customization` upsert. Omitted fields retain the previous partial-update behavior; the route request/response contract is unchanged.
 - The upsert itself rechecks that the actor is still a verified owner/manager of the approved non-government territory. If the role is revoked between the initial authorization check and the write, the statement changes no rows and the API returns `403` rather than persisting stale authorization.
@@ -119,4 +122,4 @@ Existing Telegram init-data headers, payloads, role-dependent controls, account-
 
 ## Regression coverage
 
-`tests/customization-ui.test.js` checks the module boundary, account-scope and stale-response guards, API routes/payloads, purchase and editor operations, palette sharing and event refresh behavior. `tests/telegram-visual-inventory.test.js` covers inspector grant/removal dispatch, target resolution, territory-vs-player precedence, deletion-lock behavior and side-effect wiring. Existing theme and award UI contract tests also load the extracted customization/palette modules where they verify the shared styling contracts.
+`tests/customization-ui.test.js` checks the module boundary, account-scope and stale-response guards, API routes/payloads, purchase and editor operations, palette sharing and event refresh behavior. `tests/government-territory-appearance-ui.test.js`, `tests/customization-city-appearance.test.js` and `tests/territory-award-placement-service.test.js` cover the main-inspector government-territory banner/award boundary and the absence of marker editing. `tests/telegram-visual-inventory.test.js` covers inspector grant/removal dispatch, target resolution, territory-vs-player precedence, deletion-lock behavior and side-effect wiring. Existing theme and award UI contract tests also load the extracted customization/palette modules where they verify the shared styling contracts.
