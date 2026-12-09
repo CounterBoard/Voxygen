@@ -7,8 +7,8 @@ const panel = readFileSync(new URL('../src/features/territory-management/MainIns
 
 test('main inspector profile mounts the government territory editor only for the main inspector', () => {
   assert.match(app, /import \{ MainInspectorGovernmentAppearancePanel \} from '\.\/features\/territory-management\/MainInspectorGovernmentAppearancePanel\.jsx'/);
-  assert.match(app, /isMainInspector\?<><MainInspectorAwardManager[\s\S]*?<MainInspectorGovernmentAppearancePanel/);
-  assert.match(panel, /territories\.filter\(territory => Number\(territory\?\.is_government \|\| 0\) === 1/);
+  assert.match(app, /isMainInspector&&<MainInspectorGovernmentAppearancePanel/);
+  assert.match(panel, /\(territories \|\| \[\]\)\.filter\(territory => Number\(territory\?\.is_government \|\| 0\) === 1/);
 });
 
 test('government territory editor exposes only banner and awards under the requested heading', () => {
