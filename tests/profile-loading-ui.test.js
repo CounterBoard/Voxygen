@@ -37,7 +37,9 @@ test('profile role and status mapping remain distinct for members, inspectors an
   assert.match(hook, /setProfileLoadState\('verified'\)/);
   assert.match(hook, /setProfileLoadState\('needs_nickname'\)/);
   assert.match(hook, /nextProfile\.status === 'rejected' \|\| !nextProfile\.nickname/);
-  assert.match(app, /profile\.status==='rejected'[\s\S]*?Заявка отклонена — укажите другой ник/);
+  assert.match(hook, /nickname: data\.profile\.status === 'rejected' \? '' : \(data\.profile\.mc_nickname \|\| ''\)/);
+  assert.doesNotMatch(app, /Заявка отклонена — укажите другой ник/);
+  assert.match(app, /profile\.nickname\|\|'Ник не указан'/);
   assert.match(hook, /setProfileLoadState\('error'\)/);
   assert.match(hook, /profileLoadedOnceRef\.current/);
 });
