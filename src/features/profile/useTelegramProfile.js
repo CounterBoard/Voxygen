@@ -74,7 +74,7 @@ export function useTelegramProfile({ initialTelegramId, onTelegramIdentityChange
         };
         setProfile(nextProfile);
         if (nextProfile.status === 'verified' && nextProfile.nickname) setProfileLoadState('verified');
-        else if (!nextProfile.nickname) setProfileLoadState('needs_nickname');
+        else if (nextProfile.status === 'rejected' || !nextProfile.nickname) setProfileLoadState('needs_nickname');
         else setProfileLoadState('loaded');
       } else if (data.role === 'inspector' || data.role === 'main_inspector') {
         setProfile({ nickname: '', status: 'verified', skinUrl: null, city: data.city || null });
