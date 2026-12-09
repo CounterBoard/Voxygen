@@ -168,6 +168,6 @@ test("nickname rejection keeps the account rejected and notifies the applicant",
   const update = h.calls.sql.find(call => call.method === "run");
   assert.match(update.sql, /SET status = \? WHERE telegram_id = \? AND status = 'pending'/);
   assert.deepEqual(update.values, ["rejected", 2002, 1001]);
-  assert.ok(h.calls.telegram.some(call => call.method === "sendMessage" && call.payload.chat_id === 2002 && call.payload.text.includes("Заявка на регистрацию отклонена")));
+  assert.ok(h.calls.telegram.some(call => call.method === "sendMessage" && call.payload.chat_id === 2002 && call.payload.text === "❌ Заявка на регистрацию отклонена"));
   assert.equal(h.calls.telegram.some(call => call.method === "sendMessage" && String(call.payload.text).includes("подтверждён инспектором")), false);
 });
