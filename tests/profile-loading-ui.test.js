@@ -85,12 +85,12 @@ test('unverified profile nickname request uses the full available width for its 
   assert.match(profileScreen, /Отправить на подтверждение/);
 });
 
-test('profile uses the approved missing-nickname label and MP nickname field placeholder', () => {
+test('profile changes only the two requested nickname labels and preserves the field hint', () => {
   const start = app.indexOf('function ProfileScreen(');
   const end = app.indexOf('function HomeScreen(', start);
   const profileScreen = app.slice(start, end);
   assert.match(profileScreen, /<div style=\{\{fontSize:11\.5,color:'var\(--theme-color-text-muted\)'\}\}>Ник не указан<\/div>/);
-  assert.match(profileScreen, /placeholder="Никнейм на MP"/);
-  assert.doesNotMatch(profileScreen, /placeholder="Ваш ник в Minecraft"/);
+  assert.match(profileScreen, /placeholder="Ваш ник в Minecraft"/);
+  assert.doesNotMatch(profileScreen, /placeholder="Никнейм на MP"/);
 });
 

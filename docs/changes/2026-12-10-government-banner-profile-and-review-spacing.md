@@ -6,8 +6,8 @@
 ## Changes
 
 - Government-territory banner color selection now chooses a different pattern template on every click, including when the already-selected color is clicked again. The current template is excluded from the shared random selection helper; founder/mayor behavior remains unchanged.
-- The unverified-profile status label now reads **«Ник не указан»** without changing its muted color. The nickname input placeholder now reads **«Никнейм на MP»**.
-- Review edit mode uses the 12 px `--theme-space-3` token for the gap between the author's nickname and the edit field, and for the space below the field. The review card's existing 12 px inner padding remains the reference.
+- The two requested profile labels now read **«Ник не указан»** without changing the muted color of the status label. The nickname input hint remains unchanged (**«Ваш ник в Minecraft»**).
+- The 12 px `--theme-space-3` token is used below both the review text and the edit-field row, matching the card's 12 px left/right inset. The author's nickname-to-edit-field gap also remains 12 px.
 - Item 4 from the previous batch was intentionally left unchanged.
 
 ## Verification
