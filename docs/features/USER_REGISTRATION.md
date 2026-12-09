@@ -1,7 +1,7 @@
 # User registration and nickname moderation
 
 **Status:** current implementation  
-**Updated:** 2026-12-06  
+**Updated:** 2026-12-09  
 **Runtime:** `bot/src/features/users/registration-service.js`
 
 ## Responsibility
@@ -19,6 +19,8 @@ The API router owns `POST /api/profile/claim` method/path dispatch. Worker compo
 - Inspector notification still happens after the pending row is persisted. Missing inspector configuration returns HTTP 500; Telegram delivery failure returns HTTP 502 and does not silently report success.
 - Only main inspectors and inspectors may process nickname callbacks. Unauthorized callbacks are answered and ignored. The callback passes the Telegram username into role resolution, preserving main-inspector access when configuration uses a username instead of a numeric Telegram ID.
 - Callback handling checks the acting inspector's deletion lock before role resolution and repeats that guard inside the pending-only status UPDATE, closing the race between webhook dispatch and the moderation write. Approval also passes through the normalized nickname trigger; if another account claimed a case-variant nickname first, the callback is answered with a clear conflict instead of failing the webhook. Existing target-account deletion-lock errors, already-processed/idempotent response text, markup removal and applicant notification behavior remain intact.
+- Rejection changes only a pending registration to `rejected`; rejected and pending accounts are excluded from the main-inspector managed-users directory, which is built from verified accounts.
+- A rejected user keeps the submitted nickname for context, but the profile client must reopen the nickname claim field for `rejected` status so the user can correct the nickname and submit a new pending request. A new claim is allowed because the registration upsert blocks only already verified accounts.
 - Skin synchronization and pending-invitation delivery occur only after the account is actually verified. Skin errors remain best-effort and do not undo approval.
 
 ## Regression coverage
