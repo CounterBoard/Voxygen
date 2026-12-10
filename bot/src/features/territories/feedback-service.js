@@ -93,19 +93,20 @@ async function addComment(request, env) {
   const role=await getRoleByTelegramId(env,auth.user.id,auth.user.username),username=normalizeUsername(auth.user.username)||`id${auth.user.id}`;
   const commentId=crypto.randomUUID();
   const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(auth.user.id)).first())?.mc_nickname||'').trim()||null;
+  const createdAt=Date.now();
   // The five-review quota is per Telegram ID and territory; all roles count together.
   // Count and insert in one SQL statement so concurrent requests cannot bypass it.
   const insertResult = await env.DB.prepare(`
     INSERT INTO comments (id,territory_id,telegram_id,telegram_username,author_mc_nickname,text,role,created_at)
     SELECT ?,?,?,?,?,?,?,?
     WHERE (SELECT COUNT(*) FROM comments WHERE telegram_id=? AND territory_id=?) < 5
-  `).bind(commentId,territoryId,Number(auth.user.id),username,authorNickname,text,role,Date.now(),Number(auth.user.id),territoryId).run();
+  `).bind(commentId,territoryId,Number(auth.user.id),username,authorNickname,text,role,createdAt,Number(auth.user.id),territoryId).run();
   if (Number(insertResult.meta?.changes || 0) === 0) {
     return json({ok:false,error:'Максимальное кол-во отзывов на странице территории для Вас – 5'},429);
   }
   await notifyTerritoryManagers(env,territoryId,`💬 Новый комментарий\n\n🏙 ${escapeHtml(territory.name)}\n👤 ${formatTelegramNickname(authorNickname||username)}\n\n💬 ${escapeHtml(text)}`,auth.user.id);
   await evaluateAchievementsForTerritory(env, territoryId).catch(error=>console.error('Achievement evaluation after comment:',error));
-  return json({ok:true,comment:{id:commentId,telegram_id:Number(auth.user.id),telegram_username:username,text,role,created_at:Date.now()}});
+  return json({ok:true,comment:{id:commentId,telegram_id:Number(auth.user.id),telegram_username:username,mc_nickname:authorNickname,author_mc_nickname:authorNickname,text,role,created_at:createdAt}});
 }
 
 async function updateComment(request, env) {
