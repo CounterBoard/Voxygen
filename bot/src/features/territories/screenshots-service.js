@@ -80,7 +80,7 @@ async function uploadScreenshot(request, env) {
         tgForm.append('chat_id', String(targetId));
         tgForm.append('photo', file, 'screenshot.jpg');
         tgForm.append('caption', '📷 Новый скриншот\n\n👤 ' + username + '\n🏙 ' + territory.name + '\n\nВыберите действие:');
-        const { response, data } = await telegramMultipart(env, 'sendPhoto', tgForm);
+        const { response, data } = await telegramMultipart(env,'sendPhoto',tgForm);
         if (!response.ok || !data?.ok) return null;
         try {
           await telegram(env, 'editMessageReplyMarkup', {
