@@ -37,3 +37,13 @@ test('event creation success can repeat with the same text and still restarts it
   assert.match(form, /setNotice\(data\?\.replayed\?'Ивент уже был создан ранее\. Повтор не создал копию\.':'Ивент создан'\);setNoticeRevision\(value=>value\+1\)/);
   assert.match(form, /<FixedToast revision=\{noticeRevision\} message=\{notice\}/);
 });
+
+
+test('successful event publication collapses the create-event section', () => {
+  assert.match(events, /onPublished=\{async\(\)=>\{setCreateExpanded\(false\);await load\(\);\}\}/);
+});
+
+test('remove-cover actions use the full-width danger-button treatment in create and edit forms', () => {
+  assert.equal((events.match(/event-remove-cover-button/g) || []).length, 3);
+  assert.match(events, /event-remove-cover-button[^>]*>Убрать обложку/);
+});
