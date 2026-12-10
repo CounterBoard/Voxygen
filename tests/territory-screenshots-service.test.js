@@ -379,6 +379,7 @@ test("verified territory founders and mayors publish screenshots directly and no
   assert.equal(h.calls.notifications.length, 1);
   assert.deepEqual(h.calls.notifications[0].slice(1, 3), ["city-1", 777]);
   assert.match(h.calls.notifications[0][3], /Новый скриншот территории/);
+  assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "photo-file-id" });
   const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
   assert.deepEqual(preferenceQuery.values, ["city-1", 44]);
 });
