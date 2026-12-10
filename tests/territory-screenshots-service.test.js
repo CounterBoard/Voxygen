@@ -386,6 +386,6 @@ test("verified territory founders and mayors publish screenshots directly and no
 test("inspector screenshot authors are marked for mint nickname presentation", async () => {
   const h = harness();
   const result = await h.getScreenshots({ url: "https://voxygen.test/api/screenshots?territoryId=city-1" }, h.env, new URL("https://voxygen.test/api/screenshots?territoryId=city-1"));
-  assert.match(h.calls.sql[0].sql, /EXISTS\\(SELECT 1 FROM inspectors i WHERE i.telegram_id=s.telegram_id\\) AS is_inspector/);
+  assert.match(h.calls.sql[0].sql, /EXISTS\(SELECT 1 FROM inspectors i WHERE i.telegram_id=s.telegram_id\) AS is_inspector/);
   assert.equal(result.body.ok, true);
 });
