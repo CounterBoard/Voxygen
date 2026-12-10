@@ -293,7 +293,9 @@ function Segmented({ options, value, onChange, style = {}, optionStyle = {}, ind
 }
 
 function ShotThumb({ shot, big = false, onOpen }) {
-  const label = shot?.author || shot?.mc_nickname || shot?.telegram_username || 'Пользователь';
+  const rawLabel = shot?.author || shot?.mc_nickname || shot?.telegram_username || 'Пользователь';
+  const label = shot?.is_inspector ? stripMinecraftCodes(rawLabel) : rawLabel;
+  const authorColor = shot?.is_inspector ? '#98FFCC' : 'var(--theme-color-text-muted)';
   return (
     <div style={{ width: big ? 150 : 96, flexShrink: 0 }}>
       <button
@@ -314,7 +316,7 @@ function ShotThumb({ shot, big = false, onOpen }) {
           }}>на проверке</span>
         )}
       </button>
-      <div style={{ marginTop: 4, fontSize: big ? 11.5 : 10.5, lineHeight: 1.2, color:shot?.is_inspector ? '#6EE7B7' : 'var(--theme-color-text-muted)', textAlign:'center', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={label}>{label}</div>
+      <div style={{ marginTop: 4, fontSize: big ? 11.5 : 10.5, lineHeight: 1.2, color:authorColor, textAlign:'center', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={label}>{label}</div>
     </div>
   );
 }
@@ -403,7 +405,7 @@ function Lightbox({ shots = [], index = 0, mode, onClose, onApprove, onReject, o
           </div>
         )}
       </div>
-      <MinecraftText text={shot.author || shot.mc_nickname || shot.telegram_username || ''} style={{position:'fixed',bottom:'calc(38px + env(safe-area-inset-bottom))',left:'50%',transform:'translateX(-50%)',zIndex:8,maxWidth:'80vw',fontSize:12,color:'var(--theme-color-text-muted)',textAlign:'center',pointerEvents:'none',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}/>
+      <MinecraftText text={shot.is_inspector ? stripMinecraftCodes(shot.author || shot.mc_nickname || shot.telegram_username || '') : (shot.author || shot.mc_nickname || shot.telegram_username || '')} style={{position:'fixed',bottom:'calc(38px + env(safe-area-inset-bottom))',left:'50%',transform:'translateX(-50%)',zIndex:8,maxWidth:'80vw',fontSize:12,color:shot.is_inspector?'#98FFCC':'var(--theme-color-text-muted)',textAlign:'center',pointerEvents:'none',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}/>
       {mode==='moderate'&&<div style={{position:'absolute',left:12,right:12,bottom:14,display:'flex',gap: 10}} onClick={e=>e.stopPropagation()}>
         <Button onClick={onApprove} variant="success" style={{flex:1}}>Одобрить</Button>
         <Button onClick={onReject} variant="danger" style={{flex:1}}>Отклонить</Button>
