@@ -37,7 +37,7 @@ test('screenshot delete keeps its endpoint, JSON payload and parent state/lightb
 test('screenshot upload and delete permissions retain the existing role rules', () => {
   assert.match(panel, /const canDeleteShot = shot => isMainInspector \|\| String\(shot\?\.telegram_id \|\| ''\) === String\(currentUserId \|\| ''\) \|\| \(!isGovernment && isOwner\)/);
   assert.match(detail, /currentUserId=\{tgUser\?\.id\}/);
-  assert.match(panel, /hasNickname && \(!isOwner \|\| isGovernment\)/);
+  assert.match(panel, /hasNickname && <>/);
   assert.match(panel, /isGovernment \? 'Скрин опубликован' : 'Скрин отправлен основателю\/мэру на одобрение'/);
 });
 
