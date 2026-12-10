@@ -50,7 +50,9 @@ function harness(overrides = {}) {
     telegram: async (...args) => { calls.telegram.push(args); return { response: { ok: true }, data: { ok: true, result: { file_path: "photos/screenshot.jpg" } } }; },
     telegramMultipart: async (...args) => { calls.multipart.push(args); return { response: { ok: true }, data: { ok: true, result: { photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
-    evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },\n    notifyTerritoryManagers: async (...args) => { calls.notifications.push(args); },\n    escapeHtml: value => String(value ?? ""),
+    evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
+    notifyTerritoryManagers: async (...args) => { calls.notifications.push(args); },
+    escapeHtml: value => String(value ?? ""),
     json: (body, status = 200) => ({ body, status }),
     withCors: response => response,
   });
