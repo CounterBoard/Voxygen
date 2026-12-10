@@ -39,7 +39,7 @@ test('screenshot upload and delete permissions retain the existing role rules', 
   assert.match(detail, /currentUserId=\{tgUser\?\.id\}/);
   assert.match(panel, /hasNickname && <>/);
   assert.match(panel, /isGovernment \|\| isOwner \? 'Скрин опубликован'/);
-  assert.match(panel, /isGovernment \? 'Скрин опубликован' : 'Скрин отправлен основателю\/мэру на одобрение'/);
+  assert.match(panel, /isGovernment \|\| isOwner \? 'Скрин опубликован' : 'Скрин отправлен основателю\/мэру на одобрение'/);
 });
 
 test('screenshot thumbnails continue to open through the parent-owned lightbox', () => {
