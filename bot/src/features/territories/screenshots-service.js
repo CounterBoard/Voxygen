@@ -98,10 +98,6 @@ async function uploadScreenshot(request, env) {
       }
     }));
     tgData = sentMessages.find(Boolean) || null;
-    if(!tgData) tgData=data;
-        }
-      }catch(error){console.error('Screenshot manager notification error:',targetId,error)}
-    }
     if(!tgData) return json({ok:false,error:'Не удалось отправить скриншот основателям/мэрам'},502);
   } else {
     const tgForm=new FormData();tgForm.append('chat_id',String(user.id));tgForm.append('photo',file,'screenshot.jpg');
