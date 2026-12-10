@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTerritoryScreenshotsService } from "../bot/src/features/territories/screenshots-service.js";
 
 function harness(overrides = {}) {
-  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], ensured: 0 };
+  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], notifications: [], ensured: 0 };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -11,7 +11,7 @@ function harness(overrides = {}) {
         bind(...values) { this.values = values; return this; },
         async first() {
           calls.sql.push({ method: "first", sql: this.sql, values: this.values });
-          if (this.sql.includes("FROM screenshots s") && this.sql.includes("WHERE s.id")) {
+          if (this.sql.includes("FROM territories WHERE id")) return overrides.territory ?? { id: "city-1", name: "Test City", owner_telegram_id: 9001, is_government: 0 };\n          if (this.sql.includes("SELECT mc_nickname FROM users")) return { mc_nickname: "Reviewer" };\n          if (this.sql.includes("FROM screenshots s") && this.sql.includes("WHERE s.id")) {
             return overrides.screenshot ?? {
               id: "shot-1", territory_id: "city-1", telegram_id: 44,
               status: "pending", file_id: "file-1", image_data: null,
@@ -48,7 +48,7 @@ function harness(overrides = {}) {
     telegram: async (...args) => { calls.telegram.push(args); return { response: { ok: true }, data: { ok: true, result: { file_path: "photos/screenshot.jpg" } } }; },
     telegramMultipart: async (...args) => { calls.multipart.push(args); return { response: { ok: true }, data: { ok: true, result: { photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
-    evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
+    evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },\n    notifyTerritoryManagers: async (...args) => { calls.notifications.push(args); },\n    escapeHtml: value => String(value ?? ""),
     json: (body, status = 200) => ({ body, status }),
     withCors: response => response,
   });
@@ -359,3 +359,31 @@ test("a screenshot author cannot delete another user's screenshot without manage
   assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots")), false);
 });
 
+
+
+test("a territory founder or mayor publishes screenshots directly and notifies opted-in residents except the author", async () => {
+  const h = harness({ role: "user", isManager: true });
+  const form = new FormData();
+  form.set("territoryId", "city-1");
+  form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
+  const result = await h.uploadScreenshot({ formData: async () => form }, h.env);
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.screenshot.status, "approved");
+  const insert = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots"));
+  assert.ok(insert);
+  assert.equal(insert.values[7], "approved");
+  assert.equal(h.calls.notifications.length, 1);
+  assert.equal(h.calls.notifications[0][1], "city-1");
+  assert.match(h.calls.notifications[0][2], /Новый скриншот территории/);
+  assert.equal(h.calls.notifications[0][3], 44);
+});
+
+test("an ordinary non-manager screenshot remains pending for territory moderation", async () => {
+  const h = harness({ role: "user", isManager: false });
+  const form = new FormData();
+  form.set("territoryId", "city-1");
+  form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
+  const result = await h.uploadScreenshot({ formData: async () => form }, h.env);
+  assert.equal(result.body.screenshot.status, "pending");
+  assert.equal(h.calls.notifications.length, 0);
+});
