@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTerritoryScreenshotsService } from "../bot/src/features/territories/screenshots-service.js";
 
 function harness(overrides = {}) {
-  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], ensured: 0 };
+  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], notifications: [], ensured: 0, preferenceEnsured: 0 };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -11,6 +11,7 @@ function harness(overrides = {}) {
         bind(...values) { this.values = values; return this; },
         async first() {
           calls.sql.push({ method: "first", sql: this.sql, values: this.values });
+          if (this.sql.includes("FROM territories WHERE id=?")) return overrides.territory ?? { id: "city-1", name: "Test City", owner_telegram_id: 9001, is_government: 0 };
           if (this.sql.includes("FROM screenshots s") && this.sql.includes("WHERE s.id")) {
             return overrides.screenshot ?? {
               id: "shot-1", territory_id: "city-1", telegram_id: 44,
@@ -23,6 +24,7 @@ function harness(overrides = {}) {
         },
         async all() {
           calls.sql.push({ method: "all", sql: this.sql, values: this.values });
+          if (this.sql.includes("territory_notification_preferences")) return { results: overrides.notificationRows ?? [{ telegram_id: 777 }] };
           return { results: overrides.rows ?? [{
             id: "shot-1", territory_id: "city-1", telegram_id: 44,
             telegram_username: "@reviewer", status: "approved", created_at: 123,
@@ -49,6 +51,8 @@ function harness(overrides = {}) {
     telegramMultipart: async (...args) => { calls.multipart.push(args); return { response: { ok: true }, data: { ok: true, result: { photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
     evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
+    ensureUserPreferenceTables: async () => { calls.preferenceEnsured += 1; },
+    sendTerritoryNotificationToUser: async (...args) => { calls.notifications.push(args); return true; },
     json: (body, status = 200) => ({ body, status }),
     withCors: response => response,
   });
@@ -359,3 +363,29 @@ test("a screenshot author cannot delete another user's screenshot without manage
   assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots")), false);
 });
 
+
+
+test("verified territory founders and mayors publish screenshots directly and notify only opted-in users other than the author", async () => {
+  const h = harness({ role: "user", isManager: true, notificationRows: [{ telegram_id: 777 }, { telegram_id: 44 }] });
+  const form = new FormData();
+  form.set("territoryId", "city-1");
+  form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
+  const result = await h.uploadScreenshot({ formData: async () => form }, h.env);
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.screenshot.status, "approved");
+  assert.ok(h.calls.sql.some(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots")));
+  assert.ok(h.calls.multipart.some(call => call[1] === "sendPhoto"));
+  assert.equal(h.calls.preferenceEnsured, 1);
+  assert.equal(h.calls.notifications.length, 1);
+  assert.deepEqual(h.calls.notifications[0].slice(1, 3), ["city-1", 777]);
+  assert.match(h.calls.notifications[0][3], /Новый скриншот территории/);
+  const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
+  assert.deepEqual(preferenceQuery.values, ["city-1", 44]);
+});
+
+test("inspector screenshot authors are marked for mint nickname presentation", async () => {
+  const h = harness();
+  const result = await h.getScreenshots({ url: "https://voxygen.test/api/screenshots?territoryId=city-1" }, h.env, new URL("https://voxygen.test/api/screenshots?territoryId=city-1"));
+  assert.match(h.calls.sql[0].sql, /EXISTS\\(SELECT 1 FROM inspectors i WHERE i.telegram_id=s.telegram_id\\) AS is_inspector/);
+  assert.equal(result.body.ok, true);
+});
