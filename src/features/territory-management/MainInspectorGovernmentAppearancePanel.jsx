@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { API_BASE } from '../../config/api.js';
-import { getBannerGradient, getRandomBannerGradientId } from '../../../shared/customization-visuals.js';
+import { getBannerGradient } from '../../../shared/customization-visuals.js';
 import { ColorDot, VISUAL_COLORS } from '../customization/VisualColorPicker.jsx';
 import { TerritoryAwardIcon } from '../territory-awards/TelegramSticker.jsx';
 
@@ -42,7 +42,7 @@ function GovernmentTerritoryAppearanceCard({ territory, initData, onChanged, ui 
   async function changeBannerColor(color) {
     if (!appearance || bannerSaving) return;
     const previous = appearance;
-    const next = { ...appearance, bannerColor: color, bannerGradient: getRandomBannerGradientId(Math.random, appearance.bannerGradient || 'aurora') };
+    const next = { ...appearance, bannerColor: color, bannerGradient: appearance.bannerGradient || 'aurora' };
     setAppearance(next);
     setBannerSaving(true);
     setError('');
