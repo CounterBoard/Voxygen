@@ -17,6 +17,8 @@ export function createTerritoryScreenshotsService({
   telegramMultipart,
   telegramFile,
   evaluateAchievementsForTerritory,
+  ensureUserPreferenceTables,
+  sendTerritoryNotificationToUser,
   json,
   withCors,
 } = {}) {
@@ -27,8 +29,9 @@ async function uploadScreenshot(request, env) {
   const role=await getRoleByTelegramId(env,user.id,user.username);
   const isGovernment=Number(territory.is_government||0)===1;
   const managers=await getTerritoryManagerRows(env,territoryId); const founderId=Number(managers[0]?.telegram_id||territory.owner_telegram_id||0);
+  const isManager=await isTerritoryManager(env,territoryId,user.id);
   if(role==='user'&&!founderId&&!isGovernment)return json({ok:false,error:'У города пока не привязан Telegram основателя/мэра'},409);
-  const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||role==='inspector'||role==='main_inspector')?'approved':'pending';
+  const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||isManager||role==='inspector'||role==='main_inspector')?'approved':'pending';
   // Government screenshots do not need Telegram moderation. Store the prepared file
   // directly so any authorized user can add them even though the territory has no owner.
   if(isGovernment){
@@ -89,7 +92,23 @@ async function uploadScreenshot(request, env) {
   } catch(error) { console.error('Screenshot cache error:',error); }
   const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
   await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,photo.file_id,photo.file_unique_id||null,status,imageData,Date.now()).run();
-  if(status==='approved') await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
+  if(status==='approved'){
+    await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
+    if(isManager&&!isGovernment){
+      try{
+        await ensureUserPreferenceTables(env);
+        const recipients=await env.DB.prepare(`SELECT telegram_id FROM territory_notification_preferences WHERE territory_id=? AND enabled=1 AND telegram_id<>?`).bind(territoryId,Number(user.id)).all();
+        const safeTerritoryName=String(territory.name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        const safeUsername=String(username).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        const message=`📷 <b>Новый скриншот территории</b>\n\n🏙 ${safeTerritoryName}\n👤 ${safeUsername}`;
+        for(const recipient of recipients.results||[]){
+          const recipientId=Number(recipient.telegram_id||0);
+          if(!recipientId||recipientId===Number(user.id))continue;
+          await sendTerritoryNotificationToUser(env,territoryId,recipientId,message,{parse_mode:'HTML'});
+        }
+      }catch(error){console.error('Territory screenshot publication notifications failed:',territoryId,error);}
+    }
+  }
   return json({ok:true,screenshot:{id:screenshotId,status,url:`/api/screenshots/${screenshotId}`}});
 }
 async function getScreenshots(request, env, url) {
@@ -98,7 +117,7 @@ async function getScreenshots(request, env, url) {
   if (!territoryId) return json({ ok: false, error: "territoryId is required" }, 400);
 
   const rows = await env.DB.prepare(`
-    SELECT s.id, s.territory_id, s.telegram_id, s.telegram_username, s.status, s.created_at, COALESCE(s.author_mc_nickname,u.mc_nickname) AS mc_nickname
+    SELECT s.id, s.territory_id, s.telegram_id, s.telegram_username, s.status, s.created_at, COALESCE(s.author_mc_nickname,u.mc_nickname) AS mc_nickname, EXISTS(SELECT 1 FROM inspectors i WHERE i.telegram_id=s.telegram_id) AS is_inspector
     FROM screenshots s JOIN territories t ON t.id=s.territory_id AND t.status='approved' LEFT JOIN users u ON u.telegram_id=s.telegram_id
     WHERE s.territory_id = ? AND s.status = 'approved'
     ORDER BY s.created_at DESC
