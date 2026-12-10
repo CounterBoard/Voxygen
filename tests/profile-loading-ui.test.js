@@ -80,8 +80,8 @@ test('unverified profile nickname request uses the full available width for its 
   const profileScreen = app.slice(start, end);
   assert.ok(start >= 0 && end > start);
   assert.match(profileScreen, /flexDirection:'column',gap:8,width:'100%',minWidth:0/);
-  assert.match(profileScreen, /containerStyle=\{\{width:'100%',marginBottom:0\}\}/);
-  assert.match(profileScreen, /width:'100%',minHeight:44,boxSizing:'border-box'/);
+  assert.match(profileScreen, /containerStyle=\{\{width:'100%',minWidth:0,boxSizing:'border-box',marginBottom:0,alignSelf:'stretch'\}\}/);
+  assert.match(profileScreen, /width:'100%',minWidth:0,minHeight:44,alignSelf:'stretch',boxSizing:'border-box'/);
   assert.match(profileScreen, /Отправить на подтверждение/);
 });
 
