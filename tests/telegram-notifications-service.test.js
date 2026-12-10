@@ -37,3 +37,11 @@ test("purchase notifications use the configured banker and remain best-effort", 
   assert.ok(worker.includes("createTelegramNotificationsService"));
   assert.ok(worker.includes("notifyBankerOfPurchase,"));
 });
+
+ 
+test("territory screenshot notifications can deliver an image with an HTML caption", () => {
+  assert.ok(source.includes("options.photo"));
+  assert.ok(source.includes("telegram(env, 'sendPhoto'"));
+  assert.ok(source.includes("photo: options.photo, caption: text"));
+  assert.ok(source.includes("await shouldReceiveTerritoryNotification(env, territoryId, telegramId)"));
+});
