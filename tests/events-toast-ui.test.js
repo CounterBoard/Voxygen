@@ -47,3 +47,12 @@ test('remove-cover actions use the full-width danger-button treatment in create 
   assert.equal((events.match(/event-remove-cover-button/g) || []).length, 3);
   assert.match(events, /event-remove-cover-button[^>]*>Убрать обложку/);
 });
+
+ 
+test("create-event cover removal spacing matches the 8px cover-control rhythm", () => {
+  const start = events.indexOf("function ProfileEventCreateForm(");
+  const end = events.indexOf("function EventInlineEditor(", start);
+  const form = events.slice(start, end);
+  assert.match(form, /event-remove-cover-button" style=\{\{width:'100%',marginTop:8/);
+  assert.match(form, /event-publish-button" style=\{\{width:'100',[^}]*marginTop: 8/);
+});
