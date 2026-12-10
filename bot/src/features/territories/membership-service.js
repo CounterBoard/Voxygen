@@ -273,7 +273,7 @@ async function manageMainInspectorCityRoster(request, env) {
           AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id IN (?,?))`)
         .bind(Number(nextUser.telegram_id),nextUser.telegram_username||null,nextUser.mc_nickname,territoryId,targetId,territoryId,Number(nextUser.telegram_id),Number(nextUser.telegram_id),actorId,targetId).run();
     }else{
-      ownerUpdated=await env.DB.prepare(`UPDATE territories SET owner_telegram_id=NULL,owner_telegram_username=NULL,owner_input=NULL
+      ownerUpdated=await env.DB.prepare(`UPDATE territories SET owner_telegram_id=NULL,owner_telegram_username='',owner_input=''
         WHERE id=? AND status='approved' AND owner_telegram_id=?
           AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id IN (?,?))`)
         .bind(territoryId,targetId,actorId,targetId).run();

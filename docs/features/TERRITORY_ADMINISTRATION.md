@@ -46,6 +46,7 @@ The API router retains HTTP method/path dispatch; Worker composes the service ha
 - Only the main inspector can edit roles on an approved, non-government territory.
 - The selected current manager must exist. Repeating the same username is a no-op.
 - Removing the primary owner either transfers ownership to the next manager in the existing manager ordering or clears ownership when no replacement exists. The former owner is restored as a resident.
+- The main-inspector direct roster endpoint uses the same unowned-territory fallback when the last founder/mayor is demoted or removed: `owner_telegram_id` and `owner_telegram_username` are cleared, and `owner_input` is set to an empty string to satisfy its NOT NULL constraint. The territory remains unowned until the main inspector explicitly appoints a new founder/mayor.
 - Removing a non-owner restores resident membership before removing the manager row and verifies the final state.
 - Adding a manager requires a verified account and a non-empty Minecraft nickname in the conditional INSERT. A current manager cannot be added twice.
 - Replacing the primary owner transfers the territory and demotes the previous owner to resident; replacing a non-owner moves the current manager to resident and assigns the verified target.

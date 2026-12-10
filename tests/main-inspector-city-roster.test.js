@@ -17,6 +17,7 @@ function harness(overrides = {}) {
             values: bound.values,
             async first() {
               calls.first.push(bound);
+              if (bound.sql.includes("SELECT owner_telegram_id FROM territories")) return overrides.freshTerritory ?? { owner_telegram_id: null };
               if (bound.sql.includes("FROM territories")) return overrides.territory ?? { id: "city-1", name: "Test City", owner_telegram_id: 9001 };
               if (bound.sql.includes("FROM users")) return overrides.user ?? { telegram_id: 44, telegram_username: "player", mc_nickname: "Player", status: "verified" };
               if (bound.sql.includes("FROM city_memberships")) {
@@ -122,6 +123,38 @@ test("main inspector demotes a manager directly and removes manager-vote workflo
   assert.match(h.calls.batches[0][0].sql, /INSERT OR IGNORE INTO city_memberships/);
   assert.match(h.calls.batches[0][1].sql, /DELETE FROM territory_managers/);
   assert.equal(h.calls.runs.some(query => query.sql.includes("manager_change_requests")), false);
+  assert.equal(h.calls.telegram.length, 0);
+});
+
+test("main inspector can demote the last founder and leave the city without an owner", async () => {
+  const h = harness({
+    territory: { id: "city-1", name: "Test City", owner_telegram_id: 44 },
+    managers: [{ telegram_id: 44, mc_nickname: "Player" }],
+    freshMember: { ok: 1 },
+    freshTerritory: { owner_telegram_id: null },
+  });
+  const result = await h.manageMainInspectorCityRoster(h.request({ territoryId: "city-1", action: "demote", telegramId: 44 }), h.env);
+  assert.deepEqual(result.body, { ok: true, changed: true });
+  const clearOwner = h.calls.runs.find(query => query.sql.includes("UPDATE territories SET owner_telegram_id=NULL"));
+  assert.ok(clearOwner);
+  assert.match(clearOwner.sql, /owner_telegram_username='',owner_input=''/);
+  assert.equal(h.calls.runs.some(query => query.sql.includes("INSERT OR IGNORE INTO city_memberships")), true);
+  assert.equal(h.calls.telegram.length, 0);
+});
+
+test("main inspector can remove the last founder and leave the city without an owner", async () => {
+  const h = harness({
+    territory: { id: "city-1", name: "Test City", owner_telegram_id: 44 },
+    managers: [{ telegram_id: 44, mc_nickname: "Player" }],
+    freshMember: null,
+    freshTerritory: { owner_telegram_id: null },
+  });
+  const result = await h.manageMainInspectorCityRoster(h.request({ territoryId: "city-1", action: "remove", telegramId: 44 }), h.env);
+  assert.deepEqual(result.body, { ok: true, changed: true });
+  const clearOwner = h.calls.runs.find(query => query.sql.includes("UPDATE territories SET owner_telegram_id=NULL"));
+  assert.ok(clearOwner);
+  assert.match(clearOwner.sql, /owner_telegram_username='',owner_input=''/);
+  assert.equal(h.calls.runs.some(query => query.sql.includes("DELETE FROM city_memberships WHERE territory_id=? AND telegram_id=?")), true);
   assert.equal(h.calls.telegram.length, 0);
 });
 
