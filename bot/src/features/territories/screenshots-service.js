@@ -104,7 +104,7 @@ async function uploadScreenshot(request, env) {
         for(const recipient of recipients.results||[]){
           const recipientId=Number(recipient.telegram_id||0);
           if(!recipientId||recipientId===Number(user.id))continue;
-          await sendTerritoryNotificationToUser(env,territoryId,recipientId,message,{parse_mode:'HTML'});
+          await sendTerritoryNotificationToUser(env,territoryId,recipientId,message,{parse_mode:'HTML',photo:photo.file_id});
         }
       }catch(error){console.error('Territory screenshot publication notifications failed:',territoryId,error);}
     }
