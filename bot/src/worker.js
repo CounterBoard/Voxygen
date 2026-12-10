@@ -394,6 +394,8 @@ const {
   telegramMultipart,
   telegramFile,
   evaluateAchievementsForTerritory,
+  notifyTerritoryManagers,
+  escapeHtml,
   json,
   withCors,
 });
