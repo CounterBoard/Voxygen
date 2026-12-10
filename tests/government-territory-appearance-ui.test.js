@@ -18,9 +18,10 @@ test('government territory editor exposes only banner and awards under the reque
   assert.doesNotMatch(panel, /Метка/);
 });
 
-test('every government banner color selection changes the pattern, including reselecting the same color', () => {
-  assert.ok(panel.includes("getRandomBannerGradientId(Math.random, appearance.bannerGradient || 'aurora')"));
+test('government banner color changes preserve the selected gradient template', () => {
+  assert.ok(panel.includes("bannerGradient: appearance.bannerGradient || 'aurora'"));
   assert.ok(panel.includes("bannerGradient: next.bannerGradient"));
+  assert.doesNotMatch(panel, /getRandomBannerGradientId/);
   assert.ok(panel.includes("selected={String(bannerColor) === value}"));
 });
 
