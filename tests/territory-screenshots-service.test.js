@@ -11,7 +11,9 @@ function harness(overrides = {}) {
         bind(...values) { this.values = values; return this; },
         async first() {
           calls.sql.push({ method: "first", sql: this.sql, values: this.values });
-          if (this.sql.includes("FROM territories WHERE id")) return overrides.territory ?? { id: "city-1", name: "Test City", owner_telegram_id: 9001, is_government: 0 };\n          if (this.sql.includes("SELECT mc_nickname FROM users")) return { mc_nickname: "Reviewer" };\n          if (this.sql.includes("FROM screenshots s") && this.sql.includes("WHERE s.id")) {
+          if (this.sql.includes("FROM territories WHERE id")) return overrides.territory ?? { id: "city-1", name: "Test City", owner_telegram_id: 9001, is_government: 0 };
+          if (this.sql.includes("SELECT mc_nickname FROM users")) return { mc_nickname: "Reviewer" };
+          if (this.sql.includes("FROM screenshots s") && this.sql.includes("WHERE s.id")) {
             return overrides.screenshot ?? {
               id: "shot-1", territory_id: "city-1", telegram_id: 44,
               status: "pending", file_id: "file-1", image_data: null,
