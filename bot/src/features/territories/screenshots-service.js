@@ -254,7 +254,8 @@ async function serveScreenshot(request, env, screenshotId) {
     return new Response("Telegram file not found", { status: 404 });
   }
 
-  const response = await telegramFile(env, tg.data.result.file_path);
+  const filePath = tg.data.result.file_path;
+  const response = await telegramFile(env, filePath);
   if (!response.ok) return new Response("Image not found", { status: 404 });
 
   const headers = new Headers(response.headers);
