@@ -37,11 +37,18 @@ test('screenshot delete keeps its endpoint, JSON payload and parent state/lightb
 test('screenshot upload and delete permissions retain the existing role rules', () => {
   assert.match(panel, /const canDeleteShot = shot => isMainInspector \|\| String\(shot\?\.telegram_id \|\| ''\) === String\(currentUserId \|\| ''\) \|\| \(!isGovernment && isOwner\)/);
   assert.match(detail, /currentUserId=\{tgUser\?\.id\}/);
-  assert.match(panel, /hasNickname && \(!isOwner \|\| isGovernment\)/);
+  assert.match(panel, /hasNickname && <>/);
+  assert.match(panel, /isGovernment \|\| isOwner \? 'Скрин опубликован'/);
   assert.match(panel, /isGovernment \? 'Скрин опубликован' : 'Скрин отправлен основателю\/мэру на одобрение'/);
 });
 
 test('screenshot thumbnails continue to open through the parent-owned lightbox', () => {
   assert.match(panel, /onOpenShot\?\.\(approved\.findIndex\(item => item\.id === shot\.id\), shot\)/);
   assert.match(detail, /<Lightbox shots=\{approved\} index=\{lightboxIndex\} mode="view"/);
+});
+
+
+test('territory founders and mayors can add screenshots from their own territory page', () => {
+  assert.match(panel, /hasNickname && <>/);
+  assert.match(detail, /isOwner=\{isOwner\}/);
 });
