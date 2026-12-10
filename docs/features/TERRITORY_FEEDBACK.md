@@ -41,14 +41,14 @@ The territory detail page embeds a feedback panel for rating territories and man
 - Review creation still enforces the five-review per-user/per-territory quota in the INSERT statement, then notifies managers and evaluates achievements.
 - Only the review author or main inspector can delete a review; a review with a manager reply cannot be edited.
 - Only territory managers can create, edit or delete replies. The first reply still notifies the review author. Each reply INSERT/UPDATE/DELETE also rechecks the actor's verified owner/manager relationship, approved-territory status and absence of an account-deletion lock inside the write statement. Review edits and review/reply deletions likewise recheck the acting account's deletion lock at the write boundary, closing races where deletion starts after the initial authentication check.
-- Review-list responses provide the nickname snapshot as `mc_nickname`; the frontend displays that nickname and never substitutes `telegram_username` when rendering an author.
+- Review-list responses provide the nickname snapshot as `mc_nickname`; the frontend displays that nickname and never substitutes `telegram_username` when rendering an author. `POST /api/comments` also returns the newly created review with its `mc_nickname` snapshot; the frontend displays that response immediately and refreshes the list with browser caching disabled, preventing a stale first-render identity.
 - Editing a review recalculates the author's current role (`user`, `inspector` or `main_inspector`) and persists it with the text update. The UI updates the role immediately and reloads the review list so the **Инспектор** badge and role-based ordering reflect promotions and demotions.
 - The review text and edit-field row have no extra bottom margin; the card's existing 12 px (`--theme-space-3`) padding supplies the bottom inset, matching the left/right inset. In edit mode, the author's nickname row keeps its 12 px gap before the edit field.
 - Existing approved-territory filtering, response field names and reply normalization are preserved. Individual rating rows are no longer exposed through a separate unauthenticated list endpoint; aggregate scores and the viewer's own rating continue to be returned by `GET /api/territories`.
 
 ## Regression coverage
 
-- `tests/territory-feedback-service.test.js` covers rating permissions/side effects, review quota atomicity, reply-protected review editing, write-time manager authorization for replies and review-list response shape.
+- `tests/territory-feedback-service.test.js` covers rating permissions/side effects, review quota atomicity, the created-review nickname snapshot, reply-protected review editing, write-time manager authorization for replies and review-list response shape.
 - `tests/territory-feedback-ui.test.js` covers frontend routes, payloads, cooldown behavior, role-specific controls, nickname-only author labels, full-width edit rows with square confirmation actions and the 12 px edit-mode spacing rhythm.
 
 - The manager reply publish control uses a solid primary-purple background, the primary contrast (white) icon and the same 10 px corner radius as the adjacent reply input.
