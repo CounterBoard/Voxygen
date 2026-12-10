@@ -17,8 +17,6 @@ export function createTerritoryScreenshotsService({
   telegramMultipart,
   telegramFile,
   evaluateAchievementsForTerritory,
-  notifyTerritoryManagers,
-  escapeHtml,
   json,
   withCors,
 } = {}) {
@@ -30,7 +28,7 @@ async function uploadScreenshot(request, env) {
   const isGovernment=Number(territory.is_government||0)===1;
   const managers=await getTerritoryManagerRows(env,territoryId); const founderId=Number(managers[0]?.telegram_id||territory.owner_telegram_id||0);
   if(role==='user'&&!founderId&&!isGovernment)return json({ok:false,error:'У города пока не привязан Telegram основателя/мэра'},409);
-  const isTerritoryOwner=await isTerritoryManager(env,territoryId,user.id);const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||isTerritoryOwner||role==='inspector'||role==='main_inspector')?'approved':'pending';
+  const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||role==='inspector'||role==='main_inspector')?'approved':'pending';
   // Government screenshots do not need Telegram moderation. Store the prepared file
   // directly so any authorized user can add them even though the territory has no owner.
   if(isGovernment){
@@ -92,12 +90,6 @@ async function uploadScreenshot(request, env) {
   const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
   await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,photo.file_id,photo.file_unique_id||null,status,imageData,Date.now()).run();
   if(status==='approved') await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
-  if(status==='approved'&&isTerritoryOwner){
-    const authorLabel=authorNickname||username;
-    const message=`📷 <b>Новый скриншот территории</b>\n\n🏙 ${escapeHtml(territory.name)}\n👤 ${escapeHtml(authorLabel)}`;
-    try{await notifyTerritoryManagers(env,territoryId,message,Number(user.id));}
-    catch(error){console.error('Territory screenshot publication notification error:',territoryId,error);}
-  }
   return json({ok:true,screenshot:{id:screenshotId,status,url:`/api/screenshots/${screenshotId}`}});
 }
 async function getScreenshots(request, env, url) {

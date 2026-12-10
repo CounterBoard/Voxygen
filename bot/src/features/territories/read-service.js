@@ -166,13 +166,12 @@ export function createTerritoryReadService({
         viewerDataPromise,
       ]);
       markTiming('related-data');
-      const screenshotRoles = new Map(await Promise.all((screens.results||[]).map(async shot => [shot.id, await getRoleByTelegramId(env, shot.telegram_id, String(shot.telegram_username||'').replace(/^@/,'')).catch(()=> 'user')])));
   
       const byCity={},managersByCity={},commentsByCity={},screensByCity={},awardsByCity={},communityByCity={},curatorByCity={},votesByCity={},viewerRatingsByCity={};
       for(const m of members.results||[]) (byCity[m.territory_id]||=[]).push(m);
       for(const m of managersRaw.results||[]) (managersByCity[m.territory_id]||=[]).push(m);
       for(const c of comments.results||[]) (commentsByCity[c.territory_id]||=[]).push({...c,author:c.mc_nickname||`id${c.telegram_id}`,skin_url:skinUrlFromTexture(c.skin_texture_id,c.mc_nickname),reply:c.reply_text||null,likes:0,dislikes:0});
-      for(const s of screens.results||[]) (screensByCity[s.territory_id]||=[]).push({...s,author:s.mc_nickname||`id${s.telegram_id}`,author_role:screenshotRoles.get(s.id)||'user',skin_url:skinUrlFromTexture(s.skin_texture_id,s.mc_nickname),url:`/api/screenshots/${s.id}`});
+      for(const s of screens.results||[]) (screensByCity[s.territory_id]||=[]).push({...s,author:s.mc_nickname||`id${s.telegram_id}`,skin_url:skinUrlFromTexture(s.skin_texture_id,s.mc_nickname),url:`/api/screenshots/${s.id}`});
       for(const award of awards.results||[]) (awardsByCity[award.territory_id]||=[]).push(award);
       for(const r of ratings.results||[]) { communityByCity[r.territory_id]=Number(r.average||0); votesByCity[r.territory_id]=Number(r.total_count||0); }
       for(const r of inspectorRatings.results||[]) curatorByCity[r.territory_id]=Number(r.average||0);

@@ -37,20 +37,11 @@ test('screenshot delete keeps its endpoint, JSON payload and parent state/lightb
 test('screenshot upload and delete permissions retain the existing role rules', () => {
   assert.match(panel, /const canDeleteShot = shot => isMainInspector \|\| String\(shot\?\.telegram_id \|\| ''\) === String\(currentUserId \|\| ''\) \|\| \(!isGovernment && isOwner\)/);
   assert.match(detail, /currentUserId=\{tgUser\?\.id\}/);
-  assert.match(panel, /hasNickname && <>/);
+  assert.match(panel, /hasNickname && \(!isOwner \|\| isGovernment\)/);
   assert.match(panel, /isGovernment \? 'Скрин опубликован' : 'Скрин отправлен основателю\/мэру на одобрение'/);
 });
 
 test('screenshot thumbnails continue to open through the parent-owned lightbox', () => {
   assert.match(panel, /onOpenShot\?\.\(approved\.findIndex\(item => item\.id === shot\.id\), shot\)/);
   assert.match(detail, /<Lightbox shots=\{approved\} index=\{lightboxIndex\} mode="view"/);
-});
-
-
-test('founders and mayors can upload directly, and inspector screenshot authors receive mint styling', () => {
-  const readService = readFileSync(new URL('../bot/src/features/territories/read-service.js', import.meta.url), 'utf8');
-  assert.match(panel, /hasNickname && <>/);
-  assert.match(readService, /author_role:screenshotRoles\.get\(s\.id\)\|\|'user'/);
-  assert.match(app, /shot\.author_role==='inspector'\|\|shot\.author_role==='main_inspector'/);
-  assert.match(app, /var\(--theme-color-status-success\)/);
 });
