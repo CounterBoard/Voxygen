@@ -15,6 +15,7 @@ function harness(overrides = {}) {
         bind(...values) { this.values = values; return this; },
         async first() {
           calls.sql.push({ method: "first", sql: this.sql, values: this.values });
+          if (this.sql.includes("SELECT mc_nickname FROM users")) return { mc_nickname: overrides.authorNickname ?? "Steve" };
           if (this.sql.includes("FROM territories") && this.sql.includes("status='approved'")) {
             return overrides.territory === undefined
               ? { id: "city-1", name: "North", owner_telegram_id: 9001, owner_telegram_username: "founder" }
@@ -105,6 +106,17 @@ test("review quota is enforced atomically by the insert statement", async () => 
   assert.equal(result.status, 429);
   assert.ok(h.calls.sql.some(x => x.sql.includes("SELECT COUNT(*) FROM comments") && x.sql.includes("< 5")));
   assert.equal(h.calls.notifications.length, 0);
+});
+
+test("new review response includes the author's Minecraft nickname snapshot", async () => {
+  const h = harness({ authorNickname: "Steve" });
+  const result = await h.addComment(request({ territoryId: "city-1", text: "A useful review" }), h.env);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.comment.mc_nickname, "Steve");
+  assert.equal(result.body.comment.author_mc_nickname, "Steve");
+  const insert = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT INTO comments"));
+  assert.ok(insert);
+  assert.equal(insert.values[4], "Steve");
 });
 
 test("review author cannot edit a review after a manager reply exists", async () => {
