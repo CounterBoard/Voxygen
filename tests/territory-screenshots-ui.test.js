@@ -52,3 +52,11 @@ test('territory founders and mayors can add screenshots from their own territory
   assert.match(panel, /hasNickname && <>/);
   assert.match(detail, /isOwner=\{isOwner\}/);
 });
+
+ 
+test("inspector screenshot nicknames use mint in thumbnails and the lightbox", () => {
+  assert.match(app, /const authorColor = shot\?\.is_inspector \? '#98FFCC'/);
+  assert.match(app, /color:authorColor/);
+  assert.match(app, /shot\.is_inspector\?'#98FFCC'/);
+  assert.match(app, /stripMinecraftCodes\(shot\.author \|\| shot\.mc_nickname/);
+});
