@@ -314,7 +314,7 @@ function ShotThumb({ shot, big = false, onOpen }) {
           }}>на проверке</span>
         )}
       </button>
-      <div style={{ marginTop: 4, fontSize: big ? 11.5 : 10.5, lineHeight: 1.2, color:'var(--theme-color-text-muted)', textAlign:'center', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={label}>{label}</div>
+      <div style={{ marginTop: 4, fontSize: big ? 11.5 : 10.5, lineHeight: 1.2, color:shot?.is_inspector ? '#6EE7B7' : 'var(--theme-color-text-muted)', textAlign:'center', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={label}>{label}</div>
     </div>
   );
 }
