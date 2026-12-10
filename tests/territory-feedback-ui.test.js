@@ -58,6 +58,8 @@ test('role-specific review actions and reply input styling remain in the extract
 test('review and reply editing controls use full-width flexible fields and square confirmation actions', () => {
   assert.match(panel, /containerStyle=\{\{flex:'1 1 0%',width:'100%',maxWidth:'100%',minWidth:0,boxSizing:'border-box',marginBottom:0\}\}/);
   assert.match(panel, /width:44,height:44,minWidth:44,minHeight:44,maxWidth:44,maxHeight:44,aspectRatio:'1 \/ 1',flex:'0 0 44px'/);
+  assert.equal((panel.match(/flexWrap:'nowrap'/g) || []).length, 2);
+  assert.equal((panel.match(/containerStyle=\{\{flex:'1 1 0%'/g) || []).length, 2);
   assert.match(panel, /Подтвердить изменение отзыва/);
   assert.match(panel, /Подтвердить изменение ответа/);
 });
