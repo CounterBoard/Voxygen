@@ -1,7 +1,7 @@
 # User registration and nickname moderation
 
 **Status:** current implementation  
-**Updated:** 2026-12-09  
+**Updated:** 2026-12-10  
 **Runtime:** `bot/src/features/users/registration-service.js`
 
 ## Responsibility
@@ -13,6 +13,7 @@ The API router owns `POST /api/profile/claim` method/path dispatch. Worker compo
 ## Invariants preserved
 
 - The claim endpoint requires an authenticated Telegram user, valid JSON and a non-empty nickname.
+- The profile nickname-claim form uses the full available profile-card content width: the field wrapper, input and confirmation button all stretch to the same content edges.
 - The user's deletion lock is checked before the pending registration write. Database triggers remain the race barrier for concurrent deletion.
 - Minecraft nickname uniqueness is case-insensitive (`lower(trim(mc_nickname))`): a preflight query returns HTTP 409 for an existing claim, while D1 INSERT/UPDATE triggers close the race between two simultaneous registrations.
 - Existing `users` rows are updated to pending with XUID/skin reset exactly as before; uniqueness and database errors retain their existing HTTP mappings.
@@ -25,5 +26,5 @@ The API router owns `POST /api/profile/claim` method/path dispatch. Worker compo
 
 ## Regression coverage
 
-- `tests/account-deletion-lock.test.js` verifies claim and webhook-level deletion-lock handling; `tests/user-registration-service.test.js` verifies case-insensitive duplicate preflight, write-time conflict handling, moderation conflict handling and deletion-lock guards.
+- `tests/account-deletion-lock.test.js` verifies claim and webhook-level deletion-lock handling; `tests/user-registration-service.test.js` verifies case-insensitive duplicate preflight, write-time conflict handling, moderation conflict handling and deletion-lock guards. `tests/profile-nickname-ui.test.js` verifies the full-width profile field and submit action.
 - `tests/webhook-security.test.js` continues to exercise webhook authentication and dispatch through the Worker.
