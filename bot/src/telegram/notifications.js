@@ -28,7 +28,9 @@ async function shouldReceiveTerritoryNotification(env, territoryId, telegramId) 
 async function sendTerritoryNotificationToUser(env, territoryId, telegramId, text, options = {}) {
   if (!(await shouldReceiveTerritoryNotification(env, territoryId, telegramId))) return false;
   try {
-    const result = await telegram(env, 'sendMessage', { chat_id: Number(telegramId), text, parse_mode: options.parse_mode || 'HTML', reply_markup: options.reply_markup });
+    const result = options.photo
+      ? await telegram(env, 'sendPhoto', { chat_id: Number(telegramId), photo: options.photo, caption: text, parse_mode: options.parse_mode || 'HTML', reply_markup: options.reply_markup })
+      : await telegram(env, 'sendMessage', { chat_id: Number(telegramId), text, parse_mode: options.parse_mode || 'HTML', reply_markup: options.reply_markup });
     const delivered = Boolean(result.response.ok && result.data?.ok);
     if (!delivered) console.error('Territory notification rejected by Telegram:', territoryId, telegramId, result.data?.error_code || result.response.status, result.data?.description || '');
     return delivered;
