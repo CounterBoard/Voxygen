@@ -35,6 +35,7 @@ The screen and forms now live in `Events.jsx`. Their shared app-wide UI primitiv
 - The list loads on mount, refreshes every 60 seconds and reloads when the document becomes visible. A request is aborted when replaced, when the screen is cleaned up or when the app is backgrounded; a request-version guard prevents an older response from replacing newer state.
 - A failed list request is shown with a retry action. The screen keeps upcoming events and recent past events (the preceding 24 hours); upcoming and past groups use their respective chronological order.
 - Reminder creation uses `POST /api/events/reminder`; removal uses `DELETE /api/events/reminder`. Both send Telegram init data and update the affected event locally after a successful response. Reminder countdown/status labels refresh every 15 seconds and immediately when the app becomes visible.
+- After a successful event creation, the **Создать ивент** section collapses and the event list refreshes. The create form and both edit forms use a full-width danger-style **Убрать обложку** button consistent with **Удалить напоминание**.
 - Event creation and editing are disabled until the effective timezone is ready. If timezone loading fails, the screen shows the settings error and retry action; event listing and reminder management remain available.
 ## Validation
 
