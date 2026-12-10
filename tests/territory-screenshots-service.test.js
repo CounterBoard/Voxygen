@@ -287,6 +287,7 @@ test("Telegram screenshot callback rechecks deletion lock atomically with modera
   const h = harness({
     role: "main_inspector",
     isManager: false,
+    screenshot: { id: "shot-1", territory_id: "city-1", telegram_id: 99, status: "pending", file_id: "file-1" },
   });
   await h.handleScreenshotCallback(h.env, {
     id: "callback-lock-race", data: "screenshot_ok:shot-1",
@@ -378,10 +379,12 @@ test("verified territory founders and mayors publish screenshots directly and no
   assert.equal(h.calls.preferenceEnsured, 1);
   assert.equal(h.calls.notifications.length, 1);
   assert.deepEqual(h.calls.notifications[0].slice(1, 3), ["city-1", 777]);
-  assert.match(h.calls.notifications[0][3], /Новый скриншот территории/);
+  assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n\n👤 @reviewer");
   assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "photo-file-id" });
   const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
   assert.deepEqual(preferenceQuery.values, ["city-1", 44]);
+  assert.equal(h.calls.telegram.some(call => call[1] === "getFile"), false);
+  assert.equal(h.calls.files.length, 0);
 });
 
 test("inspector screenshot authors are marked for mint nickname presentation", async () => {
@@ -389,4 +392,76 @@ test("inspector screenshot authors are marked for mint nickname presentation", a
   const result = await h.getScreenshots({ url: "https://voxygen.test/api/screenshots?territoryId=city-1" }, h.env, new URL("https://voxygen.test/api/screenshots?territoryId=city-1"));
   assert.match(h.calls.sql[0].sql, /EXISTS\(SELECT 1 FROM inspectors i WHERE i.telegram_id=s.telegram_id\) AS is_inspector/);
   assert.equal(result.body.ok, true);
+});
+ 
+test("inspector and main-inspector uploads to ordinary territories require founder approval", async () => {
+  for (const role of ["inspector", "main_inspector"]) {
+    const h = harness({ role, isManager: false });
+    const form = new FormData();
+    form.set("territoryId", "city-1");
+    form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
+    const result = await h.uploadScreenshot({ formData: async () => form }, h.env);
+    assert.equal(result.body.ok, true);
+    assert.equal(result.body.screenshot.status, "pending");
+    const insert = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots"));
+    assert.equal(insert.values[7], "pending");
+    assert.ok(h.calls.multipart.some(call => call[1] === "sendPhoto"));
+    assert.equal(h.calls.notifications.length, 0);
+    assert.equal(h.calls.telegram.some(call => call[1] === "getFile"), false);
+  }
+});
+
+test("approved screenshots notify opted-in users and exclude the screenshot author", async () => {
+  const h = harness({
+    role: "user",
+    isManager: true,
+    screenshot: {
+      id: "shot-1", territory_id: "city-1", telegram_id: 99, telegram_username: "@author",
+      status: "pending", file_id: "approved-photo-id", image_data: null,
+      territory_name: "Test City", requested_by_id: 99, owner_telegram_id: 9001,
+    },
+    notificationRows: [{ telegram_id: 777 }, { telegram_id: 99 }],
+  });
+  const result = await h.moderateScreenshot({ json: async () => ({ approve: true }) }, h.env, "shot-1");
+  assert.equal(result.body.status, "approved");
+  assert.equal(h.calls.notifications.length, 1);
+  assert.deepEqual(h.calls.notifications[0].slice(1, 3), ["city-1", 777]);
+  assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n\n👤 @author");
+  assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "approved-photo-id" });
+});
+
+test("main inspector cannot approve their own pending screenshot", async () => {
+  const h = harness({
+    role: "main_inspector",
+    isManager: false,
+    screenshot: {
+      id: "shot-1", territory_id: "city-1", telegram_id: 44,
+      status: "pending", file_id: "file-1", territory_name: "Test City",
+    },
+  });
+  const result = await h.moderateScreenshot({ json: async () => ({ approve: true }) }, h.env, "shot-1");
+  assert.equal(result.status, 403);
+  assert.match(result.body.error, /собственный скриншот/);
+  assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("UPDATE screenshots")), false);
+});
+
+test("Telegram approval callback broadcasts an approved screenshot to subscribers", async () => {
+  const h = harness({
+    role: "user",
+    isManager: true,
+    screenshot: {
+      id: "shot-1", territory_id: "city-1", telegram_id: 99, telegram_username: "@author",
+      status: "pending", file_id: "approved-photo-id", territory_name: "Test City",
+    },
+    notificationRows: [{ telegram_id: 777 }],
+  });
+  const result = await h.handleScreenshotCallback(h.env, {
+    id: "callback-approval-notice", data: "screenshot_ok:shot-1",
+    from: { id: 44, username: "reviewer" },
+    message: { chat: { id: 9001 }, message_id: 78 },
+  });
+  assert.equal(result.body.ok, true);
+  assert.equal(h.calls.notifications.length, 1);
+  assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n\n👤 @author");
+  assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "approved-photo-id" });
 });

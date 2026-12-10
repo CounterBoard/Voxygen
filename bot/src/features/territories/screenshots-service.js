@@ -22,6 +22,27 @@ export function createTerritoryScreenshotsService({
   json,
   withCors,
 } = {}) {
+async function notifyScreenshotSubscribers(env, screenshot) {
+  const territoryId = String(screenshot?.territory_id || '').trim();
+  const authorId = Number(screenshot?.telegram_id || 0);
+  const photo = String(screenshot?.file_id || '').trim();
+  if (!territoryId || !authorId || !photo) return;
+  try {
+    await ensureUserPreferenceTables(env);
+    const recipients = await env.DB.prepare(`SELECT telegram_id FROM territory_notification_preferences WHERE territory_id=? AND enabled=1 AND telegram_id<>?`).bind(territoryId, authorId).all();
+    const escapeHtml = value => String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const territoryName = escapeHtml(screenshot.territory_name || '');
+    const username = escapeHtml(screenshot.telegram_username || ('id' + authorId));
+    const message = '📷 Новый скрин территории ' + territoryName + '\n\n👤 ' + username;
+    await Promise.all((recipients.results || []).map(async recipient => {
+      const recipientId = Number(recipient.telegram_id || 0);
+      if (!recipientId || recipientId === authorId) return;
+      await sendTerritoryNotificationToUser(env, territoryId, recipientId, message, { parse_mode: 'HTML', photo });
+    }));
+  } catch (error) {
+    console.error('Territory screenshot publication notifications failed:', territoryId, error);
+  }
+}
 async function uploadScreenshot(request, env) {
   const auth=await requireVerifiedUser(request,env);if(auth.error)return auth.error;await ensureWorldTables(env);const user=auth.user;let form;try{form=await request.formData()}catch(error){return json({ok:false,error:'Не удалось прочитать изображение',details:String(error)},400)}
   const territoryId=String(form.get('territoryId')||'').trim(),file=form.get('photo');if(!territoryId||!(file instanceof File))return json({ok:false,error:'territoryId and photo are required'},400);if(file.type!=='image/jpeg')return json({ok:false,error:'Скриншот должен быть подготовлен в формате JPEG'},400);if(file.size>10_000_000)return json({ok:false,error:'Файл слишком большой'},413);
@@ -31,7 +52,7 @@ async function uploadScreenshot(request, env) {
   const managers=await getTerritoryManagerRows(env,territoryId); const founderId=Number(managers[0]?.telegram_id||territory.owner_telegram_id||0);
   const isManager=await isTerritoryManager(env,territoryId,user.id);
   if(role==='user'&&!founderId&&!isGovernment)return json({ok:false,error:'У города пока не привязан Telegram основателя/мэра'},409);
-  const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||isManager||role==='inspector'||role==='main_inspector')?'approved':'pending';
+  const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||isManager)?'approved':'pending';
   // Government screenshots do not need Telegram moderation. Store the prepared file
   // directly so any authorized user can add them even though the territory has no owner.
   if(isGovernment){
@@ -53,14 +74,31 @@ async function uploadScreenshot(request, env) {
   if(status==='pending'){
     const targets=[...new Set(managers.map(m=>Number(m.telegram_id)).filter(Boolean))];
     if(!targets.length) return json({ok:false,error:'У города пока нет Telegram основателя/мэра'},409);
-    for(const targetId of targets){
-      try{
-        const tgForm=new FormData();tgForm.append('chat_id',String(targetId));tgForm.append('photo',file,'screenshot.jpg');
-        tgForm.append('caption',`📷 Новый скриншот\n\n👤 ${username}\n🏙 ${territory.name}\n\nВыберите действие:`);
-        const {response,data}=await telegramMultipart(env,'sendPhoto',tgForm);
-        if(response.ok&&data?.ok){
-          try{await telegram(env,'editMessageReplyMarkup',{chat_id:targetId,message_id:data.result.message_id,reply_markup:{inline_keyboard:[[{text:'✅ Одобрить',callback_data:`screenshot_ok:${screenshotId}`},{text:'❌ Отклонить',callback_data:`screenshot_no:${screenshotId}`}]]}})}catch(error){console.error('Screenshot moderation buttons error:',error)}
-          if(!tgData) tgData=data;
+    const sentMessages = await Promise.all(targets.map(async targetId => {
+      try {
+        const tgForm = new FormData();
+        tgForm.append('chat_id', String(targetId));
+        tgForm.append('photo', file, 'screenshot.jpg');
+        tgForm.append('caption', '📷 Новый скриншот\n\n👤 ' + username + '\n🏙 ' + territory.name + '\n\nВыберите действие:');
+        const { response, data } = await telegramMultipart(env, 'sendPhoto', tgForm);
+        if (!response.ok || !data?.ok) return null;
+        try {
+          await telegram(env, 'editMessageReplyMarkup', {
+            chat_id: targetId, message_id: data.result.message_id,
+            reply_markup: { inline_keyboard: [[
+              { text: '✅ Одобрить', callback_data: 'screenshot_ok:' + screenshotId },
+              { text: '❌ Отклонить', callback_data: 'screenshot_no:' + screenshotId },
+            ]] },
+          });
+        } catch (error) { console.error('Screenshot moderation buttons error:', error); }
+        return data;
+      } catch (error) {
+        console.error('Screenshot manager notification error:', targetId, error);
+        return null;
+      }
+    }));
+    tgData = sentMessages.find(Boolean) || null;
+    if(!tgData) tgData=data;
         }
       }catch(error){console.error('Screenshot manager notification error:',targetId,error)}
     }
@@ -73,41 +111,13 @@ async function uploadScreenshot(request, env) {
     tgData=data;
   }
   const photo=Array.isArray(tgData.result?.photo)?tgData.result.photo[tgData.result.photo.length-1]:null;if(!photo?.file_id)return json({ok:false,error:'Telegram did not return file_id'},502);
-  let imageData=null;
-  try {
-    const tgFile=await telegram(env,'getFile',{file_id:photo.file_id});
-    const filePath=tgFile.data?.result?.file_path;
-    if(filePath){
-      const imageResponse=await telegramFile(env,filePath);
-      if(imageResponse.ok){
-        const bytes=new Uint8Array(await imageResponse.arrayBuffer());
-        if(bytes.byteLength<=850000){
-          let binary='';
-          const chunk=0x8000;
-          for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
-          imageData=btoa(binary);
-        }
-      }
-    }
-  } catch(error) { console.error('Screenshot cache error:',error); }
+  // Telegram stores the uploaded photo already; avoid a second synchronous download.
+  const imageData=null;
   const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
   await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,photo.file_id,photo.file_unique_id||null,status,imageData,Date.now()).run();
   if(status==='approved'){
     await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
-    if(isManager&&!isGovernment){
-      try{
-        await ensureUserPreferenceTables(env);
-        const recipients=await env.DB.prepare(`SELECT telegram_id FROM territory_notification_preferences WHERE territory_id=? AND enabled=1 AND telegram_id<>?`).bind(territoryId,Number(user.id)).all();
-        const safeTerritoryName=String(territory.name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-        const safeUsername=String(username).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-        const message=`📷 <b>Новый скриншот территории</b>\n\n🏙 ${safeTerritoryName}\n👤 ${safeUsername}`;
-        for(const recipient of recipients.results||[]){
-          const recipientId=Number(recipient.telegram_id||0);
-          if(!recipientId||recipientId===Number(user.id))continue;
-          await sendTerritoryNotificationToUser(env,territoryId,recipientId,message,{parse_mode:'HTML',photo:photo.file_id});
-        }
-      }catch(error){console.error('Territory screenshot publication notifications failed:',territoryId,error);}
-    }
+    await notifyScreenshotSubscribers(env, { territory_id: territoryId, telegram_id: Number(user.id), telegram_username: username, territory_name: territory.name, file_id: photo.file_id });
   }
   return json({ok:true,screenshot:{id:screenshotId,status,url:`/api/screenshots/${screenshotId}`}});
 }
@@ -124,10 +134,17 @@ async function getScreenshots(request, env, url) {
   `).bind(territoryId).all();
 
   const base = new URL(request.url).origin;
+  const mainInspectorIdentity = String(env.INSPECTOR_CHAT_ID || '').trim();
+  const isMainInspectorAuthor = row => {
+    if (!mainInspectorIdentity) return false;
+    if (/^-?\d+$/.test(mainInspectorIdentity)) return String(row.telegram_id) === mainInspectorIdentity;
+    return String(row.telegram_username || '').replace(/^@+/, '').toLowerCase() === mainInspectorIdentity.replace(/^@+/, '').toLowerCase();
+  };
   return json({
     ok: true,
     screenshots: (rows.results || []).map((row) => ({
       ...row,
+      is_inspector: Boolean(Number(row.is_inspector || 0) === 1 || isMainInspectorAuthor(row)),
       url: `${base}/api/screenshots/${row.id}`,
       author: row.mc_nickname || row.telegram_username || `id${row.telegram_id}`,
     })),
@@ -146,7 +163,7 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   }
 
   const screenshot = await env.DB.prepare(`
-    SELECT s.*, t.owner_telegram_id, t.requested_by_id
+    SELECT s.*, t.owner_telegram_id, t.requested_by_id, t.name AS territory_name
     FROM screenshots s
     JOIN territories t ON t.id = s.territory_id
     WHERE s.id = ?
@@ -160,6 +177,9 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
 
   if (role !== "main_inspector" && !isFounder) {
     return json({ ok: false, error: "Forbidden" }, 403);
+  }
+  if (approve && String(screenshot.telegram_id) === String(auth.user.id) && !isFounder) {
+    return json({ ok: false, error: "Нельзя одобрить собственный скриншот; дождитесь основателя/мэра" }, 403);
   }
 
   const changed = await env.DB.prepare(`
@@ -184,7 +204,10 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   ).run();
   if (!Number(changed.meta?.changes || 0)) return json({ok:false,error:'Скриншот уже обработан'},409);
 
-  if(approve) await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot:',error));
+  if(approve) {
+    await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot:',error));
+    await notifyScreenshotSubscribers(env, screenshot);
+  }
   return json({ ok: true, status: approve ? "approved" : "rejected" });
 }
 
@@ -253,7 +276,7 @@ async function handleScreenshotCallback(env, callbackQuery) {
   }
 
   const screenshot = await env.DB.prepare(`
-    SELECT s.*, t.owner_telegram_id, t.requested_by_id
+    SELECT s.*, t.owner_telegram_id, t.requested_by_id, t.name AS territory_name
     FROM screenshots s JOIN territories t ON t.id = s.territory_id
     WHERE s.id = ?
   `).bind(screenshotId).first();
@@ -292,6 +315,10 @@ async function handleScreenshotCallback(env, callbackQuery) {
   }
 
   const approved = action === "screenshot_ok";
+  if (approved && String(screenshot.telegram_id) === actorId && !isFounder) {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callbackQuery.id, text: "Нельзя одобрить собственный скриншот; дождитесь основателя/мэра", show_alert: true });
+    return json({ ok: true });
+  }
   const changed = await env.DB.prepare(`
     UPDATE screenshots
     SET status = ?, moderated_by = ?, moderated_at = ?
@@ -326,6 +353,11 @@ async function handleScreenshotCallback(env, callbackQuery) {
       reply_markup: { inline_keyboard: [] },
     });
   } catch {}
+
+  if (approved) {
+    await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot callback:',error));
+    await notifyScreenshotSubscribers(env, screenshot);
+  }
 
   return json({ ok: true });
 }

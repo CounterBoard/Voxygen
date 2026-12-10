@@ -107,7 +107,7 @@ export function createTerritoryReadService({
         : safeAll("comments", `SELECT c.id,c.territory_id,c.telegram_id,c.telegram_username,COALESCE(c.author_mc_nickname,u.mc_nickname) AS mc_nickname,u.xuid,u.skin_texture_id,c.text,c.role,c.created_at,cr.text AS reply_text FROM comments c LEFT JOIN users u ON u.telegram_id=c.telegram_id LEFT JOIN comment_replies cr ON cr.comment_id=c.id ${detailId ? 'WHERE c.territory_id=?' : ''} ORDER BY CASE WHEN c.role IN ('inspector','main_inspector') THEN 0 ELSE 1 END,c.created_at DESC`, scopedBind);
       const screensPromise = summaryMode
         ? Promise.resolve({ results: [] })
-        : safeAll("screenshots", `SELECT s.id,s.territory_id,s.telegram_id,s.telegram_username,s.author_mc_nickname,s.status,s.created_at,COALESCE(s.author_mc_nickname,u.mc_nickname) AS mc_nickname,u.xuid,u.skin_texture_id FROM screenshots s LEFT JOIN users u ON u.telegram_id=s.telegram_id WHERE s.status='approved'${detailId ? ' AND s.territory_id=?' : ''} ORDER BY s.created_at DESC`, scopedBind);
+        : safeAll("screenshots", `SELECT s.id,s.territory_id,s.telegram_id,s.telegram_username,s.author_mc_nickname,s.status,s.created_at,COALESCE(s.author_mc_nickname,u.mc_nickname) AS mc_nickname,u.xuid,u.skin_texture_id,EXISTS(SELECT 1 FROM inspectors i WHERE i.telegram_id=s.telegram_id) AS is_inspector FROM screenshots s LEFT JOIN users u ON u.telegram_id=s.telegram_id WHERE s.status='approved'${detailId ? ' AND s.territory_id=?' : ''} ORDER BY s.created_at DESC`, scopedBind);
       const awardsPromise = summaryMode
         ? Promise.resolve({ results: [] })
         : safeAll("territory_awards", `SELECT id,territory_id,name,emoji,awarded_by_telegram_id,awarded_at,slot_index,sticker_format,sticker_thumbnail_file_id,sticker_set_name FROM territory_awards WHERE slot_index IS NOT NULL AND territory_id IN (SELECT id FROM territories WHERE status='approved')${detailId ? ' AND territory_id=?' : ''} ORDER BY territory_id ASC,slot_index ASC`, scopedBind);
@@ -171,7 +171,13 @@ export function createTerritoryReadService({
       for(const m of members.results||[]) (byCity[m.territory_id]||=[]).push(m);
       for(const m of managersRaw.results||[]) (managersByCity[m.territory_id]||=[]).push(m);
       for(const c of comments.results||[]) (commentsByCity[c.territory_id]||=[]).push({...c,author:c.mc_nickname||`id${c.telegram_id}`,skin_url:skinUrlFromTexture(c.skin_texture_id,c.mc_nickname),reply:c.reply_text||null,likes:0,dislikes:0});
-      for(const s of screens.results||[]) (screensByCity[s.territory_id]||=[]).push({...s,author:s.mc_nickname||`id${s.telegram_id}`,skin_url:skinUrlFromTexture(s.skin_texture_id,s.mc_nickname),url:`/api/screenshots/${s.id}`});
+      const mainInspectorIdentity = String(env.INSPECTOR_CHAT_ID || '').trim();
+      const isMainInspectorAuthor = screenshot => {
+        if (!mainInspectorIdentity) return false;
+        if (/^-?\d+$/.test(mainInspectorIdentity)) return String(screenshot.telegram_id) === mainInspectorIdentity;
+        return String(screenshot.telegram_username || '').replace(/^@+/, '').toLowerCase() === mainInspectorIdentity.replace(/^@+/, '').toLowerCase();
+      };
+      for(const s of screens.results||[]) (screensByCity[s.territory_id]||=[]).push({...s,is_inspector:Boolean(Number(s.is_inspector||0)===1||isMainInspectorAuthor(s)),author:s.mc_nickname||`id${s.telegram_id}`,skin_url:skinUrlFromTexture(s.skin_texture_id,s.mc_nickname),url:`/api/screenshots/${s.id}`});
       for(const award of awards.results||[]) (awardsByCity[award.territory_id]||=[]).push(award);
       for(const r of ratings.results||[]) { communityByCity[r.territory_id]=Number(r.average||0); votesByCity[r.territory_id]=Number(r.total_count||0); }
       for(const r of inspectorRatings.results||[]) curatorByCity[r.territory_id]=Number(r.average||0);

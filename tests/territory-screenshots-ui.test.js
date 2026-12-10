@@ -60,3 +60,8 @@ test("inspector screenshot nicknames use mint in thumbnails and the lightbox", (
   assert.match(app, /shot\.is_inspector\?'#98FFCC'/);
   assert.match(app, /stripMinecraftCodes\(shot\.author \|\| shot\.mc_nickname/);
 });
+
+test('inspector city managers keep their own territory settings visible in the profile', () => {
+  assert.ok(app.includes("{managerCities.map(city=><CityManagementProfile"));
+  assert.ok(!app.includes("!isInspector&&managerCities.map(city=><CityManagementProfile"));
+});

@@ -56,3 +56,19 @@ test("create-event cover removal spacing matches the 8px cover-control rhythm", 
   assert.match(form, /event-remove-cover-button" style=\{\{width:'100%',marginTop:8/);
   assert.match(form, /event-publish-button" style=\{\{width:'100%',[^}]*marginTop: 8/);
 });
+
+test("both event edit interfaces use the same 8px cover-removal spacing as event creation", () => {
+  const inlineStart = events.indexOf("function EventInlineEditor(");
+  const managementStart = events.indexOf("function EventManagementPanel(", inlineStart);
+  const placeStyleStart = events.indexOf("function eventManagePlaceStyle(", managementStart);
+  const inlineEditor = events.slice(inlineStart, managementStart);
+  const managementEditor = events.slice(managementStart, placeStyleStart);
+  for (const source of [inlineEditor, managementEditor]) {
+    assert.ok(source.includes("className=\"press event-remove-cover-button\" style={{width:'100%',marginTop:8"));
+    assert.ok(source.includes("<div style={{display:'flex',gap: 8,marginTop: 8}}><button onClick={save}"));
+  }
+});
+
+test("collapsing an expanded event clears its edit mode before it can be reopened", () => {
+  assert.ok(events.includes("onClick={()=>{setEditingEventId(null);setExpandedEventId(open?null:event.id);}}"));
+});
