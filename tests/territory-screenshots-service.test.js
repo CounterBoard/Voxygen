@@ -367,7 +367,7 @@ test("a screenshot author cannot delete another user's screenshot without manage
 
 
 test("verified territory founders and mayors publish screenshots directly and notify only opted-in users other than the author", async () => {
-  const h = harness({ role: "user", isManager: true, notificationRows: [{ telegram_id: 777 }, { telegram_id: 44 }] });
+  const h = harness({ role: "user", isManager: true, notificationRows: [{ telegram_id: 777 }] });
   const form = new FormData();
   form.set("territoryId", "city-1");
   form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
@@ -383,6 +383,10 @@ test("verified territory founders and mayors publish screenshots directly and no
   assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "photo-file-id" });
   const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
   assert.deepEqual(preferenceQuery.values, ["city-1", 44]);
+  assert.ok(preferenceQuery.sql.includes("EXISTS(SELECT 1 FROM city_memberships cm"));
+  assert.ok(preferenceQuery.sql.includes("EXISTS(SELECT 1 FROM territory_managers tm"));
+  assert.ok(preferenceQuery.sql.includes("AND NOT ("));
+  assert.ok(preferenceQuery.sql.includes("p.telegram_id=t.owner_telegram_id"));
   assert.equal(h.calls.telegram.some(call => call[1] === "getFile"), false);
   assert.equal(h.calls.files.length, 0);
 });
@@ -411,7 +415,7 @@ test("inspector and main-inspector uploads to ordinary territories require found
   }
 });
 
-test("approved screenshots notify opted-in users and exclude the screenshot author", async () => {
+test("approved screenshot notifications include an ordinary resident author who subscribed", async () => {
   const h = harness({
     role: "user",
     isManager: true,
@@ -424,10 +428,13 @@ test("approved screenshots notify opted-in users and exclude the screenshot auth
   });
   const result = await h.moderateScreenshot({ json: async () => ({ approve: true }) }, h.env, "shot-1");
   assert.equal(result.body.status, "approved");
-  assert.equal(h.calls.notifications.length, 1);
-  assert.deepEqual(h.calls.notifications[0].slice(1, 3), ["city-1", 777]);
+  assert.equal(h.calls.notifications.length, 2);
+  assert.deepEqual(h.calls.notifications.map(call => call[2]), [777, 99]);
   assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n\n👤 @author");
   assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "approved-photo-id" });
+  const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
+  assert.ok(preferenceQuery.sql.includes("EXISTS(SELECT 1 FROM city_memberships cm"));
+  assert.ok(preferenceQuery.sql.includes("EXISTS(SELECT 1 FROM territory_managers tm"));
 });
 
 test("main inspector cannot approve their own pending screenshot", async () => {
@@ -453,7 +460,7 @@ test("Telegram approval callback broadcasts an approved screenshot to subscriber
       id: "shot-1", territory_id: "city-1", telegram_id: 99, telegram_username: "@author",
       status: "pending", file_id: "approved-photo-id", territory_name: "Test City",
     },
-    notificationRows: [{ telegram_id: 777 }],
+    notificationRows: [{ telegram_id: 777 }, { telegram_id: 99 }],
   });
   const result = await h.handleScreenshotCallback(h.env, {
     id: "callback-approval-notice", data: "screenshot_ok:shot-1",
@@ -461,7 +468,8 @@ test("Telegram approval callback broadcasts an approved screenshot to subscriber
     message: { chat: { id: 9001 }, message_id: 78 },
   });
   assert.equal(result.body.ok, true);
-  assert.equal(h.calls.notifications.length, 1);
+  assert.equal(h.calls.notifications.length, 2);
   assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n\n👤 @author");
   assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "approved-photo-id" });
+  assert.deepEqual(h.calls.notifications.map(call => call[2]), [777, 99]);
 });

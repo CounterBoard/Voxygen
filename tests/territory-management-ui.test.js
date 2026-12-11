@@ -60,6 +60,12 @@ test('generic management mutations and recruitment updates retain their endpoint
   assert.match(panel, /recruitmentUsername:territory\.recruitment_username\|\|territory\.recruitment_contact_username\|\|''/);
 });
 
+test('inspector profiles still render read-only territory cards for resident cities', () => {
+  assert.ok(app.includes('{residentCities.map(city=><CityManagementProfile'));
+  assert.ok(!app.includes('{!isInspector&&residentCities.map'));
+  assert.ok(app.includes('residentCities.map(city=><CityManagementProfile') && app.includes('readOnly onChanged={onTerritoriesChanged}'));
+});
+
 test('resident leave stays confirmed, authenticated and available in read-only mode', () => {
   assert.match(panel, /if\(!readOnly\|\|leaveBusy\|\|!window\.confirm/);
   assert.match(panel, /\/api\/city\/leave/);

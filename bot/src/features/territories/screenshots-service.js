@@ -29,14 +29,30 @@ async function notifyScreenshotSubscribers(env, screenshot) {
   if (!territoryId || !authorId || !photo) return;
   try {
     await ensureUserPreferenceTables(env);
-    const recipients = await env.DB.prepare(`SELECT telegram_id FROM territory_notification_preferences WHERE territory_id=? AND enabled=1 AND telegram_id<>?`).bind(territoryId, authorId).all();
+    const recipients = await env.DB.prepare(`
+      SELECT DISTINCT p.telegram_id
+      FROM territory_notification_preferences p
+      JOIN territories t ON t.id=p.territory_id AND t.status='approved'
+      WHERE p.territory_id=? AND p.enabled=1
+        AND (
+          p.telegram_id=t.owner_telegram_id
+          OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=p.telegram_id)
+          OR EXISTS(SELECT 1 FROM city_memberships cm WHERE cm.territory_id=t.id AND cm.telegram_id=p.telegram_id)
+        )
+        AND NOT (
+          p.telegram_id=? AND (
+            p.telegram_id=t.owner_telegram_id
+            OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=p.telegram_id)
+          )
+        )
+    `).bind(territoryId, authorId).all();
     const escapeHtml = value => String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const territoryName = escapeHtml(screenshot.territory_name || '');
     const username = escapeHtml(screenshot.telegram_username || ('id' + authorId));
     const message = '📷 Новый скрин территории ' + territoryName + '\n\n👤 ' + username;
     await Promise.all((recipients.results || []).map(async recipient => {
       const recipientId = Number(recipient.telegram_id || 0);
-      if (!recipientId || recipientId === authorId) return;
+      if (!recipientId) return;
       await sendTerritoryNotificationToUser(env, territoryId, recipientId, message, { parse_mode: 'HTML', photo });
     }));
   } catch (error) {

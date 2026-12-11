@@ -1,7 +1,7 @@
 # Territory management screen
 
 **Status:** current implementation  
-**Updated:** 2026-12-10  
+**Updated:** 2026-12-11  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`  
 **Related editor:** `RecruitmentManagement` (same module)  
 **API dispatch:** `bot/src/http/router.js`; **composition root:** `bot/src/worker.js`; **backend handlers:** `creation-service.js`, `read-service.js`, `recruitment-service.js`, `membership-service.js`, `administration-service.js`, `manager-change-service.js` and `manager-change-voting-service.js` under `bot/src/features/territories/`
@@ -36,7 +36,7 @@ Note: the current frontend callsite also sends `scope=profile`, but `catalog-ser
 
 The root app continues to supply the shared UI primitives/error helpers through the `ui` adapter and supports three mount modes:
 - editable mode for the user's managed territories;
-- `readOnly` mode for territories where the user is a resident;
+- `readOnly` mode for territories where the user is a resident, including users who also have the inspector or main-inspector role;
 - `mainInspectorMode` opened from the main-inspector profile's **Города → Редактировать** action. It reuses the same city-management component but loads only the roster, without requiring the inspector to be a city member or manager.
 
 The module reports successful management changes through `onChanged`, allowing the parent profile to refresh the territory list. The root remains responsible for the overall profile/navigation state.
@@ -44,6 +44,7 @@ The module reports successful management changes through `onChanged`, allowing t
 ## Invariants
 
 - Editable controls remain hidden/disabled in resident read-only mode; the resident can still use the existing leave-territory action.
+- Inspector status does not hide resident territory cards from the profile. A user who is an inspector and a resident still sees the city's read-only management card and the existing leave-territory action.
 - Main-inspector roster mode is protected by the main-inspector authorization guard. It lists current managers and residents, allows direct promotion, demotion and removal, and adds residents by Minecraft nickname, Telegram username (@username or username) or Telegram ID. These operations do not create city invites, Telegram approval messages or manager-change votes. A verified Voxygen account with a confirmed Minecraft nickname is required; ambiguous identifiers fail closed.
 - When the main inspector demotes or removes the last founder/mayor, the operation succeeds and leaves the approved territory without an owner. The owner ID and username are cleared, while `owner_input` is set to an empty string (not SQL NULL) to preserve the D1 NOT NULL contract and prevent delayed automatic claiming. Only the main inspector can appoint the next owner through the existing reassignment action.
 - In a city with exactly two managers, one manager's confirmed demotion of the other is applied immediately; if additional eligible managers can vote, the existing voting flow remains in place. If the demoted manager owns the city, ownership transfers to the initiating manager before the target becomes a resident.

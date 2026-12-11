@@ -1,7 +1,7 @@
 # Territory screenshots
 
 **Status:** current implementation  
-**Updated:** 2026-12-10  
+**Updated:** 2026-12-11  
 **UI source:** `src/features/territory-details/TerritoryScreenshotsPanel.jsx`  
 **API source:** `bot/src/features/territories/screenshots-service.js` (composed by `bot/src/worker.js`)
 
@@ -26,7 +26,7 @@ The route paths, methods, multipart fields, response shapes and status codes rem
 - Upload requires a verified user, an approved territory, a JPEG file and the existing 10 MB source-file limit.
 - The frontend continues to compress images to 1280 px maximum dimension and JPEG quality 0.70 before upload.
 - Government-territory screenshots are stored directly as approved images, without Telegram moderation. The post-compression binary limit remains 900 KB.
-- A current verified territory founder/mayor can publish directly to an ordinary territory without Telegram approval. Inspectors, including the main inspector, do not bypass this approval requirement unless they are also a current founder/mayor; government territories remain the explicit exception. After direct publication or successful approval, the service sends a best-effort Telegram photo message to every Telegram ID with an explicit enabled preference for that territory, excluding the screenshot author. Its caption is `📷 Новый скрин территории <город>`, followed by the author on the next line. The notification helper rechecks the preference before sending. Notification delivery does not roll back publication or approval.
+- A current verified territory founder/mayor can publish directly to an ordinary territory without Telegram approval. Inspectors, including the main inspector, do not bypass this approval requirement unless they are also a current founder/mayor; government territories remain the explicit exception. After direct publication or successful approval, the service sends a best-effort Telegram photo message only to users who both have an enabled preference for the territory and are current members of it: the primary founder, another founder/mayor, or a resident. A non-member's preference row (including the main inspector's) is not sufficient. The screenshot author is excluded only when they are a current founder/mayor; an ordinary resident author who subscribed receives the notification too. Its caption is `📷 Новый скрин территории <город>`, followed by the author on the next line. The notification helper rechecks the preference before sending. Notification delivery does not roll back publication or approval.
 - Screenshot list and territory-detail rows expose `is_inspector` from the `inspectors` roster (and recognize the configured main inspector) so inspector authors' nicknames can be styled mint in the gallery.
 - Screenshots from users and inspectors who are not current territory managers are sent to territory managers for Telegram moderation. A main inspector cannot approve their own pending screenshot; another authorized founder/mayor must approve it. A manager who is also an inspector may still publish directly in their manager capacity.
 - Telegram file IDs remain the primary image reference. New uploads store the Telegram file ID without synchronously downloading a second copy; this keeps the upload response and its confirmation prompt responsive. Image delivery fetches the image lazily from Telegram. Image responses use `Cache-Control: no-store` so browser caches cannot keep a screenshot visible after it is rejected or deleted.
