@@ -118,9 +118,8 @@ test('award slots and notifications update optimistically; rapid taps are serial
 });
 
 
-test('ordinary manager demotion always starts a vote and never reports an immediate change', () => {
-  assert.match(panel, /function demoteManager\(id\)\{if\(window\.confirm\([\s\S]*?\/api\/city\/demote-manager'[\s\S]*?'Голосование за понижение запущено'/);
-  assert.doesNotMatch(panel, /data=>data\.immediate/);
+test('two-manager demotion reports immediate role change while larger groups report a vote', () => {
+  assert.match(panel, /function demoteManager\(id\)\{if\(window\.confirm\([\s\S]*?data=>data\.immediate\?'Основатель\/мэр понижен до жителя':'Голосование за понижение запущено'/);
   const postHelper = panel.slice(panel.indexOf('async function post('), panel.indexOf('async function changeBannerColor'));
   assert.match(postHelper, /typeof success==='function'\?success\(d\):success/);
 });

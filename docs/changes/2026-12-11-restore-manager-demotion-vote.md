@@ -1,15 +1,17 @@
-# Restore mandatory voting for manager demotion
+# Clarify immediate demotion in two-manager territories
 
 **Date:** 2026-12-11
 
-## Change
+## Correction
 
-- Removed the immediate-demotion exception for ordinary territory management when the city has only two founders/mayors.
-- The initiating manager and the target are not eligible to vote. With exactly two managers, no independent voter exists; the API now returns HTTP 400 with an insufficient-voters message and leaves both manager roles unchanged.
-- Cities with additional eligible managers retain the existing 24-hour voting flow and its existing threshold.
-- Main-inspector direct roster operations are unchanged.
+The prior commit temporarily changed ordinary two-manager demotion to reject the operation when no independent voter existed. That did not match the intended behavior. This correction restores the established rule:
+
+- When exactly two founders/mayors remain, the initiating manager's confirmed demotion of the other is applied immediately through `applyManagerChange`; no vote is created.
+- When additional eligible managers exist, the existing 24-hour voting flow and threshold remain unchanged.
+- Main-inspector direct roster operations remain unchanged.
 
 ## Regression coverage
 
-- Updated `tests/manager-demotion-immediate.test.js` to assert that a two-manager demotion is rejected without applying the role transition, while larger groups still create a vote.
-- Updated the territory-management feature documentation and the ordinary management UI success notice.
+- Restored tests for the immediate two-manager path and the larger-group vote path.
+- Restored the UI's distinct success notice for immediate demotion versus a pending vote.
+- Updated the territory-management feature documentation to match the intended behavior.

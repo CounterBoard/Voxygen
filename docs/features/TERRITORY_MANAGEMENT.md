@@ -23,7 +23,7 @@ The territory management screen is used by territory owners/managers to manage t
 | Equip marker | `POST /api/customization/city` with `territoryId` and `markerItemId` |
 | Place/remove award | `POST /api/customization/city/award` with `territoryId` and `awardId` |
 | Leave territory | `POST /api/city/leave` with `{ initData, territoryId }` after confirmation |
-| Demote a founder/mayor | `POST /api/city/demote-manager` with `{ initData, territoryId, telegramId }`; demotion requires an independent eligible manager vote; if only the initiator and target remain, the API rejects the request without changing roles |
+| Demote a founder/mayor | `POST /api/city/demote-manager` with `{ initData, territoryId, telegramId }`; in a two-manager city, the confirmed demotion is applied immediately; larger eligible groups use the existing vote |
 | Save recruitment text | `POST /api/recruitment` with territory ID, owner nickname, description, enabled state and selected recruitment username |
 
 The module retains the existing role-specific headers and payloads, including the direct Telegram header on banner, award and leave operations.
@@ -47,7 +47,7 @@ The module reports successful management changes through `onChanged`, allowing t
 - Inspector status does not hide resident territory cards from the profile. A user who is an inspector and a resident still sees the city's read-only management card and the existing leave-territory action.
 - Main-inspector roster mode is protected by the main-inspector authorization guard. It lists current managers and residents, allows direct promotion, demotion and removal, and adds residents by Minecraft nickname, Telegram username (@username or username) or Telegram ID. These operations do not create city invites, Telegram approval messages or manager-change votes. A verified Voxygen account with a confirmed Minecraft nickname is required; ambiguous identifiers fail closed.
 - When the main inspector demotes or removes the last founder/mayor, the operation succeeds and leaves the approved territory without an owner. The owner ID and username are cleared, while `owner_input` is set to an empty string (not SQL NULL) to preserve the D1 NOT NULL contract and prevent delayed automatic claiming. Only the main inspector can appoint the next owner through the existing reassignment action.
-- Ordinary demotion never bypasses voting. The initiator and target are excluded from voting; if a city has exactly two managers, no independent voter remains, so the API rejects the demotion with HTTP 400 and leaves both roles unchanged. With additional eligible managers, the existing 24-hour voting flow applies. If an approved vote demotes the owner, ownership transfers to the initiating manager before the target becomes a resident.
+- Ordinary demotion in a two-manager city is applied immediately after the initiator confirms the action; no vote is created because the only two managers are the initiator and target. The same `applyManagerChange` transition handles either target role, including transfer of ownership to the initiator when the demoted target is the owner. With additional eligible managers, the existing 24-hour voting flow applies.
 - Member/manager/invite data still refreshes from the same management endpoint after POST operations.
 - Banner changes remain optimistic and roll back to the previous color/gradient if saving fails.
 - Marker equipment remains scoped to the selected territory inventory and updates optimistically before its save request.
@@ -81,7 +81,7 @@ The module reports successful management changes through `onChanged`, allowing t
 
 ## Demotion behavior
 
-The confirmation dialog only confirms the user's intent to start a demotion request; it does not replace the manager vote. The initiator and target cannot vote. If only those two managers exist, there is no independent eligible voter, so the API returns HTTP 400 (`Недостаточно участников для голосования...`) and does not change either role. With additional eligible managers, the existing 24-hour vote runs and the transition is applied only after approval. If the target is the territory owner, the initiating manager receives ownership as part of the same approved role transition.
+The confirmation dialog is the final confirmation for a two-manager city: the target is moved from `territory_managers` to `city_memberships` immediately, without creating a vote. The API returns `{ ok: true, immediate: true }`; the screen refreshes its manager/member lists and reports the completed demotion. When more eligible managers are available, the existing 24-hour manager vote is preserved. If the target is the territory owner, the initiating manager receives ownership as part of the same role transition.
 
 ## Recruitment backend ownership
 
