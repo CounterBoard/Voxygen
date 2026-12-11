@@ -383,7 +383,7 @@ test("verified territory founders and mayors publish screenshots directly and no
   assert.equal(h.calls.notifications[0][4].parse_mode, "HTML");
   assert.ok(h.calls.notifications[0][4].photoFile instanceof File);
   const storedScreenshot = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots"));
-  assert.equal(storedScreenshot.values[8], btoa("\x01\x02\x03"));
+  assert.equal(storedScreenshot.values[8], btoa(String.fromCharCode(1, 2, 3)));
   const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
   assert.deepEqual(preferenceQuery.values, ["city-1", 44]);
   assert.ok(preferenceQuery.sql.includes("EXISTS(SELECT 1 FROM city_memberships cm"));
