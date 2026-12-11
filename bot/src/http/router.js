@@ -207,7 +207,7 @@ export function createApiRouter(handlers = {}) {
         }
     
         if (url.pathname === "/api/screenshots" && request.method === "POST") {
-          return uploadScreenshot(request, env);
+          return uploadScreenshot(request, env, ctx);
         }
     
         if (url.pathname === "/api/screenshots" && request.method === "GET") {

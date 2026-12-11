@@ -22,11 +22,11 @@ export function createTerritoryScreenshotsService({
   json,
   withCors,
 } = {}) {
-async function notifyScreenshotSubscribers(env, screenshot) {
+async function notifyScreenshotSubscribers(env, screenshot, photoFile = null) {
   const territoryId = String(screenshot?.territory_id || '').trim();
   const authorId = Number(screenshot?.telegram_id || 0);
   const photo = String(screenshot?.file_id || '').trim();
-  if (!territoryId || !authorId || !photo) return;
+  if (!territoryId || !authorId || (!photo && !photoFile)) return;
   try {
     await ensureUserPreferenceTables(env);
     const recipients = await env.DB.prepare(`
@@ -49,17 +49,17 @@ async function notifyScreenshotSubscribers(env, screenshot) {
     const escapeHtml = value => String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const territoryName = escapeHtml(screenshot.territory_name || '');
     const username = escapeHtml(screenshot.telegram_username || ('id' + authorId));
-    const message = '📷 Новый скрин территории ' + territoryName + '\n\n👤 ' + username;
+    const message = '📷 Новый скрин территории ' + territoryName + '\n👤 ' + username;
     await Promise.all((recipients.results || []).map(async recipient => {
       const recipientId = Number(recipient.telegram_id || 0);
       if (!recipientId) return;
-      await sendTerritoryNotificationToUser(env, territoryId, recipientId, message, { parse_mode: 'HTML', photo });
+      await sendTerritoryNotificationToUser(env, territoryId, recipientId, message, photoFile ? { parse_mode: 'HTML', photoFile } : { parse_mode: 'HTML', photo });
     }));
   } catch (error) {
     console.error('Territory screenshot publication notifications failed:', territoryId, error);
   }
 }
-async function uploadScreenshot(request, env) {
+async function uploadScreenshot(request, env, ctx) {
   const auth=await requireVerifiedUser(request,env);if(auth.error)return auth.error;await ensureWorldTables(env);const user=auth.user;let form;try{form=await request.formData()}catch(error){return json({ok:false,error:'Не удалось прочитать изображение',details:String(error)},400)}
   const territoryId=String(form.get('territoryId')||'').trim(),file=form.get('photo');if(!territoryId||!(file instanceof File))return json({ok:false,error:'territoryId and photo are required'},400);if(file.type!=='image/jpeg')return json({ok:false,error:'Скриншот должен быть подготовлен в формате JPEG'},400);if(file.size>10_000_000)return json({ok:false,error:'Файл слишком большой'},413);
   const territory=await env.DB.prepare(`SELECT id,name,owner_telegram_id,owner_telegram_username,is_government FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first();if(!territory)return json({ok:false,error:'City not found'},404);
@@ -69,9 +69,9 @@ async function uploadScreenshot(request, env) {
   const isManager=await isTerritoryManager(env,territoryId,user.id);
   if(role==='user'&&!founderId&&!isGovernment)return json({ok:false,error:'У города пока не привязан Telegram основателя/мэра'},409);
   const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||isManager)?'approved':'pending';
-  // Government screenshots do not need Telegram moderation. Store the prepared file
-  // directly so any authorized user can add them even though the territory has no owner.
-  if(isGovernment){
+  // Government screenshots and direct founder/mayor publications are stored in D1.
+  // This avoids sending an unsolicited Telegram message to the author just to obtain a file_id.
+  if(isGovernment || isManager){
     try{
       const bytes=new Uint8Array(await file.arrayBuffer());
       if(bytes.byteLength>900000)return json({ok:false,error:'Скриншот слишком большой после сжатия'},413);
@@ -79,11 +79,19 @@ async function uploadScreenshot(request, env) {
       const chunk=0x8000;
       for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
       const imageData=btoa(binary);
-      await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,file_id,file_unique_id,status,image_data,created_at,moderated_by,moderated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,'',null,'approved',imageData,Date.now(),Number(user.id),Date.now()).run();
+      const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
+      await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at,moderated_by,moderated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,'',null,'approved',imageData,Date.now(),Number(user.id),Date.now()).run();
+      if(!isGovernment){
+        await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
+        const notificationFile=new File([bytes],'screenshot.jpg',{type:'image/jpeg'});
+        const notificationTask=notifyScreenshotSubscribers(env, { territory_id: territoryId, telegram_id: Number(user.id), telegram_username: username, territory_name: territory.name, file_id: '' }, notificationFile);
+        if(typeof ctx?.waitUntil==='function') ctx.waitUntil(notificationTask);
+        else await notificationTask;
+      }
       return json({ok:true,screenshot:{id:screenshotId,status:'approved',url:`/api/screenshots/${screenshotId}`}});
     }catch(error){
-      console.error('Government screenshot direct upload error:',error);
-      return json({ok:false,error:'Не удалось сохранить скриншот государственной территории'},500);
+      console.error('Direct screenshot upload error:',error);
+      return json({ok:false,error:isGovernment?'Не удалось сохранить скриншот государственной территории':'Не удалось сохранить скриншот'},500);
     }
   }
   let tgData=null;
@@ -115,22 +123,12 @@ async function uploadScreenshot(request, env) {
     }));
     tgData = sentMessages.find(Boolean) || null;
     if(!tgData) return json({ok:false,error:'Не удалось отправить скриншот основателям/мэрам'},502);
-  } else {
-    const tgForm=new FormData();tgForm.append('chat_id',String(user.id));tgForm.append('photo',file,'screenshot.jpg');
-    tgForm.append('caption',`📷 Скриншот добавлен\n\n🏙 ${territory.name}`);
-    const {response,data}=await telegramMultipart(env,'sendPhoto',tgForm);
-    if(!response.ok||!data?.ok)return json({ok:false,error:'Не удалось отправить скриншот в Telegram',details:data?.description||'Telegram API error',telegram:data},502);
-    tgData=data;
   }
   const photo=Array.isArray(tgData.result?.photo)?tgData.result.photo[tgData.result.photo.length-1]:null;if(!photo?.file_id)return json({ok:false,error:'Telegram did not return file_id'},502);
   // Telegram stores the uploaded photo already; avoid a second synchronous download.
   const imageData=null;
   const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
   await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,photo.file_id,photo.file_unique_id||null,status,imageData,Date.now()).run();
-  if(status==='approved'){
-    await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
-    await notifyScreenshotSubscribers(env, { territory_id: territoryId, telegram_id: Number(user.id), telegram_username: username, territory_name: territory.name, file_id: photo.file_id });
-  }
   return json({ok:true,screenshot:{id:screenshotId,status,url:`/api/screenshots/${screenshotId}`}});
 }
 async function getScreenshots(request, env, url) {

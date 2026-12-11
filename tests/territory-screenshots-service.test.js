@@ -52,7 +52,7 @@ function harness(overrides = {}) {
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
     evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
     ensureUserPreferenceTables: async () => { calls.preferenceEnsured += 1; },
-    sendTerritoryNotificationToUser: async (...args) => { calls.notifications.push(args); return true; },
+    sendTerritoryNotificationToUser: overrides.sendTerritoryNotificationToUser ?? (async (...args) => { calls.notifications.push(args); return true; }),
     json: (body, status = 200) => ({ body, status }),
     withCors: response => response,
   });
@@ -375,12 +375,15 @@ test("verified territory founders and mayors publish screenshots directly and no
   assert.equal(result.body.ok, true);
   assert.equal(result.body.screenshot.status, "approved");
   assert.ok(h.calls.sql.some(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots")));
-  assert.ok(h.calls.multipart.some(call => call[1] === "sendPhoto"));
+  assert.equal(h.calls.multipart.length, 0, "direct publication must not send a Telegram photo to the author");
   assert.equal(h.calls.preferenceEnsured, 1);
   assert.equal(h.calls.notifications.length, 1);
   assert.deepEqual(h.calls.notifications[0].slice(1, 3), ["city-1", 777]);
-  assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n\n👤 @reviewer");
-  assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "photo-file-id" });
+  assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n👤 @reviewer");
+  assert.equal(h.calls.notifications[0][4].parse_mode, "HTML");
+  assert.ok(h.calls.notifications[0][4].photoFile instanceof File);
+  const storedScreenshot = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots"));
+  assert.equal(storedScreenshot.values[8], btoa("\x01\x02\x03"));
   const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
   assert.deepEqual(preferenceQuery.values, ["city-1", 44]);
   assert.ok(preferenceQuery.sql.includes("EXISTS(SELECT 1 FROM city_memberships cm"));
@@ -389,6 +392,41 @@ test("verified territory founders and mayors publish screenshots directly and no
   assert.ok(preferenceQuery.sql.includes("p.telegram_id=t.owner_telegram_id"));
   assert.equal(h.calls.telegram.some(call => call[1] === "getFile"), false);
   assert.equal(h.calls.files.length, 0);
+});
+
+test("direct founder screenshot upload schedules subscriber delivery without waiting for Telegram", async () => {
+  let releaseNotification;
+  const notificationPending = new Promise(resolve => { releaseNotification = resolve; });
+  const h = harness({
+    role: "user",
+    isManager: true,
+    notificationRows: [{ telegram_id: 777 }],
+    sendTerritoryNotificationToUser: () => notificationPending,
+  });
+  const form = new FormData();
+  form.set("territoryId", "city-1");
+  form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
+  const scheduled = [];
+  const result = await h.uploadScreenshot({ formData: async () => form }, h.env, { waitUntil: promise => scheduled.push(promise) });
+  assert.equal(result.body.ok, true);
+  assert.equal(scheduled.length, 1);
+  releaseNotification(true);
+  await scheduled[0];
+});
+
+test("inspectors including the main inspector need approval for ordinary territories but may upload directly to state territories", async () => {
+  const h = harness({
+    role: "inspector",
+    isManager: false,
+    territory: { id: "city-1", name: "Test City", owner_telegram_id: 9001, is_government: 1 },
+  });
+  const form = new FormData();
+  form.set("territoryId", "city-1");
+  form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
+  const result = await h.uploadScreenshot({ formData: async () => form }, h.env);
+  assert.equal(result.body.screenshot.status, "approved");
+  assert.equal(h.calls.multipart.length, 0);
+  assert.equal(h.calls.notifications.length, 0);
 });
 
 test("inspector screenshot authors are marked for mint nickname presentation", async () => {
@@ -430,7 +468,7 @@ test("approved screenshot notifications include an ordinary resident author who 
   assert.equal(result.body.status, "approved");
   assert.equal(h.calls.notifications.length, 2);
   assert.deepEqual(h.calls.notifications.map(call => call[2]), [777, 99]);
-  assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n\n👤 @author");
+  assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n👤 @author");
   assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "approved-photo-id" });
   const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
   assert.ok(preferenceQuery.sql.includes("EXISTS(SELECT 1 FROM city_memberships cm"));
@@ -469,7 +507,7 @@ test("Telegram approval callback broadcasts an approved screenshot to subscriber
   });
   assert.equal(result.body.ok, true);
   assert.equal(h.calls.notifications.length, 2);
-  assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n\n👤 @author");
+  assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n👤 @author");
   assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "approved-photo-id" });
   assert.deepEqual(h.calls.notifications.map(call => call[2]), [777, 99]);
 });

@@ -45,3 +45,11 @@ test("territory screenshot notifications can deliver an image with an HTML capti
   assert.ok(source.includes("photo: options.photo, caption: text"));
   assert.ok(source.includes("await shouldReceiveTerritoryNotification(env, territoryId, telegramId)"));
 });
+
+
+test("screenshot subscriber notifications can upload the image to each opted-in recipient", () => {
+  assert.ok(source.includes("if (options.photoFile)"));
+  assert.ok(source.includes("form.append('photo', options.photoFile, 'screenshot.jpg')"));
+  assert.ok(source.includes("telegramMultipart(env, 'sendPhoto', form)"));
+  assert.ok(source.includes("await shouldReceiveTerritoryNotification(env, territoryId, telegramId)"));
+});

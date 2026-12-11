@@ -3,6 +3,7 @@ export function createTelegramNotificationsService({
   isTerritoryManager,
   getTerritoryManagerRows,
   telegram,
+  telegramMultipart,
   escapeHtml,
   formatTelegramNickname,
 } = {}) {
@@ -28,9 +29,19 @@ async function shouldReceiveTerritoryNotification(env, territoryId, telegramId) 
 async function sendTerritoryNotificationToUser(env, territoryId, telegramId, text, options = {}) {
   if (!(await shouldReceiveTerritoryNotification(env, territoryId, telegramId))) return false;
   try {
-    const result = options.photo
-      ? await telegram(env, 'sendPhoto', { chat_id: Number(telegramId), photo: options.photo, caption: text, parse_mode: options.parse_mode || 'HTML', reply_markup: options.reply_markup })
-      : await telegram(env, 'sendMessage', { chat_id: Number(telegramId), text, parse_mode: options.parse_mode || 'HTML', reply_markup: options.reply_markup });
+    let result;
+    if (options.photoFile) {
+      const form = new FormData();
+      form.append('chat_id', String(Number(telegramId)));
+      form.append('photo', options.photoFile, 'screenshot.jpg');
+      form.append('caption', text);
+      form.append('parse_mode', options.parse_mode || 'HTML');
+      result = await telegramMultipart(env, 'sendPhoto', form);
+    } else if (options.photo) {
+      result = await telegram(env, 'sendPhoto', { chat_id: Number(telegramId), photo: options.photo, caption: text, parse_mode: options.parse_mode || 'HTML', reply_markup: options.reply_markup });
+    } else {
+      result = await telegram(env, 'sendMessage', { chat_id: Number(telegramId), text, parse_mode: options.parse_mode || 'HTML', reply_markup: options.reply_markup });
+    }
     const delivered = Boolean(result.response.ok && result.data?.ok);
     if (!delivered) console.error('Territory notification rejected by Telegram:', territoryId, telegramId, result.data?.error_code || result.response.status, result.data?.description || '');
     return delivered;
