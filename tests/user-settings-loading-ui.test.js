@@ -93,3 +93,19 @@ test('settings failures retain HTTP status, API code and request ID for diagnosi
   assert.ok(hook.includes('...diagnostic'));
   assert.ok(hook.indexOf('const data = await response.json().catch(() => null)') < hook.indexOf('if (!response.ok || !data?.ok || !data?.settings)'));
 });
+
+test('profile settings autosave changes and the defaults action restores role-aware values', () => {
+  const start = app.indexOf('function ProfileSettingsModal(');
+  const end = app.indexOf('function ProfileScreen(', start);
+  const modal = app.slice(start, end);
+  assert.ok(modal.includes('function queueSave(nextSettings,immediate=false)'));
+  assert.ok(modal.includes('window.setTimeout(()=>{saveTimerRef.current=null;flushSave();},immediate?0:350)'));
+  assert.ok(modal.includes('function flushSave()'));
+  assert.ok(modal.includes('function closeSettings(){flushSave();animateClose();}'));
+  assert.ok(modal.includes("function restoreDefaults()"));
+  assert.ok(modal.includes("defaultTheme:'vox',personalTheme:'vox',timezone:'UTC+3',personalMapZoomPercent:88,eventNotifications:false"));
+  assert.ok(modal.includes("enabled:item.role==='manager'"));
+  assert.ok(modal.includes('<Button onClick={restoreDefaults} disabled={saving} fullWidth style={{marginTop: 8}}>По умолчанию</Button>'));
+  assert.ok(modal.includes('Изменения сохраняются автоматически'));
+  assert.doesNotMatch(modal, /<Button onClick={save}/);
+});
