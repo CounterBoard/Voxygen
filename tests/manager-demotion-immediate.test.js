@@ -9,15 +9,26 @@ const [worker, administrationService] = await Promise.all([
 const source = `${worker}\n${administrationService}`;
 const panel = await readFile(new URL("../src/features/territory-management/CityManagementProfile.jsx", import.meta.url), "utf8");
 
-test("a two-manager demotion is applied immediately without creating a vote", () => {
+test("demoting another manager remains immediate in a two-manager city", () => {
   const start = source.indexOf("async function demoteManager(");
   const end = source.indexOf("\nasync function updateTerritoryOwner", start);
   assert.ok(start >= 0 && end > start, "demoteManager handler exists");
   const handler = source.slice(start, end);
+  assert.match(handler, /const isSelfDemotion=Number\(auth\.user\.id\)===targetId/);
   assert.match(handler, /const voterCount=Math\.max\(0,managers\.length-excludedVoters\)/);
-  assert.match(handler, /if\(voterCount===0\)\{[\s\S]*?applyManagerChange\(env,\{territoryId,targetId,action:'demote',initiatorId:Number\(auth\.user\.id\)\}\)/);
+  assert.match(handler, /if\(isSelfDemotion\|\|voterCount===0\)\{[\s\S]*?applyManagerChange\(env,\{territoryId,targetId,action:'demote',initiatorId:Number\(auth\.user\.id\)\}\)/);
   assert.match(handler, /return json\(\{ok:true,immediate:true\}\)/);
-  assert.ok(handler.indexOf("if(voterCount===0)") < handler.indexOf("await ensureManagerChangeTables(env)"), "the immediate path does not create a pending vote");
+  assert.ok(handler.indexOf("if(isSelfDemotion||voterCount===0)") < handler.indexOf("await ensureManagerChangeTables(env)"), "immediate paths do not create a pending vote");
+});
+
+test("self-demotion is immediate for any council size but unavailable to the sole manager", () => {
+  const start = source.indexOf("async function demoteManager(");
+  const end = source.indexOf("\nasync function updateTerritoryOwner", start);
+  const handler = source.slice(start, end);
+  assert.match(handler, /if\(managers\.length<=1\)return/);
+  assert.match(handler, /const isSelfDemotion=Number\(auth\.user\.id\)===targetId/);
+  assert.match(handler, /if\(isSelfDemotion\|\|voterCount===0\)\{/);
+  assert.ok(handler.indexOf("if(isSelfDemotion||voterCount===0)") < handler.indexOf("INSERT INTO manager_change_requests"));
 });
 
 test("larger manager groups retain the existing voting flow", () => {
