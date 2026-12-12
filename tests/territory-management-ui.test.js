@@ -162,3 +162,17 @@ test('main inspector city editor reuses the territory roster UI with direct, no-
   assert.match(panel, /Повысить/);
   assert.match(panel, /Понизить/);
 });
+
+
+test('add-territory modal tracks the keyboard-visible viewport and preserves 15px gutters', () => {
+  const start = app.indexOf('function AddTerritoryModal(');
+  const end = app.indexOf('// Interactive Vox map', start);
+  const modal = app.slice(start, end);
+  assert.match(modal, /window\.visualViewport/);
+  assert.match(modal, /addEventListener\('resize', updateVisibleViewport\)/);
+  assert.match(modal, /addEventListener\('scroll', updateVisibleViewport\)/);
+  assert.match(modal, /removeEventListener\('resize', updateVisibleViewport\)/);
+  assert.match(modal, /top: visibleViewport\.offsetTop, left: 0, right: 0, height: visibleViewport\.height/);
+  assert.match(modal, /padding: 15, boxSizing: 'border-box'/);
+  assert.match(modal, /maxHeight: Math\.max\(0, visibleViewport\.height - 30\), overflowY: 'auto'/);
+});
