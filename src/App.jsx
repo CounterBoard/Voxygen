@@ -970,7 +970,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         const response=await fetch(API_BASE+'/api/user-settings',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({...payload,initData})});
         const data=await response.json().catch(()=>null);
         if(!response.ok||!data?.ok||!data?.settings)throw new Error(apiErrorMessage(response,data,'Не удалось сохранить настройки.'));
-        onSaved?.(data.settings);
+        if(!pendingSaveRef.current&&saveTimerRef.current===null)onSaved?.(data.settings);
       }catch(e){setError(safeCaughtError(e,'Не удалось сохранить настройки.'));}
       finally{setSaving(false);}
     });
