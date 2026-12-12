@@ -418,7 +418,7 @@ test('narrow-screen typography uses theme-owned compact type roles', () => {
 
 
 test('modal shells use safe overlay spacing, theme geometry and dynamic viewport caps', () => {
-  const roles = ['compact', 'standard', 'form', 'settings', 'expanded', 'editor'];
+  const roles = ['compact', 'standard', 'settings', 'expanded', 'editor'];
   for (const token of [
     '--theme-modal-overlay-padding:', '--theme-modal-content-padding:',
     '--theme-modal-viewport-inset-total:', '--theme-modal-viewport-safe-height:',
@@ -430,6 +430,11 @@ test('modal shells use safe overlay spacing, theme geometry and dynamic viewport
   assert.ok(app.includes('--theme-modal-viewport-safe-height:calc(100dvh - var(--theme-modal-viewport-inset-total));'));
   assert.ok(app.includes('var(--theme-modal-viewport-safe-height)'));
   for (const role of roles) assert.ok(app.includes(`var(--theme-modal-max-height-${role})`));
+  const addTerritoryModalStart = app.indexOf('function AddTerritoryModal(');
+  const addTerritoryModalEnd = app.indexOf('// Interactive Vox map', addTerritoryModalStart);
+  const addTerritoryModal = app.slice(addTerritoryModalStart, addTerritoryModalEnd);
+  assert.match(addTerritoryModal, /maxHeight: Math\.max\(0, visibleViewport\.height - 30\)/,
+    'Add-territory modal uses the live visual viewport instead of the shared static form-height token');
   assert.ok(app.includes("padding: 'calc(env(safe-area-inset-top) + 12px) 12px calc(69px + env(safe-area-inset-bottom) + 12px)'"));
   assert.ok(app.includes("calc(100vh - 93px - env(safe-area-inset-top) - env(safe-area-inset-bottom))"));
   assert.ok(app.includes("zIndex:130"));
