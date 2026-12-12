@@ -103,3 +103,8 @@ For demoting another manager, the confirmation dialog is the final confirmation 
 ### Атомарная замена приглашений
 
 При замене действующего приглашения отмена старой записи и создание новой выполняются одним D1 batch. Проверки блокировок аккаунтов получателя и приглашающего повторяются непосредственно в SQL; при конфликте блокировки весь batch откатывается, сохраняя прежнее приглашение.
+
+
+## Add-territory modal and mobile keyboard
+
+The **Добавить территорию** dialog tracks the visible browser viewport through `window.visualViewport`, including viewport resize and scroll events. This is required in Telegram's Android WebView, where opening the on-screen keyboard reduces the visible area without reliably updating `100vh`/`100dvh`. The overlay is positioned against the current visual viewport; it keeps a 15 px gutter on every side, and the dialog's maximum height is the visible viewport height minus 30 px. If the form still exceeds that space, its content scrolls inside the dialog. The visual-viewport listeners are removed when the dialog unmounts. Regression coverage is in `tests/territory-management-ui.test.js`.
