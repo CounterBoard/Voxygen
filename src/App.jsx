@@ -933,10 +933,14 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
   const [saving,setSaving] = useState(false);
   const [error,setError] = useState('');
   const [reloadToken,setReloadToken] = useState(0);
-  const [personalZoomChanged,setPersonalZoomChanged] = useState(false);
-  const [personalThemeChanged,setPersonalThemeChanged] = useState(false);
+  const settingsRef = useRef(null);
+  const saveTimerRef = useRef(null);
+  const pendingSaveRef = useRef(null);
+  const saveQueueRef = useRef(Promise.resolve());
+  const personalZoomChangedRef = useRef(false);
+  const personalThemeChangedRef = useRef(false);
   const themeSwipeStart = useRef(null);
-  const { closing, requestClose } = useAnimatedClose(onClose, 175);
+  const { closing, requestClose: animateClose } = useAnimatedClose(onClose, 175);
 
   useEffect(()=>{
     let cancelled=false;
@@ -946,27 +950,64 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         const response=await fetch(API_BASE+'/api/user-settings',{headers:{'X-Telegram-Init-Data':initData},cache:'no-store'});
         const data=await response.json().catch(()=>null);
         if(!response.ok||!data?.ok||!data?.settings)throw new Error(apiErrorMessage(response,data,'Не удалось загрузить настройки.'));
-        if(!cancelled){const personalTheme=String(data.settings.personalTheme??'vox');setSettings({...data.settings,defaultTheme:personalTheme,personalTheme,personalMapZoomPercent:normalizeMapZoomPercent(data.settings.personalMapZoomPercent??data.settings.mapZoomPercent??88),timezone:normalizeTimezoneOffset(data.settings.timezone),territories:Array.isArray(data.settings.territories)?data.settings.territories:[]});}
+        if(!cancelled){const personalTheme=String(data.settings.personalTheme??'vox');const next={...data.settings,defaultTheme:personalTheme,personalTheme,personalMapZoomPercent:normalizeMapZoomPercent(data.settings.personalMapZoomPercent??data.settings.mapZoomPercent??88),timezone:normalizeTimezoneOffset(data.settings.timezone),territories:Array.isArray(data.settings.territories)?data.settings.territories:[]};settingsRef.current=next;setSettings(next);}
       }catch(e){if(!cancelled)setError(safeCaughtError(e,'Не удалось загрузить настройки.'));}
       finally{if(!cancelled)setLoading(false);}
     }
     load(); return()=>{cancelled=true};
   },[initData,reloadToken]);
 
-  function patch(values){setSettings(current=>current?{...current,...values}:current)}
-  function changeTerritory(id,enabled){setSettings(current=>current?{...current,territories:(current.territories||[]).map(item=>String(item.id)===String(id)?{...item,enabled}:item)}:current)}
+  function flushSave(){
+    if(saveTimerRef.current!==null){window.clearTimeout(saveTimerRef.current);saveTimerRef.current=null;}
+    const pending=pendingSaveRef.current;
+    if(!pending)return saveQueueRef.current;
+    pendingSaveRef.current=null;
+    saveQueueRef.current=saveQueueRef.current.catch(()=>{}).then(async()=>{
+      try{
+        setSaving(true);setError('');
+        const value=pending.settings;
+        const payload={defaultTheme:String(value.personalTheme??value.defaultTheme??'vox'),mapZoomPercent:normalizeMapZoomPercent(value.personalMapZoomPercent),personalThemeChanged:pending.personalThemeChanged,personalMapZoomChanged:pending.personalMapZoomChanged,timezone:normalizeTimezoneOffset(value.timezone),eventNotifications:Boolean(value.eventNotifications),territories:(value.territories||[]).map(item=>({id:String(item.id),enabled:Boolean(item.enabled)}))};
+        const response=await fetch(API_BASE+'/api/user-settings',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({...payload,initData})});
+        const data=await response.json().catch(()=>null);
+        if(!response.ok||!data?.ok||!data?.settings)throw new Error(apiErrorMessage(response,data,'Не удалось сохранить настройки.'));
+        onSaved?.(data.settings);
+      }catch(e){setError(safeCaughtError(e,'Не удалось сохранить настройки.'));}
+      finally{setSaving(false);}
+    });
+    return saveQueueRef.current;
+  }
+  function queueSave(nextSettings,immediate=false){
+    pendingSaveRef.current={settings:nextSettings,personalThemeChanged:personalThemeChangedRef.current,personalMapZoomChanged:personalZoomChangedRef.current};
+    if(saveTimerRef.current!==null)window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current=window.setTimeout(()=>{saveTimerRef.current=null;flushSave();},immediate?0:350);
+  }
+  function patch(values){
+    const current=settingsRef.current;
+    if(!current)return;
+    const next={...current,...values};
+    settingsRef.current=next;
+    setSettings(next);
+    queueSave(next);
+  }
+  function changeTerritory(id,enabled){
+    const current=settingsRef.current;
+    if(!current)return;
+    const next={...current,territories:(current.territories||[]).map(item=>String(item.id)===String(id)?{...item,enabled}:item)};
+    settingsRef.current=next;
+    setSettings(next);
+    queueSave(next);
+  }
   function keepUtcPrefix(value){const raw=String(value??'');const rest=raw.toUpperCase().startsWith('UTC')?raw.slice(3):raw.replace(/^U?T?C?/i,'');return ('UTC'+rest).slice(0,24)}
-  async function save(){
-    if(!settings)return;
-    try{
-      setSaving(true);setError('');
-      const payload={defaultTheme:String(settings.personalTheme??settings.defaultTheme??'vox'),mapZoomPercent:normalizeMapZoomPercent(settings.personalMapZoomPercent),personalThemeChanged,personalMapZoomChanged:personalZoomChanged,timezone:normalizeTimezoneOffset(settings.timezone),eventNotifications:Boolean(settings.eventNotifications),territories:(settings.territories||[]).map(item=>({id:String(item.id),enabled:Boolean(item.enabled)}))};
-      const response=await fetch(API_BASE+'/api/user-settings',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({...payload,initData})});
-      const data=await response.json().catch(()=>null);
-      if(!response.ok||!data?.ok||!data?.settings)throw new Error(apiErrorMessage(response,data,'Не удалось сохранить настройки.'));
-      onSaved?.(data.settings); requestClose();
-    }catch(e){setError(safeCaughtError(e,'Не удалось сохранить настройки.'));}
-    finally{setSaving(false);}
+  function closeSettings(){flushSave();animateClose();}
+  function restoreDefaults(){
+    const current=settingsRef.current;
+    if(!current)return;
+    personalThemeChangedRef.current=true;
+    personalZoomChangedRef.current=true;
+    const next={...current,defaultTheme:'vox',personalTheme:'vox',timezone:'UTC+3',personalMapZoomPercent:88,eventNotifications:false,territories:(current.territories||[]).map(item=>({...item,enabled:item.role==='manager'}))};
+    settingsRef.current=next;
+    setSettings(next);
+    queueSave(next,true);
   }
 
   const availableThemeIds = Array.isArray(settings?.availableThemes) && settings.availableThemes.length ? settings.availableThemes : ['vox'];
@@ -974,17 +1015,17 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
   const selectedThemeId = normalizeThemeId(settings?.personalTheme??settings?.defaultTheme);
   const selectedThemeIndex = Math.max(0,availableThemeItems.findIndex(item=>item.id===selectedThemeId));
   const selectedTheme = availableThemeItems[selectedThemeIndex] || THEME_CATALOG.vox;
-  function selectTheme(themeId){setPersonalThemeChanged(true);patch({personalTheme:themeId,defaultTheme:themeId});}
+  function selectTheme(themeId){personalThemeChangedRef.current=true;patch({personalTheme:themeId,defaultTheme:themeId});}
   function stepTheme(delta){const nextIndex=Math.max(0,Math.min(availableThemeItems.length-1,selectedThemeIndex+delta));const next=availableThemeItems[nextIndex];if(next&&next.id!==selectedThemeId)selectTheme(next.id);}
   function onThemeTouchStart(event){const touch=event.touches?.[0];themeSwipeStart.current=touch?{x:touch.clientX,y:touch.clientY}:null;}
   function onThemeTouchEnd(event){const start=themeSwipeStart.current;themeSwipeStart.current=null;const touch=event.changedTouches?.[0];if(!start||!touch)return;const dx=touch.clientX-start.x,dy=touch.clientY-start.y;if(Math.abs(dx)<36||Math.abs(dx)<Math.abs(dy)*1.2)return;stepTheme(dx<0?1:-1);}
   function onThemeKeyDown(event){if(event.key==='ArrowLeft'){event.preventDefault();stepTheme(-1);}else if(event.key==='ArrowRight'){event.preventDefault();stepTheme(1);}}
 
-    return <div className={'atlas-overlay'+(closing?' atlas-closing':'')} style={{position:'fixed',inset:0,zIndex:130,background:'var(--theme-color-overlay-scrim)',display:'flex',alignItems:'center',justifyContent:'center',padding: 'calc(env(safe-area-inset-top) + 12px) 12px calc(69px + env(safe-area-inset-bottom) + 12px)'}} onClick={requestClose}>
+    return <div className={'atlas-overlay'+(closing?' atlas-closing':'')} style={{position:'fixed',inset:0,zIndex:130,background:'var(--theme-color-overlay-scrim)',display:'flex',alignItems:'center',justifyContent:'center',padding: 'calc(env(safe-area-inset-top) + 12px) 12px calc(69px + env(safe-area-inset-bottom) + 12px)'}} onClick={closeSettings}>
     <div onClick={e=>e.stopPropagation()} className={'atlas-modal-shell'+(closing?' atlas-closing':'')} style={{width:'min(var(--theme-modal-max-width),100%)',maxHeight:'min(var(--theme-modal-max-height-settings), var(--theme-modal-viewport-safe-height), calc(100vh - 93px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))',overflowY:'auto',background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-modal)',padding: 'var(--theme-modal-content-padding)',boxSizing:'border-box'}}>
       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap: 12,marginBottom: 15}}>
         <div className="atlas-display" style={{fontSize:19,fontWeight:750}}>Настройки</div>
-        <IconButton icon={X} label="Закрыть настройки" onClick={requestClose} />
+        <IconButton icon={X} label="Закрыть настройки" onClick={closeSettings} />
       </div>
       {loading?<div style={{padding: '24px 0',textAlign:'center',fontSize:13,color:'var(--theme-color-text-muted)'}}>Загрузка настроек…</div>:!settings?<div style={{fontSize:12.5,color:'var(--theme-color-status-danger)',lineHeight:1.5}}>
         {error||'Настройки недоступны.'}
@@ -1002,9 +1043,9 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
           <button type="button" aria-label="Следующая тема" title="Следующая тема" onClick={()=>stepTheme(1)} disabled={selectedThemeIndex>=availableThemeItems.length-1} className="press atlas-theme-arrow" style={{width:40,height:40,minWidth:40,minHeight:40,padding:0,border:'1px solid var(--theme-color-action-primary-border)',borderRadius:11,background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)',display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0,opacity:1}}><ChevronRight size={18} color="var(--theme-color-action-primary)"/></button>
         </div>
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Часовой пояс</div>
-        <input value={settings.timezone||'UTC+3'} onChange={e=>patch({timezone:keepUtcPrefix(e.target.value)})} onBlur={()=>patch({timezone:normalizeTimezoneOffset(settings.timezone)})} placeholder="UTC+3" aria-label="Часовой пояс" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:11,padding: '11px 12px',color:'var(--theme-color-text-primary)',fontSize:14,marginBottom: 15}}/>
+        <input value={settings.timezone||'UTC+3'} onChange={e=>patch({timezone:keepUtcPrefix(e.target.value)})} onBlur={()=>patch({timezone:normalizeTimezoneOffset(settingsRef.current?.timezone)})} placeholder="UTC+3" aria-label="Часовой пояс" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:11,padding: '11px 12px',color:'var(--theme-color-text-primary)',fontSize:14,marginBottom: 15}}/>
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Масштаб карты</div>
-        <Slider label="Масштаб карты" variant="player" min="1" max="100" step="1" value={settings.personalMapZoomPercent??88} onChange={e=>{setPersonalZoomChanged(true);patch({personalMapZoomPercent:normalizeMapZoomPercent(e.target.value)})}} style={{'--slider-progress':`${((settings.personalMapZoomPercent??88)-1)/99*100}%`,margin: '4px 0 2px'}}/>
+        <Slider label="Масштаб карты" variant="player" min="1" max="100" step="1" value={settings.personalMapZoomPercent??88} onChange={e=>{personalZoomChangedRef.current=true;patch({personalMapZoomPercent:normalizeMapZoomPercent(e.target.value)})}} style={{'--slider-progress':`${((settings.personalMapZoomPercent??88)-1)/99*100}%`,margin: '4px 0 2px'}}/>
         <div style={{fontSize:12,color:'var(--theme-color-text-primary)',fontWeight:700,textAlign:'center',marginBottom: 15}}>{settings.personalMapZoomPercent??88}%</div>
         <div style={{fontSize:15,fontWeight:750,marginBottom: 4}}>Уведомления</div>
         <div style={{borderTop:'1px solid var(--theme-color-border)',borderBottom:'1px solid var(--theme-color-border)',marginBottom: 8}}>
@@ -1013,7 +1054,8 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         {(settings.territories||[]).length>0&&<div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 4}}>Уведомления территорий</div>}
         {(settings.territories||[]).map(item=><div key={item.id} style={{borderBottom:'1px solid var(--theme-color-border)'}}><ToggleField label={<span>Территория <MinecraftText text={item.name}/></span>} description={item.role==='manager'?'Основатель/мэр':'Житель'} checked={Boolean(item.enabled)} onChange={enabled=>changeTerritory(item.id,enabled)}/></div>)}
         {error&&<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop: 10}}>{error}</div>}
-        <Button onClick={save} disabled={saving} fullWidth style={{marginTop: 15}}>{saving?'Сохранение…':'Сохранить настройки'}</Button>
+        <div role="status" aria-live="polite" style={{fontSize:11,color:'var(--theme-color-text-muted)',textAlign:'center',marginTop:12}}>{saving?'Сохранение изменений…':'Изменения сохраняются автоматически'}</div>
+        <Button onClick={restoreDefaults} disabled={saving} fullWidth style={{marginTop: 8}}>По умолчанию</Button>
       </>}
     </div>
   </div>;
