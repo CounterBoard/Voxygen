@@ -27,8 +27,9 @@ The API router retains HTTP method/path dispatch; Worker composes the service ha
 
 - Both initiator and target are checked against `account_deletion_locks` before role changes.
 - The initiator must be a current territory manager. Promotion rejects self-promotion and requires the target to be a resident; demotion requires the target to be a current manager.
-- Demotion cannot leave a territory without at least one other founder/mayor.
-- The voter count and required majority are calculated from the same existing manager-list semantics. A zero-voter transition is applied immediately through `applyManagerChange`; otherwise a pending request is persisted with the existing 24-hour expiry and vote threshold.
+- Ordinary self-demotion is applied immediately through `applyManagerChange` whenever at least two founders/mayors exist, regardless of council size. It bypasses vote creation and vote notifications. The regular manager UI hides the demotion button when the current council has only one manager, and the API independently rejects a request that would leave the territory without another founder/mayor.
+- Demoting another manager remains immediate when there are exactly two founders/mayors; with larger councils, a pending request is persisted with the existing 24-hour expiry and vote threshold. The voter count and required majority retain the existing manager-list semantics.
+- If the owner self-demotes, the manager-change service atomically transfers ownership to the earliest remaining manager (`granted_at ASC, telegram_id ASC`) and restores the former owner as a resident. Main-inspector roster operations remain a separate direct workflow and retain their ability to leave a territory without a founder/mayor.
 - Existing duplicate pending/finalizing request checks, request IDs, notifications, callback payloads, response bodies and deletion-lock error mapping are unchanged.
 - The manager-change service continues to own the actual promote/demote transition and its conditional SQL.
 
