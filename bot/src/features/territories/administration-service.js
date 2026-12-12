@@ -52,8 +52,8 @@ async function demoteManager(request, env) {
   if(!(await isTerritoryManager(env,territoryId,targetId)))return json({ok:false,error:'Основатель/мэр не найден'},404);
   const managers=await getTerritoryManagerRows(env,territoryId);
   if(managers.length<=1)return json({ok:false,error:'В городе должен быть как минимум ещё один основатель/мэр'},400);
-  const excludedVoters=Number(auth.user.id)===targetId?1:2; const voterCount=Math.max(0,managers.length-excludedVoters);
-  if(voterCount===0){
+  const isSelfDemotion=Number(auth.user.id)===targetId; const excludedVoters=isSelfDemotion?1:2; const voterCount=Math.max(0,managers.length-excludedVoters);
+  if(isSelfDemotion||voterCount===0){
     try{
       const applied=await applyManagerChange(env,{territoryId,targetId,action:'demote',initiatorId:Number(auth.user.id)});
       if(!applied)return json({ok:false,error:'Не удалось изменить роль. Обновите данные и повторите действие.'},409);
