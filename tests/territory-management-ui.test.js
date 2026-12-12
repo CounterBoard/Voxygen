@@ -130,6 +130,10 @@ test('promotion feedback distinguishes an immediate promotion from a pending vot
   assert.doesNotMatch(panel, /Запрос на повышение отправлен/);
 });
 
+test('ordinary managers cannot see a demotion button when they are the sole manager, while main inspector can', () => {
+  assert.match(panel, /\{\(mainInspectorMode\|\|managers\.length>1\)&&<button type="button" onClick=\{\(\)=>demoteManager\(manager\.telegram_id\)\}/);
+});
+
 test('self-demotion is reported as an immediate change, independently of other-manager voting', () => {
   assert.match(panel, /function demoteManager\(id\)[\s\S]*?data=>data\.immediate\?'Основатель\/мэр понижен до жителя':'Голосование за понижение запущено'/);
 });
