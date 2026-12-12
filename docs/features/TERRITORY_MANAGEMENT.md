@@ -103,8 +103,3 @@ For demoting another manager, the confirmation dialog is the final confirmation 
 ### Атомарная замена приглашений
 
 При замене действующего приглашения отмена старой записи и создание новой выполняются одним D1 batch. Проверки блокировок аккаунтов получателя и приглашающего повторяются непосредственно в SQL; при конфликте блокировки весь batch откатывается, сохраняя прежнее приглашение.
-
-
-## Add-territory modal layout
-
-The **Добавить территорию** dialog is centered within the viewport with a 15 px gutter on every side. The overlay and modal use border-box sizing so the dialog's width and height include their padding and borders; its maximum height is constrained by both the shared modal limits and the overlay's available height. If the form is taller than the available space, the dialog scrolls internally rather than being clipped by the screen. Regression coverage is in `tests/territory-management-ui.test.js`.
