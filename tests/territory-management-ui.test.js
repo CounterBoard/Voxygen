@@ -118,10 +118,19 @@ test('award slots and notifications update optimistically; rapid taps are serial
 });
 
 
-test('two-manager demotion reports immediate role change while larger groups report a vote', () => {
+test('other-manager demotion keeps the two-manager immediate path and larger-group vote', () => {
   assert.match(panel, /function demoteManager\(id\)\{if\(window\.confirm\([\s\S]*?data=>data\.immediate\?'Основатель\/мэр понижен до жителя':'Голосование за понижение запущено'/);
   const postHelper = panel.slice(panel.indexOf('async function post('), panel.indexOf('async function changeBannerColor'));
   assert.match(postHelper, /typeof success==='function'\?success\(d\):success/);
+});
+
+test('promotion feedback distinguishes an immediate promotion from a pending vote', () => {
+  assert.match(panel, /function promoteResident\\(id\\)[\\s\\S]*?data=>data\\.immediate\\?'Пользователь повышен до основателя\\/мэра':'Голосование за повышение запущено'/);
+  assert.doesNotMatch(panel, /Запрос на повышение отправлен/);
+});
+
+test('self-demotion is reported as an immediate change, independently of other-manager voting', () => {
+  assert.match(panel, /function demoteManager\\(id\\)[\\s\\S]*?data=>data\\.immediate\\?'Основатель\\/мэр понижен до жителя':'Голосование за понижение запущено'/);
 });
 
 test('main inspector city editor reuses the territory roster UI with direct, no-confirmation actions', () => {
