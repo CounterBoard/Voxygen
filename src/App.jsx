@@ -681,19 +681,48 @@ function AddTerritoryModal({ onClose, onSubmit, isMainInspector = false }) {
   const [name, setName] = useState('');
   const [owner, setOwner] = useState('');
   const [coords, setCoords] = useState('');
+  const [visibleViewport, setVisibleViewport] = useState(() => {
+    const viewport = typeof window !== 'undefined' ? window.visualViewport : null;
+    return {
+      height: viewport?.height || (typeof window !== 'undefined' ? window.innerHeight : 0),
+      offsetTop: viewport?.offsetTop || 0,
+    };
+  });
   const { closing, requestClose } = useAnimatedClose(onClose, 175);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const updateVisibleViewport = () => {
+      const nextHeight = viewport?.height || window.innerHeight;
+      const nextOffsetTop = viewport?.offsetTop || 0;
+      setVisibleViewport(current => current.height === nextHeight && current.offsetTop === nextOffsetTop
+        ? current
+        : { height: nextHeight, offsetTop: nextOffsetTop });
+    };
+    updateVisibleViewport();
+    viewport?.addEventListener('resize', updateVisibleViewport);
+    viewport?.addEventListener('scroll', updateVisibleViewport);
+    window.addEventListener('resize', updateVisibleViewport);
+    return () => {
+      viewport?.removeEventListener('resize', updateVisibleViewport);
+      viewport?.removeEventListener('scroll', updateVisibleViewport);
+      window.removeEventListener('resize', updateVisibleViewport);
+    };
+  }, []);
 
   return (
     <div className={`atlas-overlay${closing ? ' atlas-closing' : ''}`} style={{
-      position: 'fixed', inset: 0, background: 'var(--theme-color-overlay-scrim)', zIndex: 60,
+      position: 'fixed', top: visibleViewport.offsetTop, left: 0, right: 0, height: visibleViewport.height,
+      background: 'var(--theme-color-overlay-scrim)', zIndex: 60,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
+      padding: 15, boxSizing: 'border-box',
     }} onClick={requestClose}>
       <div
         onClick={(e) => e.stopPropagation()}
         className={`atlas-modal-shell${closing ? ' atlas-closing' : ''}`}
         style={{
-          width: '100%', maxWidth: 'var(--theme-modal-max-width)', background: 'var(--theme-color-surface)', borderRadius: 'var(--theme-radius-modal)',
-          border: '1px solid var(--theme-color-border)', padding: 'var(--theme-modal-content-padding)', maxHeight: 'min(var(--theme-modal-max-height-form), var(--theme-modal-viewport-safe-height))', overflowY: 'auto',
+          width: '100%', maxWidth: 'var(--theme-modal-max-width)', boxSizing: 'border-box', background: 'var(--theme-color-surface)', borderRadius: 'var(--theme-radius-modal)',
+          border: '1px solid var(--theme-color-border)', padding: 'var(--theme-modal-content-padding)', maxHeight: Math.max(0, visibleViewport.height - 30), overflowY: 'auto',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
