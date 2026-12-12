@@ -687,13 +687,14 @@ function AddTerritoryModal({ onClose, onSubmit, isMainInspector = false }) {
     <div className={`atlas-overlay${closing ? ' atlas-closing' : ''}`} style={{
       position: 'fixed', inset: 0, background: 'var(--theme-color-overlay-scrim)', zIndex: 60,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
+      padding: 15, boxSizing: 'border-box',
     }} onClick={requestClose}>
       <div
         onClick={(e) => e.stopPropagation()}
         className={`atlas-modal-shell${closing ? ' atlas-closing' : ''}`}
         style={{
-          width: '100%', maxWidth: 'var(--theme-modal-max-width)', background: 'var(--theme-color-surface)', borderRadius: 'var(--theme-radius-modal)',
-          border: '1px solid var(--theme-color-border)', padding: 'var(--theme-modal-content-padding)', maxHeight: 'min(var(--theme-modal-max-height-form), var(--theme-modal-viewport-safe-height))', overflowY: 'auto',
+          width: '100%', maxWidth: 'var(--theme-modal-max-width)', boxSizing: 'border-box', background: 'var(--theme-color-surface)', borderRadius: 'var(--theme-radius-modal)',
+          border: '1px solid var(--theme-color-border)', padding: 'var(--theme-modal-content-padding)', maxHeight: 'min(var(--theme-modal-max-height-form), var(--theme-modal-viewport-safe-height), 100%)', overflowY: 'auto',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
