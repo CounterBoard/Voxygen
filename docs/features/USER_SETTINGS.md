@@ -1,7 +1,7 @@
 # User settings lifecycle
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-13  
 **UI/state hook:** `src/features/settings/useUserSettings.js`  
 **API service:** `bot/src/features/settings/service.js` — `GET/POST /api/user-settings`  
 **Route dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`  
@@ -53,6 +53,21 @@ The service preserves the legacy response aliases (defaultTheme and theme), reti
 ## Dependency boundary
 
 The hook imports theme, map zoom and timezone normalization helpers from their canonical modules. It receives only `apiErrorMessage` and the root's `setVoxView` setter through its inputs. It does not import `App.jsx`, the profile screen, the event screen or the global settings panel.
+
+## Profile settings autosave and defaults
+
+The profile settings modal saves each change automatically; there is no separate Save button. Theme, timezone, map zoom, event notifications and per-territory notification preferences all use the existing authenticated `POST /api/user-settings` contract.
+
+Rapid edits are coalesced with a 350 ms debounce. Requests are serialized so an older snapshot cannot finish after and overwrite a newer one. A successful response is applied to the app only when no newer edit is waiting to be saved. Closing the modal flushes any pending debounced change immediately. The modal displays an autosave status and keeps API errors visible.
+
+The `По умолчанию` action resets and persists the complete personal settings set:
+- Theme: `vox` (Vox).
+- Timezone: `UTC+3`.
+- Personal map zoom: `88` percent.
+- New-event notifications: disabled.
+- Territory notifications: enabled for each territory where the user is a founder/mayor (`manager`), disabled for each ordinary resident (`resident`).
+
+The reset also marks theme and zoom as explicit personal choices, preserving the existing opt-out behavior when a global theme or zoom override is active. The backend continues to validate territory IDs against the authenticated user's current membership/manager roster.
 
 ## Regression coverage
 
