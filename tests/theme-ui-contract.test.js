@@ -34,8 +34,8 @@ test('effective server theme is applied and personal theme choices use the share
   assert.match(app, /onTouchStart=\{onThemeTouchStart\}/);
   assert.match(app, /onTouchEnd=\{onThemeTouchEnd\}/);
   assert.doesNotMatch(app, /<SelectField value=\{normalizeThemeId\(settings\.personalTheme/);
-  assert.match(app, /settings\.personalTheme\?\?settings\.defaultTheme/);
-  assert.match(app, /setPersonalThemeChanged\(true\)/);
+  assert.match(app, /settings\?\.personalTheme\?\?settings\?\.defaultTheme/);
+  assert.match(app, /personalThemeChangedRef\.current=true/);
   assert.match(app, /onSettingsSaved=\{settings=>\{applyUserSettings\(settings,/);
   assert.match(app, /maxWidth: 'var\(--theme-content-max-width\)'/);
   assert.equal((app.match(/min\(var\(--theme-modal-max-width\),100%\)/g)||[]).length, 3, 'all compact modal widths must use the theme token');
