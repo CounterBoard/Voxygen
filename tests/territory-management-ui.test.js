@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 const panel = readFileSync(new URL('../src/features/territory-management/CityManagementProfile.jsx', import.meta.url), 'utf8');
+const administration = readFileSync(new URL('../bot/src/features/territories/administration-service.js', import.meta.url), 'utf8');
 
 test('territory management module retains the editable and resident read-only root mounts', () => {
   assert.match(app, /import \{ CityManagementProfile \} from '\.\/features\/territory-management\/CityManagementProfile\.jsx'/);
@@ -125,12 +126,22 @@ test('other-manager demotion keeps the two-manager immediate path and larger-gro
 });
 
 test('promotion feedback distinguishes an immediate promotion from a pending vote', () => {
-  assert.match(panel, /function promoteResident\\(id\\)[\\s\\S]*?data=>data\\.immediate\\?'Пользователь повышен до основателя\\/мэра':'Голосование за повышение запущено'/);
+  assert.match(panel, /function promoteResident\(id\)[\s\S]*?data=>data\.immediate\?'Пользователь повышен до основателя\/мэра':'Голосование за повышение запущено'/);
   assert.doesNotMatch(panel, /Запрос на повышение отправлен/);
 });
 
 test('self-demotion is reported as an immediate change, independently of other-manager voting', () => {
-  assert.match(panel, /function demoteManager\\(id\\)[\\s\\S]*?data=>data\\.immediate\\?'Основатель\\/мэр понижен до жителя':'Голосование за понижение запущено'/);
+  assert.match(panel, /function demoteManager\(id\)[\s\S]*?data=>data\.immediate\?'Основатель\/мэр понижен до жителя':'Голосование за понижение запущено'/);
+});
+
+test('self-demotion bypasses manager voting but still requires another manager to remain', () => {
+  const start = administration.indexOf('async function demoteManager(request, env)');
+  const end = administration.indexOf('async function updateTerritoryOwner(request, env)', start);
+  const handler = administration.slice(start, end);
+  assert.match(handler, /if\(managers\.length<=1\)return/);
+  assert.match(handler, /const isSelfDemotion=Number\(auth\.user\.id\)===targetId/);
+  assert.match(handler, /if\(isSelfDemotion\|\|voterCount===0\)\{/);
+  assert.ok(handler.indexOf('if(isSelfDemotion||voterCount===0)') < handler.indexOf('INSERT INTO manager_change_requests'));
 });
 
 test('main inspector city editor reuses the territory roster UI with direct, no-confirmation actions', () => {
