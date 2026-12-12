@@ -174,6 +174,30 @@ test("demoting the owner atomically hands ownership to a verified manager", asyn
   assert.equal(h.calls.achievementEvaluations.length, 1);
 });
 
+test("owner self-demotion transfers ownership to the earliest remaining manager", async () => {
+  const h = createHarness({
+    territory: { id: "t-1", name: "Test City", owner_telegram_id: 42 },
+    targetId: 42,
+    state: { manager: true, member: false, ownerId: 42 },
+    nextOwner: { telegram_id: 7, telegram_username: "next", mc_nickname: "NextOwner" },
+    nextOwnerManager: true,
+    nextManager: 7,
+    batchTransition: "owner-demote",
+  });
+
+  const changed = await h.applyManagerChange(h.env, {
+    territoryId: "t-1", targetId: 42, action: "demote", initiatorId: 42,
+  });
+
+  assert.equal(changed, true);
+  assert.equal(h.calls.batches.length, 1);
+  assert.match(h.calls.prepared.find(item => item.sql.includes("ORDER BY granted_at ASC, telegram_id ASC")).sql, /ORDER BY granted_at ASC, telegram_id ASC/);
+  assert.deepEqual(h.calls.batches[0][0].values.slice(0, 3), [7, "next", "NextOwner"]);
+  assert.equal(h.calls.recruitmentCleanup.length, 1);
+  assert.equal(h.calls.managerNotifications.length, 1);
+  assert.equal(h.calls.achievementEvaluations.length, 1);
+});
+
 test("a concurrent role change that fails post-write verification returns false without side effects", async () => {
   const h = createHarness({ batchTransition: null });
 
