@@ -105,3 +105,6 @@ test('editing a review reloads its current role and the reply publish action is 
   assert.match(panel, /<Send size=\{13\} \/>/);
 });
 
+test('clicking the active review edit button cancels editing and restores the original review text', () => {
+  assert.match(panel, /if\(editingCommentId===r\.id\)\{setEditingCommentId\(null\);setEditingCommentText\(r\.text\|\|'\'\)\}else\{setEditingCommentId\(r\.id\);setEditingCommentText\(r\.text\|\|'\'\)\}/);
+});
