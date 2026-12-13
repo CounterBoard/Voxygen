@@ -150,13 +150,12 @@ export function TerritoryFeedbackPanel({
     } catch (e) { flash(safeCaughtError(e, 'Не удалось изменить комментарий')); }
   }
   async function removeComment(id) {
-    if (!window.confirm('Удалить комментарий?')) return;
     try {
       const r = await fetch(`${API_BASE}/api/comments/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData, commentId: id }) });
       const d = await r.json().catch(() => null);
       if (!r.ok || !d.ok) throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));
       setTerritory(v => ({ ...v, reviews: (v.reviews || []).filter(x => x.id !== id) }));
-      flash('Комментарий удалён');
+      flash('Отзыв удалён');
     } catch (e) { flash(safeCaughtError(e, 'Не удалось удалить комментарий')); }
   }
   async function editReply(id) {
