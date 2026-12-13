@@ -43,7 +43,7 @@ test('review deletion is immediate while reply deletion still requires confirmat
   assert.match(panel, /\/api\/comments\/reply/);
   assert.match(panel, /method: 'PATCH'/);
   assert.match(panel, /method: 'DELETE'/);
-  assert.doesNotMatch(panel, /window\\.confirm\\('Удалить комментарий\\?'\\)/);
+  assert.doesNotMatch(panel, /window\.confirm\('Удалить комментарий\?'\)/);
   assert.match(panel, /window\.confirm\('Удалить ответ\?'\)/);
 });
 
