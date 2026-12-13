@@ -129,7 +129,7 @@ const approved = (t.screenshots || []).filter(s => s.status === 'approved');
           canRate={canRate}
           onGoToProfile={onGoToProfile}
           onFlash={flash}
-          ui={{apiErrorMessage,safeCaughtError,SectionTitle,Slider,Field,MinecraftText,TelegramMinecraftText,iconBtn}}
+          ui={{apiErrorMessage,safeCaughtError,SectionTitle,Slider,Field,MinecraftText,TelegramMinecraftText,AvatarHead,iconBtn}}
         />
       </div>
       {selectedTerritoryAward&&<SimpleModal title="Награда" onClose={()=>setSelectedTerritoryAward(null)}>
