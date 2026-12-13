@@ -104,7 +104,8 @@ test("review quota is enforced atomically by the insert statement", async () => 
   const h = harness({ commentChanges: 0 });
   const result = await h.addComment(request({ territoryId: "city-1", text: "A useful review" }), h.env);
   assert.equal(result.status, 429);
-  assert.ok(h.calls.sql.some(x => x.sql.includes("SELECT COUNT(*) FROM comments") && x.sql.includes("< 5")));
+  assert.ok(h.calls.sql.some(x => x.sql.includes("SELECT COUNT(*) FROM comments") && x.sql.includes("< 1")));
+  assert.equal(result.body.error, "Максимальное кол-во отзывов на этой странице территории для Вас – 1");
   assert.equal(h.calls.notifications.length, 0);
 });
 
