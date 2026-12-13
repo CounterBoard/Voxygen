@@ -58,7 +58,7 @@ The hook imports theme, map zoom and timezone normalization helpers from their c
 
 The profile settings modal saves each change automatically; there is no separate Save button. Theme, timezone, map zoom, event notifications and per-territory notification preferences all use the existing authenticated `POST /api/user-settings` contract.
 
-Rapid edits are coalesced with a 350 ms debounce. Requests are serialized so an older snapshot cannot finish after and overwrite a newer one. A successful response is applied to the app only when no newer edit is waiting to be saved. Closing the modal flushes any pending debounced change immediately. The modal displays an autosave status and keeps API errors visible.
+Rapid edits are coalesced with a 350 ms debounce. Requests are serialized so an older snapshot cannot finish after and overwrite a newer one. A successful response is applied to the app only when no newer edit is waiting to be saved. Closing the modal flushes any pending debounced change immediately. The modal does not display a separate autosave status; API errors continue to use the existing error handling.
 
 The `По умолчанию` action resets and persists the complete personal settings set:
 - Theme: `vox` (Vox).
