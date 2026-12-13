@@ -647,14 +647,14 @@ function FixedToast({ message, type = null, revision = 0 }) {
   return createPortal(toast,document.querySelector('.atlas-root')||document.body);
 }
 
-function AvatarHead({ nickname, skinUrl, size = 46 }) {
+function AvatarHead({ nickname, skinUrl, size = 46, borderRadius = 'var(--theme-avatar-radius)' }) {
   const [error, setError] = useState(false);
   const source=skinUrl || '';
   useEffect(()=>setError(false),[source]);
   if (!nickname || !source || error) {
     return (
       <div style={{
-        width: size, height: size, borderRadius: 'var(--theme-avatar-radius)',
+        width: size, height: size, borderRadius,
         background: 'var(--theme-avatar-fallback-background)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         color: 'var(--theme-avatar-fallback-foreground)', flexShrink: 0,
@@ -669,7 +669,7 @@ function AvatarHead({ nickname, skinUrl, size = 46 }) {
       onError={() => setError(true)}
       width={size} height={size}
       alt={nickname}
-      style={{ borderRadius: 'var(--theme-avatar-radius)', border: '1px solid var(--theme-color-border)', display: 'block', flexShrink: 0 }}
+      style={{ borderRadius, border: '1px solid var(--theme-color-border)', display: 'block', flexShrink: 0 }}
     />
   );
 }
