@@ -147,7 +147,9 @@ test('avatar fallback and skin frame use theme tokens', () => {
     '--theme-avatar-fallback-foreground:',
   ]) assert.ok(tokens.includes(token), `Missing avatar token: ${token}`);
   const avatar = app.slice(app.indexOf('function AvatarHead'), app.indexOf('// ---------------------------------------------------------------------------\n// Add-territory request'));
-  assert.match(avatar, /borderRadius: 'var\(--theme-avatar-radius\)'/);
+  assert.match(avatar, /borderRadius = 'var\\(--theme-avatar-radius\\)'/);
+  assert.match(avatar, /width: size, height: size, borderRadius,/);
+  assert.match(avatar, /style=\\{\\{ borderRadius, border:/);
   assert.match(avatar, /background: 'var\(--theme-avatar-fallback-background\)'/);
   assert.match(avatar, /color: 'var\(--theme-avatar-fallback-foreground\)'/);
   assert.match(avatar, /border: '1px solid var\(--theme-color-border\)'/);
