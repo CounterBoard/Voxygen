@@ -194,7 +194,7 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
   async function publish(){
     const title=String(form.title||'').trim(),eventAt=eventDatePartsTimestamp(dateParts, eventInputTimezone);
     if(!title){setTitleErrorToast(value=>value+1);return;}
-    if(!eventAt){setError('Выберите корректную дату и время начала.');return;}
+    if(!eventAt){setError('Укажите название, дату и время начала.');return;}
     if(eventAt<=Date.now()){setError('Выберите дату и время в будущем.');return;}
     if(eventAt>addUtcCalendarMonths(creationWindowStartedAt.current,2)){setDateLimitToast(value=>value+1);setDateLimitToastRevision(value=>value+1);return;}
     try{
