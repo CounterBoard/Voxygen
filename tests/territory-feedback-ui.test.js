@@ -71,6 +71,13 @@ test('newly published reviews use the nickname returned by POST and refresh with
   assert.match(panel, /if \(c\.ok && cd\?\.ok && Array\.isArray\(cd\.comments\)\)/);
 });
 
+test('reviews render the shared skin head at the same square size as edit and delete actions', () => {
+  assert.match(panel, /AvatarHead, iconBtn/);
+  assert.match(panel, /<AvatarHead nickname=\{r\.mc_nickname \|\| r\.author_mc_nickname\} skinUrl=\{r\.skin_url\} size=\{28\} \/>/);
+  assert.equal((panel.match(/width:28,height:28,minWidth:28,minHeight:28/g) || []).length, 2);
+  assert.match(detail, /TelegramMinecraftText,AvatarHead,iconBtn/);
+});
+
 test('review authors are displayed by Minecraft nickname, never Telegram username', () => {
   assert.match(panel, /r\.mc_nickname \|\| r\.author_mc_nickname \|\| 'Пользователь'/);
   assert.doesNotMatch(panel, /r\.author \|\| r\.telegram_username/);
