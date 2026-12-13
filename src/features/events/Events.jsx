@@ -168,7 +168,7 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
   const [dateEdited,setDateEdited]=useState(false);
   const dateTimezoneRef=useRef(eventInputTimezone);
   const [form,setForm]=useState({title:'',coords:'',description:'',imageData:null,requestKey:null,requestAttempted:false});
-  const [busy,setBusy]=useState(false),[imageBusy,setImageBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0),[dateLimitToast,setDateLimitToast]=useState(0),[dateLimitToastRevision,setDateLimitToastRevision]=useState(0);
+  const [busy,setBusy]=useState(false),[imageBusy,setImageBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0),[titleErrorToast,setTitleErrorToast]=useState(0),[dateLimitToast,setDateLimitToast]=useState(0),[dateLimitToastRevision,setDateLimitToastRevision]=useState(0);
   const fileRef=useRef(null);
   useEffect(()=>{
     if(dateTimezoneRef.current!==eventInputTimezone){
@@ -193,7 +193,8 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
   async function chooseImage(event){const input=event.currentTarget,file=input.files?.[0];if(!file){patch('imageData',null);return;}try{setImageBusy(true);setError('');setNotice('');patch('imageData',await readEventImage(file));}catch(e){input.value='';patch('imageData',null);setError(safeCaughtError(e,'Не удалось подготовить изображение.'));}finally{setImageBusy(false);}}
   async function publish(){
     const title=String(form.title||'').trim(),eventAt=eventDatePartsTimestamp(dateParts, eventInputTimezone);
-    if(!title||!eventAt){setError('Укажите название, дату и время начала.');return;}
+    if(!title){setTitleErrorToast(value=>value+1);return;}
+    if(!eventAt){setError('Выберите корректную дату и время начала.');return;}
     if(eventAt<=Date.now()){setError('Выберите дату и время в будущем.');return;}
     if(eventAt>addUtcCalendarMonths(creationWindowStartedAt.current,2)){setDateLimitToast(value=>value+1);setDateLimitToastRevision(value=>value+1);return;}
     try{
@@ -231,6 +232,7 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
     <button onClick={publish} disabled={busy||imageBusy} className="press event-publish-button" style={{width:'100%',display:'flex',alignItems:'center',justifyContent:'center',gap: 8,minHeight:47,marginTop: 8,border:0,borderRadius:11,padding: '12px 12px',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:800,fontSize:14,opacity:1,filter:'none'}}><CalendarDays size={17}/>{busy?'Публикация…':'Опубликовать ивент'}</button>
     {error&&<div role="alert" style={{marginTop: 8,border:'1px solid var(--theme-color-status-danger-border)',background:'var(--theme-color-status-danger-soft)',borderRadius:10,padding: 10,fontSize:12.5,color:'var(--theme-color-status-danger)'}}>{error}</div>}
     {notice&&<FixedToast revision={noticeRevision} message={notice}/>}
+    {titleErrorToast>0&&<FixedToast revision={titleErrorToast} message="Укажите название" type="error"/>}
      {dateLimitToast>0&&<FixedToast revision={dateLimitToastRevision} message={EVENT_DATE_LIMIT_MESSAGE} type="error"/>}
   </section>;
 }
