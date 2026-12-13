@@ -78,6 +78,9 @@ test("event labels, coordinates and reminder units preserve user-facing formats"
   assert.equal(formatEventCoordsInput("930/"),"930 / ");
   assert.equal(formatEventCoordsInput("/1260")," / 1260");
   assert.equal(formatEventCoordsInput("930 / 1260"),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930/1260","deleteContentBackward"),"930/1260");
+  assert.equal(formatEventCoordsInput("930 /1260","deleteContentBackward"),"930 /1260");
+  assert.equal(formatEventCoordsInput("930/1260","insertText"),"930 / 1260");
   assert.equal(formatEventCoords("X 930 / Z 1260"),"930 / 1260");
   assert.equal(formatEventCoords("930, 1260"),"930 / 1260");
   assert.equal(formatEventCoords("not coordinates"),"not coordinates");
@@ -110,6 +113,6 @@ test("event screens, creation, editing and management live in the events feature
   assert.match(eventsSource,/localStorage\.getItem\(draftStorageKey\)/);
   assert.match(eventsSource,/localStorage\.setItem\(draftStorageKey/);
   assert.equal((eventsSource.match(/value=\{form\.coords\}/g)||[]).length,3);
-  assert.equal((eventsSource.match(/formatEventCoordsInput\(e\.target\.value\)/g)||[]).length,3);
+  assert.equal((eventsSource.match(/formatEventCoordsInput\(e\.target\.value,e\.nativeEvent\?\.inputType\)/g)||[]).length,3);
   assert.doesNotMatch(eventsSource,/value=\{formatEventCoords\(form\.coords\)\}/);
 });
