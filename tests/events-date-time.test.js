@@ -4,7 +4,7 @@ import {
   EVENT_DATE_LIMIT_MESSAGE, EVENT_TIME_ZONE, addUtcCalendarMonths,
   defaultEventDateParts, defaultGlobalExpiryDateParts, eventDateLabel,
   eventDatePartsFromTimestamp, eventDatePartsTimestamp, eventZonedParts,
-  formatEventCoords, globalExpiryDatePartsFromTimestamp, globalExpiryPartsTimestamp,
+  formatEventCoords, formatEventCoordsInput, globalExpiryDatePartsFromTimestamp, globalExpiryPartsTimestamp,
   normalizeTimezoneOffset, pluralRu, reminderUnitLabel, sanitizeEventCoords,
   timezoneOffsetToMinutes,
 } from "../src/features/events/date-time.js";
@@ -74,6 +74,10 @@ test("event labels, coordinates and reminder units preserve user-facing formats"
   assert.equal(sanitizeEventCoords(" X 930\u0000 / Z 1260 ")," X 930 / Z 1260 ");
   assert.equal(sanitizeEventCoords("930 "),"930 ");
   assert.equal(sanitizeEventCoords(" 930 / 1260 ")," 930 / 1260 ");
+  assert.equal(formatEventCoordsInput("930/1260"),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930/"),"930 / ");
+  assert.equal(formatEventCoordsInput("/1260")," / 1260");
+  assert.equal(formatEventCoordsInput("930 / 1260"),"930 / 1260");
   assert.equal(formatEventCoords("X 930 / Z 1260"),"930 / 1260");
   assert.equal(formatEventCoords("930, 1260"),"930 / 1260");
   assert.equal(formatEventCoords("not coordinates"),"not coordinates");
@@ -106,5 +110,6 @@ test("event screens, creation, editing and management live in the events feature
   assert.match(eventsSource,/localStorage\.getItem\(draftStorageKey\)/);
   assert.match(eventsSource,/localStorage\.setItem\(draftStorageKey/);
   assert.equal((eventsSource.match(/value=\{form\.coords\}/g)||[]).length,3);
+  assert.equal((eventsSource.match(/formatEventCoordsInput\(e\.target\.value\)/g)||[]).length,3);
   assert.doesNotMatch(eventsSource,/value=\{formatEventCoords\(form\.coords\)\}/);
 });
