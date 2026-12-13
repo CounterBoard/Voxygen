@@ -371,6 +371,7 @@ const {
   evaluateAchievementsForTerritory,
   normalizeUsername,
   formatTelegramNickname,
+  skinUrlFromTexture,
   escapeHtml,
   telegram,
   json,
