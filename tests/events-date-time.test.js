@@ -72,6 +72,8 @@ test("UTC month arithmetic clamps to the destination month's last day",()=>{
 test("event labels, coordinates and reminder units preserve user-facing formats",()=>{
   assert.match(eventDateLabel(Date.parse("2026-01-01T00:00:00Z"),"UTC+3"),/03:00/);
   assert.equal(sanitizeEventCoords(" X 930\u0000 / Z 1260 ")," X 930 / Z 1260 ");
+  assert.equal(sanitizeEventCoords("930 "),"930 ");
+  assert.equal(sanitizeEventCoords(" 930 / 1260 ")," 930 / 1260 ");
   assert.equal(formatEventCoords("X 930 / Z 1260"),"930 / 1260");
   assert.equal(formatEventCoords("930, 1260"),"930 / 1260");
   assert.equal(formatEventCoords("not coordinates"),"not coordinates");
@@ -103,4 +105,6 @@ test("event screens, creation, editing and management live in the events feature
   assert.match(eventsSource,/\/api\/events/);
   assert.match(eventsSource,/localStorage\.getItem\(draftStorageKey\)/);
   assert.match(eventsSource,/localStorage\.setItem\(draftStorageKey/);
+  assert.equal((eventsSource.match(/value=\{form\.coords\}/g)||[]).length,3);
+  assert.doesNotMatch(eventsSource,/value=\{formatEventCoords\(form\.coords\)\}/);
 });
