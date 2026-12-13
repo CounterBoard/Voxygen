@@ -220,8 +220,8 @@ async function deleteReply(request, env) {
 async function getComments(request, env, url) {
   await ensureWorldTables(env);
   const territoryId=url.searchParams.get('territoryId');if(!territoryId)return json({ok:false,error:'territoryId is required'},400);
-  const rows=await env.DB.prepare(`SELECT c.id,c.telegram_id,c.telegram_username,COALESCE(c.author_mc_nickname,u.mc_nickname) AS mc_nickname,c.text,c.role,c.created_at,cr.text AS reply_text FROM comments c JOIN territories t ON t.id=c.territory_id AND t.status='approved' LEFT JOIN users u ON u.telegram_id=c.telegram_id LEFT JOIN comment_replies cr ON cr.comment_id=c.id WHERE c.territory_id=? ORDER BY CASE WHEN c.role IN ('inspector','main_inspector') THEN 0 ELSE 1 END,c.created_at DESC`).bind(territoryId).all();
-  return json({ok:true,comments:(rows.results||[]).map(row=>({...row,reply:row.reply_text||null}))});
+  const rows=await env.DB.prepare(`SELECT c.id,c.telegram_id,c.telegram_username,COALESCE(c.author_mc_nickname,u.mc_nickname) AS mc_nickname,u.skin_texture_id,c.text,c.role,c.created_at,cr.text AS reply_text FROM comments c JOIN territories t ON t.id=c.territory_id AND t.status='approved' LEFT JOIN users u ON u.telegram_id=c.telegram_id LEFT JOIN comment_replies cr ON cr.comment_id=c.id WHERE c.territory_id=? ORDER BY CASE WHEN c.role IN ('inspector','main_inspector') THEN 0 ELSE 1 END,c.created_at DESC`).bind(territoryId).all();
+  return json({ok:true,comments:(rows.results||[]).map(row=>({...row,skin_url:skinUrlFromTexture?.(row.skin_texture_id,row.mc_nickname)||null,reply:row.reply_text||null}))});
 }
 
   return {
