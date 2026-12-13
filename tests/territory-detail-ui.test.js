@@ -46,5 +46,5 @@ test('shared application primitives cross the feature boundary through the expli
   assert.ok(detail.includes('apiErrorMessage, safeCaughtError, getBannerGradient, formatTerritoryCoords, formatTerritoryAwardDate'));
   assert.ok(detail.includes('DonationModal, FixedToast, SectionTitle, ShotThumb, Slider, Field, iconBtn'));
   assert.ok(detail.includes('ui={{apiErrorMessage,safeCaughtError,SectionTitle,ShotThumb}}'));
-  assert.ok(detail.includes('ui={{apiErrorMessage,safeCaughtError,SectionTitle,Slider,Field,MinecraftText,TelegramMinecraftText,iconBtn}}'));
+  assert.ok(detail.includes('ui={{apiErrorMessage,safeCaughtError,SectionTitle,Slider,Field,MinecraftText,TelegramMinecraftText,AvatarHead,iconBtn}}'));
 });
