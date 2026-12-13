@@ -94,15 +94,15 @@ async function addComment(request, env) {
   const commentId=crypto.randomUUID();
   const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(auth.user.id)).first())?.mc_nickname||'').trim()||null;
   const createdAt=Date.now();
-  // The five-review quota is per Telegram ID and territory; all roles count together.
+  // The one-review quota is per Telegram ID and territory; all roles count together.
   // Count and insert in one SQL statement so concurrent requests cannot bypass it.
   const insertResult = await env.DB.prepare(`
     INSERT INTO comments (id,territory_id,telegram_id,telegram_username,author_mc_nickname,text,role,created_at)
     SELECT ?,?,?,?,?,?,?,?
-    WHERE (SELECT COUNT(*) FROM comments WHERE telegram_id=? AND territory_id=?) < 5
+    WHERE (SELECT COUNT(*) FROM comments WHERE telegram_id=? AND territory_id=?) < 1
   `).bind(commentId,territoryId,Number(auth.user.id),username,authorNickname,text,role,createdAt,Number(auth.user.id),territoryId).run();
   if (Number(insertResult.meta?.changes || 0) === 0) {
-    return json({ok:false,error:'Максимальное кол-во отзывов на странице территории для Вас – 5'},429);
+    return json({ok:false,error:'Максимальное кол-во отзывов на этой странице территории для Вас – 1'},429);
   }
   await notifyTerritoryManagers(env,territoryId,`💬 Новый комментарий\n\n🏙 ${escapeHtml(territory.name)}\n👤 ${formatTelegramNickname(authorNickname||username)}\n\n💬 ${escapeHtml(text)}`,auth.user.id);
   await evaluateAchievementsForTerritory(env, territoryId).catch(error=>console.error('Achievement evaluation after comment:',error));
