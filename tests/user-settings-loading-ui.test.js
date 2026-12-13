@@ -105,7 +105,6 @@ test('profile settings autosave changes and the defaults action restores role-aw
   assert.ok(modal.includes("function restoreDefaults()"));
   assert.ok(modal.includes("defaultTheme:'vox',personalTheme:'vox',timezone:'UTC+3',personalMapZoomPercent:88,eventNotifications:false"));
   assert.ok(modal.includes("enabled:item.role==='manager'"));
-  assert.ok(modal.includes('<Button onClick={restoreDefaults} disabled={saving} fullWidth style={{marginTop: 8}}>По умолчанию</Button>'));
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);
   assert.match(modal, /<Button onClick=\{restoreDefaults\} fullWidth style=\{\{marginTop: 8\}\}>По умолчанию<\/Button>/);
   assert.doesNotMatch(modal, /<Button onClick={save}/);
