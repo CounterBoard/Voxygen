@@ -77,7 +77,14 @@ test("event labels, coordinates and reminder units preserve user-facing formats"
   assert.equal(formatEventCoordsInput("930/1260","insertText","/"),"930 / 1260");
   assert.equal(formatEventCoordsInput("930/","insertText","/"),"930 / ");
   assert.equal(formatEventCoordsInput("/1260","insertText","/")," / 1260");
-  assert.equal(formatEventCoordsInput("930 / 1260","insertText","/"),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930/1260","insertText","/",4),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930 / 1260","insertText","/",5),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930 / 1260","insertText","/",11),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930 / 1260","insertText","/",6),"930 / / 1260");
+  assert.equal(formatEventCoordsInput("930/","insertText","/",4),"930 / ");
+  assert.equal(formatEventCoordsInput("/1260","insertText","/",1)," / 1260");
+  assert.equal(formatEventCoordsInput("930/1260","insertText","/",4),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930 / 1260","insertText","x",7),"930 / 1260");
   assert.equal(formatEventCoordsInput("930/1260","deleteContentBackward"),"930/1260");
   assert.equal(formatEventCoordsInput("930 /1260","deleteContentBackward"),"930 /1260");
   assert.equal(formatEventCoordsInput("930/1260","insertText","/"),"930 / 1260");
@@ -113,6 +120,6 @@ test("event screens, creation, editing and management live in the events feature
   assert.match(eventsSource,/localStorage\.getItem\(draftStorageKey\)/);
   assert.match(eventsSource,/localStorage\.setItem\(draftStorageKey/);
   assert.equal((eventsSource.match(/value=\{form\.coords\}/g)||[]).length,3);
-  assert.equal((eventsSource.match(/formatEventCoordsInput\(e\.target\.value,e\.nativeEvent\?\.inputType,e\.nativeEvent\?\.data\)/g)||[]).length,3);
+  assert.equal((eventsSource.match(/formatEventCoordsInput\(e\.target\.value,e\.nativeEvent\?\.inputType,e\.nativeEvent\?\.data,e\.target\.selectionStart\)/g)||[]).length,3);
   assert.doesNotMatch(eventsSource,/value=\{formatEventCoords\(form\.coords\)\}/);
 });
