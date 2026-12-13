@@ -73,16 +73,17 @@ test('newly published reviews use the nickname returned by POST and refresh with
 
 test('reviews render the shared skin head at the same square size as edit and delete actions', () => {
   assert.match(panel, /AvatarHead, iconBtn/);
-  assert.match(panel, /<AvatarHead nickname=\{r\.mc_nickname \|\| r\.author_mc_nickname\} skinUrl=\{r\.skin_url\} size=\{28\} borderRadius=\{8\}\\s*\/>/);
+  assert.ok(panel.includes('<AvatarHead nickname={r.mc_nickname || r.author_mc_nickname} skinUrl={r.skin_url} size={28} borderRadius={8}/>'));
   assert.equal((panel.match(/width:28,height:28,minWidth:28,minHeight:28/g) || []).length, 2);
   assert.match(detail, /TelegramMinecraftText,AvatarHead,iconBtn/);
 });
 
 test('review skin avatar uses the same 8px corner radius as review action buttons', () => {
-  assert.match(app, /function AvatarHead\\(\\{ nickname, skinUrl, size = 46, borderRadius = 'var\\(--theme-avatar-radius\\)' \\}\\)/);
-  assert.match(app, /borderRadius, border:/);
-  assert.match(app, /borderRadius,\\s*background: 'var\\(--theme-avatar-fallback-background\\)'/);
-  assert.match(panel, /size=\\{28\\} borderRadius=\\{8\\}/);
+  assert.ok(app.includes("function AvatarHead({ nickname, skinUrl, size = 46, borderRadius = 'var(--theme-avatar-radius)' })"));
+  assert.ok(app.includes('width: size, height: size, borderRadius,'));
+  assert.ok(app.includes('style={{ borderRadius, border:'));
+  assert.ok(panel.includes('size={28} borderRadius={8}'));
+});
 });
 
 test('review authors are displayed by Minecraft nickname, never Telegram username', () => {
