@@ -113,6 +113,6 @@ test("event screens, creation, editing and management live in the events feature
   assert.match(eventsSource,/localStorage\.getItem\(draftStorageKey\)/);
   assert.match(eventsSource,/localStorage\.setItem\(draftStorageKey/);
   assert.equal((eventsSource.match(/value=\{form\.coords\}/g)||[]).length,3);
-  assert.equal((eventsSource.match(/formatEventCoordsInput\(e\.target\.value,e\.nativeEvent\?\.inputType\)/g)||[]).length,3);
+  assert.equal((eventsSource.match(/formatEventCoordsInput\(e\.target\.value,e\.nativeEvent\?\.inputType,e\.nativeEvent\?\.data\)/g)||[]).length,3);
   assert.doesNotMatch(eventsSource,/value=\{formatEventCoords\(form\.coords\)\}/);
 });
