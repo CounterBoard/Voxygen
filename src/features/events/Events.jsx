@@ -161,21 +161,14 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
   const userId=String(tgUser?.id||'');
   const eventInputTimezone=normalizeTimezoneOffset(timezoneOffset);
   const creationWindowStartedAt=useRef(Date.now());
-  const draftStorageKey=`voxygen:event-create-draft:${userId||'anonymous'}`;
-  const [restoredDraft]=useState(()=>{try{const raw=localStorage.getItem(draftStorageKey);const value=raw?JSON.parse(raw):null;return value&&typeof value==='object'?value:null;}catch{return null;}});
   const userTerritories=(territories||[]).filter(city=>isMainInspector || String(city.owner_telegram_id||'')===userId || (Array.isArray(city.manager_telegram_ids)&&city.manager_telegram_ids.map(String).includes(userId)) || (Array.isArray(city.resident_telegram_ids)&&city.resident_telegram_ids.map(String).includes(userId)));
   const selectable=userTerritories.filter(city=>city&&!Number(city.is_government||0)&&city.status!=='pending');
-  const [placeId,setPlaceId]=useState(()=>String(restoredDraft?.placeId||''));
-  const [dateParts,setDateParts]=useState(()=>restoredDraft?.dateParts||defaultEventDateParts(eventInputTimezone));
-  const [dateEdited,setDateEdited]=useState(()=>Boolean(restoredDraft?.dateEdited));
+  const [placeId,setPlaceId]=useState('');
+  const [dateParts,setDateParts]=useState(()=>defaultEventDateParts(eventInputTimezone));
+  const [dateEdited,setDateEdited]=useState(false);
   const dateTimezoneRef=useRef(eventInputTimezone);
-  const [form,setForm]=useState(()=>{
-    const defaults={title:'',coords:'',description:'',imageData:null,requestKey:null,requestAttempted:false};
-    if(!restoredDraft?.form||typeof restoredDraft.form!=='object')return defaults;
-    const saved=restoredDraft.form;
-    return {...defaults,...saved,requestAttempted:typeof saved.requestAttempted==='boolean'?saved.requestAttempted:Boolean(saved.requestKey)};
-  });
-  const [busy,setBusy]=useState(false),[imageBusy,setImageBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(restoredDraft?'Черновик ивента восстановлен после перезапуска.':''),[noticeRevision,setNoticeRevision]=useState(0),[dateLimitToast,setDateLimitToast]=useState(0),[dateLimitToastRevision,setDateLimitToastRevision]=useState(0);
+  const [form,setForm]=useState({title:'',coords:'',description:'',imageData:null,requestKey:null,requestAttempted:false});
+  const [busy,setBusy]=useState(false),[imageBusy,setImageBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0),[dateLimitToast,setDateLimitToast]=useState(0),[dateLimitToastRevision,setDateLimitToastRevision]=useState(0);
   const fileRef=useRef(null);
   useEffect(()=>{
     if(dateTimezoneRef.current!==eventInputTimezone){
@@ -185,12 +178,14 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
   },[eventInputTimezone,dateEdited]);
   const selectedPlace=selectable.find(city=>String(city.id)===String(placeId))||null;
   useEffect(()=>{
-    const hasContent=Boolean(String(form.title||'').trim()||String(form.coords||'').trim()||String(form.description||'').trim()||form.imageData||placeId||dateEdited);
-    if(!hasContent){try{localStorage.removeItem(draftStorageKey);}catch{}return;}
-    const draft={form,placeId,dateParts,dateEdited,savedAt:Date.now()};
-    try{localStorage.setItem(draftStorageKey,JSON.stringify(draft));}
-    catch{try{localStorage.setItem(draftStorageKey,JSON.stringify({...draft,form:{...form,imageData:null}}));}catch{}}
-  },[draftStorageKey,form,placeId,dateParts,dateEdited]);
+    // Remove drafts saved by older versions; event creation forms are intentionally session-only.
+    try{
+      for(let index=localStorage.length-1;index>=0;index--){
+        const key=localStorage.key(index);
+        if(key?.startsWith('voxygen:event-create-draft:'))localStorage.removeItem(key);
+      }
+    }catch{}
+  },[]);
   const inputStyle={width:'100%',boxSizing:'border-box',minHeight:44,background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:11,padding: '10px 12px',color:'var(--theme-color-text-primary)',fontSize:13,marginTop: 4};
   function ensureRequestKey(){return form.requestKey||(window.crypto?.randomUUID?.()||`vox-event-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);}
   function patch(key,value){if(busy)return;setForm(v=>({...v,[key]:value,requestKey:v.requestAttempted?null:v.requestKey,requestAttempted:false}));}
@@ -207,10 +202,8 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
       const attemptedForm={...form,requestKey,requestAttempted:true};
       setForm(attemptedForm);
       const payload={initData,requestKey,title,territoryId:selectedPlace?String(selectedPlace.id):null,place:selectedPlace?String(selectedPlace.name||''):'Не указано',eventAt,eventTimezone:eventInputTimezone,coords:formatEventCoords(form.coords),description:String(form.description||'').trim(),imageData:form.imageData||null};
-      try{localStorage.setItem(draftStorageKey,JSON.stringify({form:attemptedForm,placeId,dateParts,dateEdited,savedAt:Date.now()}));}catch{}
       const response=await fetch(`${API_BASE}/api/events`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify(payload)});
       const data=await response.json().catch(()=>null);if(!response.ok||!data?.ok)throw new Error(apiErrorMessage(response,data,'Не удалось опубликовать ивент.'));
-      try{localStorage.removeItem(draftStorageKey);}catch{}
       setForm({title:'',coords:'',description:'',imageData:null,requestKey:null,requestAttempted:false});setPlaceId('');setDateParts(defaultEventDateParts(eventInputTimezone));setDateEdited(false);if(fileRef.current)fileRef.current.value='';setNotice(data?.replayed?'Ивент уже был создан ранее. Повтор не создал копию.':'Ивент создан');setNoticeRevision(value=>value+1);await onPublished?.(data);
     }catch(e){const message=safeCaughtError(e,'Не удалось опубликовать ивент.');if(message===EVENT_DATE_LIMIT_MESSAGE){setDateLimitToast(value=>value+1);setDateLimitToastRevision(value=>value+1);}else setError(message);}finally{setBusy(false);}
   }
