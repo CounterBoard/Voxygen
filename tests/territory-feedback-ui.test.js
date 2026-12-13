@@ -84,7 +84,6 @@ test('review skin avatar uses the same 8px corner radius as review action button
   assert.ok(app.includes('style={{ borderRadius, border:'));
   assert.ok(panel.includes('size={28} borderRadius={8}'));
 });
-});
 
 test('review authors are displayed by Minecraft nickname, never Telegram username', () => {
   assert.match(panel, /r\.mc_nickname \|\| r\.author_mc_nickname \|\| 'Пользователь'/);
