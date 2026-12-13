@@ -112,8 +112,10 @@ test("event screens, creation, editing and management live in the events feature
   assert.match(eventsSource,/ui=\{ui\}/);
   assert.match(eventsSource,/\/api\/events\/reminder/);
   assert.match(eventsSource,/\/api\/events/);
-  assert.match(eventsSource,/localStorage\.getItem\(draftStorageKey\)/);
-  assert.match(eventsSource,/localStorage\.setItem\(draftStorageKey/);
+  assert.doesNotMatch(eventsSource,/draftStorageKey|restoredDraft|Черновик ивента восстановлен/);
+  assert.doesNotMatch(eventsSource,/localStorage\.(?:getItem|setItem)\(/);
+  assert.match(eventsSource,/voxygen:event-create-draft:/);
+  assert.match(eventsSource,/localStorage\.removeItem\(key\)/);
   assert.equal((eventsSource.match(/value=\{form\.coords\}/g)||[]).length,3);
   assert.equal((eventsSource.match(/formatEventCoordsInput\(e\.target\.value,e\.nativeEvent\?\.inputType,e\.nativeEvent\?\.data,e\.target\.selectionStart\)/g)||[]).length,3);
   assert.doesNotMatch(eventsSource,/value=\{formatEventCoords\(form\.coords\)\}/);
