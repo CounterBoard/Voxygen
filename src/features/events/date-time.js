@@ -116,7 +116,7 @@ export function eventDatePartsTimestamp(parts, timeZone = EVENT_TIME_ZONE) {
 }
 
 export function sanitizeEventCoords(value) { return String(value??'').replace(/[\u0000-\u001F\u007F]/g,'').slice(0,180); }
-export function formatEventCoordsInput(value) { return sanitizeEventCoords(value).replace(/\s*\/\s*/g,' / '); }
+export function formatEventCoordsInput(value, inputType = '') { const sanitized=sanitizeEventCoords(value); if(/^delete/i.test(String(inputType)))return sanitized; return sanitized.replace(/\s*\/\s*/g,' / '); }
 export function formatEventCoords(value) {
   const raw=sanitizeEventCoords(value).trim();
   if(!raw)return '';
