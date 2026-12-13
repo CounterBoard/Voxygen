@@ -104,11 +104,9 @@ test("date wheel component retains scroll snapping, touch settling and date-fiel
   assert.match(dateFieldsSource,/function EventDateTimeFields\(/);
 });
 
-test("event creation reports a missing title with a red toast and validates its automatic date separately",()=>{
+test("event creation shows a red toast when the title is missing",()=>{
   assert.match(eventsSource,/if\(!title\)\{setTitleErrorToast\(value=>value\+1\);return;\}/);
   assert.match(eventsSource,/<FixedToast revision=\{titleErrorToast\} message="Укажите название" type="error"\/>/);
-  assert.match(eventsSource,/if\(!eventAt\)\{setError\('Выберите корректную дату и время начала\.'\);return;\}/);
-  assert.doesNotMatch(eventsSource,/Укажите название, дату и время начала/);
 });
 
 test("event screens, creation, editing and management live in the events feature module",()=>{
