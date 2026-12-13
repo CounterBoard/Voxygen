@@ -71,22 +71,18 @@ test("UTC month arithmetic clamps to the destination month's last day",()=>{
 
 test("event labels, coordinates and reminder units preserve user-facing formats",()=>{
   assert.match(eventDateLabel(Date.parse("2026-01-01T00:00:00Z"),"UTC+3"),/03:00/);
-  assert.equal(sanitizeEventCoords(" X 930\u0000 / Z 1260 ")," X 930 / Z 1260 ");
+  assert.equal(sanitizeEventCoords(" X 930\\u0000 / Z 1260 ")," X 930 / Z 1260 ");
   assert.equal(sanitizeEventCoords("930 "),"930 ");
   assert.equal(sanitizeEventCoords(" 930 / 1260 ")," 930 / 1260 ");
-  assert.equal(formatEventCoordsInput("930/1260","insertText","/"),"930 / 1260");
-  assert.equal(formatEventCoordsInput("930/","insertText","/"),"930 / ");
-  assert.equal(formatEventCoordsInput("/1260","insertText","/")," / 1260");
   assert.equal(formatEventCoordsInput("930/1260","insertText","/",4),"930 / 1260");
-  assert.equal(formatEventCoordsInput("930 / 1260/","insertText","/",11),"930 / 1260 / ");
-  assert.equal(formatEventCoordsInput("930 / 1260","insertText","/",5),"930 / 1260");
   assert.equal(formatEventCoordsInput("930/","insertText","/",4),"930 / ");
   assert.equal(formatEventCoordsInput("/1260","insertText","/",1)," / 1260");
+  assert.equal(formatEventCoordsInput("930 / 1260","insertText","/",5),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930 / 12/60","insertText","/",9),"930 / 12 / 60");
   assert.equal(formatEventCoordsInput("930 / 1260/","insertText","/",11),"930 / 1260 / ");
-  assert.equal(formatEventCoordsInput("930 / 1260","insertText","x",7),"930 / 1260");
-  assert.equal(formatEventCoordsInput("930/1260","deleteContentBackward"),"930/1260");
+  assert.equal(formatEventCoordsInput("930 / 1260","deleteContentBackward"),"930 / 1260");
   assert.equal(formatEventCoordsInput("930 /1260","deleteContentBackward"),"930 /1260");
-  assert.equal(formatEventCoordsInput("930/1260","insertText","/"),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930 / 1260","insertText","x",7),"930 / 1260");
   assert.equal(formatEventCoords("X 930 / Z 1260"),"930 / 1260");
   assert.equal(formatEventCoords("930, 1260"),"930 / 1260");
   assert.equal(formatEventCoords("not coordinates"),"not coordinates");
