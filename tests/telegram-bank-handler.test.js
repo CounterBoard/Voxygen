@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTelegramBankHandler, applyBankBalanceChange } from "../bot/src/features/treasury/telegram-bank.js";
+import { createTelegramBankHandler, applyBankBalanceChange, parseBankInfoCommand } from "../bot/src/features/treasury/telegram-bank.js";
 
 function createHarness({
   insertChanges = 1,
@@ -11,6 +11,9 @@ function createHarness({
   userIds = [2002],
   discountCommand = null,
   actorLocked = false,
+  balances = { user: 125, treasury: 340 },
+  visuals = [],
+  userProfile = { mc_nickname: "TargetMC", telegram_username: "target" },
 } = {}) {
   const calls = { sql: [], batches: [], telegram: [], managerNotices: [], userDirectoryInit: 0, discounts: [] };
   const DB = {
@@ -27,6 +30,8 @@ function createHarness({
         async all() {
           calls.sql.push({ method: "all", sql: this.sql, values: this.values });
           if (this.sql.includes("SELECT id,name FROM territories WHERE status='approved'")) return { results: territories };
+          if (this.sql.includes("SELECT i.name") && this.sql.includes("FROM city_items ci")) return { results: visuals };
+          if (this.sql.includes("SELECT i.name") && this.sql.includes("FROM user_items ui")) return { results: visuals };
           if (this.sql.includes("SELECT telegram_id FROM users")) return { results: userIds.map(telegram_id => ({ telegram_id })) };
           return { results: [] };
         },
@@ -35,6 +40,9 @@ function createHarness({
           if (this.sql.includes("SELECT 1 AS locked FROM account_deletion_locks")) return actorLocked ? { locked: 1 } : null;
           if (this.sql.includes("SELECT status FROM bank_transactions WHERE update_id")) return { status: existingStatus };
           if (this.sql.includes("SELECT status,balance_after FROM bank_transactions")) return { status: resultStatus, balance_after: balanceAfter };
+          if (this.sql.includes("SELECT mc_nickname,telegram_username FROM users")) return userProfile;
+          if (this.sql.includes("FROM user_currency WHERE telegram_id=?")) return { balance: balances.user };
+          if (this.sql.includes("FROM city_treasury WHERE territory_id=?")) return { balance: balances.treasury };
           if (this.sql.includes("SELECT mc_nickname FROM users")) return { mc_nickname: "TargetMC" };
           return null;
         },
@@ -81,6 +89,53 @@ function createHarness({
     }),
   };
 }
+
+
+test("bank info command parser recognizes balance and inventory suffixes", () => {
+  assert.deepEqual(parseBankInfoCommand("North City баланс"), { target: "North City", action: "баланс" });
+  assert.deepEqual(parseBankInfoCommand("@Target инвентарь"), { target: "@Target", action: "инвентарь" });
+  assert.equal(parseBankInfoCommand("North City +20"), null);
+});
+
+test("banker can read a player's balance by Minecraft nickname or Telegram username", async () => {
+  for (const target of ["TargetMC", "@target"]) {
+    const h = createHarness();
+    const result = await h.handler(h.env, h.update, h.message(`${target} баланс`));
+    assert.deepEqual(result.body, { ok: true, handled: "bank_user_balance" });
+    assert.match(h.calls.telegram[0].payload.text, /Баланс пользователя/);
+    assert.match(h.calls.telegram[0].payload.text, /125/);
+    assert.equal(h.calls.batches.length, 0);
+    assert.equal(h.calls.sql.some(call => call.sql.includes("INSERT OR IGNORE INTO bank_transactions")), false);
+  }
+});
+
+test("banker can read a territory treasury balance", async () => {
+  const h = createHarness({ territories: [{ id: "city-1", name: "North City" }] });
+  const result = await h.handler(h.env, h.update, h.message("North City баланс"));
+  assert.deepEqual(result.body, { ok: true, handled: "bank_treasury_balance" });
+  assert.match(h.calls.telegram[0].payload.text, /Казна территории/);
+  assert.match(h.calls.telegram[0].payload.text, /340/);
+});
+
+test("banker inventory output lists every visual on separate monospace lines for users and territories", async () => {
+  for (const [target, territories, expected] of [
+    ["TargetMC", [], "bank_user_inventory"],
+    ["North City", [{ id: "city-1", name: "North City" }], "bank_treasury_inventory"],
+  ]) {
+    const h = createHarness({ territories, visuals: [{ name: "Blue Banner" }, { name: "Golden Crown" }] });
+    const result = await h.handler(h.env, h.update, h.message(`${target} инвентарь`));
+    assert.deepEqual(result.body, { ok: true, handled: expected });
+    assert.ok(h.calls.telegram[0].payload.text.includes("<code>Blue Banner</code>\\n<code>Golden Crown</code>"));
+    assert.equal(h.calls.telegram[0].payload.parse_mode, "HTML");
+  }
+});
+
+test("missing bank query target returns a safe notice without creating a ledger row", async () => {
+  const h = createHarness({ userIds: [] });
+  const result = await h.handler(h.env, h.update, h.message("UnknownPlayer баланс"));
+  assert.deepEqual(result.body, { ok: true, handled: "bank_query_target_not_found" });
+  assert.equal(h.calls.sql.some(call => call.sql.includes("INSERT OR IGNORE INTO bank_transactions")), false);
+});
 
 test("only the configured banker in a private chat can trigger bank processing", async () => {
   const h = createHarness();

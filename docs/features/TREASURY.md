@@ -20,6 +20,9 @@ A withdrawal must be a safe positive integer and may not exceed 1,000,000,000 ge
 ## Banker commands and ledger invariants
 
 - Only a message from `BANKER_TELEGRAM_ID` in that user's private chat is accepted for bank/discount command processing. The treasury handler routes discount commands to the customization handler.
+- Read-only banker queries use `<approved territory name | Minecraft nickname | Telegram username> баланс` and `<target> инвентарь`. Territory names take precedence over matching player names; player targets must resolve to exactly one account through `users`/`user_directory`.
+- Balance queries read `user_currency.balance` or `city_treasury.balance` without creating rows or writing to the financial ledger. A missing balance row is displayed as zero.
+- Inventory queries read every owned row from `user_items` or `city_items`, join the visual catalog for names, and display one visual per line in Telegram monospace formatting. Inactive catalog entries are not silently omitted. Long inventories are split into multiple Telegram messages to respect the message-size limit.
 - Player targets resolve through the existing `users` and `user_directory` lookup and must identify exactly one Telegram user. Approved territory names are checked first; ambiguous territory names are rejected rather than interpreted as player names.
 - Each accepted bank command reserves its Telegram `update_id` in `bank_transactions`. Replayed updates with a terminal ledger status do not perform another balance change.
 - Visual-discount commands use a separate `visual_discount_operations` idempotency ledger. Its actor ID is protected by D1 insert/update triggers against active account-deletion locks; a locked banker's command is rejected before discounts are applied.

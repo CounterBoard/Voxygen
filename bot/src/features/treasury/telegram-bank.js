@@ -38,6 +38,15 @@ export function parseBankCommand(raw) {
   return null;
 }
 
+
+export function parseBankInfoCommand(raw) {
+  const text = String(raw || '').trim();
+  const match = text.match(/^(.+?)\s+(баланс|инвентарь)$/i);
+  if (!match) return null;
+  const target = stripMinecraftFormatting(match[1]).trim();
+  return target ? { target, action: match[2].toLocaleLowerCase('ru-RU') } : null;
+}
+
 async function resolveBankTarget(env, query, ensureUserDirectoryTable) {
   const target = String(query || '').trim().replace(/^@+/, '').toLowerCase();
   if (!target) return { error: 'Не указан игрок' };
@@ -114,12 +123,113 @@ export function createTelegramBankHandler({
   parseVisualDiscountCommand,
   handleVisualDiscountMessage,
 } = {}) {
+
+  async function handleBankInfoMessage(env, message, command) {
+    const chatId = Number(message.chat?.id || message.from?.id || 0);
+    const messageId = Number(message.message_id || 0);
+    const reply = async text => telegram(env, 'sendMessage', {
+      chat_id: chatId, text, parse_mode: 'HTML', reply_to_message_id: messageId,
+    });
+    try {
+      await ensureWorldTables(env);
+      const actorLock = await env.DB.prepare(
+        `SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`
+      ).bind(Number(message.from.id)).first();
+      if (actorLock) {
+        await reply('Операция недоступна: аккаунт банкира находится в процессе удаления.');
+        return json({ ok: true, handled: 'bank_actor_deletion_locked' });
+      }
+
+      const cityResult = await resolveBankTerritoryTarget(env, command.target, normalizeVisualCommandText);
+      if (cityResult.matches.length > 1) {
+        await reply('🏦 Найдено несколько территорий с таким названием. Уточните название.');
+        return json({ ok: true, handled: 'bank_query_ambiguous_territory' });
+      }
+
+      let targetType, targetId, targetName;
+      if (cityResult.matches.length === 1) {
+        const city = cityResult.matches[0];
+        targetType = 'treasury';
+        targetId = city.id;
+        targetName = city.name;
+      } else {
+        const resolved = await resolveBankTarget(env, command.target, ensureUserDirectoryTable);
+        if (resolved.error) {
+          await reply(`⚠️ Не удалось найти пользователя или территорию: ${escapeHtml(resolved.error)}`);
+          return json({ ok: true, handled: 'bank_query_target_not_found' });
+        }
+        targetType = 'user';
+        targetId = resolved.telegramId;
+        const profile = await env.DB.prepare(
+          `SELECT mc_nickname,telegram_username FROM users WHERE telegram_id=? LIMIT 1`
+        ).bind(targetId).first();
+        targetName = String(profile?.mc_nickname || (profile?.telegram_username ? `@${profile.telegram_username}` : command.target));
+      }
+
+      if (command.action === 'баланс') {
+        const row = targetType === 'treasury'
+          ? await env.DB.prepare(`
+              SELECT COALESCE((SELECT balance FROM city_treasury WHERE territory_id=?),0) AS balance
+              FROM territories WHERE id=? AND status='approved' LIMIT 1
+            `).bind(targetId, targetId).first()
+          : await env.DB.prepare(`
+              SELECT COALESCE((SELECT balance FROM user_currency WHERE telegram_id=?),0) AS balance
+            `).bind(targetId).first();
+        if (!row) {
+          await reply('⚠️ Территория больше недоступна.');
+          return json({ ok: true, handled: 'bank_query_target_not_found' });
+        }
+        const balance = Number(row.balance || 0);
+        await reply(targetType === 'treasury'
+          ? `🏦 Казна территории «${escapeHtml(targetName)}»: <b>${balance}</b> сц.`
+          : `💎 Баланс пользователя ${formatTelegramNickname(targetName)}: <b>${balance}</b> сц.`);
+        return json({ ok: true, handled: targetType === 'treasury' ? 'bank_treasury_balance' : 'bank_user_balance' });
+      }
+
+      const rows = targetType === 'treasury'
+        ? await env.DB.prepare(`
+            SELECT i.name FROM city_items ci
+            JOIN customization_items i ON i.id=ci.item_id
+            WHERE ci.territory_id=?
+            ORDER BY ci.acquired_at ASC,i.created_at ASC,i.sort_order ASC,i.id ASC
+          `).bind(targetId).all()
+        : await env.DB.prepare(`
+            SELECT i.name FROM user_items ui
+            JOIN customization_items i ON i.id=ui.item_id
+            WHERE ui.telegram_id=?
+            ORDER BY ui.acquired_at ASC,i.created_at ASC,i.sort_order ASC,i.id ASC
+          `).bind(targetId).all();
+      const names = (rows.results || []).map(row => String(row.name || '').trim()).filter(Boolean);
+      const header = targetType === 'treasury'
+        ? `🎒 Инвентарь территории «${escapeHtml(targetName)}»:`
+        : `🎒 Инвентарь пользователя ${formatTelegramNickname(targetName)}:`;
+      const lines = names.length ? names.map(name => `<code>${escapeHtml(name)}</code>`) : ['Инвентарь пуст.'];
+      let chunk = header;
+      for (const line of lines) {
+        if (chunk.length + line.length + 1 > 3800 && chunk !== header) {
+          await reply(chunk);
+          chunk = line;
+        } else {
+          chunk += `\\n${line}`;
+        }
+      }
+      await reply(chunk);
+      return json({ ok: true, handled: targetType === 'treasury' ? 'bank_treasury_inventory' : 'bank_user_inventory' });
+    } catch (error) {
+      console.error('Bank balance/inventory query failed:', error);
+      await reply('⚠️ Не удалось получить баланс или инвентарь. Попробуйте ещё раз.');
+      return json({ ok: false, error: 'Bank query failed' }, 500);
+    }
+  }
+
   async function handleBankMessage(env, update, message) {
     const bankerId = String(env.BANKER_TELEGRAM_ID || '').trim();
     if (!isPrivateBankerMessage(message, bankerId)) return null;
     const rawMessage=message.text || message.caption || '';
     const discountCommand=parseVisualDiscountCommand(rawMessage);
     if(discountCommand)return handleVisualDiscountMessage(env,update,message,discountCommand);
+    const infoCommand = parseBankInfoCommand(rawMessage);
+    if (infoCommand) return handleBankInfoMessage(env, message, infoCommand);
     const command = parseBankCommand(rawMessage);
     if (!command) return null;
     const updateId = Number(update?.update_id);
