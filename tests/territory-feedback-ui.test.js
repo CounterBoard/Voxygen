@@ -37,13 +37,13 @@ test('review creation retains its POST and refresh GET before updating territory
   assert.match(panel, /setTerritory\(v => \(\{ \.\.\.v, reviews: cd\.comments \|\| \[\] \}\)\)/);
 });
 
-test('review edits, removals and replies preserve their endpoints and confirmations', () => {
+test('review deletion is immediate while reply deletion still requires confirmation', () => {
   assert.match(panel, /\/api\/comments\/update/);
   assert.match(panel, /\/api\/comments\/delete/);
   assert.match(panel, /\/api\/comments\/reply/);
   assert.match(panel, /method: 'PATCH'/);
   assert.match(panel, /method: 'DELETE'/);
-  assert.match(panel, /window\.confirm\('Удалить комментарий\?'\)/);
+  assert.doesNotMatch(panel, /window\\.confirm\\('Удалить комментарий\\?'\\)/);
   assert.match(panel, /window\.confirm\('Удалить ответ\?'\)/);
 });
 
