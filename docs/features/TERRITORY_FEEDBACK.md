@@ -40,6 +40,7 @@ The territory detail page embeds a feedback panel for rating territories and man
 - A successful rating still notifies managers when the displayed score changes and triggers territory achievement evaluation.
 - Review creation still enforces the five-review per-user/per-territory quota in the INSERT statement, then notifies managers and evaluates achievements.
 - Only the review author or main inspector can delete a review; a review with a manager reply cannot be edited.
+- Deleting a review does not show a browser confirmation dialog: the request starts immediately, the review is removed from the panel after the API confirms success, and the success notification text is exactly `Отзыв удалён`. Deleting a manager reply remains a separate action and still asks for confirmation.
 - Only territory managers can create, edit or delete replies. The first reply still notifies the review author. Each reply INSERT/UPDATE/DELETE also rechecks the actor's verified owner/manager relationship, approved-territory status and absence of an account-deletion lock inside the write statement. Review edits and review/reply deletions likewise recheck the acting account's deletion lock at the write boundary, closing races where deletion starts after the initial authentication check.
 - Review-list responses provide the nickname snapshot as `mc_nickname`; the frontend displays that nickname and never substitutes `telegram_username` when rendering an author. `POST /api/comments` also returns the newly created review with its `mc_nickname` snapshot; the frontend displays that response immediately and refreshes the list with browser caching disabled, preventing a stale first-render identity.
 - Editing a review recalculates the author's current role (`user`, `inspector` or `main_inspector`) and persists it with the text update. The UI updates the role immediately and reloads the review list so the **Инспектор** badge and role-based ordering reflect promotions and demotions.
@@ -49,6 +50,6 @@ The territory detail page embeds a feedback panel for rating territories and man
 ## Regression coverage
 
 - `tests/territory-feedback-service.test.js` covers rating permissions/side effects, review quota atomicity, the created-review nickname snapshot, reply-protected review editing, write-time manager authorization for replies and review-list response shape.
-- `tests/territory-feedback-ui.test.js` covers frontend routes, payloads, cooldown behavior, role-specific controls, nickname-only author labels, full-width edit rows with square confirmation actions and the 12 px edit-mode spacing rhythm.
+- `tests/territory-feedback-ui.test.js` covers frontend routes, payloads, cooldown behavior, role-specific controls, nickname-only author labels, immediate review deletion with the exact success notice, retained reply-deletion confirmation, full-width edit rows with square confirmation actions and the 12 px edit-mode spacing rhythm.
 
 - The manager reply publish control uses a solid primary-purple background, the primary contrast (white) icon and the same 10 px corner radius as the adjacent reply input.
