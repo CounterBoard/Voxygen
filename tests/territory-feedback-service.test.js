@@ -65,6 +65,7 @@ function harness(overrides = {}) {
     evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
     normalizeUsername: value => value ? `@${String(value).replace(/^@+/, "")}` : "",
     formatTelegramNickname: value => String(value),
+    skinUrlFromTexture: texture => texture ? `https://mc-heads.net/avatar/${texture}/128.png` : null,
     escapeHtml: value => String(value ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c])),
     telegram: async (...args) => { calls.telegram = args; },
     json: (body, status = 200) => ({ body, status }),
@@ -75,6 +76,14 @@ function harness(overrides = {}) {
 function request(body, id = 44) {
   return { json: async () => body };
 }
+
+test("review listing includes skin URLs resolved by the shared profile skin helper", async () => {
+  const texture = "a".repeat(32);
+  const h = harness({ comments: [{ id: "comment-1", mc_nickname: "Steve", skin_texture_id: texture, reply_text: null }] });
+  const result = await h.getComments(request({}), h.env, new URL("https://example.test/api/comments?territoryId=city-1"));
+  assert.equal(result.body.comments[0].skin_url, `https://mc-heads.net/avatar/${texture}/128.png`);
+  assert.ok(h.calls.sql.some(query => query.sql.includes("u.skin_texture_id")));
+});
 
 test("rating save preserves verified-user gate, manager restriction, 20-hour cooldown and side effects", async () => {
   const h = harness();
