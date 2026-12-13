@@ -71,7 +71,7 @@ test("UTC month arithmetic clamps to the destination month's last day",()=>{
 
 test("event labels, coordinates and reminder units preserve user-facing formats",()=>{
   assert.match(eventDateLabel(Date.parse("2026-01-01T00:00:00Z"),"UTC+3"),/03:00/);
-  assert.equal(sanitizeEventCoords(" X 930\\u0000 / Z 1260 ")," X 930 / Z 1260 ");
+  assert.equal(sanitizeEventCoords(" X 930\u0000 / Z 1260 ")," X 930 / Z 1260 ");
   assert.equal(sanitizeEventCoords("930 "),"930 ");
   assert.equal(sanitizeEventCoords(" 930 / 1260 ")," 930 / 1260 ");
   assert.equal(formatEventCoordsInput("930/1260","insertText","/",4),"930 / 1260");
