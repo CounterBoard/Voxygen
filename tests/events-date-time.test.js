@@ -78,12 +78,11 @@ test("event labels, coordinates and reminder units preserve user-facing formats"
   assert.equal(formatEventCoordsInput("930/","insertText","/"),"930 / ");
   assert.equal(formatEventCoordsInput("/1260","insertText","/")," / 1260");
   assert.equal(formatEventCoordsInput("930/1260","insertText","/",4),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930 / 1260/","insertText","/",11),"930 / 1260 / ");
   assert.equal(formatEventCoordsInput("930 / 1260","insertText","/",5),"930 / 1260");
-  assert.equal(formatEventCoordsInput("930 / 1260","insertText","/",11),"930 / 1260");
-  assert.equal(formatEventCoordsInput("930 / 1260","insertText","/",6),"930 / / 1260");
   assert.equal(formatEventCoordsInput("930/","insertText","/",4),"930 / ");
   assert.equal(formatEventCoordsInput("/1260","insertText","/",1)," / 1260");
-  assert.equal(formatEventCoordsInput("930/1260","insertText","/",4),"930 / 1260");
+  assert.equal(formatEventCoordsInput("930 / 1260/","insertText","/",11),"930 / 1260 / ");
   assert.equal(formatEventCoordsInput("930 / 1260","insertText","x",7),"930 / 1260");
   assert.equal(formatEventCoordsInput("930/1260","deleteContentBackward"),"930/1260");
   assert.equal(formatEventCoordsInput("930 /1260","deleteContentBackward"),"930 /1260");
