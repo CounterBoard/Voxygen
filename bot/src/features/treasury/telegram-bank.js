@@ -210,7 +210,7 @@ export function createTelegramBankHandler({
           await reply(chunk);
           chunk = line;
         } else {
-          chunk += `\\n${line}`;
+          chunk += `\n${line}`;
         }
       }
       await reply(chunk);

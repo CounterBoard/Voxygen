@@ -125,7 +125,7 @@ test("banker inventory output lists every visual on separate monospace lines for
     const h = createHarness({ territories, visuals: [{ name: "Blue Banner" }, { name: "Golden Crown" }] });
     const result = await h.handler(h.env, h.update, h.message(`${target} инвентарь`));
     assert.deepEqual(result.body, { ok: true, handled: expected });
-    assert.ok(h.calls.telegram[0].payload.text.includes("<code>Blue Banner</code>\\n<code>Golden Crown</code>"));
+    assert.ok(h.calls.telegram[0].payload.text.includes("<code>Blue Banner</code>\n<code>Golden Crown</code>"));
     assert.equal(h.calls.telegram[0].payload.parse_mode, "HTML");
   }
 });
