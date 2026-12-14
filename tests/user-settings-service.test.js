@@ -187,7 +187,7 @@ test("POST rejects unauthenticated requests before parsing or touching D1", asyn
 
 test("POST clears personal opt-out markers when Defaults explicitly rejoins active global overrides", async () => {
   const globalRows = [
-    { setting_key: "theme", value: "vox", expires_at: Date.now() + 60_000, updated_at: 500 },
+    { setting_key: "theme", value: "mint", expires_at: Date.now() + 60_000, updated_at: 500 },
     { setting_key: "map_zoom", value: "92", expires_at: Date.now() + 60_000, updated_at: 600 },
   ];
   const DB = createDb({
@@ -199,7 +199,7 @@ test("POST clears personal opt-out markers when Defaults explicitly rejoins acti
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": "signed-data" },
     body: JSON.stringify({
-      defaultTheme: "vox", mapZoomPercent: 92,
+      defaultTheme: "mint", mapZoomPercent: 92, personalThemeFallback: "vox", personalMapZoomFallback: 88,
       personalThemeChanged: false, personalMapZoomChanged: false,
       personalThemeUseGlobal: true, personalMapZoomUseGlobal: true,
     }),
@@ -208,8 +208,8 @@ test("POST clears personal opt-out markers when Defaults explicitly rejoins acti
   assert.equal(response.status, 200);
   const write = DB.statements.find(entry => entry.sql.includes("INSERT INTO user_preferences"));
   assert.ok(write);
-  assert.equal(write.values[1], "vox");
-  assert.equal(write.values[5], 92);
+  assert.equal(write.values[1], "vox", "the personal theme fallback remains Vox");
+  assert.equal(write.values[5], 88, "the personal map zoom fallback remains 88 percent");
   assert.equal(write.values[6], 0, "map opt-out marker is cleared");
   assert.equal(write.values[7], 0, "theme opt-out marker is cleared");
   assert.equal(write.values[9], 1, "map marker update is enabled");
