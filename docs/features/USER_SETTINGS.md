@@ -62,14 +62,16 @@ The profile settings modal saves each change automatically; there is no separate
 
 Rapid edits are coalesced with a 350 ms debounce. Requests are serialized so an older snapshot cannot finish after and overwrite a newer one. A successful response is applied to the app only when no newer edit is waiting to be saved. Closing the modal flushes any pending debounced change immediately. The modal does not display a separate autosave status; API errors continue to use the existing error handling.
 
-The `По умолчанию` action resets and persists the complete personal settings set. For theme and map zoom, it first adopts the currently applicable global override (including a permanent override); if no applicable global override exists, it uses the standard personal defaults:
-- Theme: applicable global theme, otherwise `vox` (Vox).
+The `По умолчанию` action resets and persists the complete personal settings set. For theme and map zoom, it adopts any existing, unexpired global override even when that override is currently opted out for this user. Theme is adopted only when it is present in the user's available theme list. If no eligible active global override exists, the standard personal defaults are used:
+- Theme: active global theme when available, otherwise `vox` (Vox).
 - Timezone: `UTC+3`.
-- Personal map zoom: applicable global map zoom, otherwise `88` percent.
+- Personal map zoom: active global map zoom, otherwise `88` percent.
 - New-event notifications: disabled.
 - Territory notifications: enabled for each territory where the user is a founder/mayor (`manager`), disabled for each ordinary resident (`resident`).
 
-The reset also marks theme and zoom as explicit personal choices, preserving the existing opt-out behavior when a global theme or zoom override is active. Because the selected personal values initially match the global values, the effective appearance does not jump; subsequent global changes can still apply because they carry a new update marker. The backend continues to validate territory IDs against the authenticated user's current membership/manager roster.
+When an active global theme or map-zoom override is adopted, the reset explicitly rejoins that global setting: the client sends the corresponding `personalThemeUseGlobal` / `personalMapZoomUseGlobal` flag, and the backend clears that setting's personal opt-out marker. The returned settings therefore report the global override as applicable again; temporary overrides regain their Mint indicator. The two settings rejoin independently. If an override is absent or expired, Defaults uses the standard value and does not claim that a global override is active. Manual theme or zoom edits continue to opt out of the corresponding global setting until the user resets to an active global override or the inspector publishes a new global value.
+
+The backend continues to validate territory IDs against the authenticated user's current membership/manager roster.
 
 ## Regression coverage
 

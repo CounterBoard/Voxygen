@@ -183,3 +183,50 @@ test("POST rejects unauthenticated requests before parsing or touching D1", asyn
   assert.deepEqual(deps.calls, []);
   assert.equal(dbCalls, 0);
 });
+
+
+test("POST clears personal opt-out markers when Defaults explicitly rejoins active global overrides", async () => {
+  const globalRows = [
+    { setting_key: "theme", value: "vox", expires_at: Date.now() + 60_000, updated_at: 500 },
+    { setting_key: "map_zoom", value: "92", expires_at: Date.now() + 60_000, updated_at: 600 },
+  ];
+  const DB = createDb({
+    settings: { default_theme: "vox", timezone: "UTC+3", event_notifications: 0, map_zoom_percent: 70, map_zoom_global_updated_at: 600, theme_global_updated_at: 500 },
+    globalRows,
+  });
+  const service = createUserSettingsService(dependencies());
+  const response = await service.saveUserSettings(new Request("https://voxygen.test/api/user-settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": "signed-data" },
+    body: JSON.stringify({
+      defaultTheme: "vox", mapZoomPercent: 92,
+      personalThemeChanged: false, personalMapZoomChanged: false,
+      personalThemeUseGlobal: true, personalMapZoomUseGlobal: true,
+    }),
+  }), { DB });
+
+  assert.equal(response.status, 200);
+  const write = DB.statements.find(entry => entry.sql.includes("INSERT INTO user_preferences"));
+  assert.ok(write);
+  assert.equal(write.values[1], "vox");
+  assert.equal(write.values[5], 92);
+  assert.equal(write.values[6], 0, "map opt-out marker is cleared");
+  assert.equal(write.values[7], 0, "theme opt-out marker is cleared");
+  assert.equal(write.values[9], 1, "map marker update is enabled");
+  assert.equal(write.values[10], 1, "theme marker update is enabled");
+});
+
+test("POST does not rejoin a global override when the submitted value differs from it", async () => {
+  const DB = createDb({
+    globalRows: [{ setting_key: "map_zoom", value: "92", expires_at: null, updated_at: 600 }],
+  });
+  const service = createUserSettingsService(dependencies());
+  await service.saveUserSettings(new Request("https://voxygen.test/api/user-settings", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mapZoomPercent: 80, personalMapZoomUseGlobal: true }),
+  }), { DB });
+  const write = DB.statements.find(entry => entry.sql.includes("INSERT INTO user_preferences"));
+  assert.equal(write.values[5], 80);
+  assert.equal(write.values[6], 0);
+  assert.equal(write.values[9], 0, "mismatched value cannot clear the opt-out marker");
+});

@@ -118,11 +118,19 @@ export function createUserSettingsService({
     const activeGlobal = await readGlobalSettingOverrides(env, now);
     const submittedTheme = body?.personalThemeChanged === true;
     const submittedZoom = body?.personalMapZoomChanged === true;
-    const themeGlobalMarker = submittedTheme && activeGlobal.theme ? Number(activeGlobal.theme.updatedAt) : 0;
-    const zoomGlobalMarker = submittedZoom && activeGlobal.mapZoomPercent ? Number(activeGlobal.mapZoomPercent.updatedAt) : 0;
     const defaultTheme = normalizeVoxygenTheme(body?.defaultTheme ?? existing?.default_theme ?? 'vox');
-    const timezone = normalizeUserTimezone(body?.timezone ?? existing?.timezone ?? 'UTC+3');
     const mapZoomPercent = normalizeMapZoomPercent(body?.mapZoomPercent ?? existing?.map_zoom_percent ?? 88);
+    // Defaults can explicitly rejoin an active global override even after a personal opt-out.
+    // Only accept the rejoin flag when the submitted value still matches the active override.
+    const useGlobalTheme = body?.personalThemeUseGlobal === true
+      && Boolean(activeGlobal.theme && defaultTheme === activeGlobal.theme.value);
+    const useGlobalZoom = body?.personalMapZoomUseGlobal === true
+      && Boolean(activeGlobal.mapZoomPercent && mapZoomPercent === activeGlobal.mapZoomPercent.value);
+    const updateThemeMarker = submittedTheme || useGlobalTheme;
+    const updateZoomMarker = submittedZoom || useGlobalZoom;
+    const themeGlobalMarker = useGlobalTheme ? 0 : submittedTheme && activeGlobal.theme ? Number(activeGlobal.theme.updatedAt) : 0;
+    const zoomGlobalMarker = useGlobalZoom ? 0 : submittedZoom && activeGlobal.mapZoomPercent ? Number(activeGlobal.mapZoomPercent.updatedAt) : 0;
+    const timezone = normalizeUserTimezone(body?.timezone ?? existing?.timezone ?? 'UTC+3');
     // The former global switch is retired; preserve the column for DB compatibility.
     const allNotifications = 1;
     const eventNotifications = body?.eventNotifications === undefined
@@ -133,7 +141,7 @@ export function createUserSettingsService({
       map_zoom_global_updated_at=CASE WHEN ? THEN excluded.map_zoom_global_updated_at ELSE user_preferences.map_zoom_global_updated_at END,
       theme_global_updated_at=CASE WHEN ? THEN excluded.theme_global_updated_at ELSE user_preferences.theme_global_updated_at END,
       updated_at=excluded.updated_at`)
-      .bind(uid, defaultTheme, timezone, allNotifications, eventNotifications, mapZoomPercent, zoomGlobalMarker, themeGlobalMarker, now, submittedZoom?1:0, submittedTheme?1:0).run();
+      .bind(uid, defaultTheme, timezone, allNotifications, eventNotifications, mapZoomPercent, zoomGlobalMarker, themeGlobalMarker, now, updateZoomMarker?1:0, updateThemeMarker?1:0).run();
     const allowedRows = await env.DB.prepare(`SELECT t.id FROM territories t WHERE t.status='approved' AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?) OR EXISTS(SELECT 1 FROM city_memberships cm WHERE cm.territory_id=t.id AND cm.telegram_id=?))`).bind(uid,uid,uid).all();
     const allowed = new Set((allowedRows.results || []).map(row => String(row.id)));
     for (const item of (Array.isArray(body?.territories) ? body.territories : [])) {

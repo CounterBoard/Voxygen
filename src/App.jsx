@@ -939,6 +939,8 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
   const saveQueueRef = useRef(Promise.resolve());
   const personalZoomChangedRef = useRef(false);
   const personalThemeChangedRef = useRef(false);
+  const personalZoomUseGlobalRef = useRef(false);
+  const personalThemeUseGlobalRef = useRef(false);
   const themeSwipeStart = useRef(null);
   const { closing, requestClose: animateClose } = useAnimatedClose(onClose, 175);
 
@@ -990,7 +992,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
       try{
         setSaving(true);setError('');
         const value=pending.settings;
-        const payload={defaultTheme:String(value.personalTheme??value.defaultTheme??'vox'),mapZoomPercent:normalizeMapZoomPercent(value.personalMapZoomPercent),personalThemeChanged:pending.personalThemeChanged,personalMapZoomChanged:pending.personalMapZoomChanged,timezone:normalizeTimezoneOffset(value.timezone),eventNotifications:Boolean(value.eventNotifications),territories:(value.territories||[]).map(item=>({id:String(item.id),enabled:Boolean(item.enabled)}))};
+        const payload={defaultTheme:String(value.personalTheme??value.defaultTheme??'vox'),mapZoomPercent:normalizeMapZoomPercent(value.personalMapZoomPercent),personalThemeChanged:pending.personalThemeChanged,personalMapZoomChanged:pending.personalMapZoomChanged,personalThemeUseGlobal:pending.personalThemeUseGlobal,personalMapZoomUseGlobal:pending.personalMapZoomUseGlobal,timezone:normalizeTimezoneOffset(value.timezone),eventNotifications:Boolean(value.eventNotifications),territories:(value.territories||[]).map(item=>({id:String(item.id),enabled:Boolean(item.enabled)}))};
         const response=await fetch(API_BASE+'/api/user-settings',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({...payload,initData})});
         const data=await response.json().catch(()=>null);
         if(!response.ok||!data?.ok||!data?.settings)throw new Error(apiErrorMessage(response,data,'Не удалось сохранить настройки.'));
@@ -1001,7 +1003,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
     return saveQueueRef.current;
   }
   function queueSave(nextSettings,immediate=false){
-    pendingSaveRef.current={settings:nextSettings,personalThemeChanged:personalThemeChangedRef.current,personalMapZoomChanged:personalZoomChangedRef.current};
+    pendingSaveRef.current={settings:nextSettings,personalThemeChanged:personalThemeChangedRef.current,personalMapZoomChanged:personalZoomChangedRef.current,personalThemeUseGlobal:personalThemeUseGlobalRef.current,personalMapZoomUseGlobal:personalZoomUseGlobalRef.current};
     if(saveTimerRef.current!==null)window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current=window.setTimeout(()=>{saveTimerRef.current=null;flushSave();},immediate?0:350);
   }
@@ -1028,17 +1030,21 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
   function restoreDefaults(){
     const current=settingsRef.current;
     if(!current)return;
-    personalThemeChangedRef.current=true;
-    personalZoomChangedRef.current=true;
+    const now=Date.now();
     const themeOverride=current.globalOverrides?.theme;
     const zoomOverride=current.globalOverrides?.mapZoomPercent;
-    const themeOverrideActive=Boolean(themeOverride?.applies&&(themeOverride.expiresAt==null||Number(themeOverride.expiresAt)>Date.now()));
-    const zoomOverrideActive=Boolean(zoomOverride?.applies&&(zoomOverride.expiresAt==null||Number(zoomOverride.expiresAt)>Date.now()));
+    const themeIsAvailable=Array.isArray(current.availableThemes)&&current.availableThemes.includes(normalizeThemeId(themeOverride?.value));
+    const themeOverrideActive=Boolean(themeOverride&&(themeOverride.expiresAt==null||Number(themeOverride.expiresAt)>now)&&themeIsAvailable);
+    const zoomOverrideActive=Boolean(zoomOverride&&(zoomOverride.expiresAt==null||Number(zoomOverride.expiresAt)>now));
     const defaultTheme=themeOverrideActive?normalizeThemeId(themeOverride.value):'vox';
     const defaultMapZoom=zoomOverrideActive?normalizeMapZoomPercent(zoomOverride.value):88;
+    personalThemeUseGlobalRef.current=themeOverrideActive;
+    personalZoomUseGlobalRef.current=zoomOverrideActive;
+    personalThemeChangedRef.current=false;
+    personalZoomChangedRef.current=false;
     const globalOverrides={...current.globalOverrides};
-    if(globalOverrides.theme)globalOverrides.theme={...globalOverrides.theme,applies:false};
-    if(globalOverrides.mapZoomPercent)globalOverrides.mapZoomPercent={...globalOverrides.mapZoomPercent,applies:false};
+    if(globalOverrides.theme)globalOverrides.theme={...globalOverrides.theme,applies:themeOverrideActive};
+    if(globalOverrides.mapZoomPercent)globalOverrides.mapZoomPercent={...globalOverrides.mapZoomPercent,applies:zoomOverrideActive};
     const next={...current,globalOverrides,defaultTheme,personalTheme:defaultTheme,timezone:'UTC+3',personalMapZoomPercent:defaultMapZoom,eventNotifications:false,territories:(current.territories||[]).map(item=>({...item,enabled:item.role==='manager'}))};
     settingsRef.current=next;
     setSettings(next);
@@ -1052,7 +1058,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
   const selectedTheme = availableThemeItems[selectedThemeIndex] || THEME_CATALOG.vox;
   const hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null&&Number(settings.globalOverrides.theme.expiresAt)>Date.now());
   const hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null&&Number(settings.globalOverrides.mapZoomPercent.expiresAt)>Date.now());
-  function selectTheme(themeId){personalThemeChangedRef.current=true;patch({personalTheme:themeId,defaultTheme:themeId});}
+  function selectTheme(themeId){personalThemeChangedRef.current=true;personalThemeUseGlobalRef.current=false;patch({personalTheme:themeId,defaultTheme:themeId});}
   function stepTheme(delta){const nextIndex=Math.max(0,Math.min(availableThemeItems.length-1,selectedThemeIndex+delta));const next=availableThemeItems[nextIndex];if(next&&next.id!==selectedThemeId)selectTheme(next.id);}
   function onThemeTouchStart(event){const touch=event.touches?.[0];themeSwipeStart.current=touch?{x:touch.clientX,y:touch.clientY}:null;}
   function onThemeTouchEnd(event){const start=themeSwipeStart.current;themeSwipeStart.current=null;const touch=event.changedTouches?.[0];if(!start||!touch)return;const dx=touch.clientX-start.x,dy=touch.clientY-start.y;if(Math.abs(dx)<36||Math.abs(dx)<Math.abs(dy)*1.2)return;stepTheme(dx<0?1:-1);}
@@ -1082,7 +1088,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Часовой пояс</div>
         <input value={settings.timezone||'UTC+3'} onChange={e=>patch({timezone:keepUtcPrefix(e.target.value)})} onBlur={()=>patch({timezone:normalizeTimezoneOffset(settingsRef.current?.timezone)})} placeholder="UTC+3" aria-label="Часовой пояс" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:11,padding: '11px 12px',color:'var(--theme-color-text-primary)',fontSize:14,marginBottom: 15}}/>
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Масштаб карты</div>
-        <Slider label="Масштаб карты" variant={hasTemporaryGlobalMapZoom?'inspector':'player'} min="1" max="100" step="1" value={settings.personalMapZoomPercent??88} onChange={e=>{personalZoomChangedRef.current=true;patch({personalMapZoomPercent:normalizeMapZoomPercent(e.target.value)})}} style={{'--slider-progress':`${((settings.personalMapZoomPercent??88)-1)/99*100}%`,margin: '4px 0 2px'}}/>
+        <Slider label="Масштаб карты" variant={hasTemporaryGlobalMapZoom?'inspector':'player'} min="1" max="100" step="1" value={settings.personalMapZoomPercent??88} onChange={e=>{personalZoomChangedRef.current=true;personalZoomUseGlobalRef.current=false;patch({personalMapZoomPercent:normalizeMapZoomPercent(e.target.value)})}} style={{'--slider-progress':`${((settings.personalMapZoomPercent??88)-1)/99*100}%`,margin: '4px 0 2px'}}/>
         <div style={{fontSize:12,color:'var(--theme-color-text-primary)',fontWeight:700,textAlign:'center',marginBottom: 15}}>{settings.personalMapZoomPercent??88}%</div>
         <div style={{fontSize:15,fontWeight:750,marginBottom: 4}}>Уведомления</div>
         <div style={{borderTop:'1px solid var(--theme-color-border)',borderBottom:'1px solid var(--theme-color-border)',marginBottom: 8}}>

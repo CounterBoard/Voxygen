@@ -83,6 +83,7 @@ test('the hook effect remains after profile refresh and its documented boundary 
   assert.match(doc, /polls every 15 seconds/);
   assert.match(doc, /AbortController/);
   assert.match(doc, /globalOverrides/);
+  assert.match(doc, /clears that setting's personal opt-out marker/i);
   assert.match(doc, /GlobalSettingsPanel/);
 });
 
@@ -105,8 +106,14 @@ test('profile settings autosave changes and the defaults action restores role-aw
   assert.ok(modal.includes("function restoreDefaults()"));
   assert.ok(modal.includes("const defaultTheme=themeOverrideActive?normalizeThemeId(themeOverride.value):'vox'"));
   assert.ok(modal.includes("const defaultMapZoom=zoomOverrideActive?normalizeMapZoomPercent(zoomOverride.value):88"));
-  assert.ok(modal.includes("Number(themeOverride.expiresAt)>Date.now()"));
-  assert.ok(modal.includes("Number(zoomOverride.expiresAt)>Date.now()"));
+  assert.ok(modal.includes("themeOverride&&(themeOverride.expiresAt==null||Number(themeOverride.expiresAt)>now)"));
+  assert.ok(modal.includes("zoomOverride&&(zoomOverride.expiresAt==null||Number(zoomOverride.expiresAt)>now)"));
+  assert.ok(modal.includes("personalThemeUseGlobal:pending.personalThemeUseGlobal"));
+  assert.ok(modal.includes("personalMapZoomUseGlobal:pending.personalMapZoomUseGlobal"));
+  assert.ok(modal.includes("personalThemeUseGlobalRef.current=themeOverrideActive"));
+  assert.ok(modal.includes("personalZoomUseGlobalRef.current=zoomOverrideActive"));
+  assert.ok(modal.includes("globalOverrides.theme={...globalOverrides.theme,applies:themeOverrideActive}"));
+  assert.ok(modal.includes("globalOverrides.mapZoomPercent={...globalOverrides.mapZoomPercent,applies:zoomOverrideActive}"));
   assert.ok(modal.includes("setTimeout(()=>{\n      const current=settingsRef.current;"));
   assert.ok(modal.includes("timezone:'UTC+3',personalMapZoomPercent:defaultMapZoom,eventNotifications:false"));
   assert.ok(modal.includes("defaultTheme,personalTheme:defaultTheme"));
