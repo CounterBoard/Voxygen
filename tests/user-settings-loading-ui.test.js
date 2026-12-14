@@ -121,8 +121,8 @@ test('profile settings autosave changes and the defaults action restores role-aw
   assert.ok(modal.includes("timezone:'UTC+3',personalMapZoomPercent:88,eventNotifications:false"));
   assert.ok(modal.includes("defaultTheme:'vox',personalTheme:'vox'"));
   assert.ok(modal.includes("enabled:item.role==='manager'"));
-  assert.ok(modal.includes("hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null&&Number(settings.globalOverrides.theme.expiresAt)>Date.now())"));
-  assert.ok(modal.includes("hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null&&Number(settings.globalOverrides.mapZoomPercent.expiresAt)>Date.now())"));
+  assert.ok(modal.includes("hasTemporaryGlobalTheme=Boolean(activeGlobalTheme&&settings.globalOverrides.theme.expiresAt!=null)"));
+  assert.ok(modal.includes("hasTemporaryGlobalMapZoom=Boolean(activeGlobalMapZoom&&settings.globalOverrides.mapZoomPercent.expiresAt!=null)"));
   assert.ok(modal.includes("atlas-theme-arrow--global"));
   assert.ok(modal.includes("variant={hasTemporaryGlobalMapZoom?'inspector':'player'}"));
   assert.ok(modal.includes('const displayedMapZoom=activeGlobalMapZoom?normalizeMapZoomPercent(settings.globalOverrides.mapZoomPercent.value):normalizeMapZoomPercent(settings?.personalMapZoomPercent??88)'));
