@@ -96,7 +96,7 @@ test('settings failures retain HTTP status, API code and request ID for diagnosi
   assert.ok(hook.indexOf('const data = await response.json().catch(() => null)') < hook.indexOf('if (!response.ok || !data?.ok || !data?.settings)'));
 });
 
-test('profile settings autosave changes and the defaults action restores role-aware values', () => {
+test('profile settings autosave and Defaults preserve effective global values with personal fallbacks', () => {
   const start = app.indexOf('function ProfileSettingsModal(');
   const end = app.indexOf('function ProfileScreen(', start);
   const modal = app.slice(start, end);
