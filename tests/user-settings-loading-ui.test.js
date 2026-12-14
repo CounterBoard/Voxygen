@@ -103,7 +103,7 @@ test('profile settings autosave changes and the defaults action restores role-aw
   assert.ok(modal.includes('function flushSave()'));
   assert.ok(modal.includes('function closeSettings(){flushSave();animateClose();}'));
   assert.ok(modal.includes("function restoreDefaults()"));
-  assert.ok(modal.includes("const defaultTheme=current.globalOverrides?.theme?.applies?normalizeThemeId(current.globalOverrides.theme.value):'vox'"));
+  assert.ok(modal.includes("const defaultTheme=themeOverrideActive?normalizeThemeId(themeOverride.value):'vox'"));
   assert.ok(modal.includes("const defaultMapZoom=zoomOverrideActive?normalizeMapZoomPercent(zoomOverride.value):88"));
   assert.ok(modal.includes("Number(themeOverride.expiresAt)>Date.now()"));
   assert.ok(modal.includes("Number(zoomOverride.expiresAt)>Date.now()"));
