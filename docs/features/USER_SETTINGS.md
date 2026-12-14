@@ -79,4 +79,4 @@ The backend continues to validate territory IDs against the authenticated user's
 
 This extraction does not change the Worker route, settings response shape, timezone format, theme precedence, map zoom calculation or global override persistence behavior.
 
-The profile settings modal header is sticky within the scrollable card. Its title and Save action have explicit 8 px top and bottom insets, with 8 px between the header and the following content; horizontal insets continue to use `--theme-modal-content-padding`. The header background uses a vertical gradient: it remains solid at the top and fades to transparent at the bottom. The horizontal control gap uses `--theme-space-3`.
+The profile settings modal header is sticky within the scrollable card. Its title and Save action use `--theme-modal-content-padding` (15 px) on all four sides, and the gap below the header uses the same token. The header background stays fully opaque through the upper 75% of its height and fades to transparent only across the lower 25%. The horizontal control gap uses `--theme-space-3`.
