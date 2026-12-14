@@ -778,12 +778,12 @@ test('visual color palettes are horizontally centered in editor, creation form a
 
 test('theme picker arrows use Mint only while a temporary global theme override applies', () => {
   assert.equal((app.match(/atlas-theme-arrow--global/g)||[]).length,4);
-  assert.ok(app.includes("hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null&&Number(settings.globalOverrides.theme.expiresAt)>Date.now())"));
+  assert.ok(app.includes("hasTemporaryGlobalTheme=Boolean(activeGlobalTheme&&settings.globalOverrides.theme.expiresAt!=null)"));
   assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow{border:1px solid var(--theme-color-action-primary-border)!important;background:var(--theme-color-action-primary-soft)!important;color:var(--theme-color-action-primary)!important;}'));
   assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow--global{border-color:var(--theme-color-status-success-border)!important;background:var(--theme-color-status-success-soft)!important;color:var(--theme-color-status-success)!important;}'));
   assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow--global svg{stroke:var(--theme-color-status-success)!important;}'));
   assert.ok(app.includes("variant={hasTemporaryGlobalMapZoom?'inspector':'player'}"));
-  assert.ok(app.includes("const hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null&&Number(settings.globalOverrides.mapZoomPercent.expiresAt)>Date.now())"));
+  assert.ok(app.includes("hasTemporaryGlobalMapZoom=Boolean(activeGlobalMapZoom&&settings.globalOverrides.mapZoomPercent.expiresAt!=null)"));
   assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow:disabled{opacity:1!important;filter:none!important;}'));
 });
 
