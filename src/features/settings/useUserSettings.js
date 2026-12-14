@@ -83,7 +83,7 @@ export function useUserSettings({ setVoxView, ui = {} }) {
         const value = data.settings;
         applyUserSettings(value, { markTimezoneReady: true, clearTimezoneError: true });
         if (expiryTimer !== null) window.clearTimeout(expiryTimer);
-        const expiries = [value.globalOverrides?.mapZoomPercent?.expiresAt].map(Number).filter(at => Number.isFinite(at) && at > Date.now());
+        const expiries = [value.globalOverrides?.theme?.expiresAt, value.globalOverrides?.mapZoomPercent?.expiresAt].map(Number).filter(at => Number.isFinite(at) && at > Date.now());
         if (expiries.length) {
           const nextExpiry = Math.min(...expiries);
           expiryTimer = window.setTimeout(loadSettings, Math.min(2147480000, Math.max(500, nextExpiry - Date.now() + 250)));
