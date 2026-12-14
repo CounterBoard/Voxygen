@@ -118,8 +118,8 @@ test('profile settings autosave changes and the defaults action restores role-aw
   assert.ok(modal.includes("globalOverrides.theme={...globalOverrides.theme,applies:themeOverrideActive}"));
   assert.ok(modal.includes("globalOverrides.mapZoomPercent={...globalOverrides.mapZoomPercent,applies:zoomOverrideActive}"));
   assert.ok(modal.includes("setTimeout(()=>{\n      const current=settingsRef.current;"));
-  assert.ok(modal.includes("timezone:'UTC+3',personalMapZoomPercent:defaultMapZoom,eventNotifications:false"));
-  assert.ok(modal.includes("defaultTheme,personalTheme:defaultTheme"));
+  assert.ok(modal.includes("timezone:'UTC+3',personalMapZoomPercent:88,eventNotifications:false"));
+  assert.ok(modal.includes("defaultTheme:'vox',personalTheme:'vox'"));
   assert.ok(modal.includes("enabled:item.role==='manager'"));
   assert.ok(modal.includes("hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null&&Number(settings.globalOverrides.theme.expiresAt)>Date.now())"));
   assert.ok(modal.includes("hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null&&Number(settings.globalOverrides.mapZoomPercent.expiresAt)>Date.now())"));
