@@ -63,9 +63,9 @@ The profile settings modal saves each change automatically; there is no separate
 Rapid edits are coalesced with a 350 ms debounce. Requests are serialized so an older snapshot cannot finish after and overwrite a newer one. A successful response is applied to the app only when no newer edit is waiting to be saved. Closing the modal flushes any pending debounced change immediately. The modal does not display a separate autosave status; API errors continue to use the existing error handling.
 
 The `По умолчанию` action resets and persists the complete personal settings set. For theme and map zoom, it adopts any existing, unexpired global override even when that override is currently opted out for this user. Theme is adopted only when it is present in the user's available theme list. If no eligible active global override exists, the standard personal defaults are used:
-- Theme: active global theme when available, otherwise `vox` (Vox).
+- Personal theme fallback: `vox` (Vox); an active global theme remains effective until its override ends.
 - Timezone: `UTC+3`.
-- Personal map zoom: active global map zoom, otherwise `88` percent.
+- Personal map-zoom fallback: `88` percent; an active global map-zoom value is displayed and applied until its override ends.
 - New-event notifications: disabled.
 - Territory notifications: enabled for each territory where the user is a founder/mayor (`manager`), disabled for each ordinary resident (`resident`).
 
