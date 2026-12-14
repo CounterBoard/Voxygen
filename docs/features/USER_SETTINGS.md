@@ -78,3 +78,5 @@ The backend continues to validate territory IDs against the authenticated user's
 `tests/user-settings-loading-ui.test.js` protects the request/auth/cache/timeout contract, cancellation and stale-response handling, visibility/polling/expiry timers, settings normalization, viewport reset, save/retry integration and effect ordering relative to profile refresh. `tests/user-settings-service.test.js` also verifies that an expired global map zoom is ignored and the user's personal zoom is restored.
 
 This extraction does not change the Worker route, settings response shape, timezone format, theme precedence, map zoom calculation or global override persistence behavior.
+
+The profile settings modal header is sticky within the scrollable card. Its background spans the full inner card width, while the title and Save action use the same `--theme-modal-content-padding` inset on all four sides. The header-to-content spacing and horizontal control gap use the shared `--theme-modal-content-padding` and `--theme-space-3` tokens rather than one-off pixel values.
