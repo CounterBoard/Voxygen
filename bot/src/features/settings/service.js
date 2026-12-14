@@ -118,14 +118,18 @@ export function createUserSettingsService({
     const activeGlobal = await readGlobalSettingOverrides(env, now);
     const submittedTheme = body?.personalThemeChanged === true;
     const submittedZoom = body?.personalMapZoomChanged === true;
-    const defaultTheme = normalizeVoxygenTheme(body?.defaultTheme ?? existing?.default_theme ?? 'vox');
-    const mapZoomPercent = normalizeMapZoomPercent(body?.mapZoomPercent ?? existing?.map_zoom_percent ?? 88);
+    const requestedTheme = normalizeVoxygenTheme(body?.defaultTheme ?? existing?.default_theme ?? 'vox');
+    const requestedZoom = normalizeMapZoomPercent(body?.mapZoomPercent ?? existing?.map_zoom_percent ?? 88);
     // Defaults can explicitly rejoin an active global override even after a personal opt-out.
     // Only accept the rejoin flag when the submitted value still matches the active override.
     const useGlobalTheme = body?.personalThemeUseGlobal === true
-      && Boolean(activeGlobal.theme && defaultTheme === activeGlobal.theme.value);
+      && Boolean(activeGlobal.theme && requestedTheme === activeGlobal.theme.value);
     const useGlobalZoom = body?.personalMapZoomUseGlobal === true
-      && Boolean(activeGlobal.mapZoomPercent && mapZoomPercent === activeGlobal.mapZoomPercent.value);
+      && Boolean(activeGlobal.mapZoomPercent && requestedZoom === activeGlobal.mapZoomPercent.value);
+    // Defaults rejoins the global value without replacing the personal fallback.
+    // Once the override expires, the standard Vox / 88% preferences become effective.
+    const defaultTheme = useGlobalTheme ? normalizeVoxygenTheme(body?.personalThemeFallback ?? 'vox') : requestedTheme;
+    const mapZoomPercent = useGlobalZoom ? normalizeMapZoomPercent(body?.personalMapZoomFallback ?? 88) : requestedZoom;
     const updateThemeMarker = submittedTheme || useGlobalTheme;
     const updateZoomMarker = submittedZoom || useGlobalZoom;
     const themeGlobalMarker = useGlobalTheme ? 0 : submittedTheme && activeGlobal.theme ? Number(activeGlobal.theme.updatedAt) : 0;
