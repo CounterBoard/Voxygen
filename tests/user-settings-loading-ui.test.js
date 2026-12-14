@@ -40,6 +40,7 @@ test('settings refresh keeps visibility, 15-second polling and global zoom expir
   assert.ok(hook.includes("if (document.visibilityState === 'visible') loadSettings()"));
   assert.ok(hook.includes('else cancelSettingsRequest()'));
   assert.ok(hook.includes('window.setInterval(loadSettings, 15000)'));
+  assert.ok(hook.includes('value.globalOverrides?.theme?.expiresAt'));
   assert.ok(hook.includes('value.globalOverrides?.mapZoomPercent?.expiresAt'));
   assert.ok(hook.includes('window.setTimeout(loadSettings, Math.min(2147480000'));
   assert.ok(hook.includes('window.clearInterval(intervalTimer)'));
@@ -110,6 +111,8 @@ test('profile settings autosave changes and the defaults action restores role-aw
   assert.ok(modal.includes("zoomOverride&&(zoomOverride.expiresAt==null||Number(zoomOverride.expiresAt)>now)"));
   assert.ok(modal.includes("personalThemeUseGlobal:pending.personalThemeUseGlobal"));
   assert.ok(modal.includes("personalMapZoomUseGlobal:pending.personalMapZoomUseGlobal"));
+  assert.ok(modal.includes("personalThemeFallback:pending.personalThemeFallback"));
+  assert.ok(modal.includes("personalMapZoomFallback:pending.personalMapZoomFallback"));
   assert.ok(modal.includes("personalThemeUseGlobalRef.current=themeOverrideActive"));
   assert.ok(modal.includes("personalZoomUseGlobalRef.current=zoomOverrideActive"));
   assert.ok(modal.includes("globalOverrides.theme={...globalOverrides.theme,applies:themeOverrideActive}"));
@@ -122,6 +125,10 @@ test('profile settings autosave changes and the defaults action restores role-aw
   assert.ok(modal.includes("hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null&&Number(settings.globalOverrides.mapZoomPercent.expiresAt)>Date.now())"));
   assert.ok(modal.includes("atlas-theme-arrow--global"));
   assert.ok(modal.includes("variant={hasTemporaryGlobalMapZoom?'inspector':'player'}"));
+  assert.ok(modal.includes('const displayedMapZoom=activeGlobalMapZoom?normalizeMapZoomPercent(settings.globalOverrides.mapZoomPercent.value):normalizeMapZoomPercent(settings?.personalMapZoomPercent??88)'));
+  assert.ok(modal.includes('value={displayedMapZoom}'));
+  assert.ok(modal.includes("personalThemeFallback:personalThemeUseGlobalRef.current?'vox':undefined"));
+  assert.ok(modal.includes('personalMapZoomFallback:personalZoomUseGlobalRef.current?88:undefined'));
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);
   assert.match(modal, /<Button onClick=\{restoreDefaults\} fullWidth style=\{\{marginTop: 8\}\}>По умолчанию<\/Button>/);
   assert.doesNotMatch(modal, /<Button onClick={save}/);
