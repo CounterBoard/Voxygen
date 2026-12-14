@@ -777,7 +777,7 @@ test('visual color palettes are horizontally centered in editor, creation form a
 });
 
 test('theme picker arrows use Mint only while a temporary global theme override applies', () => {
-  assert.equal((app.match(/atlas-theme-arrow--global/g)||[]).length,3);
+  assert.equal((app.match(/atlas-theme-arrow--global/g)||[]).length,4);
   assert.ok(app.includes("hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null)"));
   assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow{border:1px solid var(--theme-color-action-primary-border)!important;background:var(--theme-color-action-primary-soft)!important;color:var(--theme-color-action-primary)!important;}'));
   assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow--global{border-color:var(--theme-color-status-success-border)!important;background:var(--theme-color-status-success-soft)!important;color:var(--theme-color-status-success)!important;}'));
