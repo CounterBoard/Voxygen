@@ -1,8 +1,8 @@
-# Correct visible profile settings header top spacing
+# Balance profile settings header insets and section gap
 
 **Date:** 2026-12-15
 
-- Offset the sticky header upward by the 15 px modal content-padding token to correct the oversized visible top gap above Save.
-- Increase the header's bottom margin by the same 15 px so the following settings section does not move.
-- Preserve 15 px horizontal insets, bottom padding and the lower-quarter fade.
+- Remove the negative top offset so the Save action returns to a 15 px inset matching the modal's side padding.
+- Reduce the extra gap below the sticky header to 15 px, keeping the “Основные” section closer to the title.
+- Preserve the horizontal insets, bottom padding and lower-quarter fade.
 - Update the settings UI regression assertion and feature documentation.
