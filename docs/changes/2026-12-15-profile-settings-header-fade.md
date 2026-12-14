@@ -1,8 +1,7 @@
-# Equal profile settings header insets and lower-quarter fade
+# Align profile settings header top inset
 
 **Date:** 2026-12-15
 
-- Match the sticky header's top and bottom insets to its 15 px horizontal insets.
-- Increase the gap below the header to 15 px so the title is not crowded by the next section.
-- Keep the header fully opaque through 75% of its height and fade only its lower quarter to transparency.
+- Set the sticky header's top offset to zero so the modal's 15 px content padding is not added a second time by sticky positioning.
+- Keep the 15 px horizontal and bottom insets, lower-quarter background fade and spacing below the header.
 - Update the settings UI regression assertion and feature documentation.
