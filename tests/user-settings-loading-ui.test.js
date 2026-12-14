@@ -130,6 +130,8 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("personalThemeFallback:personalThemeUseGlobalRef.current?'vox':undefined"));
   assert.ok(modal.includes('personalMapZoomFallback:personalZoomUseGlobalRef.current?88:undefined'));
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);
-  assert.match(modal, /<Button onClick=\{restoreDefaults\} fullWidth style=\{\{marginTop: 8\}\}>По умолчанию<\/Button>/);
+  assert.match(modal, /<div style=\{\{position:'sticky',top:0,zIndex:5/);
+  assert.match(modal, /<IconButton icon=\{Save\} label="Сохранить настройки и закрыть" title="Сохранить настройки" variant="primary" onClick=\{closeSettings\}/);
+  assert.match(modal, /<Button onClick=\{restoreDefaults\} fullWidth style=\{\{marginTop: 8,border:'1px solid var\(--theme-color-action-primary-border\)',background:'var\(--theme-color-action-primary-soft\)',color:'var\(--theme-color-action-primary\)'\}\}>По умолчанию<\/Button>/);
   assert.doesNotMatch(modal, /<Button onClick={save}/);
 });

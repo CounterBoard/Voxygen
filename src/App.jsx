@@ -33,7 +33,7 @@ import { WORLD_MAP_GEOMETRY, worldCoordinateToPercent, isValidWorldCoordinate, n
 import {
   Map as MapIcon, List as ListIcon, MessageCircle, X, ChevronLeft, ChevronRight, Camera,
   Plus, Star, User, Sparkles, UserPlus, Trash2, Pencil, ShieldCheck, Clock,
-  CalendarDays, ImagePlus, Settings
+  CalendarDays, ImagePlus, Settings, Save
 } from 'lucide-react';
 
 const EVENT_UI = { MinecraftText, FixedToast, Field, TextAreaField, apiErrorMessage, safeCaughtError, stripMinecraftCodes, readEventImage };
@@ -1069,9 +1069,9 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
 
     return <div className={'atlas-overlay'+(closing?' atlas-closing':'')} style={{position:'fixed',inset:0,zIndex:130,background:'var(--theme-color-overlay-scrim)',display:'flex',alignItems:'center',justifyContent:'center',padding: 'calc(env(safe-area-inset-top) + 12px) 12px calc(69px + env(safe-area-inset-bottom) + 12px)'}} onClick={closeSettings}>
     <div onClick={e=>e.stopPropagation()} className={'atlas-modal-shell'+(closing?' atlas-closing':'')} style={{width:'min(var(--theme-modal-max-width),100%)',maxHeight:'min(var(--theme-modal-max-height-settings), var(--theme-modal-viewport-safe-height), calc(100vh - 93px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))',overflowY:'auto',background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-modal)',padding: 'var(--theme-modal-content-padding)',boxSizing:'border-box'}}>
-      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap: 12,marginBottom: 15}}>
+      <div style={{position:'sticky',top:0,zIndex:5,display:'flex',alignItems:'center',justifyContent:'space-between',gap: 12,marginTop:'calc(-1 * var(--theme-modal-content-padding))',paddingTop:'var(--theme-modal-content-padding)',paddingBottom:8,marginBottom:15,background:'var(--theme-color-surface)'}}>
         <div className="atlas-display" style={{fontSize:19,fontWeight:750}}>Настройки</div>
-        <IconButton icon={X} label="Закрыть настройки" onClick={closeSettings} />
+        <IconButton icon={Save} label="Сохранить настройки и закрыть" title="Сохранить настройки" variant="primary" onClick={closeSettings} style={{background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',border:'1px solid var(--theme-color-action-primary)'}} />
       </div>
       {loading?<div style={{padding: '24px 0',textAlign:'center',fontSize:13,color:'var(--theme-color-text-muted)'}}>Загрузка настроек…</div>:!settings?<div style={{fontSize:12.5,color:'var(--theme-color-status-danger)',lineHeight:1.5}}>
         {error||'Настройки недоступны.'}
@@ -1100,7 +1100,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         {(settings.territories||[]).length>0&&<div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 4}}>Уведомления территорий</div>}
         {(settings.territories||[]).map(item=><div key={item.id} style={{borderBottom:'1px solid var(--theme-color-border)'}}><ToggleField label={<span>Территория <MinecraftText text={item.name}/></span>} description={item.role==='manager'?'Основатель/мэр':'Житель'} checked={Boolean(item.enabled)} onChange={enabled=>changeTerritory(item.id,enabled)}/></div>)}
         {error&&<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop: 10}}>{error}</div>}
-        <Button onClick={restoreDefaults} fullWidth style={{marginTop: 8}}>По умолчанию</Button>
+        <Button onClick={restoreDefaults} fullWidth style={{marginTop: 8,border:'1px solid var(--theme-color-action-primary-border)',background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)'}}>По умолчанию</Button>
       </>}
     </div>
   </div>;

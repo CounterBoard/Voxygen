@@ -58,7 +58,7 @@ The hook imports theme, map zoom and timezone normalization helpers from their c
 
 ## Profile settings autosave and defaults
 
-The profile settings modal saves each change automatically; there is no separate Save button. Theme, timezone, map zoom, event notifications and per-territory notification preferences all use the existing authenticated `POST /api/user-settings` contract.
+The profile settings modal saves each change automatically; there is no separate Save button. The modal header remains sticky at the top edge of the scrollable settings card; its filled purple Save icon flushes pending autosaves before closing. The `По умолчанию` action uses the outlined purple treatment shared with the event cover file-picker control. Theme, timezone, map zoom, event notifications and per-territory notification preferences all use the existing authenticated `POST /api/user-settings` contract.
 
 Rapid edits are coalesced with a 350 ms debounce. Requests are serialized so an older snapshot cannot finish after and overwrite a newer one. A successful response is applied to the app only when no newer edit is waiting to be saved. Closing the modal flushes any pending debounced change immediately. The modal does not display a separate autosave status; API errors continue to use the existing error handling.
 
