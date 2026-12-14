@@ -103,8 +103,15 @@ test('profile settings autosave changes and the defaults action restores role-aw
   assert.ok(modal.includes('function flushSave()'));
   assert.ok(modal.includes('function closeSettings(){flushSave();animateClose();}'));
   assert.ok(modal.includes("function restoreDefaults()"));
-  assert.ok(modal.includes("defaultTheme:'vox',personalTheme:'vox',timezone:'UTC+3',personalMapZoomPercent:88,eventNotifications:false"));
+  assert.ok(modal.includes("const defaultTheme=current.globalOverrides?.theme?.applies?normalizeThemeId(current.globalOverrides.theme.value):'vox'"));
+  assert.ok(modal.includes("const defaultMapZoom=current.globalOverrides?.mapZoomPercent?.applies?normalizeMapZoomPercent(current.globalOverrides.mapZoomPercent.value):88"));
+  assert.ok(modal.includes("timezone:'UTC+3',personalMapZoomPercent:defaultMapZoom,eventNotifications:false"));
+  assert.ok(modal.includes("defaultTheme,personalTheme:defaultTheme"));
   assert.ok(modal.includes("enabled:item.role==='manager'"));
+  assert.ok(modal.includes("hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null)"));
+  assert.ok(modal.includes("hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null)"));
+  assert.ok(modal.includes("atlas-theme-arrow--global"));
+  assert.ok(modal.includes("variant={hasTemporaryGlobalMapZoom?'inspector':'player'}"));
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);
   assert.match(modal, /<Button onClick=\{restoreDefaults\} fullWidth style=\{\{marginTop: 8\}\}>По умолчанию<\/Button>/);
   assert.doesNotMatch(modal, /<Button onClick={save}/);

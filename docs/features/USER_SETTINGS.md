@@ -42,6 +42,8 @@ The shared `applyUserSettings` method:
 
 The next active global map-zoom expiry is read from `globalOverrides.mapZoomPercent.expiresAt`. The hook schedules a refresh just after that expiry, so the app switches back to the current personal preference without requiring a reload. The backend excludes expired overrides from `globalOverrides` and returns the personal map zoom as the effective value; an expired database row does not remain effective merely because it is still stored.
 
+Each non-null `globalOverrides.theme` / `globalOverrides.mapZoomPercent` entry includes `applies`, true only when that global value is effective for this user (the user has not opted out through a personal change; theme access rules are also satisfied). The profile settings modal combines this flag with a non-null `expiresAt` to show temporary inspector overrides in mint: theme navigation arrows and the active map-zoom slider track/thumb. Permanent global overrides remain effective but do not use the temporary mint treatment. When the user changes a setting personally, its local override indicator clears immediately; the backend marker preserves that opt-out after refresh.
+
 Profile settings saves call `applyUserSettings` and trigger a retry refresh. `GlobalSettingsPanel` calls the same apply method after a successful change. Event screens receive `timezoneOffset`, readiness/error state and the retry callback.
 
 ## Backend service boundary
@@ -60,14 +62,14 @@ The profile settings modal saves each change automatically; there is no separate
 
 Rapid edits are coalesced with a 350 ms debounce. Requests are serialized so an older snapshot cannot finish after and overwrite a newer one. A successful response is applied to the app only when no newer edit is waiting to be saved. Closing the modal flushes any pending debounced change immediately. The modal does not display a separate autosave status; API errors continue to use the existing error handling.
 
-The `По умолчанию` action resets and persists the complete personal settings set:
-- Theme: `vox` (Vox).
+The `По умолчанию` action resets and persists the complete personal settings set. For theme and map zoom, it first adopts the currently applicable global override (including a permanent override); if no applicable global override exists, it uses the standard personal defaults:
+- Theme: applicable global theme, otherwise `vox` (Vox).
 - Timezone: `UTC+3`.
-- Personal map zoom: `88` percent.
+- Personal map zoom: applicable global map zoom, otherwise `88` percent.
 - New-event notifications: disabled.
 - Territory notifications: enabled for each territory where the user is a founder/mayor (`manager`), disabled for each ordinary resident (`resident`).
 
-The reset also marks theme and zoom as explicit personal choices, preserving the existing opt-out behavior when a global theme or zoom override is active. The backend continues to validate territory IDs against the authenticated user's current membership/manager roster.
+The reset also marks theme and zoom as explicit personal choices, preserving the existing opt-out behavior when a global theme or zoom override is active. Because the selected personal values initially match the global values, the effective appearance does not jump; subsequent global changes can still apply because they carry a new update marker. The backend continues to validate territory IDs against the authenticated user's current membership/manager roster.
 
 ## Regression coverage
 

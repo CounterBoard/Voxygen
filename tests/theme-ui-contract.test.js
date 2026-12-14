@@ -776,10 +776,14 @@ test('visual color palettes are horizontally centered in editor, creation form a
   assert.ok(visual.includes("justifyContent:'center',gap: 6,flexWrap:'wrap'"));
 });
 
-test('theme picker arrows enforce the same Purple action surface and glyph as event links', () => {
-  assert.equal((app.match(/className="press atlas-theme-arrow"/g)||[]).length,2);
+test('theme picker arrows use Mint only while a temporary global theme override applies', () => {
+  assert.equal((app.match(/atlas-theme-arrow--global/g)||[]).length,3);
+  assert.ok(app.includes("hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null)"));
   assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow{border:1px solid var(--theme-color-action-primary-border)!important;background:var(--theme-color-action-primary-soft)!important;color:var(--theme-color-action-primary)!important;}'));
-  assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow svg{stroke:var(--theme-color-action-primary)!important;}'));
+  assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow--global{border-color:var(--theme-color-status-success-border)!important;background:var(--theme-color-status-success-soft)!important;color:var(--theme-color-status-success)!important;}'));
+  assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow--global svg{stroke:var(--theme-color-status-success)!important;}'));
+  assert.ok(app.includes("variant={hasTemporaryGlobalMapZoom?'inspector':'player'}"));
+  assert.ok(app.includes("const hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null)"));
   assert.ok(app.includes('#root .atlas-root .atlas-theme-arrow:disabled{opacity:1!important;filter:none!important;}'));
 });
 

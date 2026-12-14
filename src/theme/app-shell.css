@@ -253,6 +253,8 @@
         #root .atlas-root .event-reminder-unit-switch>.event-reminder-unit-option:active{transform:none!important;filter:none!important;}
         #root .atlas-root .atlas-theme-arrow{border:1px solid var(--theme-color-action-primary-border)!important;background:var(--theme-color-action-primary-soft)!important;color:var(--theme-color-action-primary)!important;}
         #root .atlas-root .atlas-theme-arrow svg{stroke:var(--theme-color-action-primary)!important;}
+        #root .atlas-root .atlas-theme-arrow--global{border-color:var(--theme-color-status-success-border)!important;background:var(--theme-color-status-success-soft)!important;color:var(--theme-color-status-success)!important;}
+        #root .atlas-root .atlas-theme-arrow--global svg{stroke:var(--theme-color-status-success)!important;}
         #root .atlas-root .atlas-theme-arrow:active{transform:scale(.98);}
         #root .atlas-root .atlas-theme-arrow:disabled{opacity:1!important;filter:none!important;}
         #root .atlas-root .atlas-inventory-image--equipped{border:2px solid #6EE7B7!important;outline:none!important;box-shadow:inset 0 0 0 1px rgba(110,231,183,.2),0 0 0 1px rgba(110,231,183,.12)!important;}

@@ -88,6 +88,8 @@ test("GET preserves effective theme, global zoom, timezone and territory respons
   assert.deepEqual(body.settings.availableThemes, ["vox"]);
   assert.equal(body.settings.personalMapZoomPercent, 66);
   assert.equal(body.settings.mapZoomPercent, 82);
+  assert.equal(body.settings.globalOverrides.theme.applies, true);
+  assert.equal(body.settings.globalOverrides.mapZoomPercent.applies, true);
   assert.equal(body.settings.timezone, "UTC+5");
   assert.equal(body.settings.allNotifications, true);
   assert.equal(body.settings.eventNotifications, true);
@@ -131,6 +133,8 @@ test("GET respects personal override opt-out markers and retains the safe vox fa
   assert.equal(body.settings.personalTheme, "vox");
   assert.equal(body.settings.personalMapZoomPercent, 61);
   assert.equal(body.settings.mapZoomPercent, 61);
+  assert.equal(body.settings.globalOverrides.theme.applies, false);
+  assert.equal(body.settings.globalOverrides.mapZoomPercent.applies, false);
   assert.equal(body.settings.timezone, "UTC+3");
 });
 

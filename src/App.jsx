@@ -985,6 +985,8 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
     const current=settingsRef.current;
     if(!current)return;
     const next={...current,...values};
+    if(Object.prototype.hasOwnProperty.call(values,'personalTheme')&&next.globalOverrides?.theme)next.globalOverrides={...next.globalOverrides,theme:{...next.globalOverrides.theme,applies:false}};
+    if(Object.prototype.hasOwnProperty.call(values,'personalMapZoomPercent')&&next.globalOverrides?.mapZoomPercent)next.globalOverrides={...next.globalOverrides,mapZoomPercent:{...next.globalOverrides.mapZoomPercent,applies:false}};
     settingsRef.current=next;
     setSettings(next);
     queueSave(next);
@@ -1004,7 +1006,12 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
     if(!current)return;
     personalThemeChangedRef.current=true;
     personalZoomChangedRef.current=true;
-    const next={...current,defaultTheme:'vox',personalTheme:'vox',timezone:'UTC+3',personalMapZoomPercent:88,eventNotifications:false,territories:(current.territories||[]).map(item=>({...item,enabled:item.role==='manager'}))};
+    const defaultTheme=current.globalOverrides?.theme?.applies?normalizeThemeId(current.globalOverrides.theme.value):'vox';
+    const defaultMapZoom=current.globalOverrides?.mapZoomPercent?.applies?normalizeMapZoomPercent(current.globalOverrides.mapZoomPercent.value):88;
+    const globalOverrides={...current.globalOverrides};
+    if(globalOverrides.theme)globalOverrides.theme={...globalOverrides.theme,applies:false};
+    if(globalOverrides.mapZoomPercent)globalOverrides.mapZoomPercent={...globalOverrides.mapZoomPercent,applies:false};
+    const next={...current,globalOverrides,defaultTheme,personalTheme:defaultTheme,timezone:'UTC+3',personalMapZoomPercent:defaultMapZoom,eventNotifications:false,territories:(current.territories||[]).map(item=>({...item,enabled:item.role==='manager'}))};
     settingsRef.current=next;
     setSettings(next);
     queueSave(next,true);
@@ -1015,6 +1022,8 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
   const selectedThemeId = normalizeThemeId(settings?.personalTheme??settings?.defaultTheme);
   const selectedThemeIndex = Math.max(0,availableThemeItems.findIndex(item=>item.id===selectedThemeId));
   const selectedTheme = availableThemeItems[selectedThemeIndex] || THEME_CATALOG.vox;
+  const hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null);
+  const hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null);
   function selectTheme(themeId){personalThemeChangedRef.current=true;patch({personalTheme:themeId,defaultTheme:themeId});}
   function stepTheme(delta){const nextIndex=Math.max(0,Math.min(availableThemeItems.length-1,selectedThemeIndex+delta));const next=availableThemeItems[nextIndex];if(next&&next.id!==selectedThemeId)selectTheme(next.id);}
   function onThemeTouchStart(event){const touch=event.touches?.[0];themeSwipeStart.current=touch?{x:touch.clientX,y:touch.clientY}:null;}
@@ -1034,18 +1043,18 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         <div style={{fontSize:15,fontWeight:750,marginBottom: 8}}>Основные</div>
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Тема интерфейса</div>
         <div role="group" aria-label="Выбор темы интерфейса" tabIndex={0} onKeyDown={onThemeKeyDown} onTouchStart={onThemeTouchStart} onTouchEnd={onThemeTouchEnd} style={{display:'flex',alignItems:'center',gap: 8,padding: 10,marginBottom: 15,background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:14,touchAction:'pan-y',userSelect:'none'}}>
-          <button type="button" aria-label="Предыдущая тема" title="Предыдущая тема" onClick={()=>stepTheme(-1)} disabled={selectedThemeIndex<=0} className="press atlas-theme-arrow" style={{width:40,height:40,minWidth:40,minHeight:40,padding:0,border:'1px solid var(--theme-color-action-primary-border)',borderRadius:11,background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)',display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0,opacity:1}}><ChevronLeft size={18} color="var(--theme-color-action-primary)"/></button>
+          <button type="button" aria-label="Предыдущая тема" title="Предыдущая тема" onClick={()=>stepTheme(-1)} disabled={selectedThemeIndex<=0} className={'press atlas-theme-arrow'+(hasTemporaryGlobalTheme?' atlas-theme-arrow--global':'')} style={{width:40,height:40,minWidth:40,minHeight:40,padding:0,border:'1px solid var(--theme-color-action-primary-border)',borderRadius:11,background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)',display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0,opacity:1}}><ChevronLeft size={18} color={hasTemporaryGlobalTheme?'var(--theme-color-status-success)':'var(--theme-color-action-primary)'}/></button>
           <div aria-live="polite" style={{flex:1,minWidth:0,textAlign:'center'}}>
             <div className="atlas-display" style={{fontSize:17,fontWeight:800}}>{selectedTheme?.name||'Vox'}</div>
             <div style={{fontSize:11.5,color:'var(--theme-color-text-muted)',lineHeight:1.4,marginTop: 3,whiteSpace:'pre-line'}}>{selectedTheme?.description||'Тема интерфейса Voxygen'}</div>
             {availableThemeItems.length>1&&<div style={{display:'flex',alignItems:'center',justifyContent:'center',gap: 4,marginTop: 8}}>{availableThemeItems.map((item,index)=><span key={item.id} aria-label={item.name} style={{width:index===selectedThemeIndex?16:6,height:6,borderRadius:99,background:index===selectedThemeIndex?'var(--theme-color-action-primary)':'var(--theme-color-border-strong)',transition:'all 160ms ease'}}/>)}</div>}
           </div>
-          <button type="button" aria-label="Следующая тема" title="Следующая тема" onClick={()=>stepTheme(1)} disabled={selectedThemeIndex>=availableThemeItems.length-1} className="press atlas-theme-arrow" style={{width:40,height:40,minWidth:40,minHeight:40,padding:0,border:'1px solid var(--theme-color-action-primary-border)',borderRadius:11,background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)',display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0,opacity:1}}><ChevronRight size={18} color="var(--theme-color-action-primary)"/></button>
+          <button type="button" aria-label="Следующая тема" title="Следующая тема" onClick={()=>stepTheme(1)} disabled={selectedThemeIndex>=availableThemeItems.length-1} className={'press atlas-theme-arrow'+(hasTemporaryGlobalTheme?' atlas-theme-arrow--global':'')} style={{width:40,height:40,minWidth:40,minHeight:40,padding:0,border:'1px solid var(--theme-color-action-primary-border)',borderRadius:11,background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)',display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0,opacity:1}}><ChevronRight size={18} color={hasTemporaryGlobalTheme?'var(--theme-color-status-success)':'var(--theme-color-action-primary)'}/></button>
         </div>
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Часовой пояс</div>
         <input value={settings.timezone||'UTC+3'} onChange={e=>patch({timezone:keepUtcPrefix(e.target.value)})} onBlur={()=>patch({timezone:normalizeTimezoneOffset(settingsRef.current?.timezone)})} placeholder="UTC+3" aria-label="Часовой пояс" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:11,padding: '11px 12px',color:'var(--theme-color-text-primary)',fontSize:14,marginBottom: 15}}/>
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Масштаб карты</div>
-        <Slider label="Масштаб карты" variant="player" min="1" max="100" step="1" value={settings.personalMapZoomPercent??88} onChange={e=>{personalZoomChangedRef.current=true;patch({personalMapZoomPercent:normalizeMapZoomPercent(e.target.value)})}} style={{'--slider-progress':`${((settings.personalMapZoomPercent??88)-1)/99*100}%`,margin: '4px 0 2px'}}/>
+        <Slider label="Масштаб карты" variant={hasTemporaryGlobalMapZoom?'inspector':'player'} min="1" max="100" step="1" value={settings.personalMapZoomPercent??88} onChange={e=>{personalZoomChangedRef.current=true;patch({personalMapZoomPercent:normalizeMapZoomPercent(e.target.value)})}} style={{'--slider-progress':`${((settings.personalMapZoomPercent??88)-1)/99*100}%`,margin: '4px 0 2px'}}/>
         <div style={{fontSize:12,color:'var(--theme-color-text-primary)',fontWeight:700,textAlign:'center',marginBottom: 15}}>{settings.personalMapZoomPercent??88}%</div>
         <div style={{fontSize:15,fontWeight:750,marginBottom: 4}}>Уведомления</div>
         <div style={{borderTop:'1px solid var(--theme-color-border)',borderBottom:'1px solid var(--theme-color-border)',marginBottom: 8}}>

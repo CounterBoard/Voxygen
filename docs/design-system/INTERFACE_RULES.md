@@ -640,3 +640,8 @@ The bottom-navigation geometry is 69 px plus safe-area inset. The notification's
 - Toast plates are now substantially darker: 45% semantic soft color mixed with 55% black for success, error and warning. No blur or backdrop filtering is added; the page behind the toast remains sharp.
 
 - The manager reply publish icon button is 32 × 32 px, solid primary purple with the primary-contrast (white) icon, and uses the same 10 px radius as the adjacent reply field so both controls fit the shared review-card container.
+
+
+## Temporary global inspector overrides
+
+While a time-limited global theme override is applicable to the current user, the profile theme-picker arrows use the semantic success/mint surface, border and glyph. While a time-limited global map-zoom override is applicable, the active portion and thumb of the personal map-zoom slider use the existing inspector/mint slider variant. These are scoped indicators of an active temporary global override, not a change to the user's selected theme or a generic replacement for primary purple. Permanent overrides remain effective without this temporary mint indicator; expired or personally opted-out overrides do not show it.

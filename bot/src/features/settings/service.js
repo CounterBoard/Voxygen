@@ -78,6 +78,8 @@ export function createUserSettingsService({
     if(safePersonalTheme!==personalTheme)await env.DB.prepare('UPDATE user_preferences SET default_theme=?,updated_at=? WHERE telegram_id=?').bind('vox',Date.now(),uid).run();
     const effectiveThemeCandidate = globalOverrides.theme && !personalThemeOptedOut ? globalOverrides.theme.value : safePersonalTheme;
     const effectiveTheme=availableThemes.includes(effectiveThemeCandidate)?effectiveThemeCandidate:'vox';
+    const themeOverrideApplies=Boolean(globalOverrides.theme&&!personalThemeOptedOut&&availableThemes.includes(globalOverrides.theme.value));
+    const mapZoomOverrideApplies=Boolean(globalOverrides.mapZoomPercent&&!personalZoomOptedOut);
     return json({ ok: true, settings: {
       defaultTheme: effectiveTheme,
       theme: effectiveTheme,
@@ -85,7 +87,10 @@ export function createUserSettingsService({
       availableThemes,
       personalMapZoomPercent,
       mapZoomPercent: effectiveZoom,
-      globalOverrides,
+      globalOverrides: {
+        theme: globalOverrides.theme ? { ...globalOverrides.theme, applies: themeOverrideApplies } : null,
+        mapZoomPercent: globalOverrides.mapZoomPercent ? { ...globalOverrides.mapZoomPercent, applies: mapZoomOverrideApplies } : null,
+      },
       timezone: normalizeUserTimezone(settings?.timezone || 'UTC+3'),
       // Kept in the response for older clients; the global notification switch is retired.
       allNotifications: true,
