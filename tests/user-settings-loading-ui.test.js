@@ -104,12 +104,15 @@ test('profile settings autosave changes and the defaults action restores role-aw
   assert.ok(modal.includes('function closeSettings(){flushSave();animateClose();}'));
   assert.ok(modal.includes("function restoreDefaults()"));
   assert.ok(modal.includes("const defaultTheme=current.globalOverrides?.theme?.applies?normalizeThemeId(current.globalOverrides.theme.value):'vox'"));
-  assert.ok(modal.includes("const defaultMapZoom=current.globalOverrides?.mapZoomPercent?.applies?normalizeMapZoomPercent(current.globalOverrides.mapZoomPercent.value):88"));
+  assert.ok(modal.includes("const defaultMapZoom=zoomOverrideActive?normalizeMapZoomPercent(zoomOverride.value):88"));
+  assert.ok(modal.includes("Number(themeOverride.expiresAt)>Date.now()"));
+  assert.ok(modal.includes("Number(zoomOverride.expiresAt)>Date.now()"));
+  assert.ok(modal.includes("setTimeout(()=>{\n      const current=settingsRef.current;"));
   assert.ok(modal.includes("timezone:'UTC+3',personalMapZoomPercent:defaultMapZoom,eventNotifications:false"));
   assert.ok(modal.includes("defaultTheme,personalTheme:defaultTheme"));
   assert.ok(modal.includes("enabled:item.role==='manager'"));
-  assert.ok(modal.includes("hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null)"));
-  assert.ok(modal.includes("hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null)"));
+  assert.ok(modal.includes("hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null&&Number(settings.globalOverrides.theme.expiresAt)>Date.now())"));
+  assert.ok(modal.includes("hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null&&Number(settings.globalOverrides.mapZoomPercent.expiresAt)>Date.now())"));
   assert.ok(modal.includes("atlas-theme-arrow--global"));
   assert.ok(modal.includes("variant={hasTemporaryGlobalMapZoom?'inspector':'player'}"));
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);

@@ -957,6 +957,30 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
     load(); return()=>{cancelled=true};
   },[initData,reloadToken]);
 
+  useEffect(()=>{
+    const overrides=settings?.globalOverrides;
+    const expiries=[overrides?.theme,overrides?.mapZoomPercent]
+      .filter(entry=>entry?.applies&&entry.expiresAt!=null)
+      .map(entry=>Number(entry.expiresAt))
+      .filter(at=>Number.isFinite(at)&&at>Date.now());
+    if(!expiries.length)return;
+    const nextExpiry=Math.min(...expiries);
+    const timer=window.setTimeout(()=>{
+      const current=settingsRef.current;
+      if(!current)return;
+      const now=Date.now();
+      const globalOverrides={...current.globalOverrides};
+      for(const key of ['theme','mapZoomPercent']){
+        const entry=globalOverrides[key];
+        if(entry?.applies&&entry.expiresAt!=null&&Number(entry.expiresAt)<=now)globalOverrides[key]={...entry,applies:false};
+      }
+      const next={...current,globalOverrides};
+      settingsRef.current=next;
+      setSettings(next);
+    },Math.min(2147480000,Math.max(0,nextExpiry-Date.now()+250)));
+    return ()=>window.clearTimeout(timer);
+  },[settings?.globalOverrides?.theme?.applies,settings?.globalOverrides?.theme?.expiresAt,settings?.globalOverrides?.mapZoomPercent?.applies,settings?.globalOverrides?.mapZoomPercent?.expiresAt]);
+
   function flushSave(){
     if(saveTimerRef.current!==null){window.clearTimeout(saveTimerRef.current);saveTimerRef.current=null;}
     const pending=pendingSaveRef.current;
@@ -1006,8 +1030,12 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
     if(!current)return;
     personalThemeChangedRef.current=true;
     personalZoomChangedRef.current=true;
-    const defaultTheme=current.globalOverrides?.theme?.applies?normalizeThemeId(current.globalOverrides.theme.value):'vox';
-    const defaultMapZoom=current.globalOverrides?.mapZoomPercent?.applies?normalizeMapZoomPercent(current.globalOverrides.mapZoomPercent.value):88;
+    const themeOverride=current.globalOverrides?.theme;
+    const zoomOverride=current.globalOverrides?.mapZoomPercent;
+    const themeOverrideActive=Boolean(themeOverride?.applies&&(themeOverride.expiresAt==null||Number(themeOverride.expiresAt)>Date.now()));
+    const zoomOverrideActive=Boolean(zoomOverride?.applies&&(zoomOverride.expiresAt==null||Number(zoomOverride.expiresAt)>Date.now()));
+    const defaultTheme=themeOverrideActive?normalizeThemeId(themeOverride.value):'vox';
+    const defaultMapZoom=zoomOverrideActive?normalizeMapZoomPercent(zoomOverride.value):88;
     const globalOverrides={...current.globalOverrides};
     if(globalOverrides.theme)globalOverrides.theme={...globalOverrides.theme,applies:false};
     if(globalOverrides.mapZoomPercent)globalOverrides.mapZoomPercent={...globalOverrides.mapZoomPercent,applies:false};
@@ -1022,8 +1050,8 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
   const selectedThemeId = normalizeThemeId(settings?.personalTheme??settings?.defaultTheme);
   const selectedThemeIndex = Math.max(0,availableThemeItems.findIndex(item=>item.id===selectedThemeId));
   const selectedTheme = availableThemeItems[selectedThemeIndex] || THEME_CATALOG.vox;
-  const hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null);
-  const hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null);
+  const hasTemporaryGlobalTheme=Boolean(settings?.globalOverrides?.theme?.applies&&settings.globalOverrides.theme.expiresAt!=null&&Number(settings.globalOverrides.theme.expiresAt)>Date.now());
+  const hasTemporaryGlobalMapZoom=Boolean(settings?.globalOverrides?.mapZoomPercent?.applies&&settings.globalOverrides.mapZoomPercent.expiresAt!=null&&Number(settings.globalOverrides.mapZoomPercent.expiresAt)>Date.now());
   function selectTheme(themeId){personalThemeChangedRef.current=true;patch({personalTheme:themeId,defaultTheme:themeId});}
   function stepTheme(delta){const nextIndex=Math.max(0,Math.min(availableThemeItems.length-1,selectedThemeIndex+delta));const next=availableThemeItems[nextIndex];if(next&&next.id!==selectedThemeId)selectTheme(next.id);}
   function onThemeTouchStart(event){const touch=event.touches?.[0];themeSwipeStart.current=touch?{x:touch.clientX,y:touch.clientY}:null;}
