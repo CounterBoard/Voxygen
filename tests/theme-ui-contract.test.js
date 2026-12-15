@@ -507,7 +507,9 @@ test('repeated base surface panels use shared card radius and spacing tokens', (
 
 
 test('compact raised panels use control radius and space-3 geometry roles', () => {
-  assert.ok(app.includes("borderRadius:'var(--theme-radius-control)',padding: 10,marginBottom: 'var(--theme-layout-section-gap)'"));
+  assert.ok(app.includes("borderRadius:primary?'var(--theme-radius-card)':'var(--theme-radius-control)'"));
+  assert.ok(app.includes("marginBottom:primary?'var(--theme-layout-section-gap)':0"));
+  assert.ok(app.includes("gap:'var(--theme-layout-section-gap)'"));
   assert.match(tokens, /--theme-layout-section-gap:\s*8px/);
 });
 
@@ -649,7 +651,7 @@ test('resident additional information matches the 8px profile card rhythm', () =
 
 test('territory customization section has the same subtle divider rhythm as member sections', () => {
   const cityProfile = app.slice(app.indexOf('function CityManagementProfile('), app.indexOf('function ProfileInventory('));
-  assert.match(cityProfile, /Оформление территории<\/div>\s*<div style=\{\{borderTop:'1px solid var\(--theme-color-border\)',marginTop: 8,paddingTop: 8\}\}>/);
+  assert.match(cityProfile, /<ProfileDisclosure title="Оформление территории" variant="secondary">[\s\S]*?<div style=\{\{borderTop:'1px solid var\(--theme-color-border\)',marginTop: 8,paddingTop: 8\}\}>/);
 });
 
 test('profile bottom padding clears the fixed navigation and safe area', () => {
