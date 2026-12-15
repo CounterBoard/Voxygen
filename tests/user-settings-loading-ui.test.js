@@ -133,7 +133,7 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("position:'sticky',top:'var(--theme-modal-content-padding)'"));
   assert.ok(modal.includes("padding: '0 var(--theme-modal-content-padding) var(--theme-modal-content-padding)'"));
   assert.ok(modal.includes("alignItems:'center'"));
-  assert.ok(modal.includes("paddingTop:0,paddingBottom:0,paddingLeft:'var(--theme-space-8)'"));
+  assert.ok(modal.includes("paddingTop:0,paddingBottom:0,paddingLeft:'calc(var(--theme-space-8) - 1px)'"));
   assert.ok(modal.includes("marginBottom:'var(--theme-layout-section-gap)'"));
   assert.ok(modal.includes('fontSize:19,fontWeight:750,lineHeight:1}}>Настройки</div>'));
   assert.match(modal, /<IconButton icon=\{Save\} size=\{44\} label="Сохранить настройки и закрыть"/);

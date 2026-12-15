@@ -652,4 +652,4 @@ While a time-limited global theme override is applicable to the current user, th
 
 ### Profile settings header inset
 
-The profile settings modal title uses `--theme-space-8` (32 px) for its left inset from the modal's inner edge. Keep the Save action's right inset at the modal content inset (15 px); this is a screen-specific alignment, not a change to the global modal padding token.
+The profile settings modal title is inset exactly 32 px from the modal's visible outer left border; its CSS compensates for the 1 px border with `calc(var(--theme-space-8) - 1px)`. Keep the Save action's right inset at the modal content inset (15 px); this is a screen-specific alignment, not a change to the global modal padding token.
