@@ -130,8 +130,10 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("personalThemeFallback:personalThemeUseGlobalRef.current?'vox':undefined"));
   assert.ok(modal.includes('personalMapZoomFallback:personalZoomUseGlobalRef.current?88:undefined'));
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);
-  assert.ok(modal.includes("position:'sticky',top:'var(--theme-modal-content-padding)'"));
-  assert.ok(modal.includes("padding: '0 var(--theme-modal-content-padding) var(--theme-modal-content-padding)'"));
+  assert.ok(modal.includes("position:'sticky',top:'calc(var(--theme-modal-content-padding) * 2)'"));
+  assert.ok(modal.includes("padding: 'calc(var(--theme-modal-content-padding) * 2) var(--theme-modal-content-padding) var(--theme-modal-content-padding)'"));
+  assert.ok(modal.includes("paddingLeft:'calc(var(--theme-modal-content-padding) * 2)'"));
+  assert.ok(modal.includes("paddingRight:'var(--theme-modal-content-padding)'"));
   assert.ok(modal.includes("alignItems:'flex-start'"));
   assert.ok(modal.includes("paddingTop:0,paddingBottom:0,paddingLeft:'var(--theme-modal-content-padding)'"));
   assert.ok(modal.includes("marginBottom:'var(--theme-layout-section-gap)'"));
