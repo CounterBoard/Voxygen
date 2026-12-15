@@ -32,7 +32,7 @@ import { stripMinecraftFormatting as stripMinecraftCodes } from '../shared/minec
 import { WORLD_MAP_GEOMETRY, worldCoordinateToPercent, isValidWorldCoordinate, normalizeMapZoomPercent } from '../shared/world-map-coordinates.js';
 import {
   Map as MapIcon, List as ListIcon, MessageCircle, X, ChevronLeft, ChevronRight, Camera,
-  Plus, Star, User, Sparkles, UserPlus, Trash2, Pencil, ShieldCheck, Clock,
+  Plus, Star, User, Sparkles, UserPlus, Trash2, Pencil, ShieldCheck, Clock, ChevronDown,
   CalendarDays, ImagePlus, Settings, Save
 } from 'lucide-react';
 
@@ -849,7 +849,43 @@ function InventoryGrid({items=[],equippedId=null,onEquip,showEquip=false,emptyTe
       : <div key={`${item.item_id}-${item.telegram_id||''}-${i}`} className="atlas-item-reveal atlas-inventory-item" style={style} aria-label={item.name}>{image}</div>;
   })}</div>}</div>;
 }
-function ProfileInventory({initData,role,tgUser,territory}={}){
+function ProfileDisclosure({title,children,variant='primary'}={}) {
+  const [expanded,setExpanded]=useState(false);
+  const [hasOpened,setHasOpened]=useState(false);
+  const contentId=useId();
+  const primary=variant!=='secondary';
+  function toggle(){
+    const next=!expanded;
+    if(next&&!hasOpened)setHasOpened(true);
+    setExpanded(next);
+  }
+  return <div className="atlas-profile-disclosure" style={{
+    width:'100%',minWidth:0,boxSizing:'border-box',overflow:'hidden',
+    background:primary?'var(--theme-color-surface)':'var(--theme-color-surface-raised)',
+    border:'1px solid var(--theme-color-border)',
+    borderRadius:primary?'var(--theme-radius-card)':'var(--theme-radius-control)',
+    marginBottom:primary?'var(--theme-layout-section-gap)':0,
+  }}>
+    <button type="button" className="press" aria-expanded={expanded} aria-controls={contentId} onClick={toggle} style={{
+      width:'100%',minHeight:primary?58:44,boxSizing:'border-box',display:'flex',alignItems:'center',
+      gap:8,padding:primary?'12px 15px':'10px 12px',border:0,borderRadius:0,
+      background:'transparent',color:'var(--theme-color-text-primary)',textAlign:'left',
+    }}>
+      <ChevronDown size={primary?19:17} color="var(--theme-color-action-primary)" style={{
+        flex:'0 0 auto',transform:expanded?'rotate(180deg)':'rotate(0deg)',
+        transition:'transform var(--theme-motion-tap) var(--theme-ease-interactive)',
+      }}/>
+      <span className={primary?'atlas-display':undefined} style={{
+        flex:1,minWidth:0,fontSize:primary?18:13,fontWeight:primary?800:700,lineHeight:1.25,
+      }}>{title}</span>
+    </button>
+    {hasOpened&&<div id={contentId} hidden={!expanded} style={{
+      borderTop:'1px solid var(--theme-color-border)',
+      padding:primary?'0 12px 12px':'0 10px 10px',
+    }}>{children}</div>}
+  </div>;
+}
+function ProfileInventory({initData,role,tgUser,territory,embedded=false}={}){
   const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
   async function load(){
     try{
@@ -866,8 +902,8 @@ function ProfileInventory({initData,role,tgUser,territory}={}){
   const hasCategory=(item,category)=>String(item.category_name||'').trim().toLowerCase()===category||String(item.categories_text||'').toLowerCase().split(',').map(value=>value.trim()).includes(category);
   const markers=items.filter(item=>hasCategory(item,'метка'));
   const otherItems=items.filter(item=>!hasCategory(item,'метка'));
-  return <div className="atlas-page-panel" style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding: 10,marginBottom: 8}}>
-    <div className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom: 4}}>{territory?<>Инвентарь визуала — <MinecraftText text={territory.name}/></>:'Покупки'}</div>
+  return <div className="atlas-page-panel" style={embedded?{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}:{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding:10,marginBottom:8}}>
+    {!embedded&&<div className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom:4}}>{territory?<>Инвентарь визуала — <MinecraftText text={territory.name}/></>:'Покупки'}</div>}
     {loading&&!data?<div role="status" style={{fontSize:12,color:'var(--theme-color-text-muted)',padding: '8px 0'}}>Загрузка покупок…</div>
       : error&&!data?<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',padding: '8px 0'}}>{error}</div>
       : items.length===0?<div style={{fontSize:12,color:'var(--theme-color-text-muted)'}}>{territory?'Инвентарь визуала пуст.':'Покупок пока нет.'}</div>
@@ -878,14 +914,14 @@ function ProfileInventory({initData,role,tgUser,territory}={}){
   </div>;
 }
 
-function TreasuryCard({city,initData,tgUser,onToast}={}){
+function TreasuryCard({city,initData,tgUser,onToast,embedded=false}={}){
   const [data,setData]=useState(null),[amount,setAmount]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0);
   async function load(){if(!city)return;try{setError('');const r=await fetch(`${API_BASE}/api/treasury?territoryId=${encodeURIComponent(city.id)}`,{headers:{'X-Telegram-Init-Data':initData},cache:'no-store'}),d=await r.json().catch(() => null);if(!r.ok||!d.ok)throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));setData(d)}catch(e){setError(safeCaughtError(e, 'Не удалось загрузить казну'))}}
   useEffect(()=>{load()},[city?.id,initData]);
   async function deposit(){const n=Math.floor(Number(amount));if(!Number.isSafeInteger(n)||n<=0){setError('');return}const operation=getFinancialOperationToken('treasury-deposit',city.id,n);if(operation.blocked){setError(`Предыдущая операция на ${operation.amount} сц ещё не подтверждена. Верните прежнюю сумму и повторите попытку.`);return}try{setBusy(true);setError('');setNotice('');const r=await fetch(`${API_BASE}/api/treasury/deposit`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({initData,territoryId:city.id,amount:n,operationId:operation.id})}),d=await r.json().catch(()=>null);if(!r.ok||!d?.ok){if([400,401,403,404,422].includes(r.status))clearFinancialOperationToken(operation);throw new Error(apiErrorMessage(r,d,"Операция не выполнена."));}clearFinancialOperationToken(operation);setData(d);setAmount('');setNotice('Казна пополнена');setNoticeRevision(value=>value+1);window.dispatchEvent(new Event('voxygen:currency-changed'))}catch(e){const message=safeCaughtError(e, 'Не удалось пополнить казну');if(/недостаточно самоцветов/i.test(message)){setError('');onToast?.('Недостаточно самоцветов','error');}else setError(message)}finally{setBusy(false)}}
   if(!city)return null;
-  return <div className="atlas-page-panel" style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding: 10,marginBottom: 8}}>
-    <div className="atlas-display" style={{fontSize:18,fontWeight:800,marginBottom: 4}}>Казна: <MinecraftText text={city.name}/></div>
+  return <div className="atlas-page-panel" style={embedded?{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}:{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding:10,marginBottom:8}}>
+    {!embedded&&<div className="atlas-display" style={{fontSize:18,fontWeight:800,marginBottom:4}}>Казна: <MinecraftText text={city.name}/></div>}
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap: 8,marginBottom: 8}}>
       <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:14,padding: 10}}><div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>В казне</div><div className="atlas-display" style={{fontSize:22,fontWeight:800,color:'var(--content-color-gem)',display:'flex',alignItems:'center',gap: 6}}>{data?.balance??0}<GemHex/></div></div>
       <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:14,padding: 10}}><div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Ваш баланс</div><div className="atlas-display" style={{fontSize:22,fontWeight:800,color:'var(--content-color-gem)',display:'flex',alignItems:'center',gap: 6}}>{data?.personal_balance??0}<GemHex/></div></div>
@@ -1120,7 +1156,6 @@ function ProfileScreen({ profile, profileLoadState, profileLoadError, claimNickn
   const managerCities=visibleCities.filter(t=>String(t.owner_telegram_id||'')===uid||(Array.isArray(t.manager_telegram_ids)&&t.manager_telegram_ids.map(String).includes(uid)));
   const managerCityIds=new Set(managerCities.map(t=>String(t.id)));
   const residentCities=visibleCities.filter(t=>!managerCityIds.has(String(t.id))&&(Array.isArray(t.resident_telegram_ids)&&t.resident_telegram_ids.map(String).includes(uid)));
-  const userCitiesForTreasury=visibleCities;
   return <div className="atlas-page atlas-page--profile" style={{padding: '18px 15px calc(85px + env(safe-area-inset-bottom))',minHeight:'60vh'}}>
     <div className="atlas-display atlas-page-title" style={{fontSize:22,fontWeight:700,marginBottom: 12}}>Профиль</div>
     {profileLoadError&&<div role="status" style={{display:'flex',alignItems:'center',gap: 10,background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:12,padding: 12,marginBottom: 12,fontSize:12.5,lineHeight:1.45}}><span style={{flex:1,color:'var(--theme-color-text-muted)'}}>{profileLoadError}{profileLoadState!=='error'?' Последние подтверждённые данные сохранены.':''}</span><button onClick={refreshProfile} className="press" style={{border:'1px solid var(--theme-color-border)',borderRadius:10,background:'var(--theme-color-surface)',color:'var(--theme-color-text-primary)',padding: '8px 10px',fontWeight:700,flexShrink:0}}>Повторить</button></div>}
@@ -1128,11 +1163,22 @@ function ProfileScreen({ profile, profileLoadState, profileLoadError, claimNickn
         <button type="button" onClick={()=>setSettingsOpen(true)} className="press" aria-label="Настройки профиля" title="Настройки" style={{width:44,height:44,minWidth:44,minHeight:44,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid var(--theme-color-border)',borderRadius:12,background:'var(--theme-color-surface-raised)',color:'var(--theme-color-text-muted)'}}><Settings size={18}/></button>
         {isMainInspector&&<button type="button" onClick={()=>onOpenGlobalSettings?.()} className="press" aria-label="Глобальные настройки" title="Глобальные настройки" style={{width:44,height:44,minWidth:44,minHeight:44,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid var(--theme-color-status-success)',borderRadius:12,background:'var(--theme-color-status-success)',color:'var(--theme-color-status-success-contrast)'}}><Settings size={18}/></button>}
       </div></div><div style={{fontSize:11.5,color:'var(--theme-color-text-muted)',marginBottom: 10}}>Telegram: {tgUser?`@${tgUser.username||'—'} · id ${tgUser.id}`:'не определён'}</div>{!isInspector&&profileLoadState==='needs_nickname'&&profile.status!=='verified'&&<><div style={{display:'flex',flexDirection:'column',gap:8,width:'100%',minWidth:0,alignItems:'stretch',boxSizing:'border-box'}}><Field value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ваш ник в Minecraft" containerStyle={{width:'100%',minWidth:0,boxSizing:'border-box',marginBottom:0,alignSelf:'stretch'}} style={{width:'100%',minWidth:0,boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding:'10px 12px',color:'var(--theme-color-text-primary)',fontSize:13}}/><button type="button" onClick={submit} className="press" style={{width:'100%',minWidth:0,minHeight:44,alignSelf:'stretch',boxSizing:'border-box',border:'none',borderRadius:10,padding:'10px 12px',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center',gap:8}}><Pencil size={15}/>Отправить на подтверждение</button></div>{error&&<div style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop:8}}>{error}</div>}</>}</div>
-    {isMainInspector?<MainInspectorAwardManager initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError}}/>:<ProfileInventory initData={initData} role={role} tgUser={tgUser}/>}
+    {isMainInspector
+      ? <MainInspectorAwardManager initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError}}/>
+      : <ProfileDisclosure title="Покупки" variant="primary"><ProfileInventory initData={initData} role={role} tgUser={tgUser} embedded/></ProfileDisclosure>}
     {isMainInspector&&<MainInspectorGovernmentAppearancePanel initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,MinecraftText}}/>}
-    {!isInspector&&userCitiesForTreasury.map(city=><TreasuryCard key={`treasury-${city.id}`} city={city} initData={initData} tgUser={tgUser} onToast={onToast}/>)}
-    {managerCities.map(city=><CityManagementProfile key={`manage-${city.id}`} territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} onChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn}}/>)}
-    {residentCities.map(city=><CityManagementProfile key={`view-${city.id}`} territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} readOnly onChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn}}/>)}
+    {[...managerCities,...residentCities].map(city=>{
+      const isManager=managerCityIds.has(String(city.id));
+      const cityUi={apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn,ProfileDisclosure};
+      return <React.Fragment key={city.id}>
+        <ProfileDisclosure title={<>Управление городом: <MinecraftText text={city.name}/></>} variant="primary">
+          <CityManagementProfile territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} readOnly={!isManager} embedded onChanged={onTerritoriesChanged} ui={cityUi}/>
+        </ProfileDisclosure>
+        {!isInspector&&<ProfileDisclosure title={<>Казна: <MinecraftText text={city.name}/></>} variant="primary">
+          <TreasuryCard city={city} initData={initData} tgUser={tgUser} onToast={onToast} embedded/>
+        </ProfileDisclosure>}
+      </React.Fragment>;
+    })}
     {isMainInspector&&<MainInspectorPanel initData={initData} onMapSaved={onMapSaved} territories={territories} onTerritoriesChanged={onTerritoriesChanged} onFaqSaved={onFaqSaved}/>}
       {settingsOpen&&<ProfileSettingsModal initData={initData} onClose={()=>setSettingsOpen(false)} onSaved={settings=>onSettingsSaved?.(settings)}/>}
       </div>;

@@ -8,8 +8,10 @@ const administration = readFileSync(new URL('../bot/src/features/territories/adm
 
 test('territory management module retains the editable and resident read-only root mounts', () => {
   assert.match(app, /import \{ CityManagementProfile \} from '\.\/features\/territory-management\/CityManagementProfile\.jsx'/);
-  assert.match(app, /managerCities\.map\(city=><CityManagementProfile[\s\S]*?onChanged=\{onTerritoriesChanged\} ui=\{\{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn\}\}\/?>\)/);
-  assert.match(app, /residentCities\.map\(city=><CityManagementProfile[\s\S]*?readOnly onChanged=\{onTerritoriesChanged\} ui=\{\{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn\}\}\/?>\)/);
+  assert.ok(app.includes('[...managerCities,...residentCities].map(city=>{'));
+  assert.ok(app.includes('const isManager=managerCityIds.has(String(city.id));'));
+  assert.ok(app.includes('readOnly={!isManager}'));
+  assert.ok(app.includes('ui={cityUi}'));
   assert.doesNotMatch(app, /function CityManagementProfile\(|function RecruitmentManagement\(/);
   assert.match(panel, /export function CityManagementProfile\(/);
   assert.match(panel, /function RecruitmentManagement\(/);
@@ -62,9 +64,9 @@ test('generic management mutations and recruitment updates retain their endpoint
 });
 
 test('inspector profiles still render read-only territory cards for resident cities', () => {
-  assert.ok(app.includes('{residentCities.map(city=><CityManagementProfile'));
-  assert.ok(!app.includes('{!isInspector&&residentCities.map'));
-  assert.ok(app.includes('residentCities.map(city=><CityManagementProfile') && app.includes('readOnly onChanged={onTerritoriesChanged}'));
+  assert.ok(app.includes('[...managerCities,...residentCities].map(city=>{'));
+  assert.ok(app.includes('const isManager=managerCityIds.has(String(city.id));'));
+  assert.ok(app.includes('readOnly={!isManager}'));
 });
 
 test('resident leave stays confirmed, authenticated and available in read-only mode', () => {

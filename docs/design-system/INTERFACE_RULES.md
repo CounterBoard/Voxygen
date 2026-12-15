@@ -653,3 +653,12 @@ While a time-limited global theme override is applicable to the current user, th
 ### Profile settings header inset
 
 The profile settings modal title is inset exactly 32 px from the modal's visible outer left border; its CSS compensates for the 1 px border with `calc(var(--theme-space-8) - 1px)`. Keep the Save action's right inset at the modal content inset (15 px); this is a screen-specific alignment, not a change to the global modal padding token. The header keeps `paddingTop: 0`; its sticky `top` offset does not add space in normal flow. The 44 px Save row stays fully opaque, followed by a scoped 5 px fade tail. The 49 px gradient strip (44 + 5) stays opaque through 89.8% of its height and fades only across the final 5 px. This is a local visual overlap exception, not a new spacing token.
+
+
+## Profile disclosure hierarchy (2026-12-16)
+
+- Primary profile sections use a full-width 58 px header row with 15 px horizontal inset, left-aligned down chevron and 18 px / 800 title typography. Reuse the same surface/card geometry as the Create Event row, but do not add a leading action icon.
+- Secondary sections inside city-management windows use a full-width 44 px header row with 12 px horizontal inset, left-aligned down chevron and 13 px / 700 title typography, matching the Residents heading and Inspector rating action width.
+- The city management order is Founders/mayors, Residents, Territory appearance, Recruitment. Each city Treasury disclosure is a sibling immediately below its matching City management disclosure.
+- Disclosure content mounts on first open, then stays mounted but hidden while collapsed. This defers inventory, city-management and treasury requests until the user opens the relevant section without discarding in-progress form state on collapse.
+- Do not add a second disclosure icon or trailing glyph. The single chevron on the left rotates to indicate the expanded state.
