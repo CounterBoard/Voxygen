@@ -132,7 +132,7 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);
   assert.ok(modal.includes("position:'sticky',top:'var(--theme-modal-content-padding)'"));
   assert.ok(modal.includes("padding: '0 var(--theme-modal-content-padding) var(--theme-modal-content-padding)'"));
-  assert.ok(modal.includes("alignItems:'flex-start'"));
+  assert.ok(modal.includes("alignItems:'center'"));
   assert.ok(modal.includes("paddingTop:0,paddingBottom:0,paddingLeft:'var(--theme-modal-content-padding)'"));
   assert.ok(modal.includes("marginBottom:'var(--theme-layout-section-gap)'"));
   assert.ok(modal.includes('fontSize:19,fontWeight:750,lineHeight:1}}>Настройки</div>'));
