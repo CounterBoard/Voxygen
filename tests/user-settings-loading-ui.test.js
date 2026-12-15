@@ -136,7 +136,7 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("marginBottom:'var(--theme-layout-section-gap)'"));
   assert.ok(modal.includes('fontSize:19,fontWeight:750,lineHeight:1}}>Настройки</div>'));
   assert.match(modal, /<IconButton icon=\{Save\} size=\{44\} label="Сохранить настройки и закрыть"/);
-  assert.match(modal, /<IconButton icon=\{Save\} label="Сохранить настройки и закрыть" title="Сохранить настройки" variant="primary" onClick=\{closeSettings\}/);
+  assert.match(modal, /<IconButton icon=\{Save\} size=\{44\} label="Сохранить настройки и закрыть" title="Сохранить настройки" variant="primary" onClick=\{closeSettings\}/);
   assert.match(modal, /<Button onClick=\{restoreDefaults\} fullWidth style=\{\{marginTop: 8,border:'1px solid var\(--theme-color-action-primary-border\)',background:'var\(--theme-color-action-primary-soft\)',color:'var\(--theme-color-action-primary\)'\}\}>По умолчанию<\/Button>/);
   assert.doesNotMatch(modal, /<Button onClick={save}/);
 });
