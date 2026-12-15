@@ -648,3 +648,8 @@ The bottom-navigation geometry is 69 px plus safe-area inset. The notification's
 ## Temporary global inspector overrides
 
 While a time-limited global theme override is applicable to the current user, the profile theme-picker arrows use the semantic success/mint surface, border and glyph. While a time-limited global map-zoom override is applicable, the active portion and thumb of the personal map-zoom slider use the existing inspector/mint slider variant. These are scoped indicators of an active temporary global override, not a change to the user's selected theme or a generic replacement for primary purple. Permanent overrides remain effective without this temporary mint indicator; expired or personally opted-out overrides do not show it. The profile «По умолчанию» action rejoins an unexpired global override even after a personal opt-out, restoring the mint indicator for temporary overrides. During an applicable global map-zoom override, the profile slider and percentage label show the effective global percentage while the personal fallback remains separate. «По умолчанию» stores Vox / 88% as the personal fallback when it rejoins an active override, so expiry restores those defaults instead of retaining the temporary global value.
+
+
+### Profile settings header inset
+
+The profile settings modal title uses `--theme-space-3` (12 px) for its left inset, the nearest approved spacing value to its 12.5 px line-box top inset. The 1 px modal border makes the visible outer-edge-to-title-box left distance 13 px. Keep the Save action's right inset at the modal content inset (15 px); this is a screen-specific alignment, not a change to the global modal padding token.
