@@ -565,6 +565,8 @@ The minutes/hours switch, numeric amount field and confirmation button share the
 
 ## 13. Profile and theme-settings refinements
 
+- The profile settings modal scroll shell uses `padding: 0 var(--theme-modal-content-padding) var(--theme-modal-content-padding)`; the sticky header alone owns the 15 px top inset through `top: var(--theme-modal-content-padding)`. Do not combine top padding on the shell with the sticky offset. Keep exactly one 8 px gap after the header before «Основные».
+
 - The read-only «Доп. информация» block and its editable save action leave an 8 px separation before the next peer section, matching the profile card rhythm.
 - Profile and «Визуал» page bottom clearance is 85 px plus the device safe-area inset.
 - The final «Покинуть территорию» and «Запросить оценку инспектора» actions have no extra bottom margin; the SurfaceCard's 10 px bottom padding supplies the same 10 px inset as the button's horizontal padding.

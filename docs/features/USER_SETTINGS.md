@@ -1,7 +1,7 @@
 # User settings lifecycle
 
 **Status:** current implementation  
-**Updated:** 2026-12-13  
+**Updated:** 2026-12-15  
 **UI/state hook:** `src/features/settings/useUserSettings.js`  
 **API service:** `bot/src/features/settings/service.js` — `GET/POST /api/user-settings`  
 **Route dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`  
@@ -79,4 +79,4 @@ The backend continues to validate territory IDs against the authenticated user's
 
 This extraction does not change the Worker route, settings response shape, timezone format, theme precedence, map zoom calculation or global override persistence behavior.
 
-The profile settings modal header is sticky within the scrollable card with `top: var(--theme-modal-content-padding)` (15 px), preserving the same top inset while scrolling. The title is aligned to the top of the header row (`line-height: 1`), so its top and left content insets both use the modal's 15 px content-padding token. The header background extends to the inner card edges while its contents retain 15 px horizontal insets. The Save icon action is 44 × 44 px. The header has no extra bottom padding and uses only `--theme-layout-section-gap` (8 px) before the «Основные» section. Its background remains opaque through the upper 75% and fades across only the lower 25%. The profile Settings and main-inspector Global Settings icon actions are also 44 × 44 px.
+The profile settings modal uses `padding: 0 var(--theme-modal-content-padding) var(--theme-modal-content-padding)` on its scrollable shell: horizontal and bottom content insets remain 15 px, while the top inset is owned only by the sticky header's `top: var(--theme-modal-content-padding)` (15 px). Do not add top padding to the shell as well, because that doubles the visible top inset. The title is aligned to the top of the header row (`line-height: 1`), and the header contents retain 15 px horizontal insets while its background extends to the inner card edges. The Save icon action is 44 × 44 px. The header has no extra top or bottom internal padding and uses only `--theme-layout-section-gap` (8 px) before the «Основные» section. Its background remains opaque through the upper 75% and fades across only the lower 25%. The profile Settings and main-inspector Global Settings icon actions are also 44 × 44 px.
