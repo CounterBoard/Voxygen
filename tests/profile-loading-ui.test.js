@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 const hook = readFileSync(new URL('../src/features/profile/useTelegramProfile.js', import.meta.url), 'utf8');
 const territoriesHook = readFileSync(new URL('../src/features/territories/useTerritories.js', import.meta.url), 'utf8');
+const cityManagement = readFileSync(new URL('../src/features/territory-management/CityManagementProfile.jsx', import.meta.url), 'utf8');
 
 test('Telegram profile loading and nickname claiming are owned by a dedicated hook', () => {
   assert.match(app, /import \{ useTelegramProfile \} from '\.\/features\/profile\/useTelegramProfile\.js'/);
@@ -102,4 +103,32 @@ test('profile Settings and Global Settings icon actions use 44x44 touch targets'
   const profileScreen = app.slice(start, end);
   assert.equal((profileScreen.match(/aria-label="(?:Настройки профиля|Глобальные настройки)"/g) || []).length, 2);
   assert.equal((profileScreen.match(/width:44,height:44,minWidth:44,minHeight:44,flexShrink:0/g) || []).length, 2);
+});
+
+
+test('profile sections use lazy primary accordions and keep each city treasury below its management window', () => {
+  assert.ok(app.includes('function ProfileDisclosure('));
+  assert.ok(app.includes('const [expanded,setExpanded]=useState(false)'));
+  assert.ok(app.includes('const [hasOpened,setHasOpened]=useState(false)'));
+  assert.ok(app.includes('hasOpened&&<div id={contentId} hidden={!expanded}'));
+  assert.ok(app.includes('aria-expanded={expanded}'));
+  assert.ok(app.includes('<ChevronDown'));
+  const profileStart = app.indexOf('function ProfileScreen(');
+  const profileEnd = app.indexOf('function HomeScreen(', profileStart);
+  const profileScreen = app.slice(profileStart, profileEnd);
+  assert.ok(profileScreen.includes('<ProfileDisclosure title="Покупки" variant="primary">'));
+  assert.ok(profileScreen.includes('[...managerCities,...residentCities].map(city=>{'));
+  const managementIndex = profileScreen.indexOf('title={<>Управление городом:');
+  const treasuryIndex = profileScreen.indexOf('title={<>Казна:');
+  assert.ok(managementIndex >= 0 && treasuryIndex > managementIndex, 'each city treasury follows its management accordion');
+  assert.ok(profileScreen.includes('<TreasuryCard city={city} initData={initData} tgUser={tgUser} onToast={onToast} embedded/>'));
+  assert.ok(profileScreen.includes('<ProfileInventory initData={initData} role={role} tgUser={tgUser} embedded/>'));
+});
+
+test('city management groups founders, residents, territory appearance and recruitment into secondary accordions', () => {
+  for (const title of ['Основатели/мэры', 'Жители', 'Оформление территории', 'Набор']) {
+    assert.ok(cityManagement.includes(`title="${title}" variant="secondary"`), `missing secondary accordion: ${title}`);
+  }
+  assert.ok(cityManagement.includes('Основателей/мэров пока нет.'));
+  assert.ok(cityManagement.includes('Запросить оценку инспектора'));
 });
