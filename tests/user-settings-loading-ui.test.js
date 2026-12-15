@@ -130,7 +130,12 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("personalThemeFallback:personalThemeUseGlobalRef.current?'vox':undefined"));
   assert.ok(modal.includes('personalMapZoomFallback:personalZoomUseGlobalRef.current?88:undefined'));
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);
-   assert.match(modal, /<div style=\{\{position:'sticky',top:0,zIndex:5,display:'flex',marginTop:0,alignItems:'center',justifyContent:'space-between',gap:'var\(--theme-space-3\)',marginLeft:'calc\(-1 \* var\(--theme-modal-content-padding\)\)',marginRight:'calc\(-1 \* var\(--theme-modal-content-padding\)\)',paddingTop:0,paddingBottom:'var\(--theme-modal-content-padding\)',paddingLeft:'var\(--theme-modal-content-padding\)',paddingRight:'var\(--theme-modal-content-padding\)',marginBottom:'var\(--theme-modal-content-padding\)',background:'linear-gradient\(to bottom,var\(--theme-color-surface\) 0%,var\(--theme-color-surface\) 75%,transparent 100%\)'/);
+  assert.ok(modal.includes("position:'sticky',top:'var(--theme-modal-content-padding)'"));
+  assert.ok(modal.includes("alignItems:'flex-start'"));
+  assert.ok(modal.includes("paddingTop:0,paddingBottom:0,paddingLeft:'var(--theme-modal-content-padding)'"));
+  assert.ok(modal.includes("marginBottom:'var(--theme-layout-section-gap)'"));
+  assert.ok(modal.includes('fontSize:19,fontWeight:750,lineHeight:1}}>Настройки</div>'));
+  assert.match(modal, /<IconButton icon=\{Save\} size=\{44\} label="Сохранить настройки и закрыть"/);
   assert.match(modal, /<IconButton icon=\{Save\} label="Сохранить настройки и закрыть" title="Сохранить настройки" variant="primary" onClick=\{closeSettings\}/);
   assert.match(modal, /<Button onClick=\{restoreDefaults\} fullWidth style=\{\{marginTop: 8,border:'1px solid var\(--theme-color-action-primary-border\)',background:'var\(--theme-color-action-primary-soft\)',color:'var\(--theme-color-action-primary\)'\}\}>По умолчанию<\/Button>/);
   assert.doesNotMatch(modal, /<Button onClick={save}/);

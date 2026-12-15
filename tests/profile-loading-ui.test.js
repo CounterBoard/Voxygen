@@ -94,3 +94,12 @@ test('profile keeps the muted status label and original field hint while updatin
   assert.doesNotMatch(profileScreen, /placeholder="Никнейм на MP"/);
 });
 
+
+
+test('profile Settings and Global Settings icon actions use 44x44 touch targets', () => {
+  const start = app.indexOf('function ProfileScreen(');
+  const end = app.indexOf('function HomeScreen(', start);
+  const profileScreen = app.slice(start, end);
+  assert.equal((profileScreen.match(/aria-label="(?:Настройки профиля|Глобальные настройки)"/g) || []).length, 2);
+  assert.equal((profileScreen.match(/width:44,height:44,minWidth:44,minHeight:44,flexShrink:0/g) || []).length, 2);
+});

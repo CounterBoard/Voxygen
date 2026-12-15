@@ -287,6 +287,7 @@ Keep Cyrillic glyph coverage and line wrapping in view when changing fonts. Text
 - Use fixed width/height and flex centering; prevent shrinking in action rows.
 - Use semantic variants for neutral, primary, success and danger.
 - Touch targets should normally be at least 44 px where the control is a primary mobile interaction; documented compact resident controls are 34 px and need deliberate visual QA.
+- The profile Settings, main-inspector Global Settings and profile-modal Save icon actions use fixed 44 × 44 px targets. This scoped requirement does not change the default `--theme-icon-button-size` token for unrelated icon buttons.
 
 ### 6.3 Fields and textareas
 

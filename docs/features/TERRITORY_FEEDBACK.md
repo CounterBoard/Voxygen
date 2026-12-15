@@ -1,7 +1,7 @@
 # Territory ratings and reviews
 
 **Status:** current implementation  
-**Updated:** 2026-12-14  
+**Updated:** 2026-12-15  
 **UI source:** `src/features/territory-details/TerritoryFeedbackPanel.jsx`  
 **Backend service:** `bot/src/features/territories/feedback-service.js`; **API dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`
 
@@ -46,6 +46,7 @@ The territory detail page embeds a feedback panel for rating territories and man
 - Review-list responses provide the nickname snapshot as `mc_nickname`; the frontend displays that nickname and never substitutes `telegram_username` when rendering an author. `POST /api/comments` also returns the newly created review with its `mc_nickname` snapshot; the frontend displays that response immediately and refreshes the list with browser caching disabled, preventing a stale first-render identity.
 - Editing a review recalculates the author's current role (`user`, `inspector` or `main_inspector`) and persists it with the text update. The UI updates the role immediately and reloads the review list so the **Инспектор** badge and role-based ordering reflect promotions and demotions.
 - Clicking the edit button for a review that is already being edited cancels edit mode and restores the review's current original text in the display; it does not send an update request. Clicking the edit button for another review continues to open that review for editing.
+- Review and manager-reply edit rows use a fixed 44 × 44 px primary confirmation action with the Lucide `Save` glyph. The separate `Check` glyph remains for the rating-success acknowledgement.
 - The review text and edit-field row have no extra bottom margin; the card's existing 12 px (`--theme-space-3`) padding supplies the bottom inset, matching the left/right inset. In edit mode, the author's nickname row keeps its 12 px gap before the edit field.
 - Existing approved-territory filtering, response field names and reply normalization are preserved. Individual rating rows are no longer exposed through a separate unauthenticated list endpoint; aggregate scores and the viewer's own rating continue to be returned by `GET /api/territories`.
 

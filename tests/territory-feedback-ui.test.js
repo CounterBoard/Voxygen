@@ -62,6 +62,10 @@ test('review and reply editing controls use full-width flexible fields and squar
   assert.equal((panel.match(/containerStyle=\{\{flex:'1 1 0%'/g) || []).length, 2);
   assert.match(panel, /Подтвердить изменение отзыва/);
   assert.match(panel, /Подтвердить изменение ответа/);
+  assert.match(panel, /import \{ Check, MessageCircle, Pencil, Save, Send, Trash2 \} from 'lucide-react'/);
+  assert.equal((panel.match(/<Save size=\{18\} \/>/g) || []).length, 2);
+  assert.ok(!panel.includes('>✓</button>'));
+  assert.match(panel, /<Check size=\{14\} \/>/);
 });
 
 test('newly published reviews use the nickname returned by POST and refresh without browser cache', () => {
