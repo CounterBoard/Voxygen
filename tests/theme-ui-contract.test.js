@@ -863,7 +863,7 @@ test('toast sits 4px above the persistent navigation strip', () => {
 test('treasury deposit insufficient funds is a global error toast, not inline text', () => {
   const treasuryStart=app.indexOf('function TreasuryCard(');
   const treasury=app.slice(treasuryStart,app.indexOf('function DonationModal(',treasuryStart));
-  assert.ok(treasury.includes('function TreasuryCard({city,initData,tgUser,onToast}={})'));
+  assert.ok(treasury.includes('function TreasuryCard({city,initData,tgUser,onToast,embedded=false}={})'));
   assert.ok(treasury.includes("onToast?.('Недостаточно самоцветов','error')"));
   assert.ok(treasury.includes("if(/недостаточно самоцветов/i.test(message)){setError('');"));
   assert.ok(app.includes('onToast={onToast}/>'));
