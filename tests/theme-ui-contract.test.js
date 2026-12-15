@@ -443,10 +443,8 @@ test('modal shells use safe overlay spacing, theme geometry and dynamic viewport
   assert.ok(app.includes("borderRadius: 'var(--theme-radius-modal)'"));
   assert.equal(app.split("padding:'var(--theme-modal-content-padding)'").length - 1 + app.split("padding: 'var(--theme-modal-content-padding)'").length - 1, 4,
     'Four standard modal shells retain uniform 15 px content padding');
-  assert.ok(app.includes("padding: 'calc(var(--theme-modal-content-padding) * 2) var(--theme-modal-content-padding) var(--theme-modal-content-padding)'"),
-    'The profile settings shell preserves the doubled 30 px top inset');
-  assert.ok(app.includes("paddingLeft:'calc(var(--theme-modal-content-padding) * 2)'"),
-    'The settings title left inset matches the 30 px top inset');
+  assert.ok(app.includes("padding: '0 var(--theme-modal-content-padding) var(--theme-modal-content-padding)'"),
+    'The profile settings shell leaves the 15 px top inset to its sticky header');
 });
 
 
