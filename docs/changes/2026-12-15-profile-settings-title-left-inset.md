@@ -1,8 +1,5 @@
-# Match the profile settings title's left inset to its top inset
+# Profile settings title left inset
 
-**Date:** 2026-12-15
-
-- Set the «Настройки» title's left inset to `--theme-space-3` (12 px), the nearest approved spacing value to its 12.5 px top line-box inset.
-- Account for the 1 px modal border: the visible left distance from the outer panel edge to the title line box is 13 px.
-- Preserve the 15 px right inset for Save and all existing sticky-header geometry.
-- Update the UI regression assertion and interface/settings documentation.
+- Updated the «Настройки» title's left inset to `--theme-space-8` (32 px), measured from the modal's inner edge.
+- Preserved the sticky top offset, vertical centering against the 44 × 44 px Save action, Save right inset, gradient, and section spacing.
+- Added a UI regression assertion for the 32 px spacing token.
