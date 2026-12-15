@@ -565,7 +565,7 @@ The minutes/hours switch, numeric amount field and confirmation button share the
 
 ## 13. Profile and theme-settings refinements
 
-- The profile settings modal preserves a 30 px top inset using `calc(var(--theme-modal-content-padding) * 2)` for both shell top padding and sticky `top`; the «Настройки» title uses the same 30 px left inset. Keep the Save action's right inset at 15 px and exactly one 8 px gap after the header before «Основные».
+- The profile settings modal scroll shell uses `padding: 0 var(--theme-modal-content-padding) var(--theme-modal-content-padding)`; the sticky header alone owns the 15 px top inset through `top: var(--theme-modal-content-padding)`. Do not combine top padding on the shell with the sticky offset. Keep exactly one 8 px gap after the header before «Основные».
 
 - The read-only «Доп. информация» block and its editable save action leave an 8 px separation before the next peer section, matching the profile card rhythm.
 - Profile and «Визуал» page bottom clearance is 85 px plus the device safe-area inset.
