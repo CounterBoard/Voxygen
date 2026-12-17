@@ -40,6 +40,14 @@ The hook sends `POST /api/profile/claim` with JSON `{ nickname, initData }`. It 
 - Stale responses cannot overwrite a newer session's state.
 - Errors do not authorize nickname claiming; only a successful profile response can produce `needs_nickname`.
 
+## Optional profile accordion mode
+
+The profile has an opt-in presentation mode controlled by the personal `profileAccordionMode` setting from `GET /api/user-settings`. Its default is off, and the setting does not change profile data, roles or permissions. With the mode enabled, the «Покупки» section and each city-management / treasury section become primary disclosures. Each city-management disclosure contains secondary «Основатели/мэры», «Жители», «Оформление территории» and «Набор» disclosures. The treasury disclosure immediately follows the management disclosure for the same city.
+
+`ProfileDisclosure` uses a left-side `ChevronDown`, `aria-expanded` / `aria-controls`, and lazy content mounting: children are first mounted on first expansion and remain mounted but hidden after the section is closed. This avoids starting visual, treasury and roster requests simply because the user opened the profile. Once expanded, local form state remains mounted across subsequent collapse / expansion. The main-inspector award and government-appearance panels remain in their existing layout. The disabled mode keeps the previous flat profile layout.
+
+The option is stored in `user_preferences.profile_accordion_mode`, with a database default of `0` and an additive migration for existing installations. The user-settings service owns persistence; the profile UI only consumes the effective boolean and does not change any city-management API routes, payloads, authorization or financial-operation behavior. See [USER_SETTINGS.md](USER_SETTINGS.md) for the settings request contract.
+
 ## Regression coverage
 
 `tests/profile-loading-ui.test.js` verifies the hook boundary, request contracts, timeout/cancellation/deduplication, role/status mapping, identity-change callback and nickname claim behavior. `tests/user-skin-service.test.js` covers Java name-endpoint fallback, PlayerDB skin extraction, Ashcon fallback after PlayerDB failure, MCProfiles current and archive fallback extraction, rejection of historical/mismatched profiles, suppression of external fallbacks after confirmed official not-found, malformed provider texture data, UUID-to-session texture extraction, missing profile/texture data, malformed session payloads, Geyser resolution, successful-but-incomplete Geyser responses and cache reuse.
