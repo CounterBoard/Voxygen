@@ -257,12 +257,13 @@ test("POST saves accordion mode and preserves it when an older client omits the 
   const enabledWrite = DB.statements.filter(entry => entry.sql.includes("INSERT INTO user_preferences")).at(-1);
   assert.equal(enabledWrite.values[9], 1, "true is persisted as integer 1");
 
+  const legacyClientDB = createDb({ settings: { default_theme: "vox", timezone: "UTC+3", event_notifications: 0, map_zoom_percent: 88, profile_accordion_mode: 1 } });
   const preservedResponse = await service.saveUserSettings(new Request("https://voxygen.test/api/user-settings", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": "signed-data" },
     body: JSON.stringify({ eventNotifications: true }),
-  }), { DB });
+  }), { DB: legacyClientDB });
   assert.equal(preservedResponse.status, 200);
-  const preservedWrite = DB.statements.filter(entry => entry.sql.includes("INSERT INTO user_preferences")).at(-1);
-  assert.equal(preservedWrite.values[9], 0, "an omitted field preserves the existing database value from the test fixture");
+  const preservedWrite = legacyClientDB.statements.filter(entry => entry.sql.includes("INSERT INTO user_preferences")).at(-1);
+  assert.equal(preservedWrite.values[9], 1, "an omitted field preserves the enabled value for an older client");
 });
