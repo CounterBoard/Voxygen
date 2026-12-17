@@ -649,7 +649,8 @@ test('resident additional information matches the 8px profile card rhythm', () =
 
 test('territory customization section has the same subtle divider rhythm as member sections', () => {
   const cityProfile = app.slice(app.indexOf('function CityManagementProfile('), app.indexOf('function ProfileInventory('));
-  assert.match(cityProfile, /Оформление территории<\/div>\s*<div style=\{\{borderTop:'1px solid var\(--theme-color-border\)',marginTop: 8,paddingTop: 8\}\}>/);
+  assert.ok(cityProfile.includes('<CityProfileSection accordion={embedded} Disclosure={ProfileDisclosure} title="Оформление территории">'));
+  assert.match(cityProfile, /borderTop:'1px solid var\(--theme-color-border\)',marginTop: 8,paddingTop: 8/);
 });
 
 test('profile bottom padding clears the fixed navigation and safe area', () => {
@@ -863,7 +864,7 @@ test('toast sits 4px above the persistent navigation strip', () => {
 test('treasury deposit insufficient funds is a global error toast, not inline text', () => {
   const treasuryStart=app.indexOf('function TreasuryCard(');
   const treasury=app.slice(treasuryStart,app.indexOf('function DonationModal(',treasuryStart));
-  assert.ok(treasury.includes('function TreasuryCard({city,initData,tgUser,onToast}={})'));
+  assert.ok(treasury.includes('function TreasuryCard({city,initData,tgUser,onToast,embedded=false}={})'));
   assert.ok(treasury.includes("onToast?.('Недостаточно самоцветов','error')"));
   assert.ok(treasury.includes("if(/недостаточно самоцветов/i.test(message)){setError('');"));
   assert.ok(app.includes('onToast={onToast}/>'));
