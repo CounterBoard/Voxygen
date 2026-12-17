@@ -31,7 +31,7 @@ import { getBannerGradient } from '../shared/customization-visuals.js';
 import { stripMinecraftFormatting as stripMinecraftCodes } from '../shared/minecraft-formatting.js';
 import { WORLD_MAP_GEOMETRY, worldCoordinateToPercent, isValidWorldCoordinate, normalizeMapZoomPercent } from '../shared/world-map-coordinates.js';
 import {
-  Map as MapIcon, List as ListIcon, MessageCircle, X, ChevronLeft, ChevronRight, Camera,
+  Map as MapIcon, List as ListIcon, MessageCircle, X, ChevronLeft, ChevronRight, ChevronDown, Camera,
   Plus, Star, User, Sparkles, UserPlus, Trash2, Pencil, ShieldCheck, Clock,
   CalendarDays, ImagePlus, Settings, Save
 } from 'lucide-react';
@@ -849,7 +849,7 @@ function InventoryGrid({items=[],equippedId=null,onEquip,showEquip=false,emptyTe
       : <div key={`${item.item_id}-${item.telegram_id||''}-${i}`} className="atlas-item-reveal atlas-inventory-item" style={style} aria-label={item.name}>{image}</div>;
   })}</div>}</div>;
 }
-function ProfileInventory({initData,role,tgUser,territory}={}){
+function ProfileInventory({initData,role,tgUser,territory,embedded=false}={}){
   const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
   async function load(){
     try{
@@ -866,8 +866,8 @@ function ProfileInventory({initData,role,tgUser,territory}={}){
   const hasCategory=(item,category)=>String(item.category_name||'').trim().toLowerCase()===category||String(item.categories_text||'').toLowerCase().split(',').map(value=>value.trim()).includes(category);
   const markers=items.filter(item=>hasCategory(item,'метка'));
   const otherItems=items.filter(item=>!hasCategory(item,'метка'));
-  return <div className="atlas-page-panel" style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding: 10,marginBottom: 8}}>
-    <div className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom: 4}}>{territory?<>Инвентарь визуала — <MinecraftText text={territory.name}/></>:'Покупки'}</div>
+  return <div className="atlas-page-panel" style={embedded?{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}:{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding:10,marginBottom:8}}>
+    {!embedded&&<div className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom:4}}>{territory?<>Инвентарь визуала — <MinecraftText text={territory.name}/></>:'Покупки'}</div>}
     {loading&&!data?<div role="status" style={{fontSize:12,color:'var(--theme-color-text-muted)',padding: '8px 0'}}>Загрузка покупок…</div>
       : error&&!data?<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',padding: '8px 0'}}>{error}</div>
       : items.length===0?<div style={{fontSize:12,color:'var(--theme-color-text-muted)'}}>{territory?'Инвентарь визуала пуст.':'Покупок пока нет.'}</div>
@@ -878,14 +878,14 @@ function ProfileInventory({initData,role,tgUser,territory}={}){
   </div>;
 }
 
-function TreasuryCard({city,initData,tgUser,onToast}={}){
+function TreasuryCard({city,initData,tgUser,onToast,embedded=false}={}){
   const [data,setData]=useState(null),[amount,setAmount]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0);
   async function load(){if(!city)return;try{setError('');const r=await fetch(`${API_BASE}/api/treasury?territoryId=${encodeURIComponent(city.id)}`,{headers:{'X-Telegram-Init-Data':initData},cache:'no-store'}),d=await r.json().catch(() => null);if(!r.ok||!d.ok)throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));setData(d)}catch(e){setError(safeCaughtError(e, 'Не удалось загрузить казну'))}}
   useEffect(()=>{load()},[city?.id,initData]);
   async function deposit(){const n=Math.floor(Number(amount));if(!Number.isSafeInteger(n)||n<=0){setError('');return}const operation=getFinancialOperationToken('treasury-deposit',city.id,n);if(operation.blocked){setError(`Предыдущая операция на ${operation.amount} сц ещё не подтверждена. Верните прежнюю сумму и повторите попытку.`);return}try{setBusy(true);setError('');setNotice('');const r=await fetch(`${API_BASE}/api/treasury/deposit`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({initData,territoryId:city.id,amount:n,operationId:operation.id})}),d=await r.json().catch(()=>null);if(!r.ok||!d?.ok){if([400,401,403,404,422].includes(r.status))clearFinancialOperationToken(operation);throw new Error(apiErrorMessage(r,d,"Операция не выполнена."));}clearFinancialOperationToken(operation);setData(d);setAmount('');setNotice('Казна пополнена');setNoticeRevision(value=>value+1);window.dispatchEvent(new Event('voxygen:currency-changed'))}catch(e){const message=safeCaughtError(e, 'Не удалось пополнить казну');if(/недостаточно самоцветов/i.test(message)){setError('');onToast?.('Недостаточно самоцветов','error');}else setError(message)}finally{setBusy(false)}}
   if(!city)return null;
-  return <div className="atlas-page-panel" style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding: 10,marginBottom: 8}}>
-    <div className="atlas-display" style={{fontSize:18,fontWeight:800,marginBottom: 4}}>Казна: <MinecraftText text={city.name}/></div>
+  return <div className="atlas-page-panel" style={embedded?{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}:{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding:10,marginBottom:8}}>
+    {!embedded&&<div className="atlas-display" style={{fontSize:18,fontWeight:800,marginBottom:4}}>Казна: <MinecraftText text={city.name}/></div>}
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap: 8,marginBottom: 8}}>
       <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:14,padding: 10}}><div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>В казне</div><div className="atlas-display" style={{fontSize:22,fontWeight:800,color:'var(--content-color-gem)',display:'flex',alignItems:'center',gap: 6}}>{data?.balance??0}<GemHex/></div></div>
       <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:14,padding: 10}}><div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Ваш баланс</div><div className="atlas-display" style={{fontSize:22,fontWeight:800,color:'var(--content-color-gem)',display:'flex',alignItems:'center',gap: 6}}>{data?.personal_balance??0}<GemHex/></div></div>
@@ -927,6 +927,42 @@ function ToggleField({ checked, onChange, disabled = false, label, description }
   </div>;
 }
 
+function ProfileDisclosure({title,children,variant='primary'}={}) {
+  const [expanded,setExpanded]=useState(false);
+  const [hasOpened,setHasOpened]=useState(false);
+  const contentId=useId();
+  const primary=variant!=='secondary';
+  function toggle(){
+    const next=!expanded;
+    if(next&&!hasOpened)setHasOpened(true);
+    setExpanded(next);
+  }
+  return <div className="atlas-profile-disclosure" style={{
+    width:'100%',minWidth:0,boxSizing:'border-box',overflow:'hidden',
+    background:primary?'var(--theme-color-surface)':'var(--theme-color-surface-raised)',
+    border:'1px solid var(--theme-color-border)',
+    borderRadius:primary?'var(--theme-radius-card)':'var(--theme-radius-control)',
+    marginBottom:primary?'var(--theme-layout-section-gap)':0,
+  }}>
+    <button type="button" className="press" aria-expanded={expanded} aria-controls={contentId} onClick={toggle} style={{
+      width:'100%',minHeight:primary?58:44,boxSizing:'border-box',display:'flex',alignItems:'center',
+      gap:8,padding:primary?'12px 15px':'10px 12px',border:0,borderRadius:0,
+      background:'transparent',color:'var(--theme-color-text-primary)',textAlign:'left',
+    }}>
+      <ChevronDown size={primary?19:17} color="var(--theme-color-action-primary)" style={{
+        flex:'0 0 auto',transform:expanded?'rotate(180deg)':'rotate(0deg)',
+        transition:'transform var(--theme-motion-tap) var(--theme-ease-interactive)',
+      }}/>
+      <span className={primary?'atlas-display':undefined} style={{
+        flex:1,minWidth:0,fontSize:primary?18:13,fontWeight:primary?800:700,lineHeight:1.25,
+      }}>{title}</span>
+    </button>
+    {hasOpened&&<div id={contentId} hidden={!expanded} style={{
+      borderTop:'1px solid var(--theme-color-border)',
+      padding:primary?'0 12px 12px':'0 10px 10px',
+    }}>{children}</div>}
+  </div>;
+}
 function ProfileSettingsModal({ initData, onClose, onSaved }) {
   const [settings,setSettings] = useState(null);
   const [loading,setLoading] = useState(true);
@@ -952,7 +988,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         const response=await fetch(API_BASE+'/api/user-settings',{headers:{'X-Telegram-Init-Data':initData},cache:'no-store'});
         const data=await response.json().catch(()=>null);
         if(!response.ok||!data?.ok||!data?.settings)throw new Error(apiErrorMessage(response,data,'Не удалось загрузить настройки.'));
-        if(!cancelled){const personalTheme=String(data.settings.personalTheme??'vox');const next={...data.settings,defaultTheme:personalTheme,personalTheme,personalMapZoomPercent:normalizeMapZoomPercent(data.settings.personalMapZoomPercent??data.settings.mapZoomPercent??88),timezone:normalizeTimezoneOffset(data.settings.timezone),territories:Array.isArray(data.settings.territories)?data.settings.territories:[]};settingsRef.current=next;setSettings(next);}
+        if(!cancelled){const personalTheme=String(data.settings.personalTheme??'vox');const next={...data.settings,defaultTheme:personalTheme,personalTheme,personalMapZoomPercent:normalizeMapZoomPercent(data.settings.personalMapZoomPercent??data.settings.mapZoomPercent??88),timezone:normalizeTimezoneOffset(data.settings.timezone),profileAccordionMode:data.settings.profileAccordionMode===true||Number(data.settings.profileAccordionMode)===1,territories:Array.isArray(data.settings.territories)?data.settings.territories:[]};settingsRef.current=next;setSettings(next);}
       }catch(e){if(!cancelled)setError(safeCaughtError(e,'Не удалось загрузить настройки.'));}
       finally{if(!cancelled)setLoading(false);}
     }
@@ -992,7 +1028,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
       try{
         setSaving(true);setError('');
         const value=pending.settings;
-        const payload={defaultTheme:String(pending.personalThemeUseGlobal?value.globalOverrides?.theme?.value:value.personalTheme??value.defaultTheme??'vox'),mapZoomPercent:normalizeMapZoomPercent(pending.personalMapZoomUseGlobal?value.globalOverrides?.mapZoomPercent?.value:value.personalMapZoomPercent),personalThemeChanged:pending.personalThemeChanged,personalMapZoomChanged:pending.personalMapZoomChanged,personalThemeUseGlobal:pending.personalThemeUseGlobal,personalMapZoomUseGlobal:pending.personalMapZoomUseGlobal,personalThemeFallback:pending.personalThemeFallback,personalMapZoomFallback:pending.personalMapZoomFallback,timezone:normalizeTimezoneOffset(value.timezone),eventNotifications:Boolean(value.eventNotifications),territories:(value.territories||[]).map(item=>({id:String(item.id),enabled:Boolean(item.enabled)}))};
+        const payload={defaultTheme:String(pending.personalThemeUseGlobal?value.globalOverrides?.theme?.value:value.personalTheme??value.defaultTheme??'vox'),mapZoomPercent:normalizeMapZoomPercent(pending.personalMapZoomUseGlobal?value.globalOverrides?.mapZoomPercent?.value:value.personalMapZoomPercent),personalThemeChanged:pending.personalThemeChanged,personalMapZoomChanged:pending.personalMapZoomChanged,personalThemeUseGlobal:pending.personalThemeUseGlobal,personalMapZoomUseGlobal:pending.personalMapZoomUseGlobal,personalThemeFallback:pending.personalThemeFallback,personalMapZoomFallback:pending.personalMapZoomFallback,timezone:normalizeTimezoneOffset(value.timezone),eventNotifications:Boolean(value.eventNotifications),profileAccordionMode:Boolean(value.profileAccordionMode),territories:(value.territories||[]).map(item=>({id:String(item.id),enabled:Boolean(item.enabled)}))};
         const response=await fetch(API_BASE+'/api/user-settings',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({...payload,initData})});
         const data=await response.json().catch(()=>null);
         if(!response.ok||!data?.ok||!data?.settings)throw new Error(apiErrorMessage(response,data,'Не удалось сохранить настройки.'));
@@ -1045,7 +1081,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
     const globalOverrides={...current.globalOverrides};
     if(globalOverrides.theme)globalOverrides.theme={...globalOverrides.theme,applies:themeOverrideActive};
     if(globalOverrides.mapZoomPercent)globalOverrides.mapZoomPercent={...globalOverrides.mapZoomPercent,applies:zoomOverrideActive};
-    const next={...current,globalOverrides,defaultTheme:'vox',personalTheme:'vox',timezone:'UTC+3',personalMapZoomPercent:88,eventNotifications:false,territories:(current.territories||[]).map(item=>({...item,enabled:item.role==='manager'}))};
+    const next={...current,globalOverrides,defaultTheme:'vox',personalTheme:'vox',timezone:'UTC+3',personalMapZoomPercent:88,eventNotifications:false,profileAccordionMode:false,territories:(current.territories||[]).map(item=>({...item,enabled:item.role==='manager'}))};
     settingsRef.current=next;
     setSettings(next);
     queueSave(next,true);
@@ -1093,6 +1129,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Масштаб карты</div>
         <Slider label="Масштаб карты" variant={hasTemporaryGlobalMapZoom?'inspector':'player'} min="1" max="100" step="1" value={displayedMapZoom} onChange={e=>{personalZoomChangedRef.current=true;personalZoomUseGlobalRef.current=false;patch({personalMapZoomPercent:normalizeMapZoomPercent(e.target.value)})}} style={{'--slider-progress':`${(displayedMapZoom-1)/99*100}%`,margin: '4px 0 2px'}}/>
         <div style={{fontSize:12,color:'var(--theme-color-text-primary)',fontWeight:700,textAlign:'center',marginBottom: 15}}>{displayedMapZoom}%</div>
+        <div style={{borderBottom:'1px solid var(--theme-color-border)',marginBottom:15}}><ToggleField label="Режим аккордеонов" description="Делает вкладки профиля разворачиваемыми" checked={Boolean(settings.profileAccordionMode)} onChange={enabled=>patch({profileAccordionMode:enabled})}/></div>
         <div style={{fontSize:15,fontWeight:750,marginBottom: 4}}>Уведомления</div>
         <div style={{borderTop:'1px solid var(--theme-color-border)',borderBottom:'1px solid var(--theme-color-border)',marginBottom: 8}}>
           <ToggleField label="Уведомления о новых ивентах" description="Сообщение от бота при создании каждого нового ивента" checked={Boolean(settings.eventNotifications)} onChange={enabled=>patch({eventNotifications:enabled})}/>
@@ -1106,7 +1143,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
   </div>;
 }
 
-function ProfileScreen({ profile, profileLoadState, profileLoadError, claimNickname, role, tgUser, refreshProfile, territories, onTerritoriesChanged, onMapSaved, onFaqSaved, onSettingsSaved, onOpenGlobalSettings, onToast }) {
+function ProfileScreen({ profile, profileLoadState, profileLoadError, claimNickname, role, tgUser, refreshProfile, territories, profileAccordionMode=false, onTerritoriesChanged, onMapSaved, onFaqSaved, onSettingsSaved, onOpenGlobalSettings, onToast }) {
   const isInspector = role === 'inspector' || role === 'main_inspector';
   const isMainInspector = role === 'main_inspector';
   const initData = window.Telegram?.WebApp?.initData || '';
@@ -1128,11 +1165,30 @@ function ProfileScreen({ profile, profileLoadState, profileLoadError, claimNickn
         <button type="button" onClick={()=>setSettingsOpen(true)} className="press" aria-label="Настройки профиля" title="Настройки" style={{width:44,height:44,minWidth:44,minHeight:44,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid var(--theme-color-border)',borderRadius:12,background:'var(--theme-color-surface-raised)',color:'var(--theme-color-text-muted)'}}><Settings size={18}/></button>
         {isMainInspector&&<button type="button" onClick={()=>onOpenGlobalSettings?.()} className="press" aria-label="Глобальные настройки" title="Глобальные настройки" style={{width:44,height:44,minWidth:44,minHeight:44,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid var(--theme-color-status-success)',borderRadius:12,background:'var(--theme-color-status-success)',color:'var(--theme-color-status-success-contrast)'}}><Settings size={18}/></button>}
       </div></div><div style={{fontSize:11.5,color:'var(--theme-color-text-muted)',marginBottom: 10}}>Telegram: {tgUser?`@${tgUser.username||'—'} · id ${tgUser.id}`:'не определён'}</div>{!isInspector&&profileLoadState==='needs_nickname'&&profile.status!=='verified'&&<><div style={{display:'flex',flexDirection:'column',gap:8,width:'100%',minWidth:0,alignItems:'stretch',boxSizing:'border-box'}}><Field value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ваш ник в Minecraft" containerStyle={{width:'100%',minWidth:0,boxSizing:'border-box',marginBottom:0,alignSelf:'stretch'}} style={{width:'100%',minWidth:0,boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding:'10px 12px',color:'var(--theme-color-text-primary)',fontSize:13}}/><button type="button" onClick={submit} className="press" style={{width:'100%',minWidth:0,minHeight:44,alignSelf:'stretch',boxSizing:'border-box',border:'none',borderRadius:10,padding:'10px 12px',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center',gap:8}}><Pencil size={15}/>Отправить на подтверждение</button></div>{error&&<div style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop:8}}>{error}</div>}</>}</div>
-    {isMainInspector?<MainInspectorAwardManager initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError}}/>:<ProfileInventory initData={initData} role={role} tgUser={tgUser}/>}
-    {isMainInspector&&<MainInspectorGovernmentAppearancePanel initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,MinecraftText}}/>}
-    {!isInspector&&userCitiesForTreasury.map(city=><TreasuryCard key={`treasury-${city.id}`} city={city} initData={initData} tgUser={tgUser} onToast={onToast}/>)}
-    {managerCities.map(city=><CityManagementProfile key={`manage-${city.id}`} territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} onChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn}}/>)}
-    {residentCities.map(city=><CityManagementProfile key={`view-${city.id}`} territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} readOnly onChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn}}/>)}
+    {profileAccordionMode?<>
+      {isMainInspector
+        ? <MainInspectorAwardManager initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError}}/>
+        : <ProfileDisclosure title="Покупки" variant="primary"><ProfileInventory initData={initData} role={role} tgUser={tgUser} embedded/></ProfileDisclosure>}
+      {isMainInspector&&<MainInspectorGovernmentAppearancePanel initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,MinecraftText}}/>}
+      {[...managerCities,...residentCities].map(city=>{
+        const isManager=managerCityIds.has(String(city.id));
+        const cityUi={apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn,ProfileDisclosure};
+        return <React.Fragment key={city.id}>
+          <ProfileDisclosure title={<>Управление городом: <MinecraftText text={city.name}/></>} variant="primary">
+            <CityManagementProfile territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} readOnly={!isManager} embedded onChanged={onTerritoriesChanged} ui={cityUi}/>
+          </ProfileDisclosure>
+          {!isInspector&&<ProfileDisclosure title={<>Казна: <MinecraftText text={city.name}/></>} variant="primary">
+            <TreasuryCard city={city} initData={initData} tgUser={tgUser} onToast={onToast} embedded/>
+          </ProfileDisclosure>}
+        </React.Fragment>;
+      })}
+    </>:<>
+      {isMainInspector?<MainInspectorAwardManager initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError}}/>:<ProfileInventory initData={initData} role={role} tgUser={tgUser}/>}
+      {isMainInspector&&<MainInspectorGovernmentAppearancePanel initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,MinecraftText}}/>}
+      {!isInspector&&userCitiesForTreasury.map(city=><TreasuryCard key={`treasury-${city.id}`} city={city} initData={initData} tgUser={tgUser} onToast={onToast}/>)}
+      {managerCities.map(city=><CityManagementProfile key={`manage-${city.id}`} territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} onChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn}}/>)}
+      {residentCities.map(city=><CityManagementProfile key={`view-${city.id}`} territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} readOnly onChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn}}/>)}
+    </>}
     {isMainInspector&&<MainInspectorPanel initData={initData} onMapSaved={onMapSaved} territories={territories} onTerritoriesChanged={onTerritoriesChanged} onFaqSaved={onFaqSaved}/>}
       {settingsOpen&&<ProfileSettingsModal initData={initData} onClose={()=>setSettingsOpen(false)} onSaved={settings=>onSettingsSaved?.(settings)}/>}
       </div>;
@@ -1497,7 +1553,7 @@ export default function CityRatingApp() {
 
 
   const {
-    activeTheme, mapZoomPercent, mapZoomReady, timezoneOffset, timezoneReady, timezoneLoadError,
+    activeTheme, mapZoomPercent, mapZoomReady, timezoneOffset, timezoneReady, timezoneLoadError, profileAccordionMode,
     applyUserSettings, retryUserSettings,
   } = useUserSettings({
     setVoxView,
@@ -1611,7 +1667,7 @@ export default function CityRatingApp() {
       <div style={{ maxWidth: 'var(--theme-content-max-width)', margin: '0 auto', position: 'relative' }}>
         <div className="atlas-screen-transition" key={`${screen}-${selected?.id || 'none'}`}>
         {screen === 'profile' ? (
-          <ProfileScreen profile={profile} profileLoadState={profileLoadState} profileLoadError={profileLoadError} claimNickname={claimNickname} role={role} tgUser={tgUser} refreshProfile={refreshProfile} territories={territories} onTerritoriesChanged={loadTerritories} onMapSaved={onMapSaved} onFaqSaved={setFaqText} onSettingsSaved={settings=>{applyUserSettings(settings,{markTimezoneReady:true,clearTimezoneError:true});retryUserSettings();}} onOpenGlobalSettings={()=>setGlobalSettingsOpen(true)} onToast={showGlobalToast} />
+          <ProfileScreen profile={profile} profileLoadState={profileLoadState} profileLoadError={profileLoadError} claimNickname={claimNickname} role={role} tgUser={tgUser} refreshProfile={refreshProfile} territories={territories} onTerritoriesChanged={loadTerritories} onMapSaved={onMapSaved} onFaqSaved={setFaqText} profileAccordionMode={profileAccordionMode} onSettingsSaved={settings=>{applyUserSettings(settings,{markTimezoneReady:true,clearTimezoneError:true});retryUserSettings();}} onOpenGlobalSettings={()=>setGlobalSettingsOpen(true)} onToast={showGlobalToast} />
         ) : screen === 'customization' ? (
           <CustomizationScreen initData={window.Telegram?.WebApp?.initData || ''} tgUser={tgUser} role={role} territories={territories} profile={profile} onToast={showGlobalToast} ui={{apiErrorMessage,safeCaughtError,useAnimatedClose,IconButton,Field,readImageData,GemHex,MinecraftText}} />
         ) : screen === 'events' ? (
