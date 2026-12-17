@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
 const hook = readFileSync(new URL('../src/features/profile/useTelegramProfile.js', import.meta.url), 'utf8');
 const territoriesHook = readFileSync(new URL('../src/features/territories/useTerritories.js', import.meta.url), 'utf8');
+const cityManagement = readFileSync(new URL('../src/features/territory-management/CityManagementProfile.jsx', import.meta.url), 'utf8');
 
 test('Telegram profile loading and nickname claiming are owned by a dedicated hook', () => {
   assert.match(app, /import \{ useTelegramProfile \} from '\.\/features\/profile\/useTelegramProfile\.js'/);
@@ -102,4 +103,42 @@ test('profile Settings and Global Settings icon actions use 44x44 touch targets'
   const profileScreen = app.slice(start, end);
   assert.equal((profileScreen.match(/aria-label="(?:Настройки профиля|Глобальные настройки)"/g) || []).length, 2);
   assert.equal((profileScreen.match(/width:44,height:44,minWidth:44,minHeight:44,flexShrink:0/g) || []).length, 2);
+});
+
+
+test('profile accordions are opt-in and the previous flat profile layout remains the default path', () => {
+  const start = app.indexOf('function ProfileScreen(');
+  const end = app.indexOf('function HomeScreen(', start);
+  const profileScreen = app.slice(start, end);
+  assert.ok(profileScreen.includes('profileAccordionMode=false'));
+  assert.ok(profileScreen.includes('{profileAccordionMode?<>'));
+  assert.ok(profileScreen.includes(':<>'));
+  assert.ok(profileScreen.includes('<ProfileInventory initData={initData} role={role} tgUser={tgUser}/>'));
+  assert.ok(profileScreen.includes('userCitiesForTreasury.map'));
+  assert.ok(profileScreen.includes('managerCities.map'));
+  assert.ok(profileScreen.includes('residentCities.map'));
+  assert.ok(app.includes('function ProfileDisclosure('));
+  assert.ok(app.includes('const [expanded,setExpanded]=useState(false)'));
+  assert.ok(app.includes('const [hasOpened,setHasOpened]=useState(false)'));
+  assert.ok(app.includes('hasOpened&&<div id={contentId} hidden={!expanded}'));
+  assert.ok(app.includes('aria-expanded={expanded}'));
+  assert.ok(app.includes('<ChevronDown'));
+});
+
+test('accordion profile hierarchy keeps city treasury after management and retains four nested city sections', () => {
+  const start = app.indexOf('function ProfileScreen(');
+  const end = app.indexOf('function HomeScreen(', start);
+  const profileScreen = app.slice(start, end);
+  const managementIndex = profileScreen.indexOf('title={<>Управление городом:');
+  const treasuryIndex = profileScreen.indexOf('title={<>Казна:');
+  assert.ok(profileScreen.includes('<ProfileDisclosure title="Покупки" variant="primary">'));
+  assert.ok(managementIndex >= 0 && treasuryIndex > managementIndex);
+  assert.ok(profileScreen.includes('readOnly={!isManager} embedded'));
+  for (const title of ['Основатели/мэры', 'Жители', 'Оформление территории', 'Набор']) {
+    assert.ok(cityManagement.includes(`title="${title}">`), `missing city section: ${title}`);
+  }
+  assert.ok(cityManagement.includes('if(accordion&&Disclosure)return <Disclosure title={title} variant="secondary">'));
+  assert.ok(cityManagement.includes('CityProfileSection accordion={embedded} Disclosure={ProfileDisclosure}'));
+  assert.ok(cityManagement.includes('Основателей/мэров пока нет.'));
+  assert.ok(cityManagement.includes('RecruitmentManagement'));
 });

@@ -93,6 +93,7 @@ test("GET preserves effective theme, global zoom, timezone and territory respons
   assert.equal(body.settings.timezone, "UTC+5");
   assert.equal(body.settings.allNotifications, true);
   assert.equal(body.settings.eventNotifications, true);
+  assert.equal(body.settings.profileAccordionMode, false, "missing preference defaults to off");
   assert.deepEqual(body.settings.territories, [
     { id: "city-1", name: "Alpha", role: "manager", enabled: true },
     { id: "city-2", name: "Beta", role: "resident", enabled: false },
@@ -165,6 +166,7 @@ test("POST preserves omitted legacy fields and writes only authorized territory 
   assert.ok(preferenceWrite);
   assert.deepEqual(preferenceWrite.values.slice(0, 8), [42, "vox", "UTC+7", 1, 0, 71, 0, 0]);
   assert.equal(typeof preferenceWrite.values[8], "number");
+  assert.equal(preferenceWrite.values[9], 0, "omitted accordion mode defaults to off");
   const territoryWrites = DB.statements.filter(entry => entry.sql.includes("INSERT INTO territory_notification_preferences"));
   assert.equal(territoryWrites.length, 1);
   assert.deepEqual(territoryWrites[0].values.slice(0, 3), [42, "city-1", 1]);
@@ -212,8 +214,9 @@ test("POST clears personal opt-out markers when Defaults explicitly rejoins acti
   assert.equal(write.values[5], 88, "the personal map zoom fallback remains 88 percent");
   assert.equal(write.values[6], 0, "map opt-out marker is cleared");
   assert.equal(write.values[7], 0, "theme opt-out marker is cleared");
-  assert.equal(write.values[9], 1, "map marker update is enabled");
-  assert.equal(write.values[10], 1, "theme marker update is enabled");
+  assert.equal(write.values[9], 0, "the unrelated accordion preference remains off");
+  assert.equal(write.values[10], 1, "map marker update is enabled");
+  assert.equal(write.values[11], 1, "theme marker update is enabled");
 });
 
 test("POST does not rejoin a global override when the submitted value differs from it", async () => {
@@ -228,5 +231,39 @@ test("POST does not rejoin a global override when the submitted value differs fr
   const write = DB.statements.find(entry => entry.sql.includes("INSERT INTO user_preferences"));
   assert.equal(write.values[5], 80);
   assert.equal(write.values[6], 0);
-  assert.equal(write.values[9], 0, "mismatched value cannot clear the opt-out marker");
+  assert.equal(write.values[9], 0, "the unrelated accordion preference remains off");
+  assert.equal(write.values[10], 0, "mismatched value cannot clear the opt-out marker");
+});
+
+
+test("GET returns the persisted accordion mode for an opted-in account", async () => {
+  const DB = createDb({ settings: { default_theme: "vox", timezone: "UTC+3", event_notifications: 0, map_zoom_percent: 88, profile_accordion_mode: 1 } });
+  const service = createUserSettingsService(dependencies());
+  const response = await service.getUserSettings(new Request("https://voxygen.test/api/user-settings"), { DB });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.settings.profileAccordionMode, true);
+});
+
+test("POST saves accordion mode and preserves it when an older client omits the field", async () => {
+  const DB = createDb({ settings: { default_theme: "vox", timezone: "UTC+3", event_notifications: 0, map_zoom_percent: 88, profile_accordion_mode: 0 } });
+  const service = createUserSettingsService(dependencies());
+  const enabledResponse = await service.saveUserSettings(new Request("https://voxygen.test/api/user-settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": "signed-data" },
+    body: JSON.stringify({ profileAccordionMode: true }),
+  }), { DB });
+  assert.equal(enabledResponse.status, 200);
+  const enabledWrite = DB.statements.filter(entry => entry.sql.includes("INSERT INTO user_preferences")).at(-1);
+  assert.equal(enabledWrite.values[9], 1, "true is persisted as integer 1");
+
+  const legacyClientDB = createDb({ settings: { default_theme: "vox", timezone: "UTC+3", event_notifications: 0, map_zoom_percent: 88, profile_accordion_mode: 1 } });
+  const preservedResponse = await service.saveUserSettings(new Request("https://voxygen.test/api/user-settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": "signed-data" },
+    body: JSON.stringify({ eventNotifications: true }),
+  }), { DB: legacyClientDB });
+  assert.equal(preservedResponse.status, 200);
+  const preservedWrite = legacyClientDB.statements.filter(entry => entry.sql.includes("INSERT INTO user_preferences")).at(-1);
+  assert.equal(preservedWrite.values[9], 1, "an omitted field preserves the enabled value for an older client");
 });

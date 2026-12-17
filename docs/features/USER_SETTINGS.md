@@ -1,7 +1,7 @@
 # User settings lifecycle
 
 **Status:** current implementation  
-**Updated:** 2026-12-15  
+**Updated:** 2026-12-18  
 **UI/state hook:** `src/features/settings/useUserSettings.js`  
 **API service:** `bot/src/features/settings/service.js` — `GET/POST /api/user-settings`  
 **Route dispatch:** `bot/src/http/router.js`; **composition:** `bot/src/worker.js`  
@@ -34,6 +34,7 @@ After a successful initial load, a later background refresh failure does not dis
 ## Effective settings and refresh
 
 The shared `applyUserSettings` method:
+- applies the opt-in `profileAccordionMode` preference, defaulting to `false` when the field is absent;
 - normalizes the theme using the theme catalogue;
 - normalizes the timezone using the existing fixed-offset helper;
 - resolves the effective map zoom from `mapZoomPercent` / `personalMapZoomPercent` with the existing default;
@@ -58,7 +59,7 @@ The hook imports theme, map zoom and timezone normalization helpers from their c
 
 ## Profile settings autosave and defaults
 
-The profile settings modal saves each change automatically; there is no separate Save button. The modal header remains sticky at the top edge of the scrollable settings card; its filled purple Save icon flushes pending autosaves before closing. The `По умолчанию` action uses the outlined purple treatment shared with the event cover file-picker control. Theme, timezone, map zoom, event notifications and per-territory notification preferences all use the existing authenticated `POST /api/user-settings` contract.
+The profile settings modal saves each change automatically; there is no separate Save button. The modal header remains sticky at the top edge of the scrollable settings card; its filled purple Save icon flushes pending autosaves before closing. The `По умолчанию` action uses the outlined purple treatment shared with the event cover file-picker control. Theme, timezone, map zoom, the opt-in `profileAccordionMode` preference, event notifications and per-territory notification preferences all use the existing authenticated `POST /api/user-settings` contract. The profile settings modal places «Режим аккордеонов» directly below the map-zoom percentage; its hint is «Делает вкладки профиля разворачиваемыми». The preference is saved per Telegram account.
 
 Rapid edits are coalesced with a 350 ms debounce. Requests are serialized so an older snapshot cannot finish after and overwrite a newer one. A successful response is applied to the app only when no newer edit is waiting to be saved. Closing the modal flushes any pending debounced change immediately. The modal does not display a separate autosave status; API errors continue to use the existing error handling.
 
@@ -67,11 +68,12 @@ The `По умолчанию` action resets and persists the complete personal s
 - Timezone: `UTC+3`.
 - Personal map-zoom fallback: `88` percent; an active global map-zoom value is displayed and applied until its override ends.
 - New-event notifications: disabled.
+- Profile accordion mode: disabled (`false`).
 - Territory notifications: enabled for each territory where the user is a founder/mayor (`manager`), disabled for each ordinary resident (`resident`).
 
 When an active global theme or map-zoom override is adopted, the reset explicitly rejoins that global setting: the client sends the corresponding `personalThemeUseGlobal` / `personalMapZoomUseGlobal` flag, and the backend clears that setting's personal opt-out marker. The global value becomes effective immediately, but the backend stores the standard personal fallback (`vox` and `88` percent) separately. When a temporary override expires, that personal fallback is restored automatically; the temporary global value is never left behind as the user's personal setting. The two settings rejoin independently. If an override is absent or expired, Defaults uses the standard value and does not claim that a global override is active. Manual theme or zoom edits continue to opt out of the corresponding global setting until the user resets to an active global override or the inspector publishes a new global value.
 
-The backend continues to validate territory IDs against the authenticated user's current membership/manager roster.
+The backend continues to validate territory IDs against the authenticated user's current membership/manager roster. It also preserves `profile_accordion_mode` when an older client omits the field from a settings update, and the additive user-preferences schema migration gives existing accounts the default value `0`.
 
 ## Regression coverage
 
@@ -80,3 +82,7 @@ The backend continues to validate territory IDs against the authenticated user's
 This extraction does not change the Worker route, settings response shape, timezone format, theme precedence, map zoom calculation or global override persistence behavior.
 
 The profile settings modal uses `padding: 0 var(--theme-modal-content-padding) var(--theme-modal-content-padding)` on its scrollable shell: horizontal and bottom content insets remain 15 px, while the header keeps `paddingTop: 0` so its initial position is unchanged. The sticky `top: var(--theme-modal-content-padding)` applies only after the header sticks while scrolling; it does not add a normal-flow inset. The «Настройки» title is vertically centered against the 44 px Save action through `alignItems: center`; this changes only the row's cross-axis alignment, not the sticky top offset or horizontal insets. The title is inset exactly 32 px from the modal's visible outer left border. The CSS compensates for the 1 px border by using `calc(var(--theme-space-8) - 1px)`, preserving the approved 32 px spacing value as the effective visible inset. The Save action retains a 15 px right inset, and the header background extends to the inner card edges. The Save icon action is 44 × 44 px. Its 44 px content row (the Save button's height) stays fully opaque. A 5 px bottom extension makes the gradient strip 49 px tall; it remains opaque through the Save row (89.8%) and fades only across the final 5 px immediately below Save. The «Основные» section is separated from the header by 12 px: the shared `--theme-layout-section-gap` (8 px) plus a local 4 px adjustment. The profile Settings and main-inspector Global Settings icon actions are also 44 × 44 px.
+
+## Profile accordion preference
+
+`profileAccordionMode` is a personal UI preference, not a role or permission. `GET /api/user-settings` returns it as a boolean; `POST /api/user-settings` stores it as `user_preferences.profile_accordion_mode` (`0` or `1`). New rows and migrated existing rows default to `0`, so current users keep the existing flat profile until they opt in. When enabled, the profile uses the saved primary and secondary disclosure hierarchy. When disabled, the original profile layout is rendered. The «По умолчанию» action resets this option to off. Older clients that do not send the field preserve its current stored value.

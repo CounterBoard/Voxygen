@@ -12,6 +12,7 @@ export function createUserPreferenceInitializer(ensureWorldTables) {
           all_notifications INTEGER NOT NULL DEFAULT 1,
           event_notifications INTEGER NOT NULL DEFAULT 0,
           map_zoom_percent INTEGER NOT NULL DEFAULT 88,
+          profile_accordion_mode INTEGER NOT NULL DEFAULT 0,
           updated_at INTEGER NOT NULL DEFAULT 0
         )`).run();
         const preferenceColumns = await env.DB.prepare(`PRAGMA table_info(user_preferences)`).all();
@@ -27,6 +28,7 @@ export function createUserPreferenceInitializer(ensureWorldTables) {
           ['all_notifications', 'INTEGER NOT NULL DEFAULT 1'],
           ['event_notifications', 'INTEGER NOT NULL DEFAULT 0'],
           ['map_zoom_percent', 'INTEGER NOT NULL DEFAULT 88'],
+          ['profile_accordion_mode', 'INTEGER NOT NULL DEFAULT 0'],
           ['updated_at', 'INTEGER NOT NULL DEFAULT 0'],
           ['map_zoom_global_updated_at', 'INTEGER NOT NULL DEFAULT 0'],
           ['theme_global_updated_at', 'INTEGER NOT NULL DEFAULT 0'],

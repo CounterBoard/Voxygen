@@ -653,3 +653,12 @@ While a time-limited global theme override is applicable to the current user, th
 ### Profile settings header inset
 
 The profile settings modal title is inset exactly 32 px from the modal's visible outer left border; its CSS compensates for the 1 px border with `calc(var(--theme-space-8) - 1px)`. Keep the Save action's right inset at the modal content inset (15 px); this is a screen-specific alignment, not a change to the global modal padding token. The header keeps `paddingTop: 0`; its sticky `top` offset does not add space in normal flow. The 44 px Save row stays fully opaque, followed by a scoped 5 px fade tail. The 49 px gradient strip (44 + 5) stays opaque through 89.8% of its height and fades only across the final 5 px. This is a local visual overlap exception, not a new spacing token.
+
+
+## Optional profile accordion mode
+
+The «Режим аккордеонов» preference is placed immediately below «Масштаб карты» and uses the shared `ToggleField` switch recipe. Its helper text is «Делает вкладки профиля разворачиваемыми». It is off by default; when off, the existing flat profile hierarchy remains unchanged.
+
+When enabled, primary profile disclosures use the same visual scale as the «Казна» title: minimum height 58 px, 18 px / 800 title, 15 px horizontal inset and the single `ChevronDown` at the left. Secondary city disclosures use 44 px minimum height, 13 px / 700 title, 12 px horizontal inset, and a raised-surface background. Both variants keep the full-width outlined container and rotate the chevron on expansion. Do not add a second decorative icon.
+
+Disclosure content is mounted only on first expansion. Afterward, collapse hides rather than unmounts the content, preserving partially completed local forms. Keep `aria-expanded` and `aria-controls` on the disclosure button and a unique content ID. The primary hierarchy is «Покупки», then for each city «Управление городом: …» followed immediately by «Казна: …». Within each city-management section, secondary disclosures appear in this order: «Основатели/мэры», «Жители», «Оформление территории», «Набор». Existing role-based read-only behavior and management action affordances remain unchanged.

@@ -7,6 +7,7 @@ import { normalizeTimezoneOffset } from '../events/date-time.js';
 export function useUserSettings({ setVoxView, ui = {} }) {
   const { apiErrorMessage } = ui;
   const [activeTheme, setActiveTheme] = useState(DEFAULT_THEME_ID);
+  const [profileAccordionMode, setProfileAccordionMode] = useState(false);
   const [mapZoomPercent, setMapZoomPercent] = useState(88);
   const [mapZoomReady, setMapZoomReady] = useState(false);
   const mapZoomPreferenceRef = useRef(null);
@@ -18,6 +19,7 @@ export function useUserSettings({ setVoxView, ui = {} }) {
   const applyUserSettings = useCallback((settings, { markTimezoneReady = false, clearTimezoneError = false } = {}) => {
     const value = settings && typeof settings === 'object' ? settings : {};
     setActiveTheme(normalizeThemeId(value.theme ?? value.defaultTheme ?? DEFAULT_THEME_ID));
+    setProfileAccordionMode(value.profileAccordionMode === true || Number(value.profileAccordionMode) === 1);
     const nextZoom = normalizeMapZoomPercent(value.mapZoomPercent ?? value.personalMapZoomPercent ?? 88);
     const zoomPreferenceChanged = mapZoomPreferenceRef.current === null || mapZoomPreferenceRef.current !== nextZoom;
     mapZoomPreferenceRef.current = nextZoom;
@@ -124,6 +126,7 @@ export function useUserSettings({ setVoxView, ui = {} }) {
 
   return {
     activeTheme,
+    profileAccordionMode,
     mapZoomPercent,
     mapZoomReady,
     timezoneOffset,
