@@ -1,7 +1,7 @@
 # Profile accordion mode preference
 
 **Date:** 2026-12-18  
-**Status:** implementation in review
+**Status:** implemented
 
 ## Summary
 
@@ -27,4 +27,4 @@ The main-inspector award and government appearance panels keep their separate ex
 
 ## Verification
 
-Automated tests cover settings serialization, default-off behavior, legacy-client omission, toggle placement and enabled/disabled profile rendering. CI results are tracked on the pull request.
+Automated tests cover settings serialization, default-off behavior, legacy-client omission, toggle placement and enabled/disabled profile rendering. The final pull-request CI run passed all 922 tests, frontend build, Worker syntax validation and Wrangler dry-run.
