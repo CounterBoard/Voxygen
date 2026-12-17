@@ -44,7 +44,7 @@ export function createUserSettingsService({
     await ensureGlobalSettingsTable(env);
     await env.DB.prepare(`INSERT OR IGNORE INTO user_preferences(telegram_id,default_theme,timezone,all_notifications,event_notifications,map_zoom_percent,updated_at) VALUES(?,'vox','UTC+3',1,0,88,?)`).bind(uid, Date.now()).run();
     const [settings, globalOverrides,themeAccessRows,userRow] = await Promise.all([
-      env.DB.prepare(`SELECT default_theme,timezone,all_notifications,event_notifications,map_zoom_percent,map_zoom_global_updated_at,theme_global_updated_at FROM user_preferences WHERE telegram_id=? LIMIT 1`).bind(uid).first(),
+      env.DB.prepare(`SELECT default_theme,timezone,all_notifications,event_notifications,map_zoom_percent,profile_accordion_mode,map_zoom_global_updated_at,theme_global_updated_at FROM user_preferences WHERE telegram_id=? LIMIT 1`).bind(uid).first(),
       readGlobalSettingOverrides(env),
       env.DB.prepare('SELECT theme_id,visibility,usernames_json FROM theme_access_settings').all(),
       env.DB.prepare('SELECT telegram_username FROM users WHERE telegram_id=? LIMIT 1').bind(uid).first(),
@@ -95,6 +95,7 @@ export function createUserSettingsService({
       // Kept in the response for older clients; the global notification switch is retired.
       allNotifications: true,
       eventNotifications: Number(settings?.event_notifications ?? 0) === 1,
+      profileAccordionMode: Number(settings?.profile_accordion_mode ?? 0) === 1,
       territories: (territories.results || []).map(row => ({
         id: String(row.id), name: String(row.name || ''), role: Number(row.is_manager || 0) ? 'manager' : 'resident',
         enabled: (row.preference_enabled === null || row.preference_enabled === undefined)
@@ -113,7 +114,7 @@ export function createUserSettingsService({
     await ensureUserPreferenceTables(env);
     // Older open Mini App sessions may still submit only timezone/notification
     // fields. Preserve newer personal settings when those fields are omitted.
-    const existing = await env.DB.prepare(`SELECT default_theme,timezone,event_notifications,map_zoom_percent
+    const existing = await env.DB.prepare(`SELECT default_theme,timezone,event_notifications,map_zoom_percent,profile_accordion_mode
       FROM user_preferences WHERE telegram_id=? LIMIT 1`).bind(uid).first();
     const activeGlobal = await readGlobalSettingOverrides(env, now);
     const submittedTheme = body?.personalThemeChanged === true;
@@ -140,12 +141,15 @@ export function createUserSettingsService({
     const eventNotifications = body?.eventNotifications === undefined
       ? Number(existing?.event_notifications ?? 0)
       : body.eventNotifications === true ? 1 : 0;
-    await env.DB.prepare(`INSERT INTO user_preferences(telegram_id,default_theme,timezone,all_notifications,event_notifications,map_zoom_percent,map_zoom_global_updated_at,theme_global_updated_at,updated_at)
-      VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET default_theme=excluded.default_theme,timezone=excluded.timezone,all_notifications=excluded.all_notifications,event_notifications=excluded.event_notifications,map_zoom_percent=excluded.map_zoom_percent,
+    const profileAccordionMode = body?.profileAccordionMode === undefined
+      ? Number(existing?.profile_accordion_mode ?? 0) === 1 ? 1 : 0
+      : body.profileAccordionMode === true ? 1 : 0;
+    await env.DB.prepare(`INSERT INTO user_preferences(telegram_id,default_theme,timezone,all_notifications,event_notifications,map_zoom_percent,map_zoom_global_updated_at,theme_global_updated_at,updated_at,profile_accordion_mode)
+      VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET default_theme=excluded.default_theme,timezone=excluded.timezone,all_notifications=excluded.all_notifications,event_notifications=excluded.event_notifications,map_zoom_percent=excluded.map_zoom_percent,profile_accordion_mode=excluded.profile_accordion_mode,
       map_zoom_global_updated_at=CASE WHEN ? THEN excluded.map_zoom_global_updated_at ELSE user_preferences.map_zoom_global_updated_at END,
       theme_global_updated_at=CASE WHEN ? THEN excluded.theme_global_updated_at ELSE user_preferences.theme_global_updated_at END,
       updated_at=excluded.updated_at`)
-      .bind(uid, defaultTheme, timezone, allNotifications, eventNotifications, mapZoomPercent, zoomGlobalMarker, themeGlobalMarker, now, updateZoomMarker?1:0, updateThemeMarker?1:0).run();
+      .bind(uid, defaultTheme, timezone, allNotifications, eventNotifications, mapZoomPercent, zoomGlobalMarker, themeGlobalMarker, now, profileAccordionMode, updateZoomMarker?1:0, updateThemeMarker?1:0).run();
     const allowedRows = await env.DB.prepare(`SELECT t.id FROM territories t WHERE t.status='approved' AND (t.owner_telegram_id=? OR EXISTS(SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?) OR EXISTS(SELECT 1 FROM city_memberships cm WHERE cm.territory_id=t.id AND cm.telegram_id=?))`).bind(uid,uid,uid).all();
     const allowed = new Set((allowedRows.results || []).map(row => String(row.id)));
     for (const item of (Array.isArray(body?.territories) ? body.territories : [])) {
