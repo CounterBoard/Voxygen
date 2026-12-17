@@ -1,0 +1,366 @@
+@@ -0,0 +1,10 @@
++# Profile accordion sections
++
++**Date:** 2026-12-16
++
++- Added lazy primary disclosures for Purchases, each city-management window and the matching city treasury window.
++- Placed each city's treasury immediately beneath its management section.
++- Added secondary disclosures for Founders/mayors, Residents, Territory appearance and Recruitment.
++- Matched primary and secondary row sizes/typography to Create Event, Kazna, Residents and Inspector rating references; used a single left chevron without extra header icons.
++- Kept disclosure contents mounted after first expansion so collapsing a section does not reset local form state; API routes and management/payment behavior remain unchanged.
++- Added regression coverage and updated profile/interface documentation.
+\ No newline at end of file
+@@ -653,3 +653,12 @@ While a time-limited global theme override is applicable to the current user, th
+ ### Profile settings header inset
+ 
+ The profile settings modal title is inset exactly 32 px from the modal's visible outer left border; its CSS compensates for the 1 px border with `calc(var(--theme-space-8) - 1px)`. Keep the Save action's right inset at the modal content inset (15 px); this is a screen-specific alignment, not a change to the global modal padding token. The header keeps `paddingTop: 0`; its sticky `top` offset does not add space in normal flow. The 44 px Save row stays fully opaque, followed by a scoped 5 px fade tail. The 49 px gradient strip (44 + 5) stays opaque through 89.8% of its height and fades only across the final 5 px. This is a local visual overlap exception, not a new spacing token.
++
++
++## Profile disclosure hierarchy (2026-12-16)
++
++- Primary profile sections use a full-width 58 px header row with 15 px horizontal inset, left-aligned down chevron and 18 px / 800 title typography. Reuse the same surface/card geometry as the Create Event row, but do not add a leading action icon.
++- Secondary sections inside city-management windows use a full-width 44 px header row with 12 px horizontal inset, left-aligned down chevron and 13 px / 700 title typography, matching the Residents heading and Inspector rating action width.
++- The city management order is Founders/mayors, Residents, Territory appearance, Recruitment. Each city Treasury disclosure is a sibling immediately below its matching City management disclosure.
++- Disclosure content mounts on first open, then stays mounted but hidden while collapsed. This defers inventory, city-management and treasury requests until the user opens the relevant section without discarding in-progress form state on collapse.
++- Do not add a second disclosure icon or trailing glyph. The single chevron on the left rotates to indicate the expanded state.
+@@ -1,7 +1,7 @@
+ # Telegram profile loading
+ 
+ **Status:** current implementation  
+-**Updated:** 2026-12-04  
++**Updated:** 2026-12-16  
+ **UI/state source:** `src/features/profile/useTelegramProfile.js`  
+ **API dispatch:** `bot/src/http/router.js` — `POST /api/me`, `POST /api/profile/claim`; **profile handler:** `bot/src/features/users/profile-service.js`; **nickname claim:** `bot/src/features/users/registration-service.js`; **skin resolution:** `bot/src/features/users/skin-service.js`; **composition:** `bot/src/worker.js`.
+ 
+@@ -43,3 +43,20 @@ The hook sends `POST /api/profile/claim` with JSON `{ nickname, initData }`. It
+ ## Regression coverage
+ 
+ `tests/profile-loading-ui.test.js` verifies the hook boundary, request contracts, timeout/cancellation/deduplication, role/status mapping, identity-change callback and nickname claim behavior. `tests/user-skin-service.test.js` covers Java name-endpoint fallback, PlayerDB skin extraction, Ashcon fallback after PlayerDB failure, MCProfiles current and archive fallback extraction, rejection of historical/mismatched profiles, suppression of external fallbacks after confirmed official not-found, malformed provider texture data, UUID-to-session texture extraction, missing profile/texture data, malformed session payloads, Geyser resolution, successful-but-incomplete Geyser responses and cache reuse.
++
++
++## Profile expandable sections
++
++The profile screen composes primary disclosure rows in `src/App.jsx` through the local `ProfileDisclosure` component:
++
++- **Purchases** contains the user's visual inventory.
++- Each city has a **City management: city name** disclosure followed immediately by that same city's **Treasury: city name** disclosure when treasury access is available.
++- Main-inspector-only award and government administration panels retain their existing role-specific composition.
++
++The city management content in `src/features/territory-management/CityManagementProfile.jsx` contains four secondary disclosures: **Founders/mayors**, **Residents**, **Territory appearance**, and **Recruitment**. Empty founder/member lists remain discoverable inside their sections.
++
++Primary disclosure headers span the profile content width, use the 58 px Create Event row geometry, and use the Kazna typography (18 px / weight 800). Secondary headers span their city-management content width, use the 44 px Inspector rating action geometry, and use the Residents typography (13 px / weight 700). Both levels use only a left-aligned down chevron; the chevron rotates while expanded. No additional header icons are used.
++
++Disclosure contents are not mounted until the first expansion. After the first open they remain mounted and are hidden on collapse, preserving local form state and avoiding repeated requests while keeping closed profile content out of the initial render. Thus the inventory, city management data/skins and treasury balance are loaded only when their corresponding primary section is first opened. Banner, marker inventory and awards remain inside the collapsed Territory appearance subsection.
++
++The profile disclosures are a presentation/composition change only. Existing API routes, payloads, role checks, treasury idempotency, city-management actions and data refresh callbacks are unchanged. Profile settings for reordering or selecting visible sections remain a later task.
+@@ -32,7 +32,7 @@ import { stripMinecraftFormatting as stripMinecraftCodes } from '../shared/minec
+ import { WORLD_MAP_GEOMETRY, worldCoordinateToPercent, isValidWorldCoordinate, normalizeMapZoomPercent } from '../shared/world-map-coordinates.js';
+ import {
+   Map as MapIcon, List as ListIcon, MessageCircle, X, ChevronLeft, ChevronRight, Camera,
+-  Plus, Star, User, Sparkles, UserPlus, Trash2, Pencil, ShieldCheck, Clock,
++  Plus, Star, User, Sparkles, UserPlus, Trash2, Pencil, ShieldCheck, Clock, ChevronDown,
+   CalendarDays, ImagePlus, Settings, Save
+ } from 'lucide-react';
+ 
+@@ -849,7 +849,43 @@ function InventoryGrid({items=[],equippedId=null,onEquip,showEquip=false,emptyTe
+       : <div key={`${item.item_id}-${item.telegram_id||''}-${i}`} className="atlas-item-reveal atlas-inventory-item" style={style} aria-label={item.name}>{image}</div>;
+   })}</div>}</div>;
+ }
+-function ProfileInventory({initData,role,tgUser,territory}={}){
++function ProfileDisclosure({title,children,variant='primary'}={}) {
++  const [expanded,setExpanded]=useState(false);
++  const [hasOpened,setHasOpened]=useState(false);
++  const contentId=useId();
++  const primary=variant!=='secondary';
++  function toggle(){
++    const next=!expanded;
++    if(next&&!hasOpened)setHasOpened(true);
++    setExpanded(next);
++  }
++  return <div className="atlas-profile-disclosure" style={{
++    width:'100%',minWidth:0,boxSizing:'border-box',overflow:'hidden',
++    background:primary?'var(--theme-color-surface)':'var(--theme-color-surface-raised)',
++    border:'1px solid var(--theme-color-border)',
++    borderRadius:primary?'var(--theme-radius-card)':'var(--theme-radius-control)',
++    marginBottom:primary?'var(--theme-layout-section-gap)':0,
++  }}>
++    <button type="button" className="press" aria-expanded={expanded} aria-controls={contentId} onClick={toggle} style={{
++      width:'100%',minHeight:primary?58:44,boxSizing:'border-box',display:'flex',alignItems:'center',
++      gap:8,padding:primary?'12px 15px':'10px 12px',border:0,borderRadius:0,
++      background:'transparent',color:'var(--theme-color-text-primary)',textAlign:'left',
++    }}>
++      <ChevronDown size={primary?19:17} color="var(--theme-color-action-primary)" style={{
++        flex:'0 0 auto',transform:expanded?'rotate(180deg)':'rotate(0deg)',
++        transition:'transform var(--theme-motion-tap) var(--theme-ease-interactive)',
++      }}/>
++      <span className={primary?'atlas-display':undefined} style={{
++        flex:1,minWidth:0,fontSize:primary?18:13,fontWeight:primary?800:700,lineHeight:1.25,
++      }}>{title}</span>
++    </button>
++    {hasOpened&&<div id={contentId} hidden={!expanded} style={{
++      borderTop:'1px solid var(--theme-color-border)',
++      padding:primary?'0 12px 12px':'0 10px 10px',
++    }}>{children}</div>}
++  </div>;
++}
++function ProfileInventory({initData,role,tgUser,territory,embedded=false}={}){
+   const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+   async function load(){
+     try{
+@@ -866,8 +902,8 @@ function ProfileInventory({initData,role,tgUser,territory}={}){
+   const hasCategory=(item,category)=>String(item.category_name||'').trim().toLowerCase()===category||String(item.categories_text||'').toLowerCase().split(',').map(value=>value.trim()).includes(category);
+   const markers=items.filter(item=>hasCategory(item,'метка'));
+   const otherItems=items.filter(item=>!hasCategory(item,'метка'));
+-  return <div className="atlas-page-panel" style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding: 10,marginBottom: 8}}>
+-    <div className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom: 4}}>{territory?<>Инвентарь визуала — <MinecraftText text={territory.name}/></>:'Покупки'}</div>
++  return <div className="atlas-page-panel" style={embedded?{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}:{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding:10,marginBottom:8}}>
++    {!embedded&&<div className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom:4}}>{territory?<>Инвентарь визуала — <MinecraftText text={territory.name}/></>:'Покупки'}</div>}
+     {loading&&!data?<div role="status" style={{fontSize:12,color:'var(--theme-color-text-muted)',padding: '8px 0'}}>Загрузка покупок…</div>
+       : error&&!data?<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',padding: '8px 0'}}>{error}</div>
+       : items.length===0?<div style={{fontSize:12,color:'var(--theme-color-text-muted)'}}>{territory?'Инвентарь визуала пуст.':'Покупок пока нет.'}</div>
+@@ -878,14 +914,14 @@ function ProfileInventory({initData,role,tgUser,territory}={}){
+   </div>;
+ }
+ 
+-function TreasuryCard({city,initData,tgUser,onToast}={}){
++function TreasuryCard({city,initData,tgUser,onToast,embedded=false}={}){
+   const [data,setData]=useState(null),[amount,setAmount]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0);
+   async function load(){if(!city)return;try{setError('');const r=await fetch(`${API_BASE}/api/treasury?territoryId=${encodeURIComponent(city.id)}`,{headers:{'X-Telegram-Init-Data':initData},cache:'no-store'}),d=await r.json().catch(() => null);if(!r.ok||!d.ok)throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));setData(d)}catch(e){setError(safeCaughtError(e, 'Не удалось загрузить казну'))}}
+   useEffect(()=>{load()},[city?.id,initData]);
+   async function deposit(){const n=Math.floor(Number(amount));if(!Number.isSafeInteger(n)||n<=0){setError('');return}const operation=getFinancialOperationToken('treasury-deposit',city.id,n);if(operation.blocked){setError(`Предыдущая операция на ${operation.amount} сц ещё не подтверждена. Верните прежнюю сумму и повторите попытку.`);return}try{setBusy(true);setError('');setNotice('');const r=await fetch(`${API_BASE}/api/treasury/deposit`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({initData,territoryId:city.id,amount:n,operationId:operation.id})}),d=await r.json().catch(()=>null);if(!r.ok||!d?.ok){if([400,401,403,404,422].includes(r.status))clearFinancialOperationToken(operation);throw new Error(apiErrorMessage(r,d,"Операция не выполнена."));}clearFinancialOperationToken(operation);setData(d);setAmount('');setNotice('Казна пополнена');setNoticeRevision(value=>value+1);window.dispatchEvent(new Event('voxygen:currency-changed'))}catch(e){const message=safeCaughtError(e, 'Не удалось пополнить казну');if(/недостаточно самоцветов/i.test(message)){setError('');onToast?.('Недостаточно самоцветов','error');}else setError(message)}finally{setBusy(false)}}
+   if(!city)return null;
+-  return <div className="atlas-page-panel" style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding: 10,marginBottom: 8}}>
+-    <div className="atlas-display" style={{fontSize:18,fontWeight:800,marginBottom: 4}}>Казна: <MinecraftText text={city.name}/></div>
++  return <div className="atlas-page-panel" style={embedded?{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}:{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding:10,marginBottom:8}}>
++    {!embedded&&<div className="atlas-display" style={{fontSize:18,fontWeight:800,marginBottom:4}}>Казна: <MinecraftText text={city.name}/></div>}
+         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap: 8,marginBottom: 8}}>
+       <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:14,padding: 10}}><div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>В казне</div><div className="atlas-display" style={{fontSize:22,fontWeight:800,color:'var(--content-color-gem)',display:'flex',alignItems:'center',gap: 6}}>{data?.balance??0}<GemHex/></div></div>
+       <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:14,padding: 10}}><div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Ваш баланс</div><div className="atlas-display" style={{fontSize:22,fontWeight:800,color:'var(--content-color-gem)',display:'flex',alignItems:'center',gap: 6}}>{data?.personal_balance??0}<GemHex/></div></div>
+@@ -1120,19 +1156,29 @@ function ProfileScreen({ profile, profileLoadState, profileLoadError, claimNickn
+   const managerCities=visibleCities.filter(t=>String(t.owner_telegram_id||'')===uid||(Array.isArray(t.manager_telegram_ids)&&t.manager_telegram_ids.map(String).includes(uid)));
+   const managerCityIds=new Set(managerCities.map(t=>String(t.id)));
+   const residentCities=visibleCities.filter(t=>!managerCityIds.has(String(t.id))&&(Array.isArray(t.resident_telegram_ids)&&t.resident_telegram_ids.map(String).includes(uid)));
+-  const userCitiesForTreasury=visibleCities;
+   return <div className="atlas-page atlas-page--profile" style={{padding: '18px 15px calc(85px + env(safe-area-inset-bottom))',minHeight:'60vh'}}>
+     <div className="atlas-display atlas-page-title" style={{fontSize:22,fontWeight:700,marginBottom: 12}}>Профиль</div>
+     {profileLoadError&&<div role="status" style={{display:'flex',alignItems:'center',gap: 10,background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:12,padding: 12,marginBottom: 12,fontSize:12.5,lineHeight:1.45}}><span style={{flex:1,color:'var(--theme-color-text-muted)'}}>{profileLoadError}{profileLoadState!=='error'?' Последние подтверждённые данные сохранены.':''}</span><button onClick={refreshProfile} className="press" style={{border:'1px solid var(--theme-color-border)',borderRadius:10,background:'var(--theme-color-surface)',color:'var(--theme-color-text-primary)',padding: '8px 10px',fontWeight:700,flexShrink:0}}>Повторить</button></div>}
+     <div style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding: 10,marginBottom: 8}}><div style={{display:'flex',alignItems:'center',gap: 12,marginBottom: 8}}><AvatarHead nickname={profile.status==='verified'?profile.nickname:null} skinUrl={profile.status==='verified'?profile.skinUrl:null} size={46}/><div><div style={{fontSize:15,fontWeight:600}}>{profileLoadState==='error'?'Профиль временно недоступен':<MinecraftText text={profile.nickname||'Minecraft никнейм'}/>}</div>{isInspector?<div style={{fontSize:11.5,color:'var(--theme-color-status-warning)',display:'flex',alignItems:'center',gap: 4,fontWeight:700}}><ShieldCheck size={12}/>{isMainInspector?'Главный инспектор':'Инспектор'}</div>:profile.status==='verified'?<div style={{fontSize:11.5,color:'var(--theme-color-status-success)'}}>Ник подтверждён</div>:profile.status==='pending'?<div style={{fontSize:11.5,color:'var(--theme-color-status-warning)'}}>Ожидает подтверждения инспектора</div>:<div style={{fontSize:11.5,color:'var(--theme-color-text-muted)'}}>Ник не указан</div>}</div><div style={{display:'flex',alignItems:'center',gap: 6,marginLeft: 'auto',flexShrink:0}}>
+         <button type="button" onClick={()=>setSettingsOpen(true)} className="press" aria-label="Настройки профиля" title="Настройки" style={{width:44,height:44,minWidth:44,minHeight:44,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid var(--theme-color-border)',borderRadius:12,background:'var(--theme-color-surface-raised)',color:'var(--theme-color-text-muted)'}}><Settings size={18}/></button>
+         {isMainInspector&&<button type="button" onClick={()=>onOpenGlobalSettings?.()} className="press" aria-label="Глобальные настройки" title="Глобальные настройки" style={{width:44,height:44,minWidth:44,minHeight:44,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',border:'1px solid var(--theme-color-status-success)',borderRadius:12,background:'var(--theme-color-status-success)',color:'var(--theme-color-status-success-contrast)'}}><Settings size={18}/></button>}
+       </div></div><div style={{fontSize:11.5,color:'var(--theme-color-text-muted)',marginBottom: 10}}>Telegram: {tgUser?`@${tgUser.username||'—'} · id ${tgUser.id}`:'не определён'}</div>{!isInspector&&profileLoadState==='needs_nickname'&&profile.status!=='verified'&&<><div style={{display:'flex',flexDirection:'column',gap:8,width:'100%',minWidth:0,alignItems:'stretch',boxSizing:'border-box'}}><Field value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ваш ник в Minecraft" containerStyle={{width:'100%',minWidth:0,boxSizing:'border-box',marginBottom:0,alignSelf:'stretch'}} style={{width:'100%',minWidth:0,boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding:'10px 12px',color:'var(--theme-color-text-primary)',fontSize:13}}/><button type="button" onClick={submit} className="press" style={{width:'100%',minWidth:0,minHeight:44,alignSelf:'stretch',boxSizing:'border-box',border:'none',borderRadius:10,padding:'10px 12px',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center',gap:8}}><Pencil size={15}/>Отправить на подтверждение</button></div>{error&&<div style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop:8}}>{error}</div>}</>}</div>
+-    {isMainInspector?<MainInspectorAwardManager initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError}}/>:<ProfileInventory initData={initData} role={role} tgUser={tgUser}/>}
++    {isMainInspector
++      ? <MainInspectorAwardManager initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError}}/>
++      : <ProfileDisclosure title="Покупки" variant="primary"><ProfileInventory initData={initData} role={role} tgUser={tgUser} embedded/></ProfileDisclosure>}
+     {isMainInspector&&<MainInspectorGovernmentAppearancePanel initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,MinecraftText}}/>}
+-    {!isInspector&&userCitiesForTreasury.map(city=><TreasuryCard key={`treasury-${city.id}`} city={city} initData={initData} tgUser={tgUser} onToast={onToast}/>)}
+-    {managerCities.map(city=><CityManagementProfile key={`manage-${city.id}`} territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} onChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn}}/>)}
+-    {residentCities.map(city=><CityManagementProfile key={`view-${city.id}`} territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} readOnly onChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn}}/>)}
++    {[...managerCities,...residentCities].map(city=>{
++      const isManager=managerCityIds.has(String(city.id));
++      const cityUi={apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn,ProfileDisclosure};
++      return <React.Fragment key={city.id}>
++        <ProfileDisclosure title={<>Управление городом: <MinecraftText text={city.name}/></>} variant="primary">
++          <CityManagementProfile territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} readOnly={!isManager} embedded onChanged={onTerritoriesChanged} ui={cityUi}/>
++        </ProfileDisclosure>
++        {!isInspector&&<ProfileDisclosure title={<>Казна: <MinecraftText text={city.name}/></>} variant="primary">
++          <TreasuryCard city={city} initData={initData} tgUser={tgUser} onToast={onToast} embedded/>
++        </ProfileDisclosure>}
++      </React.Fragment>;
++    })}
+     {isMainInspector&&<MainInspectorPanel initData={initData} onMapSaved={onMapSaved} territories={territories} onTerritoriesChanged={onTerritoriesChanged} onFaqSaved={onFaqSaved}/>}
+       {settingsOpen&&<ProfileSettingsModal initData={initData} onClose={()=>setSettingsOpen(false)} onSaved={settings=>onSettingsSaved?.(settings)}/>}
+       </div>;
+@@ -5,16 +5,16 @@ import { ColorDot, VISUAL_COLORS } from '../customization/VisualColorPicker.jsx'
+ import { TerritoryAwardIcon } from '../territory-awards/TelegramSticker.jsx';
+ import { Pencil, UserPlus, ChevronUp, X, Clock } from 'lucide-react';
+ 
+-function RecruitmentManagement({territory,initData,onSaved,readOnly=false,ui={}}) {
++function RecruitmentManagement({territory,initData,onSaved,readOnly=false,embedded=false,ui={}}) {
+   const { apiErrorMessage, safeCaughtError, TextAreaField, FixedToast } = ui;
+   const [description,setDescription]=useState(territory?.recruitment_description||'');
+   const [enabled,setEnabled]=useState(Number(territory?.recruitment_enabled||0)===1);
+   const [saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0),[error,setError]=useState('');
+   useEffect(()=>{setDescription(territory?.recruitment_description||'');setEnabled(Number(territory?.recruitment_enabled||0)===1)},[territory?.id,territory?.recruitment_description,territory?.recruitment_enabled]);
+   async function save(nextEnabled=enabled){
+     try{setSaving(true);setError('');const r=await fetch(`${API_BASE}/api/recruitment`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData,territoryId:territory.id,ownerNickname:territory.owner,description:description.trim(),enabled:nextEnabled,recruitmentUsername:territory.recruitment_username||territory.recruitment_contact_username||''})}),d=await r.json().catch(() => null);if(!r.ok||!d.ok)throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));setEnabled(nextEnabled);setNotice(nextEnabled?'Объявление опубликовано':'Объявление скрыто');setNoticeRevision(value=>value+1);onSaved?.()}catch(e){setError(safeCaughtError(e, 'Не удалось сохранить объявление'))}finally{setSaving(false)}}
+-  return <div style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding: 12,marginBottom: 12}}>
+-    <div className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom: 8}}>Набор</div>
++  return <div style={embedded?{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}:{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding:12,marginBottom:12}}>
++    {!embedded&&<div className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom:8}}>Набор</div>}
+     <TextAreaField value={description} onChange={e=>setDescription(e.target.value)} readOnly={readOnly} tabIndex={readOnly?-1:undefined} placeholder={readOnly?'':'Дополнительный текст объявления'} className="atlas-recruitment-description-field" rows={5} containerStyle={{marginBottom: 0}} style={{width:'100%',boxSizing:'border-box',resize:'none',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: '10px 12px',color:'var(--theme-color-text-primary)',fontSize:13,cursor:readOnly?'default':'text',pointerEvents:readOnly?'none':'auto',userSelect:readOnly?'none':'auto',caretColor:readOnly?'transparent':'auto'}}/>
+     {!readOnly&&<>
+       <div style={{display:'flex',gap: 8,marginTop: 8}}>
+@@ -26,8 +26,8 @@ function RecruitmentManagement({territory,initData,onSaved,readOnly=false,ui={}}
+     </>}
+   </div>;
+ }
+-export function CityManagementProfile({territory,managerTerritories=[],initData,tgUser,onChanged,readOnly=false,mainInspectorMode=false,ui={}}={}){
+-  const { apiErrorMessage, safeCaughtError, SurfaceCard, MinecraftText, TelegramMinecraftText, TextAreaField, Field, AvatarHead, InventoryGrid, TerritoryAwardIcon, FixedToast, iconBtn } = ui;
++export function CityManagementProfile({territory,managerTerritories=[],initData,tgUser,onChanged,readOnly=false,mainInspectorMode=false,embedded=false,ui={}}={}){
++  const { apiErrorMessage, safeCaughtError, SurfaceCard, MinecraftText, TelegramMinecraftText, TextAreaField, Field, AvatarHead, InventoryGrid, TerritoryAwardIcon, FixedToast, iconBtn, ProfileDisclosure } = ui;
+   const [name,setName]=useState(territory?.name||''),[additionalInfo,setAdditionalInfo]=useState(String(territory?.additional_info||'').slice(0,542)),[members,setMembers]=useState([]),[managers,setManagers]=useState([]),[invites,setInvites]=useState([]),[residentNick,setResidentNick]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0),[noticeType,setNoticeType]=useState('success'),[inventory,setInventory]=useState(null),[newRecruitmentUsername,setNewRecruitmentUsername]=useState(''),[leaveBusy,setLeaveBusy]=useState(false),[awardLimitToast,setAwardLimitToast]=useState(0),[bannerSaving,setBannerSaving]=useState(false);
+   const inventoryRef=useRef(null);
+   const inventoryVersionRef=useRef(0);
+@@ -219,17 +219,18 @@ export function CityManagementProfile({territory,managerTerritories=[],initData,
+     {error&&<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop:10}}>{error}</div>}
+     {notice&&<FixedToast revision={noticeRevision} message={notice} type={noticeType}/>}
+   </SurfaceCard>;
+-  return <SurfaceCard className="atlas-page-panel" padding={10} style={{marginBottom: 8}}>
+-    <MinecraftText text={territory.name} as="div" className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom: 12}}/>
++  return <SurfaceCard className="atlas-page-panel" padding={embedded?0:10} style={embedded?{marginBottom:0,background:'transparent',border:0,borderRadius:0,boxShadow:'none'}:{marginBottom:8}}>
++    {!embedded&&<MinecraftText text={territory.name} as="div" className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom:12}}/>}
+     <div style={{fontSize:12,color:'var(--theme-color-text-muted)',marginBottom: 6}}>Название</div><div style={{display:'flex',gap: 8,marginBottom: 4}}><input value={name} readOnly={readOnly} tabIndex={readOnly?-1:undefined} onChange={e=>setName(e.target.value)} style={{flex:1,background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: '10px 12px',color:'var(--theme-color-text-primary)',fontSize:13,cursor:readOnly?'default':'text',pointerEvents:readOnly?'none':'auto',userSelect:readOnly?'none':'auto',caretColor:readOnly?'transparent':'auto'}}/>{!readOnly&&<button onClick={rename} className="press" style={iconBtn('var(--theme-color-action-primary)','var(--theme-color-action-primary-contrast)',true)}><Pencil size={15}/></button>}</div>
+     <div style={{fontSize:12,color:'var(--theme-color-text-muted)',marginTop: 12,marginBottom: 4}}>Доп. информация</div>
+     {readOnly
+       ? <TelegramMinecraftText text={additionalInfo} interactive={false} className="atlas-readonly-field" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: '10px 12px',color:'var(--theme-color-text-primary)',fontSize:13,marginBottom: 8,minHeight:72}}/>
+       : <TextAreaField value={additionalInfo} onChange={e=>setAdditionalInfo(e.target.value.slice(0,542))} rows={4} maxLength={542} placeholder="Дополнительная информация о территории (необязательно)" className="atlas-profile-additional-field" containerStyle={{marginBottom: 0}} style={{width:'100%',boxSizing:'border-box',resize:'none',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: '10px 12px',color:'var(--theme-color-text-primary)',fontSize:13}}/>}
+     {!readOnly&&<button onClick={saveAdditionalInfo} disabled={additionalInfo===String(territory?.additional_info||'')} className="press" style={{width:'100%',border:'none',borderRadius:10,padding: '10px 12px',marginTop: 8,marginBottom: 8,background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:700}}>Сохранить доп. информацию</button>}
+-    {managers.length>0&&<div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-control)',padding: 10,marginBottom: 'var(--theme-layout-section-gap)'}}><div style={{fontSize:13,fontWeight:700,marginBottom: 8}}>Основатели/мэры</div>{managers.map(m=><div key={m.telegram_id} style={{display:'flex',alignItems:'center',gap: 8,padding: '8px 0',borderTop:'1px solid var(--theme-color-border)'}}><AvatarHead nickname={m.mc_nickname} skinUrl={m.skin_url} size={32}/><div style={{flex:1,minWidth:0}}><MinecraftText as="div" text={m.mc_nickname||'Без ника'} style={{fontSize:12.5,fontWeight:700}}/><div style={{fontSize:10.5,color:'var(--theme-color-text-muted)'}}>{m.telegram_username?`@${String(m.telegram_username).replace(/^@/,'')}`:'Username не указан'}</div></div>{!readOnly&&managers.length>1&&<button onClick={()=>demoteManager(m.telegram_id)} className="press" style={{border:'none',background:'var(--theme-color-status-danger-soft)',color:'var(--theme-color-status-danger)',borderRadius:8,padding: '6px 8px',fontSize:10.5}}>Понизить</button>}{!readOnly&&managers.length>1&&(()=>{const currentContact=String(newRecruitmentUsername||'').replace(/^@/,'').trim().toLowerCase();const managerUsername=String(m.telegram_username||'').replace(/^@/,'').trim().toLowerCase();const inAnnouncement=Boolean(currentContact&&managerUsername&&currentContact===managerUsername);return <button onClick={()=>!inAnnouncement&&setRecruitmentUsername(m.telegram_id)} disabled={inAnnouncement} className="press" style={{border:'1px solid var(--theme-color-border)',background:inAnnouncement?'var(--theme-color-surface-elevated)':'var(--theme-color-action-primary)',color:inAnnouncement?'var(--theme-color-text-muted)':'var(--theme-color-action-primary-contrast)',borderRadius:8,padding: '6px 8px',fontSize:10.5,opacity:inAnnouncement?1:.98}}>{inAnnouncement?'В объявлении':'В объявление'}</button>})()}</div>)}</div>}
+-    <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-control)',padding: 10,marginBottom: 'var(--theme-layout-section-gap)'}}>
+-      <div style={{fontSize:13,fontWeight:700,marginBottom: 8}}>Жители</div>
++        <div style={{display:'flex',flexDirection:'column',gap:'var(--theme-layout-section-gap)',marginBottom:'var(--theme-layout-section-gap)'}}>
++<ProfileDisclosure title="Основатели/мэры" variant="secondary">{managers.length>0&&<div style={{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}}>{managers.map(m=><div key={m.telegram_id} style={{display:'flex',alignItems:'center',gap: 8,padding: '8px 0',borderTop:'1px solid var(--theme-color-border)'}}><AvatarHead nickname={m.mc_nickname} skinUrl={m.skin_url} size={32}/><div style={{flex:1,minWidth:0}}><MinecraftText as="div" text={m.mc_nickname||'Без ника'} style={{fontSize:12.5,fontWeight:700}}/><div style={{fontSize:10.5,color:'var(--theme-color-text-muted)'}}>{m.telegram_username?`@${String(m.telegram_username).replace(/^@/,'')}`:'Username не указан'}</div></div>{!readOnly&&managers.length>1&&<button onClick={()=>demoteManager(m.telegram_id)} className="press" style={{border:'none',background:'var(--theme-color-status-danger-soft)',color:'var(--theme-color-status-danger)',borderRadius:8,padding: '6px 8px',fontSize:10.5}}>Понизить</button>}{!readOnly&&managers.length>1&&(()=>{const currentContact=String(newRecruitmentUsername||'').replace(/^@/,'').trim().toLowerCase();const managerUsername=String(m.telegram_username||'').replace(/^@/,'').trim().toLowerCase();const inAnnouncement=Boolean(currentContact&&managerUsername&&currentContact===managerUsername);return <button onClick={()=>!inAnnouncement&&setRecruitmentUsername(m.telegram_id)} disabled={inAnnouncement} className="press" style={{border:'1px solid var(--theme-color-border)',background:inAnnouncement?'var(--theme-color-surface-elevated)':'var(--theme-color-action-primary)',color:inAnnouncement?'var(--theme-color-text-muted)':'var(--theme-color-action-primary-contrast)',borderRadius:8,padding: '6px 8px',fontSize:10.5,opacity:inAnnouncement?1:.98}}>{inAnnouncement?'В объявлении':'В объявление'}</button>})()}</div>)}</div>}{managers.length===0&&<div style={{fontSize:12,color:'var(--theme-color-text-muted)'}}>Основателей/мэров пока нет.</div>}</ProfileDisclosure>
++    <ProfileDisclosure title="Жители" variant="secondary"><div style={{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}}>
++      
+       {!readOnly && (
+         <div
+           className="atlas-resident-add-row"
+@@ -280,9 +281,9 @@ export function CityManagementProfile({territory,managerTerritories=[],initData,
+         </div>
+       )}
+       <div style={{display:'flex',flexDirection:'column',gap: 6}}>{members.map(m=><div key={m.telegram_id} style={{display:'flex',alignItems:'center',gap: 8,padding: '8px 0',borderTop:'1px solid var(--theme-color-border)'}}><AvatarHead nickname={m.mc_nickname} skinUrl={m.skin_url} size={32}/><div style={{flex:1,minWidth:0}}><MinecraftText as="div" text={m.mc_nickname||'Без ника'} style={{fontSize:12.5,fontWeight:700}}/><div style={{fontSize:10.5,color:'var(--theme-color-text-muted)'}}>{m.telegram_username?`@${String(m.telegram_username).replace(/^@/,'')}`:'Username не указан'}</div></div>{!readOnly&&<><button onClick={()=>promoteResident(m.telegram_id)} className="press" title="Повысить до основателя/мэра" style={{width:34,height:34,flex:'0 0 34px',padding: 0,border:'none',background:'var(--theme-color-status-success-soft)',color:'var(--theme-color-status-success)',borderRadius:9,display:'flex',alignItems:'center',justifyContent:'center'}}><ChevronUp size={15}/></button><button onClick={()=>removeResident(m.telegram_id)} className="press" title="Удалить" style={{width:34,height:34,flex:'0 0 34px',padding: 0,border:'none',background:'var(--theme-color-status-danger-soft)',color:'var(--theme-color-status-danger)',borderRadius:9,display:'flex',alignItems:'center',justifyContent:'center'}}><X size={14}/></button></>}</div>)}{invites.map(inv=><div key={inv.id} style={{display:'flex',alignItems:'center',gap: 8,padding: '8px 0',borderTop:'1px solid var(--theme-color-border)'}}><div style={{width:32,height:32,borderRadius:'50%',background:'var(--theme-color-status-warning-soft)',display:'flex',alignItems:'center',justifyContent:'center',flex:'0 0 auto'}}><Clock size={14} color="var(--theme-color-status-warning)"/></div><div style={{flex:1,minWidth:0}}><MinecraftText as="div" text={inv.target_nickname} style={{fontSize:12.5,fontWeight:700}}/><div style={{fontSize:10.5,color:'var(--theme-color-status-warning)'}}>Ожидает ответа</div></div>{!readOnly&&<button onClick={()=>cancelInvite(inv.id)} className="press" style={{border:'none',background:'transparent',color:'var(--theme-color-status-danger)',padding: 6}}><X size={14}/></button>}</div>)}{!members.length&&!invites.length&&<div style={{fontSize:12,color:'var(--theme-color-text-muted)',paddingTop: 4}}>Жителей и приглашений пока нет.</div>}</div>
+-    </div>
+-    <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-control)',padding: 10,marginBottom: 'var(--theme-layout-section-gap)'}}>
+-      <div style={{fontSize:13,fontWeight:700,marginBottom: 8}}>Оформление территории</div>
++    </div></ProfileDisclosure>
++    <ProfileDisclosure title="Оформление территории" variant="secondary"><div style={{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}}>
++      
+       <div style={{borderTop:'1px solid var(--theme-color-border)',marginTop: 8,paddingTop: 8}}>
+         <div style={{fontSize:11.5,color:'var(--theme-color-text-muted)',marginBottom: 7}}>Баннер</div>
+         <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap: 8,flexWrap:'wrap',marginBottom:0}}>
+@@ -304,8 +305,9 @@ export function CityManagementProfile({territory,managerTerritories=[],initData,
+               })}
+             </div>}
+       </div>
+-    </div>
+-    <RecruitmentManagement territory={{...territory,recruitment_username:newRecruitmentUsername}} initData={initData} onSaved={load} readOnly={readOnly} ui={ui}/>
++    </div></ProfileDisclosure>
++    <ProfileDisclosure title="Набор" variant="secondary"><RecruitmentManagement territory={{...territory,recruitment_username:newRecruitmentUsername}} initData={initData} onSaved={load} readOnly={readOnly} embedded ui={ui}/></ProfileDisclosure>    </div>
++
+     {readOnly&&<button onClick={leaveTerritory} disabled={leaveBusy} className="press" style={{width:'100%',height:48,minWidth:72,padding: '0 12px',border:'1px solid var(--theme-color-status-danger)',borderRadius:14,background:'var(--theme-color-status-danger-soft)',color:'var(--theme-color-status-danger)',display:'flex',alignItems:'center',justifyContent:'center',fontWeight:800,marginBottom: 0}}>{leaveBusy?'Выход…':'Покинуть территорию'}</button>}
+     {!readOnly&&<button onClick={requestInspectorRating} className="press" style={{width:'100%',border:'none',borderRadius:10,padding: '10px 12px',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:700,marginBottom: 0,minHeight:44}}>Запросить оценку инспектора</button>}
+     {error&&<div style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop: 10}}>{error}</div>}
+@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
+ const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+ const hook = readFileSync(new URL('../src/features/profile/useTelegramProfile.js', import.meta.url), 'utf8');
+ const territoriesHook = readFileSync(new URL('../src/features/territories/useTerritories.js', import.meta.url), 'utf8');
++const cityManagement = readFileSync(new URL('../src/features/territory-management/CityManagementProfile.jsx', import.meta.url), 'utf8');
+ 
+ test('Telegram profile loading and nickname claiming are owned by a dedicated hook', () => {
+   assert.match(app, /import \{ useTelegramProfile \} from '\.\/features\/profile\/useTelegramProfile\.js'/);
+@@ -103,3 +104,31 @@ test('profile Settings and Global Settings icon actions use 44x44 touch targets'
+   assert.equal((profileScreen.match(/aria-label="(?:Настройки профиля|Глобальные настройки)"/g) || []).length, 2);
+   assert.equal((profileScreen.match(/width:44,height:44,minWidth:44,minHeight:44,flexShrink:0/g) || []).length, 2);
+ });
++
++
++test('profile sections use lazy primary accordions and keep each city treasury below its management window', () => {
++  assert.ok(app.includes('function ProfileDisclosure('));
++  assert.ok(app.includes('const [expanded,setExpanded]=useState(false)'));
++  assert.ok(app.includes('const [hasOpened,setHasOpened]=useState(false)'));
++  assert.ok(app.includes('hasOpened&&<div id={contentId} hidden={!expanded}'));
++  assert.ok(app.includes('aria-expanded={expanded}'));
++  assert.ok(app.includes('<ChevronDown'));
++  const profileStart = app.indexOf('function ProfileScreen(');
++  const profileEnd = app.indexOf('function HomeScreen(', profileStart);
++  const profileScreen = app.slice(profileStart, profileEnd);
++  assert.ok(profileScreen.includes('<ProfileDisclosure title="Покупки" variant="primary">'));
++  assert.ok(profileScreen.includes('[...managerCities,...residentCities].map(city=>{'));
++  const managementIndex = profileScreen.indexOf('title={<>Управление городом:');
++  const treasuryIndex = profileScreen.indexOf('title={<>Казна:');
++  assert.ok(managementIndex >= 0 && treasuryIndex > managementIndex, 'each city treasury follows its management accordion');
++  assert.ok(profileScreen.includes('<TreasuryCard city={city} initData={initData} tgUser={tgUser} onToast={onToast} embedded/>'));
++  assert.ok(profileScreen.includes('<ProfileInventory initData={initData} role={role} tgUser={tgUser} embedded/>'));
++});
++
++test('city management groups founders, residents, territory appearance and recruitment into secondary accordions', () => {
++  for (const title of ['Основатели/мэры', 'Жители', 'Оформление территории', 'Набор']) {
++    assert.ok(cityManagement.includes(`title="${title}" variant="secondary"`), `missing secondary accordion: ${title}`);
++  }
++  assert.ok(cityManagement.includes('Основателей/мэров пока нет.'));
++  assert.ok(cityManagement.includes('Запросить оценку инспектора'));
++});
+@@ -94,7 +94,7 @@ test("Telegram TGS payload validation requires a non-empty frame range",()=>{
+ 
+ test("main inspector profile uses the isolated 9-column custom emoji pack award manager",()=>{
+   assert.match(app,/import \{ MainInspectorAwardManager \} from '\.\/features\/territory-awards\/MainInspectorAwardManager\.jsx'/);
+-  assert.match(app,/\{isMainInspector\?<MainInspectorAwardManager initData=\{initData\} territories=\{territories\} onTerritoriesChanged=\{onTerritoriesChanged\} ui=\{\{apiErrorMessage,safeCaughtError\}\}\/\>/);
++  assert.match(app,/\{isMainInspector\s*\?\s*<MainInspectorAwardManager initData=\{initData\} territories=\{territories\} onTerritoriesChanged=\{onTerritoriesChanged\} ui=\{\{apiErrorMessage,safeCaughtError\}\}\/\>/);
+   assert.match(awardManager,/export function MainInspectorAwardManager\(/);
+   assert.match(awardManager,/gridTemplateColumns:'repeat\(9,minmax\(0,1fr\)\)'/);
+   assert.match(awardManager,/border:selected\?'2px solid #6EE7B7'/);
+@@ -8,8 +8,10 @@ const administration = readFileSync(new URL('../bot/src/features/territories/adm
+ 
+ test('territory management module retains the editable and resident read-only root mounts', () => {
+   assert.match(app, /import \{ CityManagementProfile \} from '\.\/features\/territory-management\/CityManagementProfile\.jsx'/);
+-  assert.match(app, /managerCities\.map\(city=><CityManagementProfile[\s\S]*?onChanged=\{onTerritoriesChanged\} ui=\{\{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn\}\}\/?>\)/);
+-  assert.match(app, /residentCities\.map\(city=><CityManagementProfile[\s\S]*?readOnly onChanged=\{onTerritoriesChanged\} ui=\{\{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn\}\}\/?>\)/);
++  assert.ok(app.includes('[...managerCities,...residentCities].map(city=>{'));
++  assert.ok(app.includes('const isManager=managerCityIds.has(String(city.id));'));
++  assert.ok(app.includes('readOnly={!isManager}'));
++  assert.ok(app.includes('ui={cityUi}'));
+   assert.doesNotMatch(app, /function CityManagementProfile\(|function RecruitmentManagement\(/);
+   assert.match(panel, /export function CityManagementProfile\(/);
+   assert.match(panel, /function RecruitmentManagement\(/);
+@@ -62,9 +64,9 @@ test('generic management mutations and recruitment updates retain their endpoint
+ });
+ 
+ test('inspector profiles still render read-only territory cards for resident cities', () => {
+-  assert.ok(app.includes('{residentCities.map(city=><CityManagementProfile'));
+-  assert.ok(!app.includes('{!isInspector&&residentCities.map'));
+-  assert.ok(app.includes('residentCities.map(city=><CityManagementProfile') && app.includes('readOnly onChanged={onTerritoriesChanged}'));
++  assert.ok(app.includes('[...managerCities,...residentCities].map(city=>{'));
++  assert.ok(app.includes('const isManager=managerCityIds.has(String(city.id));'));
++  assert.ok(app.includes('readOnly={!isManager}'));
+ });
+ 
+ test('resident leave stays confirmed, authenticated and available in read-only mode', () => {
+@@ -62,6 +62,6 @@ test("inspector screenshot nicknames use mint in thumbnails and the lightbox", (
+ });
+ 
+ test('inspector city managers keep their own territory settings visible in the profile', () => {
+-  assert.ok(app.includes("{managerCities.map(city=><CityManagementProfile"));
+-  assert.ok(!app.includes("!isInspector&&managerCities.map(city=><CityManagementProfile"));
++  assert.ok(app.includes("[...managerCities,...residentCities].map(city=>{"));
++  assert.ok(app.includes('readOnly={!isManager}'));
+ });
+@@ -507,7 +507,9 @@ test('repeated base surface panels use shared card radius and spacing tokens', (
+ 
+ 
+ test('compact raised panels use control radius and space-3 geometry roles', () => {
+-  assert.ok(app.includes("borderRadius:'var(--theme-radius-control)',padding: 10,marginBottom: 'var(--theme-layout-section-gap)'"));
++  assert.ok(app.includes("borderRadius:primary?'var(--theme-radius-card)':'var(--theme-radius-control)'"));
++  assert.ok(app.includes("marginBottom:primary?'var(--theme-layout-section-gap)':0"));
++  assert.ok(app.includes("gap:'var(--theme-layout-section-gap)'"));
+   assert.match(tokens, /--theme-layout-section-gap:\s*8px/);
+ });
+ 
+@@ -649,7 +651,7 @@ test('resident additional information matches the 8px profile card rhythm', () =
+ 
+ test('territory customization section has the same subtle divider rhythm as member sections', () => {
+   const cityProfile = app.slice(app.indexOf('function CityManagementProfile('), app.indexOf('function ProfileInventory('));
+-  assert.match(cityProfile, /Оформление территории<\/div>\s*<div style=\{\{borderTop:'1px solid var\(--theme-color-border\)',marginTop: 8,paddingTop: 8\}\}>/);
++  assert.match(cityProfile, /<ProfileDisclosure title="Оформление территории" variant="secondary">[\s\S]*?<div style=\{\{borderTop:'1px solid var\(--theme-color-border\)',marginTop: 8,paddingTop: 8\}\}>/);
+ });
+ 
+ test('profile bottom padding clears the fixed navigation and safe area', () => {
+@@ -863,7 +865,7 @@ test('toast sits 4px above the persistent navigation strip', () => {
+ test('treasury deposit insufficient funds is a global error toast, not inline text', () => {
+   const treasuryStart=app.indexOf('function TreasuryCard(');
+   const treasury=app.slice(treasuryStart,app.indexOf('function DonationModal(',treasuryStart));
+-  assert.ok(treasury.includes('function TreasuryCard({city,initData,tgUser,onToast}={})'));
++  assert.ok(treasury.includes('function TreasuryCard({city,initData,tgUser,onToast,embedded=false}={})'));
+   assert.ok(treasury.includes("onToast?.('Недостаточно самоцветов','error')"));
+   assert.ok(treasury.includes("if(/недостаточно самоцветов/i.test(message)){setError('');"));
+   assert.ok(app.includes('onToast={onToast}/>'));
