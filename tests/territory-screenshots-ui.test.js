@@ -62,6 +62,6 @@ test("inspector screenshot nicknames use mint in thumbnails and the lightbox", (
 });
 
 test('inspector city managers keep their own territory settings visible in the profile', () => {
-  assert.ok(app.includes("[...managerCities,...residentCities].map(city=>{"));
-  assert.ok(app.includes('readOnly={!isManager}'));
+  assert.ok(app.includes("{managerCities.map(city=><CityManagementProfile"));
+  assert.ok(!app.includes("!isInspector&&managerCities.map(city=><CityManagementProfile"));
 });
