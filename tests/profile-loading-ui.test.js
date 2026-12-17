@@ -135,8 +135,10 @@ test('accordion profile hierarchy keeps city treasury after management and retai
   assert.ok(managementIndex >= 0 && treasuryIndex > managementIndex);
   assert.ok(profileScreen.includes('readOnly={!isManager} embedded'));
   for (const title of ['Основатели/мэры', 'Жители', 'Оформление территории', 'Набор']) {
-    assert.ok(cityManagement.includes(`title="${title}" variant="secondary"`), `missing secondary accordion: ${title}`);
+    assert.ok(cityManagement.includes(`title="${title}">`), `missing city section: ${title}`);
   }
+  assert.ok(cityManagement.includes('if(accordion&&Disclosure)return <Disclosure title={title} variant="secondary">'));
+  assert.ok(cityManagement.includes('CityProfileSection accordion={embedded} Disclosure={ProfileDisclosure}'));
   assert.ok(cityManagement.includes('Основателей/мэров пока нет.'));
   assert.ok(cityManagement.includes('RecruitmentManagement'));
 });
