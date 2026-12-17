@@ -895,38 +895,6 @@ function TreasuryCard({city,initData,tgUser,onToast,embedded=false}={}){
     {notice&&<FixedToast revision={noticeRevision} message={notice}/>}
   </div>;
 }
-function ToggleField({ checked, onChange, disabled = false, label, description }) {
-  return <div style={{
-    display:'flex', alignItems:'center', gap: 'var(--theme-toggle-row-gap)',
-    padding: 'var(--theme-toggle-row-padding) 0', opacity:disabled?0.48:1,
-  }}>
-    <div style={{flex:1,minWidth:0}}>
-      <div style={{
-        fontSize:'var(--theme-toggle-label-size)',fontWeight:'var(--theme-toggle-label-weight)',
-        color:'var(--theme-color-text-primary)',lineHeight:'var(--theme-toggle-label-line-height)',
-      }}>{label}</div>
-      {description&&<div style={{
-        fontSize:'var(--theme-toggle-description-size)',color:'var(--theme-color-text-muted)',
-        lineHeight:'var(--theme-toggle-description-line-height)',marginTop: 'var(--theme-toggle-description-gap)',
-      }}>{description}</div>}
-    </div>
-    <button type="button" role="switch" aria-checked={Boolean(checked)} disabled={disabled}
-      onClick={()=>onChange(!checked)} className="press" style={{
-        width:'var(--theme-toggle-track-width)',height:'var(--theme-toggle-track-height)',
-        borderRadius:'var(--theme-radius-pill)',
-        border:`1px solid ${checked?'var(--theme-recipe-toggle-track-on-border)':'var(--theme-recipe-toggle-track-off-border)'}`,
-        background:checked?'var(--theme-recipe-toggle-track-on-bg)':'var(--theme-recipe-toggle-track-off-bg)',
-        padding: 'var(--theme-toggle-track-inset)',display:'flex',alignItems:'center',
-        justifyContent:checked?'flex-end':'flex-start',flexShrink:0,cursor:disabled?'default':'pointer',
-      }}><span style={{
-        width:'var(--theme-toggle-thumb-size)',height:'var(--theme-toggle-thumb-size)',
-        borderRadius:'var(--theme-radius-pill)',
-        background:checked?'var(--theme-recipe-toggle-thumb-on-bg)':'var(--theme-recipe-toggle-thumb-off-bg)',
-        display:'block',transition:'all var(--theme-motion-tap) var(--theme-ease-interactive)',
-      }}/></button>
-  </div>;
-}
-
 function ProfileDisclosure({title,children,variant='primary'}={}) {
   const [expanded,setExpanded]=useState(false);
   const [hasOpened,setHasOpened]=useState(false);
@@ -963,6 +931,38 @@ function ProfileDisclosure({title,children,variant='primary'}={}) {
     }}>{children}</div>}
   </div>;
 }
+function ToggleField({ checked, onChange, disabled = false, label, description }) {
+  return <div style={{
+    display:'flex', alignItems:'center', gap: 'var(--theme-toggle-row-gap)',
+    padding: 'var(--theme-toggle-row-padding) 0', opacity:disabled?0.48:1,
+  }}>
+    <div style={{flex:1,minWidth:0}}>
+      <div style={{
+        fontSize:'var(--theme-toggle-label-size)',fontWeight:'var(--theme-toggle-label-weight)',
+        color:'var(--theme-color-text-primary)',lineHeight:'var(--theme-toggle-label-line-height)',
+      }}>{label}</div>
+      {description&&<div style={{
+        fontSize:'var(--theme-toggle-description-size)',color:'var(--theme-color-text-muted)',
+        lineHeight:'var(--theme-toggle-description-line-height)',marginTop: 'var(--theme-toggle-description-gap)',
+      }}>{description}</div>}
+    </div>
+    <button type="button" role="switch" aria-checked={Boolean(checked)} disabled={disabled}
+      onClick={()=>onChange(!checked)} className="press" style={{
+        width:'var(--theme-toggle-track-width)',height:'var(--theme-toggle-track-height)',
+        borderRadius:'var(--theme-radius-pill)',
+        border:`1px solid ${checked?'var(--theme-recipe-toggle-track-on-border)':'var(--theme-recipe-toggle-track-off-border)'}`,
+        background:checked?'var(--theme-recipe-toggle-track-on-bg)':'var(--theme-recipe-toggle-track-off-bg)',
+        padding: 'var(--theme-toggle-track-inset)',display:'flex',alignItems:'center',
+        justifyContent:checked?'flex-end':'flex-start',flexShrink:0,cursor:disabled?'default':'pointer',
+      }}><span style={{
+        width:'var(--theme-toggle-thumb-size)',height:'var(--theme-toggle-thumb-size)',
+        borderRadius:'var(--theme-radius-pill)',
+        background:checked?'var(--theme-recipe-toggle-thumb-on-bg)':'var(--theme-recipe-toggle-thumb-off-bg)',
+        display:'block',transition:'all var(--theme-motion-tap) var(--theme-ease-interactive)',
+      }}/></button>
+  </div>;
+}
+
 function ProfileSettingsModal({ initData, onClose, onSaved }) {
   const [settings,setSettings] = useState(null);
   const [loading,setLoading] = useState(true);
