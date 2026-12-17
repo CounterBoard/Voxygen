@@ -1,7 +1,7 @@
 # Telegram profile loading
 
 **Status:** current implementation  
-**Updated:** 2026-12-16  
+**Updated:** 2026-12-04  
 **UI/state source:** `src/features/profile/useTelegramProfile.js`  
 **API dispatch:** `bot/src/http/router.js` — `POST /api/me`, `POST /api/profile/claim`; **profile handler:** `bot/src/features/users/profile-service.js`; **nickname claim:** `bot/src/features/users/registration-service.js`; **skin resolution:** `bot/src/features/users/skin-service.js`; **composition:** `bot/src/worker.js`.
 
@@ -43,20 +43,3 @@ The hook sends `POST /api/profile/claim` with JSON `{ nickname, initData }`. It 
 ## Regression coverage
 
 `tests/profile-loading-ui.test.js` verifies the hook boundary, request contracts, timeout/cancellation/deduplication, role/status mapping, identity-change callback and nickname claim behavior. `tests/user-skin-service.test.js` covers Java name-endpoint fallback, PlayerDB skin extraction, Ashcon fallback after PlayerDB failure, MCProfiles current and archive fallback extraction, rejection of historical/mismatched profiles, suppression of external fallbacks after confirmed official not-found, malformed provider texture data, UUID-to-session texture extraction, missing profile/texture data, malformed session payloads, Geyser resolution, successful-but-incomplete Geyser responses and cache reuse.
-
-
-## Profile expandable sections
-
-The profile screen composes primary disclosure rows in `src/App.jsx` through the local `ProfileDisclosure` component:
-
-- **Purchases** contains the user's visual inventory.
-- Each city has a **City management: city name** disclosure followed immediately by that same city's **Treasury: city name** disclosure when treasury access is available.
-- Main-inspector-only award and government administration panels retain their existing role-specific composition.
-
-The city management content in `src/features/territory-management/CityManagementProfile.jsx` contains four secondary disclosures: **Founders/mayors**, **Residents**, **Territory appearance**, and **Recruitment**. Empty founder/member lists remain discoverable inside their sections.
-
-Primary disclosure headers span the profile content width, use the 58 px Create Event row geometry, and use the Kazna typography (18 px / weight 800). Secondary headers span their city-management content width, use the 44 px Inspector rating action geometry, and use the Residents typography (13 px / weight 700). Both levels use only a left-aligned down chevron; the chevron rotates while expanded. No additional header icons are used.
-
-Disclosure contents are not mounted until the first expansion. After the first open they remain mounted and are hidden on collapse, preserving local form state and avoiding repeated requests while keeping closed profile content out of the initial render. Thus the inventory, city management data/skins and treasury balance are loaded only when their corresponding primary section is first opened. Banner, marker inventory and awards remain inside the collapsed Territory appearance subsection.
-
-The profile disclosures are a presentation/composition change only. Existing API routes, payloads, role checks, treasury idempotency, city-management actions and data refresh callbacks are unchanged. Profile settings for reordering or selecting visible sections remain a later task.
