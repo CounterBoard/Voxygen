@@ -142,3 +142,33 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.match(modal, /<Button onClick=\{restoreDefaults\} fullWidth style=\{\{marginTop: 8,border:'1px solid var\(--theme-color-action-primary-border\)',background:'var\(--theme-color-action-primary-soft\)',color:'var\(--theme-color-action-primary\)'\}\}>По умолчанию<\/Button>/);
   assert.doesNotMatch(modal, /<Button onClick={save}/);
 });
+
+
+test('profile accordion mode is loaded, toggled below map zoom and included in autosave and Defaults', () => {
+  assert.ok(hook.includes('const [profileAccordionMode, setProfileAccordionMode] = useState(false)'));
+  assert.ok(hook.includes('setProfileAccordionMode(value.profileAccordionMode === true || Number(value.profileAccordionMode) === 1)'));
+  assert.ok(hook.includes('profileAccordionMode,'));
+  const start = app.indexOf('function ProfileSettingsModal(');
+  const end = app.indexOf('function ProfileScreen(', start);
+  const modal = app.slice(start, end);
+  const zoomLabel = modal.indexOf('Масштаб карты');
+  const accordionToggle = modal.indexOf('label="Режим аккордеонов"');
+  const notifications = modal.indexOf('>Уведомления</div>', accordionToggle);
+  assert.ok(zoomLabel >= 0 && accordionToggle > zoomLabel && notifications > accordionToggle);
+  assert.ok(modal.includes('description="Делает вкладки профиля разворачиваемыми"'));
+  assert.ok(modal.includes('checked={Boolean(settings.profileAccordionMode)}'));
+  assert.ok(modal.includes('onChange={enabled=>patch({profileAccordionMode:enabled})}'));
+  assert.ok(modal.includes('profileAccordionMode:Boolean(value.profileAccordionMode)'));
+  assert.ok(modal.includes('profileAccordionMode:false'));
+  assert.ok(doc.includes('profileAccordionMode'));
+});
+
+test('legacy POST payloads preserve the saved accordion preference and new database rows default it off', () => {
+  const service = readFileSync(new URL('../bot/src/features/settings/service.js', import.meta.url), 'utf8');
+  const initializer = readFileSync(new URL('../bot/src/db/initializers/user-preferences.js', import.meta.url), 'utf8');
+  assert.ok(service.includes('profile_accordion_mode'));
+  assert.ok(service.includes('body?.profileAccordionMode === undefined'));
+  assert.ok(service.includes('profileAccordionMode: Number(settings?.profile_accordion_mode ?? 0) === 1'));
+  assert.ok(initializer.includes('profile_accordion_mode INTEGER NOT NULL DEFAULT 0'));
+  assert.ok(initializer.includes("['profile_accordion_mode', 'INTEGER NOT NULL DEFAULT 0']"));
+});
