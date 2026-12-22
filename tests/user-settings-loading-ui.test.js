@@ -130,8 +130,11 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("personalThemeFallback:personalThemeUseGlobalRef.current?'vox':undefined"));
   assert.ok(modal.includes('personalMapZoomFallback:personalZoomUseGlobalRef.current?88:undefined'));
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);
-  assert.ok(modal.includes("position:'sticky',top:0"));
-  assert.ok(!modal.includes("position:'sticky',top:'var(--theme-modal-content-padding)'"));
+  assert.ok(modal.includes("position:'sticky',top:'var(--theme-modal-content-padding)'"));
+  assert.ok(modal.includes("height:'var(--theme-modal-content-padding)'"));
+  assert.ok(modal.includes("marginBottom:'calc(-1 * var(--theme-modal-content-padding))'"));
+  assert.ok(modal.includes("background:'var(--theme-color-surface)'"));
+  assert.ok(!modal.includes("position:'sticky',top:0,zIndex:5"));
   assert.ok(modal.includes("paddingTop:0,paddingBottom:5,paddingLeft:'calc(var(--theme-space-8) - 1px)',paddingRight:'var(--theme-modal-content-padding)'"));
   assert.ok(modal.includes("background:'linear-gradient(to bottom,var(--theme-color-surface) 0%,var(--theme-color-surface) 89.8%,transparent 100%)'"));
   assert.ok(!modal.includes("minHeight:60"));
