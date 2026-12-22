@@ -895,16 +895,10 @@ function TreasuryCard({city,initData,tgUser,onToast,embedded=false}={}){
     {notice&&<FixedToast revision={noticeRevision} message={notice}/>}
   </div>;
 }
-function ProfileDisclosure({title,children,variant='primary'}={}) {
+function ProfileDisclosure({title,children,variant='primary',divider=true}={}) {
   const [expanded,setExpanded]=useState(false);
-  const [hasOpened,setHasOpened]=useState(false);
   const contentId=useId();
   const primary=variant!=='secondary';
-  function toggle(){
-    const next=!expanded;
-    if(next&&!hasOpened)setHasOpened(true);
-    setExpanded(next);
-  }
   return <div className="atlas-profile-disclosure" style={{
     width:'100%',minWidth:0,boxSizing:'border-box',overflow:'hidden',
     background:primary?'var(--theme-color-surface)':'var(--theme-color-surface-raised)',
@@ -912,7 +906,7 @@ function ProfileDisclosure({title,children,variant='primary'}={}) {
     borderRadius:primary?'var(--theme-radius-card)':'var(--theme-radius-control)',
     marginBottom:primary?'var(--theme-layout-section-gap)':0,
   }}>
-    <button type="button" className="press" aria-expanded={expanded} aria-controls={contentId} onClick={toggle} style={{
+    <button type="button" className="press" aria-expanded={expanded} aria-controls={contentId} onClick={()=>setExpanded(value=>!value)} style={{
       width:'100%',minHeight:primary?58:44,boxSizing:'border-box',display:'flex',alignItems:'center',
       gap:8,padding:primary?'12px 15px':'10px 12px',border:0,borderRadius:0,
       background:'transparent',color:'var(--theme-color-text-primary)',textAlign:'left',
@@ -925,10 +919,10 @@ function ProfileDisclosure({title,children,variant='primary'}={}) {
         flex:1,minWidth:0,fontSize:primary?18:13,fontWeight:primary?800:700,lineHeight:1.25,
       }}>{title}</span>
     </button>
-    {hasOpened&&<div id={contentId} hidden={!expanded} style={{
-      borderTop:'1px solid var(--theme-color-border)',
+    <div id={contentId} hidden={!expanded} style={{
+      borderTop:divider?'1px solid var(--theme-color-border)':'none',
       padding:primary?'0 12px 12px':'0 10px 10px',
-    }}>{children}</div>}
+    }}>{children}</div>
   </div>;
 }
 function ToggleField({ checked, onChange, disabled = false, label, description }) {
@@ -1105,7 +1099,7 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
 
     return <div className={'atlas-overlay'+(closing?' atlas-closing':'')} style={{position:'fixed',inset:0,zIndex:130,background:'var(--theme-color-overlay-scrim)',display:'flex',alignItems:'center',justifyContent:'center',padding: 'calc(env(safe-area-inset-top) + 12px) 12px calc(69px + env(safe-area-inset-bottom) + 12px)'}} onClick={closeSettings}>
     <div onClick={e=>e.stopPropagation()} className={'atlas-modal-shell'+(closing?' atlas-closing':'')} style={{width:'min(var(--theme-modal-max-width),100%)',maxHeight:'min(var(--theme-modal-max-height-settings), var(--theme-modal-viewport-safe-height), calc(100vh - 93px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))',overflowY:'auto',background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-modal)',padding: '0 var(--theme-modal-content-padding) var(--theme-modal-content-padding)',boxSizing:'border-box'}}>
-      <div style={{position:'sticky',top:'var(--theme-modal-content-padding)',zIndex:5,display:'flex',alignItems:'center',justifyContent:'space-between',gap:'var(--theme-space-3)',marginLeft:'calc(-1 * var(--theme-modal-content-padding))',marginRight:'calc(-1 * var(--theme-modal-content-padding))',paddingTop:0,paddingBottom:5,paddingLeft:'calc(var(--theme-space-8) - 1px)',paddingRight:'var(--theme-modal-content-padding)',marginBottom:'calc(var(--theme-layout-section-gap) + 4px)',background:'linear-gradient(to bottom,var(--theme-color-surface) 0%,var(--theme-color-surface) 89.8%,transparent 100%)'}}>
+      <div style={{position:'sticky',top:'var(--theme-modal-content-padding)',zIndex:5,display:'flex',alignItems:'center',justifyContent:'space-between',gap:'var(--theme-space-3)',marginLeft:'calc(-1 * var(--theme-modal-content-padding))',marginRight:'calc(-1 * var(--theme-modal-content-padding))',paddingTop:0,paddingBottom:5,paddingLeft:'calc(var(--theme-space-8) - 1px)',paddingRight:'var(--theme-modal-content-padding)',marginBottom:'calc(var(--theme-layout-section-gap) + 4px)',background:'var(--theme-color-surface)'}}>
         <div className="atlas-display" style={{fontSize:19,fontWeight:750,lineHeight:1}}>Настройки</div>
         <IconButton icon={Save} size={44} label="Сохранить настройки и закрыть" title="Сохранить настройки" variant="primary" onClick={closeSettings} style={{background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',border:'1px solid var(--theme-color-action-primary)'}} />
       </div>
@@ -1128,14 +1122,12 @@ function ProfileSettingsModal({ initData, onClose, onSaved }) {
         <input value={settings.timezone||'UTC+3'} onChange={e=>patch({timezone:keepUtcPrefix(e.target.value)})} onBlur={()=>patch({timezone:normalizeTimezoneOffset(settingsRef.current?.timezone)})} placeholder="UTC+3" aria-label="Часовой пояс" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:11,padding: '11px 12px',color:'var(--theme-color-text-primary)',fontSize:14,marginBottom: 15}}/>
         <div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 6}}>Масштаб карты</div>
         <Slider label="Масштаб карты" variant={hasTemporaryGlobalMapZoom?'inspector':'player'} min="1" max="100" step="1" value={displayedMapZoom} onChange={e=>{personalZoomChangedRef.current=true;personalZoomUseGlobalRef.current=false;patch({personalMapZoomPercent:normalizeMapZoomPercent(e.target.value)})}} style={{'--slider-progress':`${(displayedMapZoom-1)/99*100}%`,margin: '4px 0 2px'}}/>
-        <div style={{fontSize:12,color:'var(--theme-color-text-primary)',fontWeight:700,textAlign:'center',marginBottom: 15}}>{displayedMapZoom}%</div>
-        <div style={{borderBottom:'1px solid var(--theme-color-border)',marginBottom:15}}><ToggleField label="Режим аккордеонов" description="Делает вкладки профиля разворачиваемыми" checked={Boolean(settings.profileAccordionMode)} onChange={enabled=>patch({profileAccordionMode:enabled})}/></div>
+        <div style={{fontSize:12,color:'var(--theme-color-text-primary)',fontWeight:700,textAlign:'center',marginBottom: 0}}>{displayedMapZoom}%</div>
+        <ToggleField label="Режим аккордеонов" description="Делает вкладки профиля разворачиваемыми" checked={Boolean(settings.profileAccordionMode)} onChange={enabled=>patch({profileAccordionMode:enabled})}/>
         <div style={{fontSize:15,fontWeight:750,marginBottom: 4}}>Уведомления</div>
-        <div style={{borderTop:'1px solid var(--theme-color-border)',borderBottom:'1px solid var(--theme-color-border)',marginBottom: 8}}>
-          <ToggleField label="Уведомления о новых ивентах" description="Сообщение от бота при создании каждого нового ивента" checked={Boolean(settings.eventNotifications)} onChange={enabled=>patch({eventNotifications:enabled})}/>
-        </div>
+        <ToggleField label="Уведомления о новых ивентах" description="Сообщение от бота при создании каждого нового ивента" checked={Boolean(settings.eventNotifications)} onChange={enabled=>patch({eventNotifications:enabled})}/>
         {(settings.territories||[]).length>0&&<div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 4}}>Уведомления территорий</div>}
-        {(settings.territories||[]).map(item=><div key={item.id} style={{borderBottom:'1px solid var(--theme-color-border)'}}><ToggleField label={<span>Территория <MinecraftText text={item.name}/></span>} description={item.role==='manager'?'Основатель/мэр':'Житель'} checked={Boolean(item.enabled)} onChange={enabled=>changeTerritory(item.id,enabled)}/></div>)}
+        {(settings.territories||[]).map((item,index,items)=><div key={item.id} style={{borderBottom:items.length>=2&&index<items.length-1?'1px solid var(--theme-color-border)':'none'}}><ToggleField label={<span>Территория <MinecraftText text={item.name}/></span>} description={item.role==='manager'?'Основатель/мэр':'Житель'} checked={Boolean(item.enabled)} onChange={enabled=>changeTerritory(item.id,enabled)}/></div>)}
         {error&&<div role="alert" style={{fontSize:12,color:'var(--theme-color-status-danger)',marginTop: 10}}>{error}</div>}
         <Button onClick={restoreDefaults} fullWidth style={{marginTop: 8,border:'1px solid var(--theme-color-action-primary-border)',background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)'}}>По умолчанию</Button>
       </>}
@@ -1168,16 +1160,16 @@ function ProfileScreen({ profile, profileLoadState, profileLoadError, claimNickn
     {profileAccordionMode?<>
       {isMainInspector
         ? <MainInspectorAwardManager initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError}}/>
-        : <ProfileDisclosure title="Покупки" variant="primary"><ProfileInventory initData={initData} role={role} tgUser={tgUser} embedded/></ProfileDisclosure>}
+        : <ProfileDisclosure title="Покупки" variant="primary" divider={false}><ProfileInventory initData={initData} role={role} tgUser={tgUser} embedded/></ProfileDisclosure>}
       {isMainInspector&&<MainInspectorGovernmentAppearancePanel initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,MinecraftText}}/>}
       {[...managerCities,...residentCities].map(city=>{
         const isManager=managerCityIds.has(String(city.id));
         const cityUi={apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn,ProfileDisclosure};
         return <React.Fragment key={city.id}>
-          <ProfileDisclosure title={<>Управление городом: <MinecraftText text={city.name}/></>} variant="primary">
+          <ProfileDisclosure title={<MinecraftText text={city.name}/>} variant="primary" divider={false}>
             <CityManagementProfile territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} readOnly={!isManager} embedded onChanged={onTerritoriesChanged} ui={cityUi}/>
           </ProfileDisclosure>
-          {!isInspector&&<ProfileDisclosure title={<>Казна: <MinecraftText text={city.name}/></>} variant="primary">
+          {!isInspector&&<ProfileDisclosure title={<>Казна: <MinecraftText text={city.name}/></>} variant="primary" divider={false}>
             <TreasuryCard city={city} initData={initData} tgUser={tgUser} onToast={onToast} embedded/>
           </ProfileDisclosure>}
         </React.Fragment>;
