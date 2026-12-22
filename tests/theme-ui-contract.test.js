@@ -647,10 +647,11 @@ test('resident additional information matches the 8px profile card rhythm', () =
   assert.match(cityProfile, /fontSize:13,marginBottom: 8,minHeight:72/);
 });
 
-test('territory customization section has the same subtle divider rhythm as member sections', () => {
+test('territory customization section keeps only the accordion heading divider', () => {
   const cityProfile = app.slice(app.indexOf('function CityManagementProfile('), app.indexOf('function ProfileInventory('));
   assert.ok(cityProfile.includes('<CityProfileSection accordion={embedded} Disclosure={ProfileDisclosure} title="Оформление территории">'));
-  assert.match(cityProfile, /borderTop:'1px solid var\(--theme-color-border\)',marginTop: 8,paddingTop: 8/);
+  assert.match(cityProfile, /title="Оформление территории">[\s\S]*?<div style=\{\{marginTop: 8,paddingTop: 8\}\}>/);
+  assert.doesNotMatch(cityProfile, /title="Оформление территории">[\s\S]*?borderTop:'1px solid var\(--theme-color-border\)'/);
 });
 
 test('profile bottom padding clears the fixed navigation and safe area', () => {

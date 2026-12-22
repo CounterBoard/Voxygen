@@ -28,3 +28,11 @@ The main-inspector award and government appearance panels keep their separate ex
 ## Verification
 
 Automated tests cover settings serialization, default-off behavior, legacy-client omission, toggle placement and enabled/disabled profile rendering. The final pull-request CI run passed all 922 tests, frontend build, Worker syntax validation and Wrangler dry-run.
+
+
+## Follow-up corrections (2026-12-22)
+
+- Accordion content is mounted when the profile opens; collapsing a disclosure only hides its content and does not defer profile requests until expansion.
+- City-management accordion headings show only the city name.
+- Unneeded heading dividers are omitted from «Покупки», city management, treasury, «Жители» and «Набор». Duplicate inner dividers were removed from «Основатели/мэры» and «Оформление территории».
+- Settings spacing and sticky-header opacity were corrected. Separators appear only between two or more territory-notification rows.

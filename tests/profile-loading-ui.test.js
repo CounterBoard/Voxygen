@@ -119,9 +119,10 @@ test('profile accordions are opt-in and the previous flat profile layout remains
   assert.ok(profileScreen.includes('residentCities.map'));
   assert.ok(app.includes('function ProfileDisclosure('));
   assert.ok(app.includes('const [expanded,setExpanded]=useState(false)'));
-  assert.ok(app.includes('const [hasOpened,setHasOpened]=useState(false)'));
-  assert.ok(app.includes('hasOpened&&<div id={contentId} hidden={!expanded}'));
+  assert.ok(app.includes('<div id={contentId} hidden={!expanded}'));
+  assert.ok(!app.includes('hasOpened&&<div id={contentId}'));
   assert.ok(app.includes('aria-expanded={expanded}'));
+  assert.ok(app.includes("divider?'1px solid var(--theme-color-border)':'none'"));
   assert.ok(app.includes('<ChevronDown'));
 });
 
@@ -129,15 +130,19 @@ test('accordion profile hierarchy keeps city treasury after management and retai
   const start = app.indexOf('function ProfileScreen(');
   const end = app.indexOf('function HomeScreen(', start);
   const profileScreen = app.slice(start, end);
-  const managementIndex = profileScreen.indexOf('title={<>Управление городом:');
+  const managementIndex = profileScreen.indexOf('title={<MinecraftText text={city.name}/>}');
   const treasuryIndex = profileScreen.indexOf('title={<>Казна:');
-  assert.ok(profileScreen.includes('<ProfileDisclosure title="Покупки" variant="primary">'));
+  assert.ok(profileScreen.includes('<ProfileDisclosure title="Покупки" variant="primary" divider={false}>'));
+  assert.ok(profileScreen.includes('variant="primary" divider={false}>'));
+  assert.ok(!profileScreen.includes('Управление городом:'));
   assert.ok(managementIndex >= 0 && treasuryIndex > managementIndex);
   assert.ok(profileScreen.includes('readOnly={!isManager} embedded'));
   for (const title of ['Основатели/мэры', 'Жители', 'Оформление территории', 'Набор']) {
-    assert.ok(cityManagement.includes(`title="${title}">`), `missing city section: ${title}`);
+    assert.ok(cityManagement.includes(`title="${title}"`), `missing city section: ${title}`);
   }
-  assert.ok(cityManagement.includes('if(accordion&&Disclosure)return <Disclosure title={title} variant="secondary">'));
+  assert.ok(cityManagement.includes('if(accordion&&Disclosure)return <Disclosure title={title} variant="secondary" divider={divider}>'));
+  assert.ok(cityManagement.includes('title="Жители" divider={false}'));
+  assert.ok(cityManagement.includes('title="Набор" divider={false}'));
   assert.ok(cityManagement.includes('CityProfileSection accordion={embedded} Disclosure={ProfileDisclosure}'));
   assert.ok(cityManagement.includes('Основателей/мэров пока нет.'));
   assert.ok(cityManagement.includes('RecruitmentManagement'));
