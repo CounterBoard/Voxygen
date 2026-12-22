@@ -130,7 +130,14 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("personalThemeFallback:personalThemeUseGlobalRef.current?'vox':undefined"));
   assert.ok(modal.includes('personalMapZoomFallback:personalZoomUseGlobalRef.current?88:undefined'));
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);
-  assert.ok(modal.includes("position:'sticky',top:'var(--theme-modal-content-padding)'"));
+  assert.ok(modal.includes("position:'sticky',top:0"));
+  assert.ok(modal.includes("minHeight:60,boxSizing:'border-box'"));
+  assert.ok(modal.includes("borderBottom:'1px solid var(--theme-color-border)',boxShadow:'var(--theme-shadow-navigation)'"));
+  assert.ok(modal.includes("color:'var(--theme-color-text-primary)'}}>Основные</div>"));
+  assert.ok(modal.includes("marginTop: 14,marginBottom: 6}}>Тема интерфейса</div>"));
+  assert.ok(modal.includes("marginTop: 14,marginBottom: 6}}>Часовой пояс</div>"));
+  assert.ok(modal.includes("marginTop: 14,marginBottom: 6}}>Масштаб карты</div>"));
+  assert.ok(modal.includes("marginTop: 14,marginBottom: 4}}>Уведомления территорий</div>"));
   assert.ok(modal.includes("padding: '0 var(--theme-modal-content-padding) var(--theme-modal-content-padding)'"));
   assert.ok(modal.includes("alignItems:'center'"));
   assert.ok(modal.includes("paddingTop:0,paddingBottom:5,paddingLeft:'calc(var(--theme-space-8) - 1px)'"));
