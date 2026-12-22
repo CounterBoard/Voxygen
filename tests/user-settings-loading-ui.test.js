@@ -156,6 +156,11 @@ test('profile accordion mode is loaded, toggled below map zoom and included in a
   const notifications = modal.indexOf('>Уведомления</div>', accordionToggle);
   assert.ok(zoomLabel >= 0 && accordionToggle > zoomLabel && notifications > accordionToggle);
   assert.ok(modal.includes('description="Делает вкладки профиля разворачиваемыми"'));
+  assert.ok(modal.includes('textAlign:\'center\',marginBottom: 0}}>{displayedMapZoom}%'));
+  assert.ok(!modal.includes("borderBottom:'1px solid var(--theme-color-border)',marginBottom:15"));
+  assert.ok(!modal.includes("borderTop:'1px solid var(--theme-color-border)',borderBottom:'1px solid var(--theme-color-border)'"));
+  assert.ok(modal.includes("items.length>=2&&index<items.length-1?'1px solid var(--theme-color-border)':'none'"));
+  assert.ok(modal.includes("background:'var(--theme-color-surface)'"));
   assert.ok(modal.includes('checked={Boolean(settings.profileAccordionMode)}'));
   assert.ok(modal.includes('onChange={enabled=>patch({profileAccordionMode:enabled})}'));
   assert.ok(modal.includes('profileAccordionMode:Boolean(value.profileAccordionMode)'));
