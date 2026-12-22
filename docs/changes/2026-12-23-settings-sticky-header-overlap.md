@@ -3,8 +3,9 @@
 **Date:** 2026-12-23  
 **Scope:** visual-only correction to the profile settings modal.
 
-- Align the sticky «Настройки» header with the top edge of its scroll container (`top: 0`). The previous 15 px sticky offset exposed a strip above the header while content scrolled beneath it, allowing the «Основные» heading to remain visible above the header.
-- Keep the existing horizontal title and Save insets, 44 × 44 px Save action, surface gradient, section spacing and mini-section label insets unchanged.
-- Extend the UI regression contract to require a zero sticky top offset and reject the previous content-padding offset.
+- Preserve the header's original 15 px sticky offset (`top: var(--theme-modal-content-padding)`) so its position relative to the rounded modal edge and the existing content layout do not change.
+- Add a separate sticky surface mask at the top of the scroll container. Its height matches the modal content padding and its negative bottom margin keeps the header and following content in their original positions. While scrolling, the mask covers the exposed strip above the header so section headings such as «Основные» cannot show through.
+- Keep the existing gradient, horizontal title and Save insets, 44 × 44 px Save action, section spacing and mini-section label insets unchanged.
+- Update the UI regression contract to require the original header offset and the covering mask.
 
 No settings state, persistence, API, permission, modal sizing or section layout behavior changed.
