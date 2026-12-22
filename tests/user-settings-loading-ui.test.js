@@ -133,7 +133,7 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("position:'sticky',top:0"));
   assert.ok(modal.includes("minHeight:60,boxSizing:'border-box'"));
   assert.ok(modal.includes("borderBottom:'1px solid var(--theme-color-border)',boxShadow:'var(--theme-shadow-navigation)'"));
-  assert.ok(modal.includes("color:'var(--theme-color-text-primary)'}}>Основные</div>"));
+  assert.match(modal, /fontWeight:750,color:'var\\(--theme-color-text-primary\\)',marginBottom: 8\\}>Основные<\\/div>/);
   assert.ok(modal.includes("marginTop: 14,marginBottom: 6}}>Тема интерфейса</div>"));
   assert.ok(modal.includes("marginTop: 14,marginBottom: 6}}>Часовой пояс</div>"));
   assert.ok(modal.includes("marginTop: 14,marginBottom: 6}}>Масштаб карты</div>"));
