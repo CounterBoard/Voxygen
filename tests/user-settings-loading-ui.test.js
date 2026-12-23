@@ -136,7 +136,8 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("flex:'1 1 auto',minHeight:0,overflowY:'auto',overscrollBehavior:'contain'"));
   assert.ok(!modal.includes("position:'sticky'"));
   assert.ok(!modal.includes("aria-hidden=\"true\" style={{position:'sticky'"));
-  assert.ok(modal.includes("paddingTop:0,paddingBottom:5,paddingLeft:'calc(var(--theme-space-8) - 1px)',paddingRight:'var(--theme-modal-content-padding)'"));
+  assert.ok(modal.includes("paddingTop:0,paddingBottom:'calc(var(--theme-layout-section-gap) + 9px)',paddingLeft:'calc(var(--theme-space-8) - 1px)',paddingRight:'var(--theme-modal-content-padding)',marginBottom:0"));
+  assert.ok(modal.includes("background:'linear-gradient(to bottom,var(--theme-color-surface) 0%,var(--theme-color-surface) 65%,transparent 100%)'"));
   assert.ok(modal.includes("background:'linear-gradient(to bottom,var(--theme-color-surface) 0%,var(--theme-color-surface) 89.8%,transparent 100%)'"));
   assert.ok(!modal.includes("minHeight:60"));
   assert.ok(!modal.includes("borderBottom:'1px solid var(--theme-color-border)'"));
