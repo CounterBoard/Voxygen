@@ -136,8 +136,8 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("flex:'1 1 auto',minHeight:0,overflowY:'auto',overscrollBehavior:'contain'"));
   assert.ok(!modal.includes("position:'sticky'"));
   assert.ok(!modal.includes("aria-hidden=\"true\" style={{position:'sticky'"));
-  assert.ok(modal.includes("paddingTop:0,paddingBottom:3,paddingLeft:'calc(var(--theme-space-8) - 1px)',paddingRight:'var(--theme-modal-content-padding)',marginBottom:'calc(var(--theme-layout-section-gap) + 4px)'"));
-  assert.ok(modal.includes("background:'linear-gradient(to bottom,var(--theme-color-surface) 0%,var(--theme-color-surface) calc(100% - 3px),transparent 100%)'"));
+  assert.ok(modal.includes("paddingTop:0,paddingBottom:0,paddingLeft:'calc(var(--theme-space-8) - 1px)',paddingRight:'var(--theme-modal-content-padding)',marginBottom:0"));
+  assert.ok(modal.includes("position:'sticky',top:0,height:3,marginBottom:-3,zIndex:2,pointerEvents:'none',background:'linear-gradient(to bottom,var(--theme-color-surface) 0%,transparent 100%)'"));
   assert.ok(!modal.includes("background:'linear-gradient(to bottom,var(--theme-color-surface) 0%,var(--theme-color-surface) 89.8%,transparent 100%)'"));
   assert.ok(!modal.includes("minHeight:60"));
   assert.ok(!modal.includes("borderBottom:'1px solid var(--theme-color-border)'"));
@@ -150,7 +150,7 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.doesNotMatch(modal, /marginTop: 14/);
   assert.ok(modal.includes("padding: 'var(--theme-modal-content-padding) var(--theme-modal-content-padding) var(--theme-modal-content-padding)'"));
   assert.ok(modal.includes("alignItems:'center'"));
-  assert.ok(modal.includes("marginBottom:'calc(var(--theme-layout-section-gap) + 4px)'"));
+  assert.ok(modal.includes("marginBottom:0"));
   assert.ok(modal.includes("fontSize:19,fontWeight:750,lineHeight:1,color:'var(--theme-color-text-primary)'}}>Настройки</div>"));
   assert.match(modal, /<IconButton icon=\{Save\} size=\{44\} label="Сохранить настройки и закрыть"/);
   assert.match(modal, /<IconButton icon=\{Save\} size=\{44\} label="Сохранить настройки и закрыть" title="Сохранить настройки" variant="primary" onClick=\{closeSettings\}/);
