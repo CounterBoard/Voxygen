@@ -1,11 +1,13 @@
-# Settings header bottom gradient restoration
+# Settings header bottom gradient alignment
 
-**Date:** 2026-12-23  
-**Scope:** visual-only correction to the fixed settings header.
+**Date:** 2026-12-25  
+**Scope:** visual-only correction to the settings header.
 
-- Extend the header's gradient through the existing visual gap below it so the lower fade remains visible with the content in a separate scroll viewport.
-- Move the previous `marginBottom: calc(section-gap + 4px)` into equivalent bottom padding (`calc(section-gap + 9px)`), retaining the existing 5 px internal padding plus 4 px spacing without changing where the scrollable content begins.
-- Keep the header fixed outside the scroll region, preserve the 15 px modal top inset, horizontal title and Save insets, button dimensions, and the scroll container.
-- Update the UI regression contract for the extended gradient and equivalent spacing.
+- Keep the settings header outside the scrollable content viewport.
+- End the header's visual strip immediately below the 44 px Save button, with exactly 3 px reserved for the bottom fade.
+- Keep the surface opaque through the button area, fading to transparent only across the final 3 px: `linear-gradient(to bottom, surface 0%, surface calc(100% - 3px), transparent 100%)`.
+- Keep the section gap below the header separate from the gradient using `marginBottom: calc(var(--theme-layout-section-gap) + 4px)`; do not stretch the gradient through that gap.
+- Preserve the modal's 15 px top inset, horizontal title and Save insets, button dimensions, and independently scrollable settings content.
+- Update the UI regression contract to require the 3 px fade and reject the previous stretched-gradient styles.
 
 No settings state, persistence, API, permission, modal dimensions or content styling changed.
