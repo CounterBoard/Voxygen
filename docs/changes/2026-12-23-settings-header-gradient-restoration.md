@@ -1,13 +1,13 @@
-# Settings header bottom gradient alignment
+# Settings header gradient anchored beneath Save
 
 **Date:** 2026-12-25  
-**Scope:** visual-only correction to the fixed settings header and scroll viewport.
+**Scope:** visual-only correction to the fixed settings header.
 
-- Keep the settings header outside the scrollable content viewport.
-- End the header row directly at the bottom of the Save button; do not add a section-sized bottom margin or extra header padding.
-- Put the 3 px fade at the top edge of the scroll viewport as a separate sticky overlay. Its opaque start uses the modal surface color and fades to transparent across exactly 3 px, over the actual scrolling content rather than into the modal's identical background.
-- The overlay uses `position: sticky`, `top: 0`, `height: 3px`, `margin-bottom: -3px`, and `pointer-events: none`; it remains at the viewport edge while content scrolls beneath it.
-- Preserve the modal's 15 px top inset, horizontal title and Save insets, button dimensions, rounded shell, and independent scroll behavior.
-- Update the UI regression contract to require the separate 3 px overlay and zero extra gap after the header.
+- The 3 px fade is anchored to the header row itself, not inserted as the first child of the scroll container.
+- The header row is a positioning context. A separate absolutely positioned overlay spans its full width with `left: 0`, `right: 0`, `bottom: -3px`, and `height: 3px`. This places the fade immediately below the bottom edge of the 44 × 44 px Save button/header row and lets it overlap the first 3 px of the scrolling viewport.
+- The overlay fades from the modal surface color to transparent over exactly 3 px and has `pointer-events: none`, so it cannot block controls.
+- Removed the previous sticky element from inside the scroll content. That placement did not explicitly tie the gradient to the Save/header boundary and could leave the transition visually indistinguishable from the modal background.
+- The header remains outside the independently scrollable settings content. Preserve the 15 px modal top inset, horizontal title and Save insets, button dimensions, rounded shell, and zero extra gap after the header.
+- Regression tests assert that the overlay is positioned relative to the header, occurs after the Save control, is exactly 3 px tall, and is not implemented as a sticky child of the scroll viewport.
 
 No settings state, persistence, API, permission, modal dimensions or content styling changed.
