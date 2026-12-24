@@ -134,10 +134,12 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.ok(modal.includes("padding: 'var(--theme-modal-content-padding) var(--theme-modal-content-padding) var(--theme-modal-content-padding)'"));
   assert.ok(modal.includes("flex:'0 0 auto',display:'flex',alignItems:'center'"));
   assert.ok(modal.includes("flex:'1 1 auto',minHeight:0,overflowY:'auto',overscrollBehavior:'contain'"));
-  assert.ok(!modal.includes("position:'sticky'"));
+  assert.ok(modal.includes("flex:'0 0 auto',position:'relative',display:'flex',alignItems:'center'"));
   assert.ok(!modal.includes("aria-hidden=\"true\" style={{position:'sticky'"));
   assert.ok(modal.includes("paddingTop:0,paddingBottom:0,paddingLeft:'calc(var(--theme-space-8) - 1px)',paddingRight:'var(--theme-modal-content-padding)',marginBottom:0"));
-  assert.ok(modal.includes("position:'sticky',top:0,height:3,marginBottom:-3,zIndex:2,pointerEvents:'none',background:'linear-gradient(to bottom,var(--theme-color-surface) 0%,transparent 100%)'"));
+  assert.ok(modal.includes("position:'absolute',left:0,right:0,bottom:-3,height:3,zIndex:3,pointerEvents:'none',background:'linear-gradient(to bottom,var(--theme-color-surface) 0%,transparent 100%)'"));
+  assert.ok(modal.indexOf('label="Сохранить настройки и закрыть"') < modal.indexOf("position:'absolute',left:0,right:0,bottom:-3,height:3"));
+  assert.ok(!modal.includes("position:'sticky',top:0,height:3"));
   assert.ok(!modal.includes("background:'linear-gradient(to bottom,var(--theme-color-surface) 0%,var(--theme-color-surface) 89.8%,transparent 100%)'"));
   assert.ok(!modal.includes("minHeight:60"));
   assert.ok(!modal.includes("borderBottom:'1px solid var(--theme-color-border)'"));
