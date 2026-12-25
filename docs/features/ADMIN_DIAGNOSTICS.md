@@ -1,7 +1,7 @@
 # Main inspector D1 diagnostics
 
 **Status:** current implementation  
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-26  
 **UI source:** `src/features/admin-tools/D1DiagnosticsPanel.jsx`  
 **API route:** `bot/src/http/router.js` — `GET /api/admin/diagnostics/d1`  
 **Read-only report service:** `bot/src/features/diagnostics/d1-diagnostics.js` — `getD1Diagnostics`, `sqlIdentifier`
@@ -16,20 +16,29 @@ The panel sends a GET request to `/api/admin/diagnostics/d1` with the existing `
 
 The response must explicitly contain `readOnly: true`. Any other value is treated as an invalid report and is not shown as a successful diagnostic result.
 
-The report currently presents four summary measures:
+The report now includes a structured summary with:
+- inspected table count, successfully counted table count and total row count;
+- index count and full index inventory (table, name, uniqueness, origin and indexed columns);
+- foreign-key violations, orphaned relations and references to territories that are not currently present;
+- machine-readable findings with severity, explanation and a cautious next step.
 
-- orphan rows associated with territories;
-- orphaned relation rows;
-- foreign-key violations;
-- report warnings.
+The panel also shows row counts, table/index counts and large text-field volumes. Expandable sections expose table counts, territory references, safe setting metadata and screenshot storage modes. The complete response remains available in an expandable JSON view.
 
-The capture timestamp and number of inspected tables are shown above the summary. The complete response remains available in an expandable JSON view.
+### Data-volume and storage checks
+
+The service measures character totals and largest values for `screenshots.image_data`, `events.image_data`, `customization_items.image_data` and `app_settings.value`. It reads lengths only, never image bytes or setting values.
+
+For `app_settings`, the report includes non-credential-looking key names, value length and a coarse type (`data_url`, `url`, `json_like` or `text`). Keys that look like secrets, tokens, passwords, private values or API credentials are omitted. The `value` itself is never returned.
+
+Screenshot rows are grouped into `telegram_file_id`, `legacy_image_data`, `both` and `missing_reference` modes. This helps confirm whether new screenshots use Telegram references while old inline images remain. No migration or rewrite is performed.
+
+The report lists SQLite indexes and their columns as an inventory only. It does not infer that an index is useful, measure query latency, or claim that a query is fast. Physical D1 database size is deliberately not estimated from character counts or index counts; use the D1 metrics in Cloudflare Dashboard for actual database usage.
 
 ## Export and safety
 
 The panel first attempts to copy the full JSON to the clipboard. If clipboard access is missing or denied, it exposes a read-only text area with the same JSON and instructs the operator to copy it manually.
 
-The report is not a database backup and must not be treated as one. Before any cleanup operation, the operator must inspect the findings and create a separate database snapshot.
+The report is not a database backup and must not be treated as one. A 50,000-character largest-value threshold produces an advisory finding; it is a review heuristic, not a D1 platform limit. Territory references without a live territory are informational because they may be intentionally retained history, especially financial and achievement records. Do not delete these records based only on the report. Before any cleanup operation, the operator must inspect the findings and create a separate database snapshot.
 
 ## Module boundary
 
@@ -37,7 +46,7 @@ The report is not a database backup and must not be treated as one. Before any c
 
 ## Regression coverage
 
-`tests/admin-diagnostics-ui.test.js` checks the component boundary, the explicit read-only response contract, the absence of mutation methods, JSON inspection, clipboard handling and manual fallback. `tests/d1-diagnostics-service.test.js` checks authorization-before-D1, missing-binding behavior, SQL identifier escaping and that the report issues only `SELECT` / `PRAGMA` statements.
+`tests/admin-diagnostics-ui.test.js` checks the component boundary, the explicit read-only response contract, the absence of mutation methods, JSON inspection, clipboard handling and manual fallback. `tests/d1-diagnostics-service.test.js` checks authorization-before-D1, missing-binding behavior, SQL identifier escaping, safe setting metadata, event image volume, screenshot storage modes and that the report issues only `SELECT` / `PRAGMA` statements.
 
 
 ## Public system health endpoint
