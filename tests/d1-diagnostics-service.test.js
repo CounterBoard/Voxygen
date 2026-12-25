@@ -97,3 +97,55 @@ test("the diagnostics service stays read-only and never invokes schema bootstrap
   assert.match(source, /deliberately avoids ensureWorldTables/);
   assert.doesNotMatch(source, /await ensureWorldTables\(|CREATE TABLE|INSERT INTO|UPDATE .* SET|DELETE FROM/);
 });
+
+
+test("D1 diagnostics reports safe app-setting metadata, event image volume and screenshot storage modes", async () => {
+  const statements = [];
+  const databaseTables = ["app_settings", "screenshots", "events"];
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      statements.push(statement);
+      return {
+        async first() {
+          if (statement.includes("SUM(LENGTH")) return { total_chars: 120000, max_chars: 104780 };
+          return { row_count: 0 };
+        },
+        async all() {
+          if (statement.includes("sqlite_master")) return { results: databaseTables.map(name => ({ name })) };
+          if (statement.includes('PRAGMA table_info("app_settings")')) return { results: [{ name: "key" }, { name: "value" }] };
+          if (statement.includes('PRAGMA table_info("screenshots")')) return { results: [{ name: "file_id" }, { name: "image_data" }] };
+          if (statement.includes("SELECT key, LENGTH(value)")) return { results: [
+            { key: "world_map_legacy", value_characters: 104780, value_kind: "data_url" },
+            { key: "GITHUB_TOKEN", value_characters: 40, value_kind: "text" },
+          ] };
+          if (statement.includes("storage_mode")) return { results: [
+            { storage_mode: "legacy_image_data", rows: 1, image_characters: 155500 },
+            { storage_mode: "telegram_file_id", rows: 4, image_characters: 0 },
+          ] };
+          return { results: [] };
+        },
+      };
+    },
+  };
+  const response = await getD1Diagnostics(
+    new Request("https://voxygen.test/api/admin/diagnostics/d1"),
+    { DB },
+    { requireMainInspector: async () => ({ user: { id: 1 } }), json },
+  );
+  const report = await response.json();
+
+  assert.equal(report.readOnly, true);
+  assert.deepEqual(report.appSettings, [
+    { key: "world_map_legacy", valueCharacters: 104780, valueKind: "data_url" },
+  ]);
+  assert.deepEqual(report.screenshotStorage, [
+    { storageMode: "legacy_image_data", rows: 1, imageCharacters: 155500 },
+    { storageMode: "telegram_file_id", rows: 4, imageCharacters: 0 },
+  ]);
+  assert.ok(report.largeDataFields.some(item => item.table === "events" && item.column === "image_data"));
+  assert.equal(report.databaseSize.available, false);
+  assert.ok(report.summary.findings.some(item => item.code === "LARGE_TEXT_VALUE"));
+  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\\b/i.test(sql.trimStart())), statements.join("\\n"));
+  assert.ok(!statements.some(sql => /\\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\\b/i.test(sql)));
+});
