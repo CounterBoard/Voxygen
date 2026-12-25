@@ -147,6 +147,6 @@ test("D1 diagnostics reports safe app-setting metadata, event image volume and s
   assert.ok(report.largeDataFields.some(item => item.table === "events" && item.column === "image_data"));
   assert.equal(report.databaseSize.available, false);
   assert.ok(report.summary.findings.some(item => item.code === "LARGE_TEXT_VALUE"));
-  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\\b/i.test(sql.trimStart())), statements.join("\\n"));
-  assert.ok(!statements.some(sql => /\\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\\b/i.test(sql)));
+  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\n"));
+  assert.ok(!statements.some(sql => /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(sql)));
 });
