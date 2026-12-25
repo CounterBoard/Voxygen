@@ -67,7 +67,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     }
   }
 
-  for (const [table, column] of [["screenshots", "image_data"], ["customization_items", "image_data"], ["app_settings", "value"]]) {
+  for (const [table, column] of [["screenshots", "image_data"], ["events", "image_data"], ["customization_items", "image_data"], ["app_settings", "value"]]) {
     if (!existing.has(table)) continue;
     try {
       const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
@@ -77,6 +77,98 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       dataVolumes.push({ table, column, totalCharacters: Number(size?.total_chars || 0), largestValueCharacters: Number(size?.max_chars || 0) });
     } catch (error) {
       diagnosticsWarnings.push({ table, code: "VOLUME_CHECK_FAILED" });
+    }
+  }
+
+  // Expose app-setting identifiers and safe metadata only. Never select or return value itself.
+  const appSettings = [];
+  if (existing.has("app_settings")) {
+    try {
+      const rows = await env.DB.prepare(`
+        SELECT key, LENGTH(value) AS value_characters,
+          CASE
+            WHEN LOWER(SUBSTR(LTRIM(value),1,5))='data:' THEN 'data_url'
+            WHEN LOWER(SUBSTR(LTRIM(value),1,8))='https://' OR LOWER(SUBSTR(LTRIM(value),1,7))='http://' THEN 'url'
+            WHEN SUBSTR(LTRIM(value),1,1) IN ('{','[') THEN 'json_like'
+            ELSE 'text'
+          END AS value_kind
+        FROM app_settings
+        ORDER BY LENGTH(value) DESC
+        LIMIT 50
+      `).all();
+      for (const row of rows.results || []) {
+        const key = String(row.key || '');
+        // Keys that look credential-related are omitted as a defense-in-depth measure.
+        if (/(secret|token|password|private|api.?key|credential)/i.test(key)) continue;
+        appSettings.push({
+          key,
+          valueCharacters: Number(row.value_characters || 0),
+          valueKind: String(row.value_kind || 'unknown'),
+        });
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "app_settings", code: "SETTING_METADATA_FAILED" });
+    }
+  }
+
+  // Distinguish current Telegram-backed screenshot references from legacy inline
+  // image payloads. The query reads lengths/counts only, never image contents.
+  let screenshotStorage = [];
+  if (existing.has("screenshots")) {
+    try {
+      const cols = await env.DB.prepare(`PRAGMA table_info("screenshots")`).all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("file_id") && names.has("image_data")) {
+        const rows = await env.DB.prepare(`
+          SELECT CASE
+            WHEN COALESCE(file_id,'')<>'' AND COALESCE(image_data,'')<>'' THEN 'both'
+            WHEN COALESCE(file_id,'')<>'' THEN 'telegram_file_id'
+            WHEN COALESCE(image_data,'')<>'' THEN 'legacy_image_data'
+            ELSE 'missing_reference'
+          END AS storage_mode,
+          COUNT(*) AS rows,
+          COALESCE(SUM(LENGTH(image_data)),0) AS image_characters
+          FROM screenshots GROUP BY storage_mode ORDER BY storage_mode
+        `).all();
+        screenshotStorage = (rows.results || []).map(row => ({
+          storageMode: String(row.storage_mode || 'unknown'),
+          rows: Number(row.rows || 0),
+          imageCharacters: Number(row.image_characters || 0),
+        }));
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "screenshots", code: "STORAGE_MODE_CHECK_FAILED" });
+    }
+  }
+
+  // Index inventory is descriptive only; it does not claim that every index is
+  // useful or that a query is fast. Physical database bytes are not inferred
+  // from text lengths or index counts.
+  const indexInventory = [];
+  let indexCount = 0;
+  for (const table of tables) {
+    try {
+      const indexes = await env.DB.prepare(`PRAGMA index_list(${sqlIdentifier(table)})`).all();
+      for (const index of indexes.results || []) {
+        const indexName = String(index.name || '');
+        let columns = [];
+        try {
+          const info = await env.DB.prepare(`PRAGMA index_info(${sqlIdentifier(indexName)})`).all();
+          columns = (info.results || []).map(column => String(column.name || '')).filter(Boolean);
+        } catch {
+          diagnosticsWarnings.push({ table, code: "INDEX_COLUMN_CHECK_FAILED" });
+        }
+        indexInventory.push({
+          table,
+          name: indexName,
+          unique: Number(index.unique || 0) === 1,
+          origin: String(index.origin || 'unknown'),
+          columns,
+        });
+        indexCount += 1;
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table, code: "INDEX_CHECK_FAILED" });
     }
   }
 
@@ -169,19 +261,81 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     }
   }
 
+  const orphanTerritoryRows = orphanTerritories.reduce((sum, item) => sum + Number(item.rows || 0), 0);
+  const orphanRelationRows = extraOrphans.reduce((sum, item) => sum + Number(item.rows || 0), 0);
+  const largeValues = dataVolumes.filter(item => Number(item.largestValueCharacters || 0) >= 50000);
+  const findings = [];
+  if (Number(foreignKeyViolations.count || 0)) findings.push({
+    severity: "critical", code: "FOREIGN_KEY_VIOLATIONS",
+    title: "Нарушены внешние ключи",
+    detail: `Обнаружено нарушений: ${foreignKeyViolations.count}.`,
+    recommendation: "Проверить связанные записи и причины нарушения; ничего не удалять автоматически.",
+  });
+  if (orphanRelationRows) findings.push({
+    severity: "warning", code: "ORPHAN_RELATIONS",
+    title: "Есть ссылки на отсутствующие записи",
+    detail: `Найдено строк: ${orphanRelationRows}.`,
+    recommendation: "Сверить таблицы и примеры ID. Это может быть следствием сохранённой истории, а не повреждением данных.",
+  });
+  if (orphanTerritoryRows) findings.push({
+    severity: "info", code: "TERRITORY_REFERENCES_WITHOUT_LIVE_TERRITORY",
+    title: "Есть записи без действующей территории",
+    detail: `Найдено строк: ${orphanTerritoryRows}. Диагностика отдельно учитывает архив deleted_territories, если он существует.`,
+    recommendation: "Проверить, относятся ли ссылки к намеренно сохранённой истории. Финансовые и наградные записи не удалять без отдельного решения.",
+  });
+  for (const item of largeValues) {
+    const setting = item.table === "app_settings"
+      ? appSettings.find(row => row.valueCharacters === item.largestValueCharacters)
+      : null;
+    findings.push({
+      severity: "warning", code: "LARGE_TEXT_VALUE",
+      title: `Крупное текстовое поле: ${item.table}.${item.column}`,
+      detail: `Максимальное значение: ${item.largestValueCharacters} символов; суммарно: ${item.totalCharacters}.${setting ? ` Крупнейшая настройка: ${setting.key} (${setting.valueKind}).` : ""}`,
+      recommendation: "Проверить назначение и срок жизни значения; не очищать, пока не подтверждено, что приложение его больше не использует.",
+    });
+  }
+  if (diagnosticsWarnings.length) findings.push({
+    severity: "warning", code: "INCOMPLETE_DIAGNOSTICS",
+    title: "Часть проверок не выполнена",
+    detail: `Предупреждений: ${diagnosticsWarnings.length}. Полный отчёт может быть неполным.`,
+    recommendation: "Проверить массив warnings и повторить диагностику после устранения причины.",
+  });
+  const summaryStatus = findings.some(item => item.severity === "critical") ? "critical"
+    : findings.some(item => item.severity === "warning") ? "attention"
+      : findings.some(item => item.severity === "info") ? "review" : "ok";
+
   return json({
     ok: true,
     readOnly: true,
     generatedAt: Date.now(),
+    summary: {
+      status: summaryStatus,
+      tableCount: tables.length,
+      countedTableCount: counts.length,
+      rowCount: counts.reduce((sum, item) => sum + Number(item.rows || 0), 0),
+      indexCount,
+      orphanTerritoryRows,
+      orphanRelationRows,
+      foreignKeyViolations: Number(foreignKeyViolations.count || 0),
+      warningCount: diagnosticsWarnings.length,
+      findings,
+    },
     tables: counts,
     statusCounts,
+    appSettings,
+    screenshotStorage,
     orphanTerritories,
     orphanRelations: extraOrphans,
     foreignKeyViolations,
     largeDataFields: dataVolumes,
     orphanDataVolumes,
     retainedArchivedHistory: retainedHistory,
+    indexInventory,
+    databaseSize: {
+      available: false,
+      reason: "Физический размер D1 не вычисляется по длине текстовых полей или числу индексов. Для фактического объёма используйте метрики D1 в Cloudflare Dashboard.",
+    },
     warnings: diagnosticsWarnings,
-    note: "Снимок данных не создавался автоматически. Никакие записи не изменены или удалены.",
+    note: "Отчёт read-only: снимок данных не создавался автоматически. Никакие записи не изменены или удалены. Порог 50 000 символов — ориентир для внимания, не лимит D1.",
   });
 }
