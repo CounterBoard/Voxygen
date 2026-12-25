@@ -69,22 +69,27 @@ async function uploadScreenshot(request, env, ctx) {
   const isManager=await isTerritoryManager(env,territoryId,user.id);
   if(role==='user'&&!founderId&&!isGovernment)return json({ok:false,error:'У города пока не привязан Telegram основателя/мэра'},409);
   const username=normalizeUsername(user.username)||`id${user.id}`,screenshotId=crypto.randomUUID(),status=(isGovernment||isManager)?'approved':'pending';
-  // Government screenshots and direct founder/mayor publications are stored in D1.
-  // This avoids sending an unsolicited Telegram message to the author just to obtain a file_id.
+  // Direct publications keep their existing approval rules, but store the image in
+  // the private Telegram channel and persist only the bot-scoped file identifiers.
   if(isGovernment || isManager){
     try{
-      const bytes=new Uint8Array(await file.arrayBuffer());
-      if(bytes.byteLength>900000)return json({ok:false,error:'Скриншот слишком большой после сжатия'},413);
-      let binary='';
-      const chunk=0x8000;
-      for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
-      const imageData=btoa(binary);
+      if(file.size>900000)return json({ok:false,error:'Скриншот слишком большой после сжатия'},413);
+      const storageChatId=String(env.SCREENSHOT_STORAGE_CHAT_ID||'').trim();
+      if(!storageChatId)return json({ok:false,error:'Хранилище скриншотов не настроено'},503);
+      const storageForm=new FormData();
+      storageForm.append('chat_id',storageChatId);
+      storageForm.append('photo',file,'screenshot.jpg');
+      const stored=await telegramMultipart(env,'sendPhoto',storageForm);
+      const storedPhoto=Array.isArray(stored.data?.result?.photo)?stored.data.result.photo[stored.data.result.photo.length-1]:null;
+      if(!stored.response?.ok || !stored.data?.ok || !storedPhoto?.file_id){
+        console.error('Screenshot storage channel upload failed:',stored.data?.error_code||stored.response?.status,stored.data?.description||'Telegram did not return file_id');
+        return json({ok:false,error:'Не удалось сохранить скриншот в Telegram'},502);
+      }
       const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
-      await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at,moderated_by,moderated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,'',null,'approved',imageData,Date.now(),Number(user.id),Date.now()).run();
+      await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at,moderated_by,moderated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,storedPhoto.file_id,storedPhoto.file_unique_id||null,'approved',null,Date.now(),Number(user.id),Date.now()).run();
       if(!isGovernment){
         await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
-        const notificationFile=new File([bytes],'screenshot.jpg',{type:'image/jpeg'});
-        const notificationTask=notifyScreenshotSubscribers(env, { territory_id: territoryId, telegram_id: Number(user.id), telegram_username: username, territory_name: territory.name, file_id: '' }, notificationFile);
+        const notificationTask=notifyScreenshotSubscribers(env, { territory_id: territoryId, telegram_id: Number(user.id), telegram_username: username, territory_name: territory.name, file_id: storedPhoto.file_id });
         if(typeof ctx?.waitUntil==='function') ctx.waitUntil(notificationTask);
         else await notificationTask;
       }
