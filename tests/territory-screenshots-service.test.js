@@ -426,6 +426,20 @@ test("direct publication does not create an approved row when Telegram storage u
   assert.equal(h.calls.notifications.length, 0);
 });
 
+test("direct publication fails closed when Telegram accepts the upload without returning a reusable file_id", async () => {
+  const h = harness({
+    role: "user",
+    isManager: true,
+    telegramMultipart: async () => ({ response: { ok: true }, data: { ok: true, result: { photo: [] } } }),
+  });
+  const form = new FormData();
+  form.set("territoryId", "city-1");
+  form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
+  const result = await h.uploadScreenshot({ formData: async () => form }, h.env);
+  assert.equal(result.status, 502);
+  assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots")), false);
+});
+
 test("direct founder screenshot upload schedules subscriber delivery without waiting for Telegram", async () => {
   let releaseNotification;
   const notificationPending = new Promise(resolve => { releaseNotification = resolve; });
