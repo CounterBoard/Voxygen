@@ -115,6 +115,7 @@ test("D1 diagnostics reports safe app-setting metadata, event image volume and s
           if (statement.includes("sqlite_master")) return { results: databaseTables.map(name => ({ name })) };
           if (statement.includes('PRAGMA table_info("app_settings")')) return { results: [{ name: "key" }, { name: "value" }] };
           if (statement.includes('PRAGMA table_info("screenshots")')) return { results: [{ name: "file_id" }, { name: "image_data" }] };
+          if (statement.includes('PRAGMA table_info("events")')) return { results: [{ name: "image_data" }] };
           if (statement.includes("SELECT key, LENGTH(value)")) return { results: [
             { key: "world_map_legacy", value_characters: 104780, value_kind: "data_url" },
             { key: "GITHUB_TOKEN", value_characters: 40, value_kind: "text" },
