@@ -48,7 +48,7 @@ function harness(overrides = {}) {
     normalizeUsername: value => value ? `@${String(value).replace(/^@+/, "")}` : "",
     isTerritoryManager: async () => typeof overrides.isManager === "function" ? overrides.isManager() : overrides.isManager ?? true,
     telegram: async (...args) => { calls.telegram.push(args); return { response: { ok: true }, data: { ok: true, result: { file_path: "photos/screenshot.jpg" } } }; },
-    telegramMultipart: async (...args) => { calls.multipart.push(args); return { response: { ok: true }, data: { ok: true, result: { photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
+    telegramMultipart: async (...args) => { calls.multipart.push(args); if (overrides.telegramMultipart) return overrides.telegramMultipart(...args); return { response: { ok: true }, data: { ok: true, result: { photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
     evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
     ensureUserPreferenceTables: async () => { calls.preferenceEnsured += 1; },
@@ -56,7 +56,7 @@ function harness(overrides = {}) {
     json: (body, status = 200) => ({ body, status }),
     withCors: response => response,
   });
-  return { ...service, DB, calls, env: { DB, BOT_TOKEN: "test-token" } };
+  return { ...service, DB, calls, env: { DB, BOT_TOKEN: "test-token", SCREENSHOT_STORAGE_CHAT_ID: overrides.storageChatId ?? "-1001234567890" } };
 }
 
 test("approved screenshot listing preserves author fallback and absolute image URLs", async () => {
@@ -366,7 +366,7 @@ test("a screenshot author cannot delete another user's screenshot without manage
 
 
 
-test("verified territory founders and mayors publish screenshots directly and notify only opted-in users other than the author", async () => {
+test("verified territory founders and mayors publish directly using the private Telegram storage channel and notify eligible subscribers by file_id", async () => {
   const h = harness({ role: "user", isManager: true, notificationRows: [{ telegram_id: 777 }] });
   const form = new FormData();
   form.set("territoryId", "city-1");
@@ -375,15 +375,21 @@ test("verified territory founders and mayors publish screenshots directly and no
   assert.equal(result.body.ok, true);
   assert.equal(result.body.screenshot.status, "approved");
   assert.ok(h.calls.sql.some(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots")));
-  assert.equal(h.calls.multipart.length, 0, "direct publication must not send a Telegram photo to the author");
+  assert.equal(h.calls.multipart.length, 1, "direct publication uploads once to storage, never to the author");
+  const storageForm = h.calls.multipart[0][2];
+  assert.equal(h.calls.multipart[0][1], "sendPhoto");
+  assert.equal(storageForm.get("chat_id"), "-1001234567890");
+  assert.ok(storageForm.get("photo") instanceof File);
   assert.equal(h.calls.preferenceEnsured, 1);
   assert.equal(h.calls.notifications.length, 1);
   assert.deepEqual(h.calls.notifications[0].slice(1, 3), ["city-1", 777]);
   assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n👤 @reviewer");
-  assert.equal(h.calls.notifications[0][4].parse_mode, "HTML");
-  assert.ok(h.calls.notifications[0][4].photoFile instanceof File);
+  assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "photo-file-id" });
   const storedScreenshot = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots"));
-  assert.equal(storedScreenshot.values[8], btoa(String.fromCharCode(1, 2, 3)));
+  assert.equal(storedScreenshot.values[5], "photo-file-id");
+  assert.equal(storedScreenshot.values[6], "photo-unique-id");
+  assert.equal(storedScreenshot.values[7], "approved");
+  assert.equal(storedScreenshot.values[8], null, "new direct uploads must not consume D1 image storage");
   const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
   assert.deepEqual(preferenceQuery.values, ["city-1", 44]);
   assert.ok(preferenceQuery.sql.includes("EXISTS(SELECT 1 FROM city_memberships cm"));
@@ -392,6 +398,32 @@ test("verified territory founders and mayors publish screenshots directly and no
   assert.ok(preferenceQuery.sql.includes("p.telegram_id=t.owner_telegram_id"));
   assert.equal(h.calls.telegram.some(call => call[1] === "getFile"), false);
   assert.equal(h.calls.files.length, 0);
+});
+
+test("direct publication fails closed when the screenshot storage channel is not configured", async () => {
+  const h = harness({ role: "user", isManager: true, storageChatId: "" });
+  const form = new FormData();
+  form.set("territoryId", "city-1");
+  form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
+  const result = await h.uploadScreenshot({ formData: async () => form }, h.env);
+  assert.equal(result.status, 503);
+  assert.equal(h.calls.multipart.length, 0);
+  assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots")), false);
+});
+
+test("direct publication does not create an approved row when Telegram storage upload fails", async () => {
+  const h = harness({
+    role: "user",
+    isManager: true,
+    telegramMultipart: async () => ({ response: { ok: false, status: 403 }, data: { ok: false, description: "not enough rights" } }),
+  });
+  const form = new FormData();
+  form.set("territoryId", "city-1");
+  form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
+  const result = await h.uploadScreenshot({ formData: async () => form }, h.env);
+  assert.equal(result.status, 502);
+  assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots")), false);
+  assert.equal(h.calls.notifications.length, 0);
 });
 
 test("direct founder screenshot upload schedules subscriber delivery without waiting for Telegram", async () => {
@@ -425,8 +457,12 @@ test("inspectors including the main inspector need approval for ordinary territo
   form.set("photo", new File([new Uint8Array([1, 2, 3])], "shot.jpg", { type: "image/jpeg" }));
   const result = await h.uploadScreenshot({ formData: async () => form }, h.env);
   assert.equal(result.body.screenshot.status, "approved");
-  assert.equal(h.calls.multipart.length, 0);
-  assert.equal(h.calls.notifications.length, 0);
+  assert.equal(h.calls.multipart.length, 1, "government uploads use the storage channel");
+  const stored = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots"));
+  assert.equal(stored.values[5], "photo-file-id");
+  assert.equal(stored.values[7], "approved");
+  assert.equal(stored.values[8], null);
+  assert.equal(h.calls.notifications.length, 0, "government notification behavior stays unchanged");
 });
 
 test("inspector screenshot authors are marked for mint nickname presentation", async () => {
