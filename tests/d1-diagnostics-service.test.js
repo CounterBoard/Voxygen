@@ -304,3 +304,67 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\n"));
   assert.ok(!statements.some(sql => /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(sql)));
 });
+
+
+test("D1 diagnostics inventories historical author ownership and age without exposing identifiers or changing data", async () => {
+  const statements = [];
+  const tables = ["users", "comments", "comment_replies", "ratings", "inspector_ratings", "screenshots"];
+  const columns = {
+    users: ["telegram_id", "status"],
+    comments: ["telegram_id", "created_at", "author_mc_nickname"],
+    comment_replies: ["telegram_id", "created_at"],
+    ratings: ["telegram_id", "created_at"],
+    inspector_ratings: ["telegram_id", "created_at"],
+    screenshots: ["telegram_id", "created_at", "author_mc_nickname"],
+  };
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      statements.push(statement);
+      return {
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (statement.includes("COUNT(DISTINCT telegram_id)")) return {
+            total_rows: 8, distinct_authors: 3, rows_without_author: 0,
+            missing_account_rows: 2, removed_account_rows: 1, verified_account_rows: 5,
+            missing_nickname_snapshot: statement.includes("author_mc_nickname") ? 2 : null,
+            older_30_days: 4, older_90_days: 3, older_365_days: 1,
+            oldest_created_at: 1000, newest_created_at: 9000,
+          };
+          return { row_count: 0 };
+        },
+        async all() {
+          if (statement.includes("sqlite_master")) return { results: tables.map(name => ({ name })) };
+          const match = statement.match(/PRAGMA table_info\("([^"]+)"\)/);
+          if (match) return { results: (columns[match[1]] || []).map(name => ({ name })) };
+          return { results: [] };
+        },
+      };
+    },
+  };
+  const response = await getD1Diagnostics(
+    new Request("https://voxygen.test/api/admin/diagnostics/d1"),
+    { DB },
+    { requireMainInspector: async () => ({ user: { id: 1 } }), json },
+  );
+  const report = await response.json();
+
+  assert.equal(report.readOnly, true);
+  assert.equal(report.authorHistory.available, true);
+  assert.equal(report.authorHistory.tables.length, 5);
+  const comments = report.authorHistory.tables.find(item => item.table === "comments");
+  assert.deepEqual(comments, {
+    table: "comments", rows: 8, distinctAuthors: 3, rowsWithoutAuthor: 0,
+    missingAccountRows: 2, removedAccountRows: 1, verifiedAccountRows: 5,
+    nicknameSnapshotColumn: "author_mc_nickname", rowsMissingNicknameSnapshot: 2,
+    olderThan30Days: 4, olderThan90Days: 3, olderThan365Days: 1,
+    oldestCreatedAt: 1000, newestCreatedAt: 9000,
+  });
+  const replies = report.authorHistory.tables.find(item => item.table === "comment_replies");
+  assert.equal(replies.nicknameSnapshotColumn, null);
+  assert.equal(replies.rowsMissingNicknameSnapshot, null);
+  assert.ok(report.summary.findings.some(item => item.code === "AUTHOR_HISTORY_NEEDS_REVIEW"));
+  assert.ok(!JSON.stringify(report.authorHistory).includes("telegram_id"));
+  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
+  assert.ok(!statements.some(sql => /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(sql)));
+});
