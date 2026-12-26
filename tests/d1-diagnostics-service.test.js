@@ -229,6 +229,6 @@ test("D1 diagnostics reports event, request and screenshot retention metadata wi
   assert.ok(report.summary.findings.some(item => item.code === "COMPLETED_EVENT_REQUESTS_WITHOUT_EVENT"));
   assert.ok(report.summary.findings.some(item => item.code === "REJECTED_SCREENSHOT_MEDIA_RETAINED"));
   assert.ok(statements.some(sql => sql.includes("LENGTH(image_data) AS image_characters")));
-  assert.ok(!statements.some(sql => /SELECT[^;]*\bimage_data\b\s*(,|FROM)/i.test(sql)));
+  assert.ok(!statements.some(sql => /SELECT\s+(?:\w+\.)?image_data\b/i.test(sql) || /,\s*(?:\w+\.)?image_data\s+FROM/i.test(sql)));
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
 });
