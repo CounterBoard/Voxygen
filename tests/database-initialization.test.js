@@ -11,6 +11,7 @@ function worldDependencies(calls = []) {
 function createDb({
   schemaVersion = null,
   worldSchemaVersion = null,
+  eventCreatorDeletionGuardVersion = null,
   recruitmentColumns = [],
   userPreferenceColumns = [],
   managerChangeColumns = [],
@@ -43,6 +44,9 @@ function createDb({
         }
         if (String(sql).includes("world_schema_version")) {
           return worldSchemaVersion ? { value: worldSchemaVersion } : null;
+        }
+        if (String(sql).includes("event_creator_deletion_guard_version")) {
+          return eventCreatorDeletionGuardVersion ? { value: eventCreatorDeletionGuardVersion } : null;
         }
         return null;
       },
@@ -140,7 +144,7 @@ test("failed recruitment initialization clears its cache so a retry can succeed"
 test("world schema initialization is cached and skips a recorded current version", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v45" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v46" });
   const env = { DB: db.DB };
 
   await Promise.all([
@@ -187,7 +191,7 @@ test("failed world schema initialization clears its cache so a retry can succeed
 test("event tables initialize after world schema and share one cached promise", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v45" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v46" });
   const env = { DB: db.DB };
 
   await Promise.all([
@@ -206,10 +210,40 @@ test("event tables initialize after world schema and share one cached promise", 
     db.calls.findIndex(call => call.sql.includes("CREATE TABLE IF NOT EXISTS events")));
 });
 
+test("event creator deletion guard migration runs once and is skipped after its version is recorded", async () => {
+  const firstDb = createDb({
+    worldSchemaVersion: "2026-12-v46",
+    eventCreatorDeletionGuardVersion: null,
+  });
+  const firstInitialization = createDatabaseInitialization();
+  await firstInitialization.ensureEventsTables({ DB: firstDb.DB });
+
+  const firstSql = firstDb.calls.filter(call => call.method === "run").map(call => call.sql);
+  assert.ok(firstSql.some(sql => sql.includes("DROP TRIGGER IF EXISTS guard_events_deletion_lock_update")));
+  assert.ok(firstSql.some(sql => sql.includes("CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_update")));
+  assert.ok(firstSql.some(sql => sql.includes("INSERT INTO voxygen_schema_meta(key,value,updated_at)")));
+  const markerWrite = firstDb.calls.find(call => call.sql.includes("INSERT INTO voxygen_schema_meta(key,value,updated_at)"));
+  assert.equal(markerWrite.values.length, 1);
+  assert.ok(Number(markerWrite.values[0]) > 0);
+  
+  // A new initializer/environment represents a cold Worker isolate against the
+  // same deployed schema. The recorded marker must prevent repeating the DDL.
+  const secondDb = createDb({
+    worldSchemaVersion: "2026-12-v46",
+    eventCreatorDeletionGuardVersion: "1",
+  });
+  const secondInitialization = createDatabaseInitialization();
+  await secondInitialization.ensureEventsTables({ DB: secondDb.DB });
+  const secondSql = secondDb.calls.filter(call => call.method === "run").map(call => call.sql);
+  assert.equal(secondSql.some(sql => sql.includes("DROP TRIGGER IF EXISTS guard_events_deletion_lock_update")), false);
+  assert.equal(secondSql.some(sql => sql.includes("CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_update")), false);
+  assert.equal(secondSql.some(sql => sql.includes("INSERT INTO voxygen_schema_meta(key,value,updated_at)")), false);
+});
+
 test("failed event table initialization clears its cache so a retry can succeed", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v45",
+    worldSchemaVersion: "2026-12-v46",
     failRunCount: 1,
     failSql: "CREATE TABLE IF NOT EXISTS events",
   });
@@ -225,7 +259,7 @@ test("failed event table initialization clears its cache so a retry can succeed"
 test("user preference initializer is world-first, cached and migrates missing columns", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v45",
+    worldSchemaVersion: "2026-12-v46",
     userPreferenceColumns: ["telegram_id", "default_theme", "timezone", "all_notifications", "event_notifications", "map_zoom_percent", "updated_at"],
   });
   const env = { DB: db.DB };
@@ -245,7 +279,7 @@ test("user preference initializer is world-first, cached and migrates missing co
 test("failed user preference initialization clears its cache for retry", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v45",
+    worldSchemaVersion: "2026-12-v46",
     failRunCount: 1,
     failSql: "CREATE TABLE IF NOT EXISTS user_preferences",
   });
@@ -336,10 +370,10 @@ test("failed app_settings initialization clears its cache so a retry can succeed
 });
 
 
-test("world schema v44 migrates to v45 and installs normalized nickname guards", async () => {
+test("world schema v45 migrates to v46 and installs account cleanup guards", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v44" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v45" });
 
   await initialization.ensureWorldTables({ DB: db.DB });
 
@@ -351,7 +385,7 @@ test("world schema v44 migrates to v45 and installs normalized nickname guards",
   assert.ok(runSql.some(query => query.includes("idx_users_mc_nickname_normalized")));
   const versionWrite = db.calls.filter(call => call.method === "run").find(call => call.sql.includes("world_schema_version"));
   assert.ok(versionWrite);
-  assert.equal(versionWrite.values[0], "2026-12-v45");
+  assert.equal(versionWrite.values[0], "2026-12-v46");
   assert.deepEqual(calls, ["cleanupCustomizationCategories"]);
 });
 

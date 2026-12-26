@@ -143,7 +143,7 @@ async function updateManagedUser(request, env, userDirectoryId) {
     if(existingUser)statements.push(env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(requestedTelegramId));
     statements.push(env.DB.prepare(`INSERT INTO users (telegram_id,telegram_username,mc_nickname,status,created_at,xuid,skin_texture_id) VALUES (?,?,?,?,?,?,?)`).bind(requestedTelegramId,username,nickname,'verified',now,xuid,textureId));
     statements.push(env.DB.prepare(`INSERT INTO user_directory (id,telegram_id,telegram_username,mc_nickname,auto_linked,hidden,created_at,updated_at) VALUES (?,?,?,?,0,0,?,?)`).bind(directoryId,requestedTelegramId,username,nickname,now,now));
-    statements.push(env.DB.prepare(`UPDATE pre_registered_users SET hidden=1,updated_at=? WHERE id=?`).bind(now,userDirectoryId));
+    statements.push(env.DB.prepare(`DELETE FROM pre_registered_users WHERE id=?`).bind(userDirectoryId));
     try{await env.DB.batch(statements)}catch(error){
       if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
       if(/mc_nickname already claimed|UNIQUE constraint failed: users\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
@@ -285,7 +285,7 @@ async function deleteManagedUser(request, env, userDirectoryId) {
     }
   }
   const pre=await env.DB.prepare(`SELECT id FROM pre_registered_users WHERE id=? AND hidden=0 LIMIT 1`).bind(userDirectoryId).first();
-  if(pre){await env.DB.prepare(`UPDATE pre_registered_users SET hidden=1,updated_at=? WHERE id=?`).bind(Date.now(),userDirectoryId).run();return json({ok:true})}
+  if(pre){await env.DB.prepare(`DELETE FROM pre_registered_users WHERE id=?`).bind(userDirectoryId).run();return json({ok:true})}
   return json({ok:false,error:'Пользователь не найден'},404);
 }
 

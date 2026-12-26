@@ -37,7 +37,9 @@ for (const table of ["UPDATE comments", "UPDATE screenshots"]) {
 test("historical author preservation fills only missing snapshots", async () => {
   const DB = new HistoryD1(null);
   await preserveAccountHistoryAuthor({ DB }, 12345, "FormerPlayer");
-  assert.equal(DB.calls.length, 2);
-  assert.ok(DB.calls.every(({ sql, values }) => sql.includes("COALESCE(author_mc_nickname,?)")
+  assert.equal(DB.calls.length, 3);
+  assert.ok(DB.calls.slice(0,2).every(({ sql, values }) => sql.includes("COALESCE(author_mc_nickname,?)")
     && values[0] === "FormerPlayer" && values[1] === 12345));
+  assert.ok(DB.calls[2].sql.includes("UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?"));
+  assert.deepEqual(DB.calls[2].values, [12345]);
 });

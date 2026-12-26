@@ -59,6 +59,7 @@ import { getD1Diagnostics } from './features/diagnostics/d1-diagnostics.js';
 import { createHealthService } from './features/diagnostics/health-service.js';
 import { createApiRouter } from './http/router.js';
 import { createScheduledHandler } from './scheduler.js';
+import { createStorageLifecycleCleanupService } from './features/storage/lifecycle-cleanup-service.js';
 import { createWorldMapReadService } from './features/world-map/read-service.js';
 import { createWorldMapPublishService } from './features/world-map/publish-service.js';
 import { getAdminGlobalSettings, saveAdminGlobalSetting } from './features/admin-tools/global-settings.js';
@@ -288,8 +289,10 @@ const {
 } = createIdentityTransferService({
   ensureRecruitmentTable,
   ensureManagerChangeTables,
+  ensureApprovalSessionsTable,
   ensureUserPreferenceTables,
   ensureEventsTables,
+  ensureGlobalSettingsTable,
   normalizeUsername,
   reconcileTerritoryVisualEquipment,
 });
@@ -496,8 +499,10 @@ const {
 } = createAccountCleanupService({
   ensureWorldTables,
   ensureManagerChangeTables,
+  ensureApprovalSessionsTable,
   ensureUserPreferenceTables,
   ensureEventsTables,
+  ensureGlobalSettingsTable,
   hideRecruitmentIfContactLost,
   reconcileTerritoryVisualEquipment,
 });
@@ -617,6 +622,7 @@ const {
   requireUser,
   requireMainInspector,
   ensureWorldTables,
+  ensureEventsTables,
   ensureManagerChangeTables,
   ensureApprovalSessionsTable,
   isTerritoryManager,
@@ -760,7 +766,13 @@ const apiRouter = createApiRouter({
   webhook,
 });
 
+const { cleanupExpiredStorageRows } = createStorageLifecycleCleanupService({
+  ensureWorldTables,
+  ensureApprovalSessionsTable,
+});
+
 const scheduledHandler = createScheduledHandler({
+  cleanupExpiredStorageRows,
   deliverEventReminders,
   purgeExpiredEvents,
   expireManagerChangeRequests,

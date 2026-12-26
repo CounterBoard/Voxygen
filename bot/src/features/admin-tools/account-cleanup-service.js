@@ -1,20 +1,48 @@
 export function createAccountCleanupService({
   ensureWorldTables,
   ensureManagerChangeTables,
+  ensureApprovalSessionsTable,
   ensureUserPreferenceTables,
   ensureEventsTables,
+  ensureGlobalSettingsTable,
   hideRecruitmentIfContactLost,
   reconcileTerritoryVisualEquipment,
 } = {}) {
 async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCities=[]) {
   const tid=Number(telegramId);
   await ensureManagerChangeTables(env);
-  await env.DB.prepare(`UPDATE manager_change_requests SET status='rejected',decided_at=?,finalizing_at=NULL
-    WHERE status IN ('pending','finalizing') AND (target_telegram_id=? OR initiator_telegram_id=?)`).bind(Date.now(),tid,tid).run();
+  if(ensureGlobalSettingsTable) await ensureGlobalSettingsTable(env);
+  // Remove account-owned workflow and idempotency records instead of retaining
+  // cancelled rows that no longer serve an active account.
+  await env.DB.prepare(`DELETE FROM manager_change_votes WHERE request_id IN
+    (SELECT id FROM manager_change_requests WHERE target_telegram_id=? OR initiator_telegram_id=?)`).bind(tid,tid).run();
   await env.DB.prepare(`DELETE FROM manager_change_votes WHERE voter_telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM manager_change_requests WHERE target_telegram_id=? OR initiator_telegram_id=?`).bind(tid,tid).run();
+  await env.DB.prepare(`DELETE FROM territory_approval_sessions WHERE inspector_chat_id=?`).bind(String(tid)).run();
+  await env.DB.prepare(`UPDATE inspectors SET added_by=NULL WHERE added_by=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM inspectors WHERE telegram_id=?`).bind(tid).run();
+  // Detach audit metadata on shared records without deleting the shared records themselves.
+  await env.DB.prepare(`UPDATE territory_managers SET granted_by=0 WHERE granted_by=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE territories SET requested_by_id=0 WHERE requested_by_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE territory_awards SET awarded_by_telegram_id=0 WHERE awarded_by_telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE customization_categories SET created_by=0 WHERE created_by=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE customization_items SET created_by=0 WHERE created_by=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE telegram_award_packs SET added_by_telegram_id=0 WHERE added_by_telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE customization_discounts SET updated_by_telegram_id=NULL WHERE updated_by_telegram_id=?`).bind(tid).run();
+  if(ensureGlobalSettingsTable){
+    await env.DB.prepare(`UPDATE theme_access_settings SET updated_by=0 WHERE updated_by=?`).bind(tid).run();
+    await env.DB.prepare(`UPDATE global_setting_overrides SET updated_by=0 WHERE updated_by=?`).bind(tid).run();
+  }
   await env.DB.prepare(`DELETE FROM user_items WHERE telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM user_currency WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM financial_operations WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM bank_transactions WHERE actor_telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=NULL,target_query='' WHERE target_telegram_id=? AND actor_telegram_id<>?`).bind(tid,tid).run();
+  await env.DB.prepare(`DELETE FROM gem_spend_log WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM visual_discount_operations WHERE actor_telegram_id=?`).bind(tid).run();
+  // Ratings are derived contributions, not retained authored content.
+  await env.DB.prepare(`DELETE FROM ratings WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM inspector_ratings WHERE telegram_id=?`).bind(tid).run();
   for(const row of affectedVisualCities||[]) await reconcileTerritoryVisualEquipment(env,row.territory_id);
 }
 
@@ -60,6 +88,7 @@ async function preserveAccountHistoryAuthor(env,telegramId,nickname) {
   if(!Number.isSafeInteger(tid)||tid<=0)throw new Error('Некорректный Telegram ID для сохранения истории');
   await env.DB.prepare(`UPDATE comments SET author_mc_nickname=COALESCE(author_mc_nickname,?) WHERE telegram_id=?`).bind(nickname||null,tid).run();
   await env.DB.prepare(`UPDATE screenshots SET author_mc_nickname=COALESCE(author_mc_nickname,?) WHERE telegram_id=?`).bind(nickname||null,tid).run();
+  await env.DB.prepare(`UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?`).bind(tid).run();
 }
 
 async function removeManagedUserRelations(env, telegramId) {
@@ -71,6 +100,7 @@ async function removeManagedUserRelations(env, telegramId) {
   await stage('initialize_personal_tables',async()=>{
     await ensureUserPreferenceTables(env);
     await ensureEventsTables(env);
+    if(ensureApprovalSessionsTable) await ensureApprovalSessionsTable(env);
   });
   const affectedVisualCities=await stage('read_affected_territories',()=>env.DB.prepare(`
     SELECT territory_id FROM city_memberships WHERE telegram_id=?
@@ -82,7 +112,11 @@ async function removeManagedUserRelations(env, telegramId) {
   const directoryActor=await stage('read_directory_identity',()=>env.DB.prepare(`SELECT telegram_username,mc_nickname FROM user_directory WHERE telegram_id=? LIMIT 1`).bind(tid).first());
   const oldUsername=actor?.telegram_username||directoryActor?.telegram_username||'';
   const oldNickname=actor?.mc_nickname||directoryActor?.mc_nickname||null;
+  await stage('remove_pre_registration',()=>env.DB.prepare(`DELETE FROM pre_registered_users WHERE (?<>'' AND lower(telegram_username)=lower(?)) OR (?<>'' AND lower(mc_nickname)=lower(?))`).bind(oldUsername,oldUsername,oldNickname||'',oldNickname||'').run());
   await stage('preserve_history_authors',()=>preserveAccountHistoryAuthor(env,tid,oldNickname));
+  // Keep the event payload, but detach its creator from the deleted Telegram account.
+  // Telegram IDs are positive; 0 is a non-account sentinel and cannot grant creator controls.
+  await stage('detach_event_creator',()=>env.DB.prepare(`UPDATE events SET created_by=0 WHERE created_by=?`).bind(tid).run());
 
   const owned=await stage('read_owned_territories',()=>env.DB.prepare(`SELECT id,name FROM territories WHERE owner_telegram_id=? AND status='approved'`).bind(tid).all());
   for(const territory of owned.results||[]){
@@ -93,8 +127,8 @@ async function removeManagedUserRelations(env, telegramId) {
   for(const row of managerCities.results||[])await stage('hide_managed_territory_recruitment',()=>hideRecruitmentIfContactLost(env,row.territory_id,tid,oldUsername));
   await stage('remove_territory_managers',()=>env.DB.prepare(`DELETE FROM territory_managers WHERE telegram_id=?`).bind(tid).run());
   await stage('remove_city_memberships',()=>env.DB.prepare(`DELETE FROM city_memberships WHERE telegram_id=?`).bind(tid).run());
-  await stage('cancel_city_invites',()=>env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=?,notification_claimed_at=NULL
-    WHERE status='pending' AND (target_telegram_id=? OR invited_by=? OR (target_telegram_id IS NULL AND ?<>'' AND lower(target_nickname)=lower(?)))`).bind(Date.now(),tid,tid,oldNickname||'',oldNickname||'').run());
+  await stage('remove_city_invites',()=>env.DB.prepare(`DELETE FROM city_invites
+    WHERE target_telegram_id=? OR invited_by=? OR (target_telegram_id IS NULL AND ?<>'' AND lower(target_nickname)=lower(?))`).bind(tid,tid,oldNickname||'',oldNickname||'').run());
   await stage('remove_user_preferences',()=>env.DB.prepare(`DELETE FROM user_preferences WHERE telegram_id=?`).bind(tid).run());
   await stage('remove_territory_notification_preferences',()=>env.DB.prepare(`DELETE FROM territory_notification_preferences WHERE telegram_id=?`).bind(tid).run());
   await stage('remove_event_reminders',()=>env.DB.prepare(`DELETE FROM event_reminders WHERE telegram_id=?`).bind(tid).run());

@@ -2,6 +2,7 @@ export function createTerritoryAdministrationService({
   requireUser,
   requireMainInspector,
   ensureWorldTables,
+  ensureEventsTables,
   ensureManagerChangeTables,
   ensureApprovalSessionsTable,
   isTerritoryManager,
@@ -224,21 +225,31 @@ async function deleteTerritory(request, env) {
 
   await ensureWorldTables(env);
   await ensureApprovalSessionsTable(env);
+  await ensureEventsTables(env);
+  const territory=await env.DB.prepare(`SELECT name FROM territories WHERE id=? LIMIT 1`).bind(territoryId).first();
+  if(!territory)return json({ok:false,error:'City not found'},404);
   const deleted=await env.DB.batch([
     env.DB.prepare(`DELETE FROM manager_change_votes WHERE request_id IN
       (SELECT id FROM manager_change_requests WHERE territory_id=?)`).bind(territoryId),
     env.DB.prepare(`DELETE FROM manager_change_requests WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM territory_approval_sessions WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM territory_notification_preferences WHERE territory_id=?`).bind(territoryId),
+    // Events are independent historical content: keep their payload and the territory name snapshot in place,
+    // but remove the live reference to the territory being deleted.
+    env.DB.prepare(`UPDATE events SET territory_id=NULL,place=?,updated_at=? WHERE territory_id=?`).bind(territory.name,Date.now(),territoryId),
     env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=?`).bind(territoryId),
-    env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=?,notification_claimed_at=NULL
-      WHERE territory_id=? AND status='pending'`).bind(Date.now(),territoryId),
+    env.DB.prepare(`DELETE FROM city_invites WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM comment_replies WHERE comment_id IN (SELECT id FROM comments WHERE territory_id=?)`).bind(territoryId),
     env.DB.prepare(`DELETE FROM comments WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM ratings WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM inspector_ratings WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM screenshots WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM achievement_awards WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM territory_awards WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM gem_spend_log WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM financial_operations WHERE target_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM city_treasury WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM city_items WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM city_customization WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM territories WHERE id=?`).bind(territoryId),

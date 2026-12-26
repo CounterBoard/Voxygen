@@ -85,7 +85,7 @@ test("deletion lock also blocks personal balance, inventory and ledger mutations
   assert.ok(source.includes("guard_territory_managers_deletion_lock_update_all_v31"));
   assert.ok(source.includes("BEFORE UPDATE ON city_memberships WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.telegram_id OR telegram_id=NEW.telegram_id)"));
   assert.ok(source.includes("BEFORE UPDATE ON territory_managers WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.telegram_id OR telegram_id=NEW.telegram_id)"));
-  assert.ok(source.includes("2026-12-v45"),"schema version must advance for the new triggers");
+  assert.ok(source.includes("2026-12-v46"),"schema version must advance for the new triggers");
 });
 
 
@@ -112,8 +112,8 @@ test("registration, pre-registration claims and profile edits reject deletion-lo
   assert.ok(managed.includes("await env.DB.batch(statements)"), "verified user and directory changes must share one atomic batch");
   assert.ok(managed.includes("Аккаунт находится в процессе удаления"));
   const update = userManagement.slice(userManagement.indexOf("async function updateManagedUser"), userManagement.indexOf("async function purgeLegacyRemovedUsers"));
-  assert.ok(update.includes("UPDATE pre_registered_users SET hidden=1"));
-  assert.ok(update.includes("await env.DB.batch(statements)"), "pre-registration claim must atomically create user/directory and hide the source row");
+  assert.ok(update.includes("DELETE FROM pre_registered_users WHERE id=?"));
+  assert.ok(update.includes("await env.DB.batch(statements)"), "pre-registration claim must atomically create user/directory and delete its staging row");
   assert.ok(update.includes("targetId===currentId") && update.includes("await env.DB.batch(["));
   assert.ok(update.includes("return json({ok:false,error:'Аккаунт находится в процессе удаления'},409)"));
   const registration = await readUserRegistrationSource();
@@ -142,7 +142,7 @@ test("account directory and inspector grants remain blocked until deletion lock 
     "guard_inspectors_deletion_lock_insert",
     "guard_inspectors_deletion_lock_update",
   ]) assert.ok(source.includes("CREATE TRIGGER IF NOT EXISTS "+trigger), "missing account-role/directory guard: "+trigger);
-  assert.ok(source.includes("2026-12-v45"), "schema version must advance for directory and inspector triggers");
+  assert.ok(source.includes("2026-12-v46"), "schema version must advance for directory and inspector triggers");
   assert.ok(source.includes("CREATE TABLE IF NOT EXISTS inspectors ( telegram_id INTEGER PRIMARY KEY, telegram_username TEXT, added_by INTEGER, created_at INTEGER NOT NULL )"), "inspector table must exist before its triggers are installed");
   const addInspector = source.slice(source.indexOf("async function addInspector"), source.indexOf("async function removeInspector"));
   assert.ok(addInspector.includes("INSERT INTO inspectors (telegram_id, telegram_username, added_by, created_at) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)"));
@@ -186,6 +186,12 @@ test("deletion lock guards active invitations, manager workflows, preferences an
     "guard_gem_spend_log_deletion_lock_insert",
     "guard_gem_spend_log_deletion_lock_update",
   ]) assert.ok(source.includes("CREATE TRIGGER IF NOT EXISTS "+trigger), "missing user-data deletion guard: "+trigger);
+  assert.ok(source.includes("DROP TRIGGER IF EXISTS guard_events_deletion_lock_update"));
+  assert.ok(source.includes("WHERE telegram_id=NEW.created_by"), "event creator detachment must be allowed without assigning events to locked accounts");
+  assert.ok(source.includes("DROP TRIGGER IF EXISTS guard_territory_manager_granter_deletion_lock_update"));
+  assert.ok(source.includes("WHERE telegram_id=NEW.granted_by"), "grantor metadata detachment must be allowed");
+  assert.ok(source.includes("DROP TRIGGER IF EXISTS guard_territory_requests_deletion_lock_update"));
+  assert.ok(source.includes("WHERE telegram_id=NEW.requested_by_id"), "territory requester metadata detachment must be allowed");
   const cleanup = (await readFile(new URL("../bot/src/features/admin-tools/account-cleanup-service.js", import.meta.url), "utf8"));
   for (const table of ["user_preferences","territory_notification_preferences","event_reminders","event_create_requests"]) {
     assert.ok(cleanup.includes("DELETE FROM "+table+" WHERE telegram_id=?"), "account cleanup must remove active personal state from "+table);
@@ -277,5 +283,13 @@ test("normalized Minecraft nickname uniqueness is enforced by database triggers"
   assert.ok(schema.includes("guard_users_nickname_normalized_update"));
   assert.ok(schema.includes("idx_users_mc_nickname_normalized"));
   assert.ok(schema.includes("mc_nickname already claimed"));
-  assert.ok(schema.includes("2026-12-v45"));
+  assert.ok(schema.includes("2026-12-v46"));
+});
+
+
+test("deleting an unclaimed pre-registration removes its row instead of retaining hidden account data", async () => {
+  const userManagement = await readUserManagementSource();
+  const deletion = userManagement.slice(userManagement.indexOf("async function deleteManagedUser"), userManagement.indexOf("  return {"));
+  assert.ok(deletion.includes("DELETE FROM pre_registered_users WHERE id=?"));
+  assert.ok(!deletion.includes("UPDATE pre_registered_users SET hidden=1"));
 });

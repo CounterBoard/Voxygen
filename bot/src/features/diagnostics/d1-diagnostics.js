@@ -39,35 +39,29 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
   const territoryRelations = [
     "ratings", "inspector_ratings", "comments", "screenshots", "recruitment",
     "city_invites", "city_memberships", "territory_managers", "city_items",
-    "city_customization", "city_treasury", "territory_approval_sessions",
+    "city_customization", "city_treasury", "territory_awards", "territory_approval_sessions",
     "manager_change_requests", "gem_spend_log", "achievement_awards", "territory_notification_preferences", "events",
   ];
-  const hasArchive = existing.has("deleted_territories");
   for (const table of territoryRelations) {
     if (!existing.has(table)) continue;
     try {
       const quoted = sqlIdentifier(table);
-      const archivedHistoryTable = ["gem_spend_log", "achievement_awards"].includes(table);
-      const archivedWorkflowTable = ["city_invites", "manager_change_requests"].includes(table);
-      const archiveJoin = hasArchive && (archivedHistoryTable || archivedWorkflowTable) ? `LEFT JOIN deleted_territories a ON a.id=x.territory_id` : "";
-      const archiveFilter = !hasArchive ? "" : archivedHistoryTable ? "AND a.id IS NULL"
-        : archivedWorkflowTable ? "AND (a.id IS NULL OR x.status='pending')" : "";
       const countResult = await env.DB.prepare(`SELECT COUNT(*) AS row_count FROM ${quoted} x
-        LEFT JOIN territories t ON t.id=x.territory_id ${archiveJoin}
-        WHERE x.territory_id IS NOT NULL AND t.id IS NULL ${archiveFilter}`).first();
+        LEFT JOIN territories t ON t.id=x.territory_id
+        WHERE x.territory_id IS NOT NULL AND t.id IS NULL`).first();
       const orphanRows = Number(countResult?.row_count || 0);
       if (orphanRows) {
         const sample = await env.DB.prepare(`SELECT DISTINCT x.territory_id AS id FROM ${quoted} x
-          LEFT JOIN territories t ON t.id=x.territory_id ${archiveJoin}
-          WHERE x.territory_id IS NOT NULL AND t.id IS NULL ${archiveFilter} LIMIT 5`).all();
+          LEFT JOIN territories t ON t.id=x.territory_id
+          WHERE x.territory_id IS NOT NULL AND t.id IS NULL LIMIT 5`).all();
         const orphan = { table, rows: orphanRows, sampleIds: (sample.results || []).map(row => String(row.id)) };
         const tableColumns = await env.DB.prepare(`PRAGMA table_info(${quoted})`).all();
         const availableColumns = new Set((tableColumns.results || []).map(column => column.name));
         const timestampColumn = ["awarded_at", "created_at", "createdAt", "timestamp"].find(name => availableColumns.has(name));
         if (timestampColumn) {
           const dates = await env.DB.prepare(`SELECT MIN(x.${sqlIdentifier(timestampColumn)}) AS oldest, MAX(x.${sqlIdentifier(timestampColumn)}) AS newest
-            FROM ${quoted} x LEFT JOIN territories t ON t.id=x.territory_id ${archiveJoin}
-            WHERE x.territory_id IS NOT NULL AND t.id IS NULL ${archiveFilter}`).first();
+            FROM ${quoted} x LEFT JOIN territories t ON t.id=x.territory_id
+            WHERE x.territory_id IS NOT NULL AND t.id IS NULL`).first();
           orphan.timestampColumn = timestampColumn;
           orphan.oldestTimestamp = dates?.oldest == null ? null : Number(dates.oldest);
           orphan.newestTimestamp = dates?.newest == null ? null : Number(dates.newest);
@@ -76,6 +70,20 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       }
     } catch (error) {
       diagnosticsWarnings.push({ table, code: "ORPHAN_CHECK_FAILED" });
+    }
+  }
+
+  // This table is not part of the current schema inventory. If it exists in a
+  // deployed database, report it as a legacy archive candidate rather than
+  // using it to excuse orphaned territory records.
+  const legacyDeletedTerritoryArchive = { available: false, rows: 0 };
+  if (existing.has("deleted_territories")) {
+    try {
+      const row = await env.DB.prepare(`SELECT COUNT(*) AS row_count FROM deleted_territories`).first();
+      legacyDeletedTerritoryArchive.available = true;
+      legacyDeletedTerritoryArchive.rows = Number(row?.row_count || 0);
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "deleted_territories", code: "LEGACY_ARCHIVE_CHECK_FAILED" });
     }
   }
 
@@ -327,6 +335,69 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     diagnosticsWarnings.push({ code: "FOREIGN_KEY_CHECK_FAILED" });
   }
 
+  // Author-history inventory is aggregate-only: never expose Telegram IDs, usernames,
+  // nicknames, comment text, or screenshot metadata. This supplies age and ownership
+  // counts for the identity audit without changing schema or stored records.
+  const authorHistory = { available: false, tables: [] };
+  const authorHistoryTables = ["comments", "comment_replies", "ratings", "inspector_ratings", "screenshots"];
+  for (const table of authorHistoryTables) {
+    if (!existing.has(table)) continue;
+    try {
+      const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (!names.has("telegram_id")) continue;
+      const hasCreatedAt = names.has("created_at");
+      const hasNicknameSnapshot = names.has("author_mc_nickname");
+      const ageColumns = hasCreatedAt ? `,
+        SUM(CASE WHEN created_at<? THEN 1 ELSE 0 END) AS older_30_days,
+        SUM(CASE WHEN created_at<? THEN 1 ELSE 0 END) AS older_90_days,
+        SUM(CASE WHEN created_at<? THEN 1 ELSE 0 END) AS older_365_days,
+        MIN(created_at) AS oldest_created_at,
+        MAX(created_at) AS newest_created_at` : ", 0 AS older_30_days, 0 AS older_90_days, 0 AS older_365_days, NULL AS oldest_created_at, NULL AS newest_created_at";
+      const nicknameColumn = hasNicknameSnapshot
+        ? `, SUM(CASE WHEN TRIM(COALESCE(author_mc_nickname,''))='' THEN 1 ELSE 0 END) AS missing_nickname_snapshot`
+        : ", NULL AS missing_nickname_snapshot";
+      const userJoinColumns = existing.has("users")
+        ? `,
+          SUM(CASE WHEN telegram_id IS NOT NULL AND NOT EXISTS(
+            SELECT 1 FROM users u WHERE u.telegram_id=x.telegram_id
+          ) THEN 1 ELSE 0 END) AS missing_account_rows,
+          SUM(CASE WHEN EXISTS(
+            SELECT 1 FROM users u WHERE u.telegram_id=x.telegram_id AND u.status='removed'
+          ) THEN 1 ELSE 0 END) AS removed_account_rows,
+          SUM(CASE WHEN EXISTS(
+            SELECT 1 FROM users u WHERE u.telegram_id=x.telegram_id AND u.status='verified'
+          ) THEN 1 ELSE 0 END) AS verified_account_rows`
+        : ", NULL AS missing_account_rows, NULL AS removed_account_rows, NULL AS verified_account_rows";
+      const query = `SELECT COUNT(*) AS total_rows,
+        COUNT(DISTINCT telegram_id) AS distinct_authors,
+        SUM(CASE WHEN telegram_id IS NULL THEN 1 ELSE 0 END) AS rows_without_author
+        ${userJoinColumns}${nicknameColumn}${ageColumns}
+        FROM ${sqlIdentifier(table)} x`;
+      const binds = hasCreatedAt ? [Date.now() - 30 * 24 * 60 * 60 * 1000, Date.now() - 90 * 24 * 60 * 60 * 1000, Date.now() - 365 * 24 * 60 * 60 * 1000] : [];
+      const row = await env.DB.prepare(query).bind(...binds).first();
+      authorHistory.tables.push({
+        table,
+        rows: Number(row?.total_rows || 0),
+        distinctAuthors: Number(row?.distinct_authors || 0),
+        rowsWithoutAuthor: Number(row?.rows_without_author || 0),
+        missingAccountRows: row?.missing_account_rows == null ? null : Number(row.missing_account_rows),
+        removedAccountRows: Number(row?.removed_account_rows || 0),
+        verifiedAccountRows: row?.verified_account_rows == null ? null : Number(row.verified_account_rows),
+        nicknameSnapshotColumn: hasNicknameSnapshot ? "author_mc_nickname" : null,
+        rowsMissingNicknameSnapshot: row?.missing_nickname_snapshot == null ? null : Number(row.missing_nickname_snapshot),
+        olderThan30Days: Number(row?.older_30_days || 0),
+        olderThan90Days: Number(row?.older_90_days || 0),
+        olderThan365Days: Number(row?.older_365_days || 0),
+        oldestCreatedAt: row?.oldest_created_at == null ? null : Number(row.oldest_created_at),
+        newestCreatedAt: row?.newest_created_at == null ? null : Number(row.newest_created_at),
+      });
+      authorHistory.available = true;
+    } catch (error) {
+      diagnosticsWarnings.push({ table, code: "AUTHOR_HISTORY_CHECK_FAILED" });
+    }
+  }
+
   const statusCounts = {};
   for (const [table, column] of [["territories", "status"], ["users", "status"], ["screenshots", "status"], ["city_invites", "status"], ["manager_change_requests", "status"]]) {
     if (!existing.has(table)) continue;
@@ -335,6 +406,254 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       statusCounts[table] = Object.fromEntries((rows.results || []).map(row => [String(row.status ?? "null"), Number(row.row_count || 0)]));
     } catch (error) {
       diagnosticsWarnings.push({ table, code: "STATUS_COUNT_FAILED" });
+    }
+  }
+
+  const accountLifecycle = {
+    available: false,
+    removedUsers: 0,
+    verifiedUsers: 0,
+    verifiedUsersMissingDirectory: 0,
+    visibleDirectoryRowsWithoutVerifiedUser: 0,
+    deletionLocks: 0,
+    staleDeletionLocks: 0,
+    deletionLocksWithoutUser: 0,
+  };
+  if (existing.has("users")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("users")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("telegram_id") && names.has("status")) {
+        const verifiedWithoutDirectoryExpr = existing.has("user_directory")
+          ? `SUM(CASE WHEN status='verified' AND NOT EXISTS(
+              SELECT 1 FROM user_directory d WHERE d.telegram_id=users.telegram_id
+            ) THEN 1 ELSE 0 END)`
+          : "0";
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN status='removed' THEN 1 ELSE 0 END) AS removed_users,
+            SUM(CASE WHEN status='verified' THEN 1 ELSE 0 END) AS verified_users,
+            ${verifiedWithoutDirectoryExpr} AS verified_without_directory
+          FROM users
+        `).first();
+        accountLifecycle.available = true;
+        accountLifecycle.removedUsers = Number(row?.removed_users || 0);
+        accountLifecycle.verifiedUsers = Number(row?.verified_users || 0);
+        accountLifecycle.verifiedUsersMissingDirectory = Number(row?.verified_without_directory || 0);
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "users", code: "ACCOUNT_LIFECYCLE_CHECK_FAILED" });
+    }
+  }
+  if (existing.has("user_directory") && existing.has("users")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("user_directory")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("telegram_id") && names.has("hidden")) {
+        const row = await env.DB.prepare(`
+          SELECT COUNT(*) AS row_count FROM user_directory d
+          WHERE d.hidden=0 AND NOT EXISTS(
+            SELECT 1 FROM users u WHERE u.telegram_id=d.telegram_id AND u.status='verified'
+          )
+        `).first();
+        accountLifecycle.visibleDirectoryRowsWithoutVerifiedUser = Number(row?.row_count || 0);
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "user_directory", code: "ACCOUNT_DIRECTORY_CHECK_FAILED" });
+    }
+  }
+  if (existing.has("account_deletion_locks")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("account_deletion_locks")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("telegram_id") && names.has("locked_at")) {
+        const lockRow = await env.DB.prepare(`
+          SELECT COUNT(*) AS total_rows,
+            SUM(CASE WHEN locked_at<? THEN 1 ELSE 0 END) AS stale_rows,
+            SUM(CASE WHEN NOT EXISTS(
+              SELECT 1 FROM users u WHERE u.telegram_id=account_deletion_locks.telegram_id
+            ) THEN 1 ELSE 0 END) AS missing_user_rows
+          FROM account_deletion_locks
+        `).bind(Date.now() - 24 * 60 * 60 * 1000).first();
+        accountLifecycle.deletionLocks = Number(lockRow?.total_rows || 0);
+        accountLifecycle.staleDeletionLocks = Number(lockRow?.stale_rows || 0);
+        accountLifecycle.deletionLocksWithoutUser = Number(lockRow?.missing_user_rows || 0);
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "account_deletion_locks", code: "DELETION_LOCK_CHECK_FAILED" });
+    }
+  }
+
+  // Historical records may intentionally outlive an account, but must not retain
+  // a dangling Telegram ID without being visible in diagnostics. Return counts only.
+  const orphanUserRelations = [];
+  if (existing.has("users")) {
+    // Retained content authors may outlive their account by design. Their IDs
+    // are measured by authorHistory below, not misreported as broken operational
+    // relations. Zero is the explicit non-account sentinel used when detaching
+    // attribution from shared records during account deletion.
+    const userReferenceChecks = [
+      { table: "territories", column: "owner_telegram_id" },
+      { table: "territories", column: "requested_by_id", sentinel: 0 },
+      { table: "territory_managers", column: "telegram_id" },
+      { table: "territory_managers", column: "granted_by", sentinel: 0 },
+      { table: "city_memberships", column: "telegram_id" },
+      { table: "territory_notification_preferences", column: "telegram_id" },
+      { table: "events", column: "created_by", sentinel: 0 },
+      { table: "event_reminders", column: "telegram_id" },
+      { table: "event_create_requests", column: "telegram_id" },
+      { table: "ratings", column: "telegram_id" },
+      { table: "inspector_ratings", column: "telegram_id" },
+      { table: "inspectors", column: "telegram_id" },
+      { table: "inspectors", column: "added_by" },
+      { table: "manager_change_votes", column: "voter_telegram_id" },
+      { table: "city_invites", column: "target_telegram_id" },
+      { table: "city_invites", column: "invited_by" },
+      { table: "manager_change_requests", column: "target_telegram_id" },
+      { table: "manager_change_requests", column: "initiator_telegram_id" },
+      { table: "user_items", column: "telegram_id" },
+      { table: "user_currency", column: "telegram_id" },
+      { table: "user_preferences", column: "telegram_id" },
+      { table: "gem_spend_log", column: "telegram_id" },
+      { table: "financial_operations", column: "telegram_id" },
+      { table: "bank_transactions", column: "actor_telegram_id" },
+      { table: "bank_transactions", column: "target_telegram_id" },
+      { table: "visual_discount_operations", column: "actor_telegram_id" },
+      { table: "screenshots", column: "moderated_by", sentinel: 0 },
+      { table: "territory_awards", column: "awarded_by_telegram_id", sentinel: 0 },
+      { table: "telegram_award_packs", column: "added_by_telegram_id", sentinel: 0 },
+      { table: "customization_categories", column: "created_by", sentinel: 0 },
+      { table: "customization_items", column: "created_by", sentinel: 0 },
+      { table: "customization_discounts", column: "updated_by_telegram_id" },
+      { table: "theme_access_settings", column: "updated_by", sentinel: 0 },
+      { table: "global_setting_overrides", column: "updated_by", sentinel: 0 },
+    ];
+    for (const { table, column, sentinel } of userReferenceChecks) {
+      if (!existing.has(table)) continue;
+      try {
+        const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
+        if (!(cols.results || []).some(col => col.name === column)) continue;
+        const sentinelFilter = sentinel === undefined ? "" : `AND x.${sqlIdentifier(column)}<>${Number(sentinel)}`;
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN NOT EXISTS(
+              SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)}
+            ) THEN 1 ELSE 0 END) AS row_count,
+            SUM(CASE WHEN EXISTS(
+              SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)} AND u.status='removed'
+            ) THEN 1 ELSE 0 END) AS removed_account_rows
+          FROM ${sqlIdentifier(table)} x
+          WHERE x.${sqlIdentifier(column)} IS NOT NULL ${sentinelFilter}
+        `).first();
+        const missingRows = Number(row?.row_count || 0);
+        const removedRows = Number(row?.removed_account_rows || 0);
+        if (missingRows || removedRows) orphanUserRelations.push({
+          table, column, missingAccountRows: missingRows, removedAccountRows: removedRows,
+        });
+      } catch (error) {
+        diagnosticsWarnings.push({ table, code: "USER_REFERENCE_CHECK_FAILED" });
+      }
+    }
+  }
+
+
+  const workflowLifecycle = {
+    available: false,
+    pendingInvitesOlderThan30Days: 0,
+    terminalInvitesOlderThan30Days: 0,
+    pendingManagerChangesPastExpiry: 0,
+    terminalManagerChangesOlderThan30Days: 0,
+    abandonedApprovalSessionsOlderThan24Hours: 0,
+    expiredDiscountRows: 0,
+    completedVisualDiscountOperationsOlderThan30Days: 0,
+    unfinishedVisualDiscountOperations: 0,
+  };
+  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  if (existing.has("city_invites")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("city_invites")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("status") && names.has("created_at")) {
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN status='pending' AND created_at<? THEN 1 ELSE 0 END) AS old_pending,
+            SUM(CASE WHEN status<>'pending' AND COALESCE(responded_at,created_at)<? THEN 1 ELSE 0 END) AS old_terminal
+          FROM city_invites
+        `).bind(thirtyDaysAgo, thirtyDaysAgo).first();
+        workflowLifecycle.available = true;
+        workflowLifecycle.pendingInvitesOlderThan30Days = Number(row?.old_pending || 0);
+        workflowLifecycle.terminalInvitesOlderThan30Days = Number(row?.old_terminal || 0);
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "city_invites", code: "INVITE_RETENTION_CHECK_FAILED" });
+    }
+  }
+  if (existing.has("manager_change_requests")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("manager_change_requests")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("status") && names.has("expires_at")) {
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN status='pending' AND expires_at<? THEN 1 ELSE 0 END) AS pending_past_expiry,
+            SUM(CASE WHEN status NOT IN ('pending','finalizing')
+              AND COALESCE(decided_at,expires_at,created_at)<? THEN 1 ELSE 0 END) AS old_terminal
+          FROM manager_change_requests
+        `).bind(Date.now(), thirtyDaysAgo).first();
+        workflowLifecycle.available = true;
+        workflowLifecycle.pendingManagerChangesPastExpiry = Number(row?.pending_past_expiry || 0);
+        workflowLifecycle.terminalManagerChangesOlderThan30Days = Number(row?.old_terminal || 0);
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "manager_change_requests", code: "MANAGER_CHANGE_RETENTION_CHECK_FAILED" });
+    }
+  }
+  if (existing.has("territory_approval_sessions")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("territory_approval_sessions")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("updated_at")) {
+        const row = await env.DB.prepare(`
+          SELECT COUNT(*) AS row_count FROM territory_approval_sessions WHERE updated_at<?
+        `).bind(Date.now() - 24 * 60 * 60 * 1000).first();
+        workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours = Number(row?.row_count || 0);
+        workflowLifecycle.available = true;
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "territory_approval_sessions", code: "APPROVAL_SESSION_RETENTION_CHECK_FAILED" });
+    }
+  }
+
+  if (existing.has("customization_discounts")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("customization_discounts")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("expires_at")) {
+        const row = await env.DB.prepare(`SELECT COUNT(*) AS row_count FROM customization_discounts WHERE expires_at<=?`).bind(Date.now()).first();
+        workflowLifecycle.expiredDiscountRows = Number(row?.row_count || 0);
+        workflowLifecycle.available = true;
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "customization_discounts", code: "DISCOUNT_RETENTION_CHECK_FAILED" });
+    }
+  }
+  if (existing.has("visual_discount_operations")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("visual_discount_operations")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("status") && names.has("updated_at")) {
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN status='completed' AND updated_at<? THEN 1 ELSE 0 END) AS old_completed,
+            SUM(CASE WHEN status IN ('processing','applying') THEN 1 ELSE 0 END) AS unfinished
+          FROM visual_discount_operations
+        `).bind(thirtyDaysAgo).first();
+        workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days = Number(row?.old_completed || 0);
+        workflowLifecycle.unfinishedVisualDiscountOperations = Number(row?.unfinished || 0);
+        workflowLifecycle.available = true;
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "visual_discount_operations", code: "VISUAL_DISCOUNT_RETENTION_CHECK_FAILED" });
     }
   }
 
@@ -357,29 +676,6 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
   }
 
   const retainedHistory = {};
-  if (existing.has("deleted_territories")) {
-    for (const table of ["gem_spend_log", "achievement_awards", "city_invites", "manager_change_requests"]) {
-      if (!existing.has(table)) continue;
-      try {
-        const closedWorkflowFilter = ["city_invites", "manager_change_requests"].includes(table) ? "AND x.status<>'pending'" : "";
-        const row = await env.DB.prepare(`SELECT COUNT(*) AS row_count FROM ${sqlIdentifier(table)} x JOIN deleted_territories a ON a.id=x.territory_id WHERE 1=1 ${closedWorkflowFilter}`).first();
-        retainedHistory[table] = Number(row?.row_count || 0);
-      } catch (error) {
-        diagnosticsWarnings.push({ table, code: "ARCHIVE_HISTORY_CHECK_FAILED" });
-      }
-    }
-    if (existing.has("manager_change_votes") && existing.has("manager_change_requests")) {
-      try {
-        const row = await env.DB.prepare(`SELECT COUNT(*) AS row_count FROM manager_change_votes v
-          JOIN manager_change_requests r ON r.id=v.request_id
-          JOIN deleted_territories a ON a.id=r.territory_id
-          WHERE r.status<>'pending'`).first();
-        retainedHistory.manager_change_votes = Number(row?.row_count || 0);
-      } catch (error) {
-        diagnosticsWarnings.push({ table: "manager_change_votes", code: "ARCHIVE_HISTORY_CHECK_FAILED" });
-      }
-    }
-  }
 
   const orphanTerritoryRows = orphanTerritories.reduce((sum, item) => sum + Number(item.rows || 0), 0);
   const orphanRelationRows = extraOrphans.reduce((sum, item) => sum + Number(item.rows || 0), 0);
@@ -391,17 +687,58 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     detail: `Обнаружено нарушений: ${foreignKeyViolations.count}.`,
     recommendation: "Проверить связанные записи и причины нарушения; ничего не удалять автоматически.",
   });
+  if (accountLifecycle.removedUsers || accountLifecycle.verifiedUsersMissingDirectory || accountLifecycle.visibleDirectoryRowsWithoutVerifiedUser) findings.push({
+    severity: "warning", code: "ACCOUNT_DIRECTORY_LIFECYCLE_REVIEW",
+    title: "Список пользователей требует проверки",
+    detail: `Удалённых аккаунтов в users: ${accountLifecycle.removedUsers}; действующих аккаунтов без записи в user_directory: ${accountLifecycle.verifiedUsersMissingDirectory}; видимых записей каталога без действующего аккаунта: ${accountLifecycle.visibleDirectoryRowsWithoutVerifiedUser}.`,
+    recommendation: "Сверить users и user_directory. Не удалять и не пересоздавать записи автоматически: основной список действующих пользователей должен быть сохранён.",
+  });
+  if (accountLifecycle.staleDeletionLocks || accountLifecycle.deletionLocksWithoutUser) findings.push({
+    severity: "warning", code: "ACCOUNT_DELETION_LOCKS_NEED_REVIEW",
+    title: "Есть зависшие блокировки удаления аккаунтов",
+    detail: `Всего блокировок: ${accountLifecycle.deletionLocks}; старше 24 часов: ${accountLifecycle.staleDeletionLocks}; без строки users: ${accountLifecycle.deletionLocksWithoutUser}.`,
+    recommendation: "Проверить этап незавершённого удаления и только после восстановления связей снять блокировку. Не удалять lock автоматически.",
+  });
+  if (orphanUserRelations.length) findings.push({
+    severity: "info", code: "HISTORICAL_ROWS_REFERENCE_MISSING_USERS",
+    title: "Исторические записи ссылаются на отсутствующие аккаунты",
+    detail: `Таблиц с такими ссылками: ${orphanUserRelations.length}; строк без аккаунта: ${orphanUserRelations.reduce((sum, item) => sum + item.missingAccountRows, 0)}; строк со статусом removed: ${orphanUserRelations.reduce((sum, item) => sum + item.removedAccountRows, 0)}.`,
+    recommendation: "Определить для каждой таблицы: удалить запись, обезличить автора или сохранить связь как финансовую/аудиторскую историю.",
+  });
+  const authorHistoryNeedsReview = authorHistory.tables.some(item => item.rowsWithoutAuthor || item.rowsMissingNicknameSnapshot);
+  if (authorHistoryNeedsReview) findings.push({
+    severity: "info", code: "AUTHOR_HISTORY_NEEDS_REVIEW",
+    title: "Историческое авторство требует проверки",
+    detail: authorHistory.tables.filter(item => item.rowsWithoutAuthor || item.rowsMissingNicknameSnapshot)
+      .map(item => `${item.table}: без автора ${item.rowsWithoutAuthor}; без снимка никнейма ${item.rowsMissingNicknameSnapshot ?? "поле отсутствует"}.`).join(" "),
+    recommendation: "Перед отделением исторического авторства от Telegram ID определить внутренний идентификатор автора и правила восстановления прав. Диагностика не изменяет данные.",
+  });
+  if (workflowLifecycle.pendingInvitesOlderThan30Days || workflowLifecycle.terminalInvitesOlderThan30Days
+    || workflowLifecycle.pendingManagerChangesPastExpiry || workflowLifecycle.terminalManagerChangesOlderThan30Days
+    || workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours || workflowLifecycle.expiredDiscountRows
+    || workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days || workflowLifecycle.unfinishedVisualDiscountOperations) findings.push({
+    severity: "info", code: "WORKFLOW_RECORDS_NEED_RETENTION_REVIEW",
+    title: "Найдены устаревшие записи рабочих процессов",
+    detail: `Старые ожидающие приглашения: ${workflowLifecycle.pendingInvitesOlderThan30Days}; завершённые приглашения старше 30 дней: ${workflowLifecycle.terminalInvitesOlderThan30Days}; просроченные запросы смены управления: ${workflowLifecycle.pendingManagerChangesPastExpiry}; завершённые запросы старше 30 дней: ${workflowLifecycle.terminalManagerChangesOlderThan30Days}; старые сессии согласования: ${workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours}; истёкшие скидки: ${workflowLifecycle.expiredDiscountRows}; завершённые команды скидок старше 30 дней: ${workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days}; незавершённые команды скидок: ${workflowLifecycle.unfinishedVisualDiscountOperations}.`,
+    recommendation: "Истёкшие скидки и завершённые команды скидок старше 30 дней очищаются планировщиком. Незавершённые команды скидок processing/applying не удалять автоматически: сначала восстановить или вручную завершить операцию.",
+  });
   if (orphanRelationRows) findings.push({
     severity: "warning", code: "ORPHAN_RELATIONS",
     title: "Есть ссылки на отсутствующие записи",
     detail: `Найдено строк: ${orphanRelationRows}.`,
-    recommendation: "Сверить таблицы и примеры ID. Это может быть следствием сохранённой истории, а не повреждением данных.",
+    recommendation: "Проверить примеры ID и зависимости. Сиротские связи не входят в разрешённую историю; удалить подтверждённые остатки после резервного копирования и исправления причины их появления.",
+  });
+  if (legacyDeletedTerritoryArchive.rows) findings.push({
+    severity: "warning", code: "LEGACY_DELETED_TERRITORY_ARCHIVE_NEEDS_CLEANUP",
+    title: "Найдена устаревшая таблица архива территорий",
+    detail: `Строк в deleted_territories: ${legacyDeletedTerritoryArchive.rows}. Эта таблица отсутствует в текущей схеме и не является разрешённым местом хранения удалённых территорий.`,
+    recommendation: "Проверить, какие старые запросы или данные ещё зависят от таблицы. После проверки сделать резервную копию и удалить архивную таблицу вместе с её устаревшими зависимостями.",
   });
   if (orphanTerritoryRows) findings.push({
     severity: "info", code: "TERRITORY_REFERENCES_WITHOUT_LIVE_TERRITORY",
     title: "Есть записи без действующей территории",
-    detail: `Найдено строк: ${orphanTerritoryRows}. Диагностика отдельно учитывает архив deleted_territories, если он существует.`,
-    recommendation: "Проверить, относятся ли ссылки к намеренно сохранённой истории. Финансовые и наградные записи не удалять без отдельного решения.",
+    detail: `Найдено строк: ${orphanTerritoryRows}. Включая ссылки, совпадающие с legacy-архивом deleted_territories.`,
+    recommendation: "По текущей политике записи от удалённых территорий не должны сохраняться вне названия в событиях. Проверить строки и удалить подтверждённые остатки после резервного копирования.",
   });
   if (eventLifecycle.available && eventLifecycle.overdueForPurgeRows) findings.push({
     severity: "warning", code: "EVENTS_OVERDUE_FOR_PURGE",
@@ -466,12 +803,17 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     eventLifecycle,
     eventCreateRequests,
     screenshotLifecycle,
+    accountLifecycle,
+    authorHistory,
+    orphanUserRelations,
+    workflowLifecycle,
     orphanTerritories,
     orphanRelations: extraOrphans,
     foreignKeyViolations,
     largeDataFields: dataVolumes,
     orphanDataVolumes,
     retainedArchivedHistory: retainedHistory,
+    legacyDeletedTerritoryArchive,
     indexInventory,
     databaseSize: {
       available: false,

@@ -78,6 +78,21 @@ test("screenshot moderation requires manager or main-inspector access and update
   assert.equal(h.calls.achievements.length, 1);
 });
 
+test("rejected screenshots are deleted completely after HTTP moderation", async () => {
+  const h = harness({ screenshot: {
+    id: "shot-1", territory_id: "city-1", telegram_id: 44,
+    status: "pending", file_id: "telegram-file-id", image_data: "legacy-base64",
+    territory_name: "Test City", owner_telegram_id: 9001,
+  } });
+  const result = await h.moderateScreenshot({ json: async () => ({ approve: false }) }, h.env, "shot-1");
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.status, "rejected");
+  const removal = h.calls.sql.find(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots"));
+  assert.ok(removal, "the rejected screenshot row and both media references are removed");
+  assert.deepEqual(removal.values, ["shot-1"]);
+  assert.equal(h.calls.achievements.length, 0);
+});
+
 test("screenshot moderation rejects unrelated users without writing", async () => {
   const h = harness({ isManager: false });
   const result = await h.moderateScreenshot({ json: async () => ({ approve: false }) }, h.env, "shot-1");
@@ -538,6 +553,22 @@ test("main inspector cannot approve their own pending screenshot", async () => {
   assert.equal(result.status, 403);
   assert.match(result.body.error, /собственный скриншот/);
   assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("UPDATE screenshots")), false);
+});
+
+test("Telegram rejection callback deletes the rejected screenshot row", async () => {
+  const h = harness({ screenshot: {
+    id: "shot-1", territory_id: "city-1", telegram_id: 99,
+    status: "pending", file_id: "telegram-file-id", image_data: "legacy-base64",
+    territory_name: "Test City",
+  } });
+  const result = await h.handleScreenshotCallback(h.env, {
+    id: "callback-rejection", data: "screenshot_no:shot-1",
+    from: { id: 44, username: "reviewer" },
+    message: { chat: { id: 9001 }, message_id: 78 },
+  });
+  assert.equal(result.body.ok, true);
+  assert.ok(h.calls.sql.some(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots") && query.values[0] === "shot-1"));
+  assert.equal(h.calls.achievements.length, 0);
 });
 
 test("Telegram approval callback broadcasts an approved screenshot to subscribers", async () => {

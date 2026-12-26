@@ -222,6 +222,10 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   if(approve) {
     await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot:',error));
     await notifyScreenshotSubscribers(env, screenshot);
+  } else {
+    // Rejected media has no ongoing product purpose: remove the complete row,
+    // including both the Telegram file reference and any legacy inline payload.
+    await env.DB.prepare(`DELETE FROM screenshots WHERE id=? AND status='rejected'`).bind(screenshotId).run();
   }
   return json({ ok: true, status: approve ? "approved" : "rejected" });
 }
@@ -373,6 +377,10 @@ async function handleScreenshotCallback(env, callbackQuery) {
   if (approved) {
     await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot callback:',error));
     await notifyScreenshotSubscribers(env, screenshot);
+  } else {
+    // The moderation callback is the second rejection path; apply the same
+    // immediate-retention rule as the HTTP moderation endpoint.
+    await env.DB.prepare(`DELETE FROM screenshots WHERE id=? AND status='rejected'`).bind(screenshotId).run();
   }
 
   return json({ ok: true });

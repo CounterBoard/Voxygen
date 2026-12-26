@@ -57,11 +57,11 @@ export function createEventsService({
     // The frontend separates them into upcoming/past sections; older events are permanently purged above.
     const activeWhere = 'e.active=1 AND e.event_at>?';
     const rows = viewer?.id
-      ? await env.DB.prepare(`SELECT e.*,t.name AS territory_name,r.id AS reminder_id,r.lead_value AS reminder_value,r.lead_unit AS reminder_unit,r.remind_at AS reminder_at,r.status AS reminder_status
+      ? await env.DB.prepare(`SELECT e.*,COALESCE(t.name,NULLIF(e.place,'Не указано')) AS territory_name,r.id AS reminder_id,r.lead_value AS reminder_value,r.lead_unit AS reminder_unit,r.remind_at AS reminder_at,r.status AS reminder_status
           FROM events e LEFT JOIN territories t ON t.id=e.territory_id
           LEFT JOIN event_reminders r ON r.event_id=e.id AND r.telegram_id=?
           WHERE ${activeWhere} ORDER BY e.event_at ASC LIMIT 100`).bind(Number(viewer.id), cutoff).all()
-      : await env.DB.prepare(`SELECT e.*,t.name AS territory_name,NULL AS reminder_id,NULL AS reminder_value,NULL AS reminder_unit,NULL AS reminder_at,NULL AS reminder_status
+      : await env.DB.prepare(`SELECT e.*,COALESCE(t.name,NULLIF(e.place,'Не указано')) AS territory_name,NULL AS reminder_id,NULL AS reminder_value,NULL AS reminder_unit,NULL AS reminder_at,NULL AS reminder_status
           FROM events e LEFT JOIN territories t ON t.id=e.territory_id
           WHERE ${activeWhere} ORDER BY e.event_at ASC LIMIT 100`).bind(cutoff).all();
     return json({ ok: true, events: (rows.results || []).map(row => ({
@@ -278,13 +278,22 @@ export function createEventsService({
     if (role !== 'main_inspector' && Number(event.created_by) !== Number(auth.user.id)) {
       return json({ ok:false, error:'Удалить ивент может только его создатель или главный инспектор' },403);
     }
-    const now=Date.now();
+    const accountId=Number(auth.user.id),isMainInspector=role==='main_inspector'?1:0;
+    // Explicit deletion means physical removal, not a 24-hour inactive tombstone.
+    // Keep only the bounded event_create_requests idempotency key so a delayed
+    // client retry cannot recreate an event that was deliberately deleted.
     const batch = await env.DB.batch([
-      env.DB.prepare(`UPDATE events SET active=0,image_data=NULL,updated_at=? WHERE id=? AND active=1
-        AND (?=1 OR created_by=?) AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(now,id,role==='main_inspector'?1:0,Number(auth.user.id),Number(auth.user.id)),
-      env.DB.prepare(`UPDATE event_reminders SET status='cancelled',claim_token=NULL,updated_at=? WHERE event_id=? AND status IN ('pending','sending') AND changes()=1`).bind(now,id),
+      env.DB.prepare(`DELETE FROM event_reminders WHERE event_id=?
+        AND EXISTS(SELECT 1 FROM events WHERE id=? AND active=1
+          AND (?=1 OR created_by=?)
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?))`)
+        .bind(id,id,isMainInspector,accountId,accountId),
+      env.DB.prepare(`DELETE FROM events WHERE id=? AND active=1
+        AND (?=1 OR created_by=?)
+        AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`)
+        .bind(id,isMainInspector,accountId,accountId),
     ]);
-    if (!Number(batch?.[0]?.meta?.changes || 0)) return json({ ok: false, error: 'Событие не найдено' }, 404);
+    if (!Number(batch?.[1]?.meta?.changes || 0)) return json({ ok: false, error: 'Событие не найдено' }, 404);
     return json({ ok: true, id, status: 'deleted' });
   }
   

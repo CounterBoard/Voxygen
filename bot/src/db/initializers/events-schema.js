@@ -66,7 +66,26 @@ export async function initializeEventsTables(env, ensureWorldTables) {
   }
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_event_create_requests_created ON event_create_requests(created_at)`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_insert BEFORE INSERT ON events WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.created_by) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
-  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_update BEFORE UPDATE ON events WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.created_by OR telegram_id=NEW.created_by) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
+  // This guard changed from checking OLD + NEW creator IDs to checking NEW only,
+  // so account cleanup can detach a retained event from a deleting creator. Apply
+  // this DDL migration once per database, not on every cold Worker isolate.
+  const eventCreatorGuardVersion = await env.DB.prepare(`
+    SELECT value FROM voxygen_schema_meta
+    WHERE key='event_creator_deletion_guard_version' LIMIT 1
+  `).first();
+  if (String(eventCreatorGuardVersion?.value || '') !== '1') {
+    await env.DB.batch([
+      env.DB.prepare(`DROP TRIGGER IF EXISTS guard_events_deletion_lock_update`),
+      env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_update
+        BEFORE UPDATE ON events
+        WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.created_by)
+        BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`),
+    ]);
+    await env.DB.prepare(`INSERT INTO voxygen_schema_meta(key,value,updated_at)
+      VALUES('event_creator_deletion_guard_version','1',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`)
+      .bind(Date.now()).run();
+  }
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_event_reminders_deletion_lock_insert BEFORE INSERT ON event_reminders WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.telegram_id) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_event_reminders_deletion_lock_update BEFORE UPDATE ON event_reminders WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.telegram_id OR telegram_id=NEW.telegram_id) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_event_create_requests_deletion_lock_insert BEFORE INSERT ON event_create_requests WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.telegram_id) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
