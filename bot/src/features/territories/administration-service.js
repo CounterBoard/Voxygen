@@ -246,6 +246,7 @@ async function deleteTerritory(request, env) {
     env.DB.prepare(`DELETE FROM achievement_awards WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM territory_awards WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM gem_spend_log WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM financial_operations WHERE target_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM city_treasury WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM city_items WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM city_customization WHERE territory_id=?`).bind(territoryId),
