@@ -40,7 +40,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     "ratings", "inspector_ratings", "comments", "screenshots", "recruitment",
     "city_invites", "city_memberships", "territory_managers", "city_items",
     "city_customization", "city_treasury", "territory_approval_sessions",
-    "manager_change_requests", "gem_spend_log", "achievement_awards",
+    "manager_change_requests", "gem_spend_log", "achievement_awards", "territory_notification_preferences", "events",
   ];
   const hasArchive = existing.has("deleted_territories");
   for (const table of territoryRelations) {
@@ -60,7 +60,19 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
         const sample = await env.DB.prepare(`SELECT DISTINCT x.territory_id AS id FROM ${quoted} x
           LEFT JOIN territories t ON t.id=x.territory_id ${archiveJoin}
           WHERE x.territory_id IS NOT NULL AND t.id IS NULL ${archiveFilter} LIMIT 5`).all();
-        orphanTerritories.push({ table, rows: orphanRows, sampleIds: (sample.results || []).map(row => String(row.id)) });
+        const orphan = { table, rows: orphanRows, sampleIds: (sample.results || []).map(row => String(row.id)) };
+        const tableColumns = await env.DB.prepare(`PRAGMA table_info(${quoted})`).all();
+        const availableColumns = new Set((tableColumns.results || []).map(column => column.name));
+        const timestampColumn = ["awarded_at", "created_at", "createdAt", "timestamp"].find(name => availableColumns.has(name));
+        if (timestampColumn) {
+          const dates = await env.DB.prepare(`SELECT MIN(x.${sqlIdentifier(timestampColumn)}) AS oldest, MAX(x.${sqlIdentifier(timestampColumn)}) AS newest
+            FROM ${quoted} x LEFT JOIN territories t ON t.id=x.territory_id ${archiveJoin}
+            WHERE x.territory_id IS NOT NULL AND t.id IS NULL ${archiveFilter}`).first();
+          orphan.timestampColumn = timestampColumn;
+          orphan.oldestTimestamp = dates?.oldest == null ? null : Number(dates.oldest);
+          orphan.newestTimestamp = dates?.newest == null ? null : Number(dates.newest);
+        }
+        orphanTerritories.push(orphan);
       }
     } catch (error) {
       diagnosticsWarnings.push({ table, code: "ORPHAN_CHECK_FAILED" });
@@ -108,6 +120,114 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       }
     } catch (error) {
       diagnosticsWarnings.push({ table: "app_settings", code: "SETTING_METADATA_FAILED" });
+    }
+  }
+
+  // Event lifecycle details are aggregate/sanitized metadata only. Never return event
+  // descriptions, cover bytes, creator Telegram IDs, or idempotency keys.
+  let eventLifecycle = { available: false, totalRows: 0, activeRows: 0, inactiveRows: 0, pastRows: 0, overdueForPurgeRows: 0, activeImageCharacters: 0, inactiveImageCharacters: 0, records: [] };
+  if (existing.has("events")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("events")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (["id", "event_at", "active"].every(name => names.has(name))) {
+        const createdColumn = names.has("created_at") ? "created_at" : null;
+        const imageColumn = names.has("image_data") ? "image_data" : null;
+        const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+        const imageExpr = imageColumn ? "LENGTH(image_data)" : "0";
+        const inactiveExpiry = names.has("updated_at") ? "(active=0 AND updated_at<=?) OR event_at<=?" : "event_at<=?";
+        const aggregate = await env.DB.prepare(`
+          SELECT COUNT(*) AS total_rows,
+            SUM(CASE WHEN active=1 THEN 1 ELSE 0 END) AS active_rows,
+            SUM(CASE WHEN active<>1 OR active IS NULL THEN 1 ELSE 0 END) AS inactive_rows,
+            SUM(CASE WHEN event_at<=? THEN 1 ELSE 0 END) AS past_rows,
+            SUM(CASE WHEN ${inactiveExpiry} THEN 1 ELSE 0 END) AS overdue_rows,
+            COALESCE(SUM(CASE WHEN active=1 THEN ${imageExpr} ELSE 0 END),0) AS active_image_characters,
+            COALESCE(SUM(CASE WHEN active<>1 OR active IS NULL THEN ${imageExpr} ELSE 0 END),0) AS inactive_image_characters
+          FROM events
+        `).bind(...(names.has("updated_at") ? [Date.now(), cutoff, cutoff] : [Date.now(), cutoff])).first();
+        const selected = [sqlIdentifier("id"), sqlIdentifier("event_at"), sqlIdentifier("active")];
+        if (createdColumn) selected.push(sqlIdentifier(createdColumn));
+        if (imageColumn) selected.push("LENGTH(image_data) AS image_characters");
+        const records = await env.DB.prepare(`SELECT ${selected.join(", ")} FROM events ORDER BY ${createdColumn ? sqlIdentifier(createdColumn) : sqlIdentifier("event_at")} DESC LIMIT 100`).all();
+        eventLifecycle = {
+          available: true,
+          totalRows: Number(aggregate?.total_rows || 0),
+          activeRows: Number(aggregate?.active_rows || 0),
+          inactiveRows: Number(aggregate?.inactive_rows || 0),
+          pastRows: Number(aggregate?.past_rows || 0),
+          overdueForPurgeRows: Number(aggregate?.overdue_rows || 0),
+          activeImageCharacters: Number(aggregate?.active_image_characters || 0),
+          inactiveImageCharacters: Number(aggregate?.inactive_image_characters || 0),
+          records: (records.results || []).map(row => ({
+            id: String(row.id || ""),
+            eventAt: Number(row.event_at || 0),
+            active: Number(row.active || 0) === 1,
+            ...(createdColumn ? { createdAt: Number(row.created_at || 0) } : {}),
+            imageCharacters: imageColumn ? Number(row.image_characters || 0) : 0,
+            hasImage: imageColumn ? Number(row.image_characters || 0) > 0 : false,
+          })),
+        };
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "events", code: "EVENT_LIFECYCLE_CHECK_FAILED" });
+    }
+  }
+
+  let eventCreateRequests = { available: false, totalRows: 0, byStatus: {}, olderThan30Days: 0, completedWithoutEvent: 0, oldestCreatedAt: null, newestCreatedAt: null };
+  if (existing.has("event_create_requests")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("event_create_requests")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (["event_id", "status", "created_at"].every(name => names.has(name))) {
+        const grouped = await env.DB.prepare('SELECT status, COUNT(*) AS row_count FROM event_create_requests GROUP BY status').all();
+        const age = await env.DB.prepare(`
+          SELECT COUNT(*) AS total_rows,
+            SUM(CASE WHEN created_at<? THEN 1 ELSE 0 END) AS older_rows,
+            SUM(CASE WHEN status='completed' AND NOT EXISTS(SELECT 1 FROM events e WHERE e.id=event_create_requests.event_id) THEN 1 ELSE 0 END) AS completed_missing_event,
+            MIN(created_at) AS oldest_created_at, MAX(created_at) AS newest_created_at
+          FROM event_create_requests
+        `).bind(Date.now() - 30 * 24 * 60 * 60 * 1000).first();
+        eventCreateRequests = {
+          available: true,
+          totalRows: Number(age?.total_rows || 0),
+          byStatus: Object.fromEntries((grouped.results || []).map(row => [String(row.status || "null"), Number(row.row_count || 0)])),
+          olderThan30Days: Number(age?.older_rows || 0),
+          completedWithoutEvent: Number(age?.completed_missing_event || 0),
+          oldestCreatedAt: age?.oldest_created_at == null ? null : Number(age.oldest_created_at),
+          newestCreatedAt: age?.newest_created_at == null ? null : Number(age.newest_created_at),
+        };
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "event_create_requests", code: "REQUEST_LIFECYCLE_CHECK_FAILED" });
+    }
+  }
+
+  let screenshotLifecycle = { available: false, byStatus: {} };
+  if (existing.has("screenshots")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("screenshots")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("status")) {
+        const createdExpr = names.has("created_at") ? "MIN(created_at) AS oldest_created_at, MAX(created_at) AS newest_created_at" : "NULL AS oldest_created_at, NULL AS newest_created_at";
+        const imageExpr = names.has("image_data") ? "COALESCE(SUM(LENGTH(image_data)),0)" : "0";
+        const fileExpr = names.has("file_id") ? "SUM(CASE WHEN COALESCE(file_id,'')<>'' THEN 1 ELSE 0 END)" : "0";
+        const rows = await env.DB.prepare(`SELECT status, COUNT(*) AS row_count, ${imageExpr} AS image_characters,
+          ${fileExpr} AS telegram_file_id_rows, ${createdExpr}
+          FROM screenshots GROUP BY status`).all();
+        screenshotLifecycle = {
+          available: true,
+          byStatus: Object.fromEntries((rows.results || []).map(row => [String(row.status || "null"), {
+            rows: Number(row.row_count || 0),
+            imageCharacters: Number(row.image_characters || 0),
+            telegramFileIdRows: Number(row.telegram_file_id_rows || 0),
+            oldestCreatedAt: row.oldest_created_at == null ? null : Number(row.oldest_created_at),
+            newestCreatedAt: row.newest_created_at == null ? null : Number(row.newest_created_at),
+          }])),
+        };
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "screenshots", code: "SCREENSHOT_LIFECYCLE_CHECK_FAILED" });
     }
   }
 
@@ -283,6 +403,25 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     detail: `Найдено строк: ${orphanTerritoryRows}. Диагностика отдельно учитывает архив deleted_territories, если он существует.`,
     recommendation: "Проверить, относятся ли ссылки к намеренно сохранённой истории. Финансовые и наградные записи не удалять без отдельного решения.",
   });
+  if (eventLifecycle.available && eventLifecycle.overdueForPurgeRows) findings.push({
+    severity: "warning", code: "EVENTS_OVERDUE_FOR_PURGE",
+    title: "Есть ивенты, срок хранения которых истёк",
+    detail: `Под очистку подходят строк: ${eventLifecycle.overdueForPurgeRows}.`,
+    recommendation: "Проверить выполнение scheduled purge. Диагностика ничего не удаляет; не запускать ручную очистку до проверки связанной идемпотентности.",
+  });
+  if (eventCreateRequests.available && eventCreateRequests.completedWithoutEvent) findings.push({
+    severity: "info", code: "COMPLETED_EVENT_REQUESTS_WITHOUT_EVENT",
+    title: "Есть завершённые заявки на уже очищенные ивенты",
+    detail: `Заявок: ${eventCreateRequests.completedWithoutEvent}. Они сохраняют защиту от повторного создания по старому ключу.`,
+    recommendation: "Это может быть штатным результатом очистки. Не удалять такие заявки до истечения их 30-дневного окна.",
+  });
+  const rejectedScreenshot = screenshotLifecycle.byStatus?.rejected;
+  if (rejectedScreenshot?.rows && rejectedScreenshot.imageCharacters) findings.push({
+    severity: "info", code: "REJECTED_SCREENSHOT_MEDIA_RETAINED",
+    title: "Изображения отклонённых скриншотов продолжают храниться",
+    detail: `Записей: ${rejectedScreenshot.rows}; символов image_data: ${rejectedScreenshot.imageCharacters}.`,
+    recommendation: "Определить срок хранения материалов модерации отдельно. Не удалять изображения автоматически без утверждённой политики.",
+  });
   for (const item of largeValues) {
     const setting = item.table === "app_settings"
       ? appSettings.find(row => row.valueCharacters === item.largestValueCharacters)
@@ -324,6 +463,9 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     statusCounts,
     appSettings,
     screenshotStorage,
+    eventLifecycle,
+    eventCreateRequests,
+    screenshotLifecycle,
     orphanTerritories,
     orphanRelations: extraOrphans,
     foreignKeyViolations,

@@ -25,7 +25,7 @@ test("event creation rechecks territory access and deletion lock in the insert s
           if (this.sql.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
           if (this.sql.includes("SELECT id,name,coords,is_government FROM territories")) return { id: "city-1", name: "North", coords: "X 10 / Z 20", is_government: 0 };
           if (this.sql.includes("FROM city_memberships")) return null;
-          if (this.sql.includes("SELECT event_id,payload_hash FROM event_create_requests")) return { event_id: "event-1", payload_hash: payloadHash };
+          if (this.sql.includes("SELECT event_id,payload_hash,status FROM event_create_requests")) return { event_id: "event-1", payload_hash: payloadHash, status: "processing" };
           if (this.sql.includes("SELECT id FROM events WHERE id=? LIMIT 1")) return created ? { id: "event-1" } : null;
           throw new Error("Unexpected first query: " + this.sql);
         },
@@ -127,5 +127,56 @@ test("event deletion rechecks creator and account lock; reminder cancellation re
   assert.equal(result.body.status, "deleted");
   assert.match(calls.batch[0].sql, /created_by=\?/);
   assert.match(calls.batch[0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.match(calls.batch[0].sql, /image_data=NULL/);
   assert.match(calls.batch[1].sql, /changes\(\)=1/);
+});
+
+
+test("completed event request cannot recreate an event after the event row was purged", async () => {
+  const body = {
+    title: "Previously published event",
+    eventAt: Date.now() + 60 * 60 * 1000,
+    coords: "X 10 / Z 20",
+    description: "Description",
+    eventTimezone: "UTC",
+    requestKey: "event-request-456",
+  };
+  const payload = [body.title, null, "Не указано", body.eventAt, body.coords, body.description, null, null, body.eventTimezone];
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payload)));
+  const payloadHash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  const statements = [];
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      statements.push(statement);
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1 } }; },
+        async first() {
+          if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
+          if (statement.includes("SELECT event_id,payload_hash,status FROM event_create_requests")) {
+            return { event_id: "purged-event", payload_hash: payloadHash, status: "completed" };
+          }
+          if (statement.includes("SELECT id FROM events WHERE id=? LIMIT 1")) return null;
+          throw new Error("Unexpected query: " + statement);
+        },
+      };
+    },
+  };
+  const service = createEventsService({
+    ensureEventsTables: async () => {},
+    ensureWorldTables: async () => {},
+    requireUser: async () => ({ user: { id: 1001, username: "player" } }),
+    getRoleByTelegramId: async () => "user",
+    json,
+  });
+  const result = await service.createEvent(new Request("https://voxygen.test/api/events", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }), { DB });
+
+  assert.equal(result.status, 409);
+  assert.match(result.body.error, /уже был опубликован/);
+  assert.ok(!statements.some(sql => /INSERT OR IGNORE INTO events/i.test(sql)));
 });

@@ -84,8 +84,15 @@ test("expired-event cleanup remains atomic and returns the deleted event count",
   assert.equal(deleted, 3);
   assert.equal(calls.length, 1);
   assert.match(calls[0][0].sql, /DELETE FROM event_reminders/);
+  assert.match(calls[0][0].sql, /active=0 AND updated_at<=\?/);
   assert.match(calls[0][1].sql, /DELETE FROM events/);
-  assert.match(calls[0][2].sql, /DELETE FROM event_create_requests/);
+  assert.match(calls[0][1].sql, /active=0 AND updated_at<=\?/);
+  assert.ok(calls[0][2].sql.includes("NOT EXISTS(SELECT 1 FROM events e WHERE e.id=event_create_requests.event_id)"));
+  assert.deepEqual(calls[0].map(item => item.values), [
+    [Date.parse("2026-04-30T12:00:00Z"), Date.parse("2026-04-30T12:00:00Z")],
+    [Date.parse("2026-04-30T12:00:00Z"), Date.parse("2026-04-30T12:00:00Z")],
+    [Date.parse("2026-04-01T12:00:00Z")],
+  ]);
 });
 
 

@@ -1,7 +1,7 @@
 # Events and calendar modules
 
 **Status:** current implementation  
-**Updated:** 2026-12-14
+**Updated:** 2026-12-26
 
 ## Module boundaries
 
@@ -40,9 +40,17 @@ The screen and forms now live in `Events.jsx`. Their shared app-wide UI primitiv
 - When publishing a new event without a title, the form shows the red error toast **«Укажите название»**.
 - Event creation and editing are disabled until the effective timezone is ready. If timezone loading fails, the screen shows the settings error and retry action; event listing and reminder management remain available.
 - The coordinate field in event creation and both event-editing interfaces preserves spaces while the user types. Typing `/` automatically inserts one space before and after that newly entered separator where missing (for example, `930/1260` becomes `930 / 1260`); existing separators are left unchanged when another `/` is typed elsewhere. This also works when the slash is the last typed character. Automatically inserted spaces remain editable: Backspace/Delete operations do not reinsert them, so users can remove either space manually. Formatting is applied on non-deletion input and when the event is saved; trailing spaces are not removed mid-entry.
+## Event deletion and retention
+
+- Deleting an event by its creator or the main inspector immediately sets `active=0`, clears `image_data` and cancels pending/sending reminders. The event row is retained temporarily as a tombstone; the cover image is not retained after explicit deletion.
+- The scheduled cleanup removes an inactive event and its reminders after 24 hours from its deletion/update timestamp. Events that were not explicitly deleted are removed 24 hours after `event_at`. Both paths are processed in the same D1 batch.
+- Completed `event_create_requests` reservations are retained while their event row exists, even after 30 days, so the idempotency key cannot silently expire while the event remains live. After the event row is purged, the reservation remains until the 30-day age window expires.
+- Replaying a completed request after its event row has been purged returns HTTP 409 and does not recreate the event. A genuinely new publication must use a new request key.
+- The cleanup remains read/write only in the scheduler/event workflow. The admin D1 diagnostics endpoint reports event/request retention metadata but never performs cleanup.
+
 ## Validation
 
-`tests/events-service.test.js` verifies that new-event announcements exclude accounts with active deletion locks. `tests/events-date-time.test.js` covers offset normalization, fixed-offset and IANA zone conversion, wall-clock round-tripping, calendar validation, end-of-month arithmetic, event date labels, coordinate cleanup and Russian reminder pluralization. It also checks the scroll-wheel calendar's interaction contract.
+`tests/events-service.test.js` verifies the event cleanup retention windows. `tests/events-write-guards.test.js` verifies creator/inspector deletion clears the cover image and that a completed request cannot recreate a purged event. New-event announcements exclude accounts with active deletion locks. `tests/events-date-time.test.js` covers offset normalization, fixed-offset and IANA zone conversion, wall-clock round-tripping, calendar validation, end-of-month arithmetic, event date labels, coordinate cleanup and Russian reminder pluralization. It also checks the scroll-wheel calendar's interaction contract.
 
 `npm test` and the GitHub Actions workflow validate the existing UI contracts and production build. This extraction does not change the event API, payload shape, permissions or database schema.
 

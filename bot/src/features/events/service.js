@@ -132,7 +132,7 @@ export function createEventsService({
       await env.DB.prepare(`INSERT OR IGNORE INTO event_create_requests(telegram_id,request_key,event_id,payload_hash,status,created_at,updated_at)
         VALUES(?,?,?,?, 'processing',?,?)`).bind(creatorId,requestKey,candidateId,payloadHash,now,now).run();
     }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
-    let reservation = await env.DB.prepare(`SELECT event_id,payload_hash FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
+    let reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
     if (!reservation?.event_id) return json({ ok: false, error: 'Не удалось зарезервировать публикацию ивента' }, 500);
     // Backfill keys created by older versions without a payload fingerprint. The
     // conditional update makes competing retries agree on the first accepted body.
@@ -141,13 +141,19 @@ export function createEventsService({
         await env.DB.prepare(`UPDATE event_create_requests SET payload_hash=?,updated_at=?
           WHERE telegram_id=? AND request_key=? AND payload_hash IS NULL`).bind(payloadHash,now,creatorId,requestKey).run();
       }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
-      reservation = await env.DB.prepare(`SELECT event_id,payload_hash FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
+      reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
     }
     if (String(reservation?.payload_hash || '') !== payloadHash) {
       return json({ ok: false, error: 'Этот ключ отправки уже связан с другим содержимым ивента. Измените черновик и отправьте его заново.' }, 409);
     }
     const id = String(reservation.event_id);
     const existing = await env.DB.prepare(`SELECT id FROM events WHERE id=? LIMIT 1`).bind(id).first();
+    // A completed idempotency reservation must never recreate an event after
+    // the event itself has been purged. The client must use a fresh key for a
+    // genuinely new publication.
+    if (!existing && reservation.status === 'completed') {
+      return json({ ok: false, error: 'Этот ивент уже был опубликован, но больше не хранится. Для нового ивента создайте новую отправку.' }, 409);
+    }
     if (existing) {
       try{await env.DB.prepare(`UPDATE event_create_requests SET status='completed',updated_at=? WHERE telegram_id=? AND request_key=?`).bind(now,creatorId,requestKey).run();}
       catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
@@ -274,7 +280,7 @@ export function createEventsService({
     }
     const now=Date.now();
     const batch = await env.DB.batch([
-      env.DB.prepare(`UPDATE events SET active=0,updated_at=? WHERE id=? AND active=1
+      env.DB.prepare(`UPDATE events SET active=0,image_data=NULL,updated_at=? WHERE id=? AND active=1
         AND (?=1 OR created_by=?) AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(now,id,role==='main_inspector'?1:0,Number(auth.user.id),Number(auth.user.id)),
       env.DB.prepare(`UPDATE event_reminders SET status='cancelled',claim_token=NULL,updated_at=? WHERE event_id=? AND status IN ('pending','sending') AND changes()=1`).bind(now,id),
     ]);

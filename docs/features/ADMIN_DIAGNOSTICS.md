@@ -32,6 +32,15 @@ For `app_settings`, the report includes non-credential-looking key names, value 
 
 Screenshot rows are grouped into `telegram_file_id`, `legacy_image_data`, `both` and `missing_reference` modes. This helps confirm whether new screenshots use Telegram references while old inline images remain. No migration or rewrite is performed.
 
+Event retention metadata is also included without exposing event content:
+- `eventLifecycle` reports total/active/inactive/past/overdue event counts, aggregate cover-image character counts, and up to 100 event IDs with creation/event timestamps, active state and image length. Event descriptions, creator Telegram IDs and image bytes are never selected.
+- `eventCreateRequests` reports reservation counts by status, age bounds, reservations older than 30 days and completed reservations whose event row is already absent. Request keys and Telegram IDs are never returned.
+- `screenshotLifecycle` groups rows by moderation status and reports row counts, inline-image character totals, Telegram file-reference counts and creation-time bounds. It does not expose screenshot authors or image contents.
+- Territory-reference checks include `events` and `territory_notification_preferences`; orphaned territory history includes timestamp bounds where a recognized timestamp column exists.
+- Findings explicitly flag events whose cleanup deadline has passed, completed creation reservations whose event rows are already gone, and rejected screenshots whose image payloads are still retained. The first is a scheduler/cleanup signal; the latter two describe retention state and are not automatic deletion instructions.
+
+These are observations only. They do not decide whether a rejected screenshot or a retained historical record should be deleted. In particular, a completed event-creation reservation whose event is absent is a useful idempotency signal, not a cleanup command.
+
 The report lists SQLite indexes and their columns as an inventory only. It does not infer that an index is useful, measure query latency, or claim that a query is fast. Physical D1 database size is deliberately not estimated from character counts or index counts; use the D1 metrics in Cloudflare Dashboard for actual database usage.
 
 ## Export and safety
@@ -46,7 +55,7 @@ The report is not a database backup and must not be treated as one. A 50,000-cha
 
 ## Regression coverage
 
-`tests/admin-diagnostics-ui.test.js` checks the component boundary, the explicit read-only response contract, the absence of mutation methods, JSON inspection, clipboard handling and manual fallback. `tests/d1-diagnostics-service.test.js` checks authorization-before-D1, missing-binding behavior, SQL identifier escaping, safe setting metadata, event image volume, screenshot storage modes and that the report issues only `SELECT` / `PRAGMA` statements.
+`tests/admin-diagnostics-ui.test.js` checks the component boundary, the explicit read-only response contract, the absence of mutation methods, JSON inspection, clipboard handling and manual fallback. `tests/d1-diagnostics-service.test.js` checks authorization-before-D1, missing-binding behavior, SQL identifier escaping, safe setting metadata, event image volume and lifecycle metadata, screenshot storage modes/retention metadata, and that the report issues only `SELECT` / `PRAGMA` statements.
 
 
 ## Public system health endpoint
