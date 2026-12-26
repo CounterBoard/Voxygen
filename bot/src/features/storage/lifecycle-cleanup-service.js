@@ -12,7 +12,8 @@ export function createStorageLifecycleCleanupService({
 
   async function ensureCleanupTables(env) {
     if (initializedEnvs.has(env)) return;
-    await ensureCleanupTables(env);
+    if (ensureWorldTables) await ensureWorldTables(env);
+    if (ensureApprovalSessionsTable) await ensureApprovalSessionsTable(env);
     initializedEnvs.add(env);
   }
 
@@ -22,8 +23,7 @@ export function createStorageLifecycleCleanupService({
     const managerChangeCutoff = now - MANAGER_CHANGE_RETENTION_MS;
     const approvalSessionCutoff = now - APPROVAL_SESSION_RETENTION_MS;
 
-    await ensureWorldTables(env);
-    if (ensureApprovalSessionsTable) await ensureApprovalSessionsTable(env);
+    await ensureCleanupTables(env);
 
     // Delete dependent votes before terminal manager-change requests. Active
     // pending/finalizing requests are deliberately excluded and remain recoverable.
