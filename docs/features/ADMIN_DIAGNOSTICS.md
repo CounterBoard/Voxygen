@@ -33,13 +33,13 @@ For `app_settings`, the report includes non-credential-looking key names, value 
 Screenshot rows are grouped into `telegram_file_id`, `legacy_image_data`, `both` and `missing_reference` modes. This helps confirm whether new screenshots use Telegram references while old inline images remain. No migration or rewrite is performed.
 
 Event retention metadata is also included without exposing event content:
-- `eventLifecycle` reports total/active/inactive/past/overdue event counts, aggregate cover-image character counts, and up to 100 event IDs with creation/event timestamps, active state and image length. Event descriptions, creator Telegram IDs and image bytes are never selected.
+- `eventLifecycle` reports total/active/inactive/past/overdue event counts, aggregate cover-image character counts, and up to 100 event IDs with creation/event timestamps, active state and image length. Event descriptions, creator Telegram IDs and image bytes are never selected. New explicit event deletion physically removes the event and all reminders immediately; inactive rows in the report are legacy rows awaiting the existing 24-hour cleanup.
 - `eventCreateRequests` reports reservation counts by status, age bounds, reservations older than 30 days and completed reservations whose event row is already absent. Request keys and Telegram IDs are never returned.
 - `screenshotLifecycle` groups rows by moderation status and reports row counts, inline-image character totals, Telegram file-reference counts and creation-time bounds. It does not expose screenshot authors or image contents.
-- Territory-reference checks include `events` and `territory_notification_preferences`; orphaned territory history includes timestamp bounds where a recognized timestamp column exists.
+- Territory-reference checks include events, territory notification preferences, territory awards, and other territory-owned relations. Deleted-territory events are detached from the live territory ID and retain its name snapshot in `events.place`; their reminders remain attached to the event. The other territory-owned records are removed with the territory. Missing territory references in the remaining tables are therefore legacy/orphan cleanup candidates, not an approved retention category.
 - Findings explicitly flag events whose cleanup deadline has passed, completed creation reservations whose event rows are already gone, and rejected screenshots whose image payloads are still retained. The first is a scheduler/cleanup signal; the latter two describe retention state and are not automatic deletion instructions.
 
-These are observations only. They do not decide whether a rejected screenshot or a retained historical record should be deleted. In particular, a completed event-creation reservation whose event is absent is a useful idempotency signal, not a cleanup command.
+These are observations only. They do not delete records or release deletion locks. Retained authorship in comments, replies and screenshots is reported in `authorHistory`, not as a broken operational relation. The reserved non-account value `0` used to detach a deleted account from shared metadata is excluded from missing-user checks. A completed event-creation reservation whose event is absent is a useful idempotency signal, not a cleanup command.
 
 The report lists SQLite indexes and their columns as an inventory only. It does not infer that an index is useful, measure query latency, or claim that a query is fast. Physical D1 database size is deliberately not estimated from character counts or index counts; use the D1 metrics in Cloudflare Dashboard for actual database usage.
 
@@ -47,14 +47,21 @@ The report lists SQLite indexes and their columns as an inventory only. It does 
 
 - A screenshot that reaches the final `rejected` moderation decision is deleted immediately, rather than retained as a moderation-history row. Both moderation entry points (HTTP and Telegram callback) remove the complete `screenshots` row, including `file_id` and any legacy `image_data`.
 - The deletion only removes Voxygen's database reference. Telegram-hosted media is not deleted by removing a Telegram `file_id` from D1.
-- Deleting a territory also deletes its `territory_notification_preferences`, territory-scoped `events` and their reminders, and all `city_invites` for that territory. Completed event-creation request keys are left to their existing 30-day idempotency retention window. those preferences are territory-scoped operational settings, not cross-territory user history.
+- Deleting a territory deletes its `territory_notification_preferences`, invitations, reviews/comments/replies, ratings, screenshots, awards, treasury, gem-spend rows, territory-targeted operation keys and other territory-owned state. Events and their reminders survive; each event loses its live `territory_id` and keeps the deleted territory name in `place`. Completed event-creation request keys remain only for the existing 30-day idempotency window.
 - These application rules do not retroactively mutate existing D1 rows. Existing rejected screenshots and orphan preferences require a separately reviewed, backed-up data cleanup operation.
 
+### Account and author-reference checks
+
+The report distinguishes operational references from content that is intentionally retained after account deletion:
+
+- `orphanUserRelations` reports missing/removed accounts in operational or metadata references such as ownership, manager attribution, reminders, invites, balances, operations, catalog creators and moderation metadata. The reserved `0` sentinel used for detached attribution is excluded.
+- Comments, manager replies and screenshots are retained author content. Their author IDs may outlive the corresponding `users` row by design; the aggregate `authorHistory` section reports those counts and age/snapshot coverage separately.
+- A zero-sentinel reference is not an orphan and does not restore account access. A non-zero missing account reference in a shared or operational table remains a review finding.
 ## Export and safety
 
 The panel first attempts to copy the full JSON to the clipboard. If clipboard access is missing or denied, it exposes a read-only text area with the same JSON and instructs the operator to copy it manually.
 
-The report is not a database backup and must not be treated as one. A 50,000-character largest-value threshold produces an advisory finding; it is a review heuristic, not a D1 platform limit. Territory references without a live territory are informational because they may be intentionally retained history, especially financial and achievement records. Do not delete these records based only on the report. Before any cleanup operation, the operator must inspect the findings and create a separate database snapshot.
+The report is not a database backup and must not be treated as one. A 50,000-character largest-value threshold produces an advisory finding; it is a review heuristic, not a D1 platform limit. Territory references without a live territory are not an approved retention category under the current policy. They are legacy/orphan cleanup candidates, but do not delete them based only on the report. Before any cleanup operation, the operator must inspect the findings and create a separate database snapshot.
 
 ## Module boundary
 
