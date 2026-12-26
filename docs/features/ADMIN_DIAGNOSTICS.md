@@ -43,6 +43,13 @@ These are observations only. They do not decide whether a rejected screenshot or
 
 The report lists SQLite indexes and their columns as an inventory only. It does not infer that an index is useful, measure query latency, or claim that a query is fast. Physical D1 database size is deliberately not estimated from character counts or index counts; use the D1 metrics in Cloudflare Dashboard for actual database usage.
 
+## Retention decisions confirmed by the operator
+
+- A screenshot that reaches the final `rejected` moderation decision is deleted immediately, rather than retained as a moderation-history row. Both moderation entry points (HTTP and Telegram callback) remove the complete `screenshots` row, including `file_id` and any legacy `image_data`.
+- The deletion only removes Voxygen's database reference. Telegram-hosted media is not deleted by removing a Telegram `file_id` from D1.
+- Deleting a territory also deletes its `territory_notification_preferences`; those preferences are territory-scoped operational settings, not cross-territory user history.
+- These application rules do not retroactively mutate existing D1 rows. Existing rejected screenshots and orphan preferences require a separately reviewed, backed-up data cleanup operation.
+
 ## Export and safety
 
 The panel first attempts to copy the full JSON to the clipboard. If clipboard access is missing or denied, it exposes a read-only text area with the same JSON and instructs the operator to copy it manually.
