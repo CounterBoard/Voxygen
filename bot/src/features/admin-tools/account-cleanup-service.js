@@ -15,6 +15,10 @@ async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCitie
   await env.DB.prepare(`DELETE FROM inspectors WHERE telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM user_items WHERE telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM user_currency WHERE telegram_id=?`).bind(tid).run();
+  // Account deletion keeps only authored reviews/comments, screenshots and events.
+  // Ratings are derived contributions, not retained authored content.
+  await env.DB.prepare(`DELETE FROM ratings WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`DELETE FROM inspector_ratings WHERE telegram_id=?`).bind(tid).run();
   for(const row of affectedVisualCities||[]) await reconcileTerritoryVisualEquipment(env,row.territory_id);
 }
 
