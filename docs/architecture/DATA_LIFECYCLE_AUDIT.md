@@ -5,7 +5,7 @@ Status: in progress. This document records the current code-derived inventory an
 ## Goals and invariants
 
 - Preserve the current, non-deleted user registry and the identity data required to authenticate and operate those accounts.
-- Keep data only while it serves an active product function, security/idempotency, financial accounting, or an explicitly approved historical purpose.
+- Keep operational data only while it serves an active product function. Retain historical content only under the explicit allowlist below; do not keep account- or territory-owned ledger/idempotency rows after their owner is deleted.
 - Do not retain legacy payloads or deleted operational entities merely for backward compatibility.
 - Every transient record must have a defined terminal state and a cleanup deadline.
 - Deleting an account removes its profile and all account-owned operational data. The only account-created records retained are its reviews/comments (including their replies), screenshots and events. All ratings (including inspector ratings) and every other account-linked operational/history row are deleted. Retained content keeps its original author attribution; a reused Telegram ID or transfer target must never inherit another account's content or permissions. Do not retain a separate identity row merely because an account was deleted.
@@ -50,7 +50,7 @@ A target schema should add database-level constraints where the relationship is 
 The deletion service removes territory-scoped memberships, managers, invitations, notification preferences, comments/replies, ratings, screenshots, achievement awards, city items and customization, and then the territory itself.
 
 The current audit branch additionally:
-- preserves events and their reminders when deleting a territory, but the event must retain only the deleted territory's name as a historical snapshot; remove its live territory reference and any other territory-specific snapshot/data;
+- preserves events and their reminders when deleting a territory, sets `events.territory_id=NULL`, and keeps the territory name in the event's existing `place` snapshot;
 - removes all invitations for that territory rather than leaving cancelled invitation rows;
 - removes `territory_notification_preferences` for that territory.
 
