@@ -290,6 +290,7 @@ const {
   ensureManagerChangeTables,
   ensureUserPreferenceTables,
   ensureEventsTables,
+  ensureGlobalSettingsTable,
   normalizeUsername,
   reconcileTerritoryVisualEquipment,
 });
