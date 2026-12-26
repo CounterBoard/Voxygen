@@ -66,7 +66,10 @@ export async function initializeEventsTables(env, ensureWorldTables) {
   }
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_event_create_requests_created ON event_create_requests(created_at)`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_insert BEFORE INSERT ON events WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.created_by) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
-  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_update BEFORE UPDATE ON events WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.created_by OR telegram_id=NEW.created_by) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
+  // Allow account cleanup to detach a retained event from a locked/deleting creator,
+  // while still preventing events from being assigned to an account being deleted.
+  await env.DB.prepare(`DROP TRIGGER IF EXISTS guard_events_deletion_lock_update`).run();
+  await env.DB.prepare(`CREATE TRIGGER guard_events_deletion_lock_update BEFORE UPDATE ON events WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.created_by) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_event_reminders_deletion_lock_insert BEFORE INSERT ON event_reminders WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.telegram_id) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_event_reminders_deletion_lock_update BEFORE UPDATE ON event_reminders WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.telegram_id OR telegram_id=NEW.telegram_id) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_event_create_requests_deletion_lock_insert BEFORE INSERT ON event_create_requests WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.telegram_id) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
