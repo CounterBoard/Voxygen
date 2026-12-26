@@ -154,7 +154,6 @@ export function createEventsService({
     if (!existing && reservation.status === 'completed') {
       return json({ ok: false, error: 'Этот ивент уже был опубликован, но больше не хранится. Для нового ивента создайте новую отправку.' }, 409);
     }
-    const existing = await env.DB.prepare(`SELECT id FROM events WHERE id=? LIMIT 1`).bind(id).first();
     if (existing) {
       try{await env.DB.prepare(`UPDATE event_create_requests SET status='completed',updated_at=? WHERE telegram_id=? AND request_key=?`).bind(now,creatorId,requestKey).run();}
       catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
