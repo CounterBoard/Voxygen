@@ -112,8 +112,8 @@ test("registration, pre-registration claims and profile edits reject deletion-lo
   assert.ok(managed.includes("await env.DB.batch(statements)"), "verified user and directory changes must share one atomic batch");
   assert.ok(managed.includes("Аккаунт находится в процессе удаления"));
   const update = userManagement.slice(userManagement.indexOf("async function updateManagedUser"), userManagement.indexOf("async function purgeLegacyRemovedUsers"));
-  assert.ok(update.includes("UPDATE pre_registered_users SET hidden=1"));
-  assert.ok(update.includes("await env.DB.batch(statements)"), "pre-registration claim must atomically create user/directory and hide the source row");
+  assert.ok(update.includes("DELETE FROM pre_registered_users WHERE id=?"));
+  assert.ok(update.includes("await env.DB.batch(statements)"), "pre-registration claim must atomically create user/directory and delete its staging row");
   assert.ok(update.includes("targetId===currentId") && update.includes("await env.DB.batch(["));
   assert.ok(update.includes("return json({ok:false,error:'Аккаунт находится в процессе удаления'},409)"));
   const registration = await readUserRegistrationSource();
