@@ -236,7 +236,7 @@ test("D1 diagnostics reports event, request and screenshot retention metadata wi
 
 test("D1 diagnostics reports account references, stale locks and terminal workflow retention without mutations", async () => {
   const statements = [];
-  const tables = ["users","user_directory","account_deletion_locks","events","comments","city_invites","manager_change_requests","territory_approval_sessions"];
+  const tables = ["users","user_directory","account_deletion_locks","events","comments","city_invites","manager_change_requests","territory_approval_sessions","customization_discounts","visual_discount_operations"];
   const columns = {
     users: ["telegram_id","status"],
     user_directory: ["telegram_id","hidden"],
@@ -246,6 +246,8 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
     city_invites: ["status","created_at","responded_at","target_telegram_id","invited_by"],
     manager_change_requests: ["status","expires_at","decided_at","created_at","target_telegram_id","initiator_telegram_id"],
     territory_approval_sessions: ["updated_at"],
+    customization_discounts: ["item_id","expires_at"],
+    visual_discount_operations: ["update_id","status","updated_at"],
   };
   const DB = {
     prepare(sql) {
@@ -264,6 +266,8 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
           if (statement.includes("old_pending")) return { old_pending: 2, old_terminal: 3 };
           if (statement.includes("pending_past_expiry")) return { pending_past_expiry: 1, old_terminal: 2 };
           if (statement.includes("territory_approval_sessions WHERE updated_at")) return { row_count: 5 };
+          if (statement.includes("customization_discounts WHERE expires_at")) return { row_count: 7 };
+          if (statement.includes("FROM visual_discount_operations")) return { old_completed: 4, unfinished: 2 };
           return { row_count: 0, total_chars: 0, max_chars: 0 };
         },
         async all() {
@@ -298,6 +302,9 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
   assert.equal(report.workflowLifecycle.pendingManagerChangesPastExpiry, 1);
   assert.equal(report.workflowLifecycle.terminalManagerChangesOlderThan30Days, 2);
   assert.equal(report.workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours, 5);
+  assert.equal(report.workflowLifecycle.expiredDiscountRows, 7);
+  assert.equal(report.workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days, 4);
+  assert.equal(report.workflowLifecycle.unfinishedVisualDiscountOperations, 2);
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DIRECTORY_LIFECYCLE_REVIEW"));
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DELETION_LOCKS_NEED_REVIEW"));
   assert.ok(report.summary.findings.some(item => item.code === "HISTORICAL_ROWS_REFERENCE_MISSING_USERS"));
