@@ -24,7 +24,7 @@ test("territory score calculation preserves resident weighting and recent-histor
   assert.ok(metrics.includes("votes: (players.results||[]).length"));
 });
 
-test("territory deletion remains an inspector-only atomic batch with complete relation cleanup", () => {
+test("territory deletion preserves events and reminders while cleaning territory relations", () => {
   const start = administration.indexOf("async function deleteTerritory");
   const end = administration.indexOf("  return {", start);
   const handler = administration.slice(start, end);
@@ -37,8 +37,6 @@ test("territory deletion remains an inspector-only atomic batch with complete re
     "DELETE FROM city_memberships",
     "DELETE FROM territory_managers",
     "DELETE FROM city_invites WHERE territory_id=?",
-    "DELETE FROM event_reminders WHERE event_id IN (SELECT id FROM events WHERE territory_id=?)",
-    "DELETE FROM events WHERE territory_id=?",
     "DELETE FROM comment_replies WHERE comment_id IN (SELECT id FROM comments WHERE territory_id=?)",
     "DELETE FROM comments WHERE territory_id=?",
     "DELETE FROM ratings WHERE territory_id=?",
@@ -50,11 +48,12 @@ test("territory deletion remains an inspector-only atomic batch with complete re
     "DELETE FROM territories",
   ]) assert.ok(handler.includes(statement), "missing territory deletion cleanup: " + statement);
   assert.ok(handler.includes("await env.DB.batch(["));
-  const reminderCleanup = handler.indexOf("DELETE FROM event_reminders");
-  const eventCleanup = handler.indexOf("DELETE FROM events");
   const territoryCleanup = handler.indexOf("DELETE FROM territories");
-  assert.ok(reminderCleanup >= 0 && eventCleanup > reminderCleanup && territoryCleanup > eventCleanup,
-    "event reminders and territory events are removed before the territory row");
+  assert.ok(territoryCleanup >= 0, "the territory itself is deleted");
+  assert.ok(!handler.includes("DELETE FROM event_reminders"),
+    "event reminders survive territory deletion");
+  assert.ok(!handler.includes("DELETE FROM events"),
+    "events survive territory deletion with all stored values");
   assert.ok(!handler.includes("DELETE FROM event_create_requests"),
     "creation request keys remain temporarily for the 30-day idempotency window");
   assert.ok(worker.includes("deleteTerritory,"));
