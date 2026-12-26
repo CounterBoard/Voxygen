@@ -482,8 +482,9 @@ export async function initializeWorldTables(env, {
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_requests_deletion_lock_insert
     BEFORE INSERT ON territories WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.requested_by_id)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
+  await env.DB.prepare(`DROP TRIGGER IF EXISTS guard_territory_requests_deletion_lock_update`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_requests_deletion_lock_update
-    BEFORE UPDATE OF requested_by_id ON territories WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.requested_by_id OR telegram_id=NEW.requested_by_id)
+    BEFORE UPDATE OF requested_by_id ON territories WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.requested_by_id)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_ratings_deletion_lock_insert
     BEFORE INSERT ON ratings WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.telegram_id)
@@ -515,8 +516,9 @@ export async function initializeWorldTables(env, {
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_manager_granter_deletion_lock_insert
     BEFORE INSERT ON territory_managers WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.granted_by)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
+  await env.DB.prepare(`DROP TRIGGER IF EXISTS guard_territory_manager_granter_deletion_lock_update`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_manager_granter_deletion_lock_update
-    BEFORE UPDATE OF granted_by ON territory_managers WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.granted_by OR telegram_id=NEW.granted_by)
+    BEFORE UPDATE OF granted_by ON territory_managers WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.granted_by)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
 
   // Indexes used by the most common initial-screen and detail queries.
