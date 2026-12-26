@@ -1,7 +1,7 @@
 # Events and calendar modules
 
 **Status:** current implementation  
-**Updated:** 2026-12-14
+**Updated:** 2026-12-26
 
 ## Module boundaries
 
