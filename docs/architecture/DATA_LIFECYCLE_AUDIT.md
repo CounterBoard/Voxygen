@@ -101,9 +101,9 @@ These are review signals only. The diagnostics endpoint remains read-only; it do
 
 | Priority | Finding | Required action |
 |---|---|---|
-| High | Event records must survive creator-account and territory deletion | Preserve event rows and all entered values. Keep age-based purge and main-inspector deletion as the only deletion paths; add regression tests for both account and territory deletion. |
-| High | Account deletion and Telegram-ID reuse can confuse historical authorship | Preserve only reviews/comments (including replies), screenshots and events; delete ratings and every other account-linked record. Retained content keeps its original author attribution without a separate account tombstone. Block identity-transfer conflicts rather than merging histories. |
-| High | Account and territory deletion must remove their owned finance/operation rows | Delete account-owned operation rows and territory-owned treasury/spend rows; verify shared balance calculations and keep finance bot messages unchanged. |
+| High | Event records must survive creator-account and territory deletion | Implemented: preserve event payloads, detach deleted creators to sentinel `0`, detach deleted territory IDs and retain the territory name snapshot in `place`. Add D1 integration coverage for the deletion paths. |
+| High | Account deletion and Telegram-ID reuse can confuse historical authorship | Implemented: preserve only reviews/comments (including replies), screenshots and events; delete ratings and account-owned operation rows; detach metadata references; reject conflicting identity transfers. Add D1 integration coverage. |
+| High | Account and territory deletion must remove their owned finance/operation rows | Implemented for account-owned operation rows and territory-owned treasury/spend/targeted financial operations. Verify shared balance calculations and keep finance bot messages unchanged. |
 | Medium | Terminal invites and manager-change requests can accumulate indefinitely | Add explicit TTL cleanup after confirming no active UI or dispute workflow depends on them. |
 | Medium | Approval sessions have duplicate cleanup but no expiry cleanup | Add a short TTL and scheduled cleanup for abandoned sessions. |
 | Medium | Deletion locks can remain after interrupted deletion | Add diagnostics and a safe admin recovery process; never auto-release a lock while cleanup may be incomplete. |
@@ -120,8 +120,8 @@ These are review signals only. The diagnostics endpoint remains read-only; it do
 
 ## Next steps
 
-1. Complete the retention decision matrix for each table, including owner, creation path, read paths, terminal state, TTL and deletion dependencies.
-2. Implement strict account-deletion retention: keep only authored reviews/comments (including replies), screenshots and events; delete ratings and all other account-linked records. Preserve author attribution on retained content and prevent Telegram-ID reuse or identity transfer from inheriting another author's history.
-3. Finish the metadata-reference audit for retained shared records, then add scheduled cleanup for approved transient records and diagnostics for stuck deletion locks.
-4. Plan a versioned schema rebuild only after all dependencies and data-preservation requirements are verified.
-5. Prepare a separate, backed-up D1 cleanup script for the existing rejected screenshot rows and known orphan records; execute only after reviewing its exact scope.
+1. Add integration-level tests that execute account and territory deletion against a representative D1 schema, verifying exact retained rows and removed dependencies.
+2. Finish the audit of any remaining account/territory identifier columns and verify shared treasury/balance behavior after account-owned operation rows are removed.
+3. Add bounded cleanup for terminal invitations, manager-change workflows and abandoned approval sessions; account/territory deletion now removes their owned workflow rows.
+4. Retire the legacy screenshot payload path before dropping `screenshots.image_data`, and separately verify whether Telegram-hosted media can be physically removed.
+5. Prepare a backed-up D1 cleanup script for existing rejected screenshot rows and verified orphan records; execute only after reviewing its exact scope.
