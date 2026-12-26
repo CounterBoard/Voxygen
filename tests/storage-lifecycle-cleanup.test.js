@@ -89,3 +89,26 @@ test("storage cleanup propagates D1 failure and does not report partial success"
   assert.equal(calls.length, 1);
   assert.equal(calls[0].length, 5);
 });
+
+
+test("storage cleanup reuses initialized tables within one Worker isolate", async () => {
+  let worldCalls = 0, approvalCalls = 0, batches = 0;
+  const DB = {
+    prepare(sql) { return { sql: String(sql), values: [], bind(...values) { this.values = values; return this; } }; },
+    async batch() {
+      batches += 1;
+      return Array.from({ length: 5 }, () => ({ meta: { changes: 0 } }));
+    },
+  };
+  const cleanup = createStorageLifecycleCleanupService({
+    ensureWorldTables: async () => { worldCalls += 1; },
+    ensureApprovalSessionsTable: async () => { approvalCalls += 1; },
+  });
+  const env = { DB };
+  await cleanup.cleanupExpiredStorageRows(env, 100000000);
+  await cleanup.cleanupExpiredStorageRows(env, 100000001);
+
+  assert.equal(worldCalls, 1);
+  assert.equal(approvalCalls, 1);
+  assert.equal(batches, 2);
+});
