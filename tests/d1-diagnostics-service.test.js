@@ -258,7 +258,8 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
           if (statement.includes("visibleDirectoryRowsWithoutVerifiedUser")) return { row_count: 0 };
           if (statement.includes("FROM user_directory d")) return { row_count: 3 };
           if (statement.includes("FROM account_deletion_locks")) return { total_rows: 2, stale_rows: 1, missing_user_rows: 1 };
-          if (statement.includes('FROM "events" x') || statement.includes('FROM "comments" x')) return { row_count: 4, removed_account_rows: 0 };
+          if (statement.includes('FROM "events" x')) return { row_count: 4, removed_account_rows: 0 };
+          if (statement.includes('FROM "comments" x')) return { row_count: 4, removed_account_rows: 2 };
           if (statement.includes("removed_account_rows")) return { row_count: 0, removed_account_rows: 0 };
           if (statement.includes("old_pending")) return { old_pending: 2, old_terminal: 3 };
           if (statement.includes("pending_past_expiry")) return { pending_past_expiry: 1, old_terminal: 2 };
@@ -289,7 +290,7 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
   assert.equal(report.accountLifecycle.deletionLocksWithoutUser, 1);
   assert.deepEqual(report.orphanUserRelations, [
     { table: "events", column: "created_by", missingAccountRows: 4, removedAccountRows: 0 },
-    { table: "comments", column: "telegram_id", missingAccountRows: 4, removedAccountRows: 0 },
+    { table: "comments", column: "telegram_id", missingAccountRows: 4, removedAccountRows: 2 },
   ]);
   assert.equal(report.workflowLifecycle.pendingInvitesOlderThan30Days, 2);
   assert.equal(report.workflowLifecycle.terminalInvitesOlderThan30Days, 3);
