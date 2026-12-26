@@ -229,6 +229,7 @@ async function deleteTerritory(request, env) {
       (SELECT id FROM manager_change_requests WHERE territory_id=?)`).bind(territoryId),
     env.DB.prepare(`DELETE FROM manager_change_requests WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM territory_approval_sessions WHERE territory_id=?`).bind(territoryId),
+    env.DB.prepare(`DELETE FROM territory_notification_preferences WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`UPDATE city_invites SET status='cancelled',responded_at=?,notification_claimed_at=NULL
