@@ -25,11 +25,18 @@ class CleanupD1 {
   }}
 
 const requiredStatements = [
-  ["manager_change_requests", "UPDATE manager_change_requests"],
-  ["manager_change_votes", "DELETE FROM manager_change_votes"],
+  ["manager_change_votes (request)", "DELETE FROM manager_change_votes WHERE request_id IN"],
+  ["manager_change_votes (voter)", "DELETE FROM manager_change_votes WHERE voter_telegram_id"],
+  ["manager_change_requests", "DELETE FROM manager_change_requests"],
   ["inspectors", "DELETE FROM inspectors"],
   ["user_items", "DELETE FROM user_items"],
   ["user_currency", "DELETE FROM user_currency"],
+  ["financial_operations", "DELETE FROM financial_operations"],
+  ["bank_transactions", "DELETE FROM bank_transactions"],
+  ["gem_spend_log", "DELETE FROM gem_spend_log"],
+  ["visual_discount_operations", "DELETE FROM visual_discount_operations"],
+  ["ratings", "DELETE FROM ratings"],
+  ["inspector_ratings", "DELETE FROM inspector_ratings"],
 ];
 
 for (const [table, statement] of requiredStatements) {
