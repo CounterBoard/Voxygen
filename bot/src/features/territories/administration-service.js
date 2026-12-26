@@ -2,6 +2,7 @@ export function createTerritoryAdministrationService({
   requireUser,
   requireMainInspector,
   ensureWorldTables,
+  ensureEventsTables,
   ensureManagerChangeTables,
   ensureApprovalSessionsTable,
   isTerritoryManager,
@@ -224,6 +225,7 @@ async function deleteTerritory(request, env) {
 
   await ensureWorldTables(env);
   await ensureApprovalSessionsTable(env);
+  await ensureEventsTables(env);
   const deleted=await env.DB.batch([
     env.DB.prepare(`DELETE FROM manager_change_votes WHERE request_id IN
       (SELECT id FROM manager_change_requests WHERE territory_id=?)`).bind(territoryId),
