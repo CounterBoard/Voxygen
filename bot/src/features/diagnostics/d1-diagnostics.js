@@ -135,7 +135,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
         `).bind(Date.now(), cutoff).first();
         const selected = ["id", "event_at", "active"];
         if (createdColumn) selected.push(createdColumn);
-        if (imageColumn) selected.push(imageColumn);
+        if (imageColumn) selected.push("LENGTH(image_data) AS image_characters");
         const records = await env.DB.prepare(`SELECT ${selected.map(sqlIdentifier).join(", ")} FROM events ORDER BY ${createdColumn ? sqlIdentifier(createdColumn) : sqlIdentifier("event_at")} DESC LIMIT 100`).all();
         eventLifecycle = {
           available: true,
