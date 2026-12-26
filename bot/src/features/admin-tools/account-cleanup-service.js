@@ -1,6 +1,7 @@
 export function createAccountCleanupService({
   ensureWorldTables,
   ensureManagerChangeTables,
+  ensureApprovalSessionsTable,
   ensureUserPreferenceTables,
   ensureEventsTables,
   ensureGlobalSettingsTable,
@@ -10,6 +11,7 @@ export function createAccountCleanupService({
 async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCities=[]) {
   const tid=Number(telegramId);
   await ensureManagerChangeTables(env);
+  if(ensureApprovalSessionsTable) await ensureApprovalSessionsTable(env);
   if(ensureGlobalSettingsTable) await ensureGlobalSettingsTable(env);
   // Remove account-owned workflow and idempotency records instead of retaining
   // cancelled rows that no longer serve an active account.
@@ -17,6 +19,7 @@ async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCitie
     (SELECT id FROM manager_change_requests WHERE target_telegram_id=? OR initiator_telegram_id=?)`).bind(tid,tid).run();
   await env.DB.prepare(`DELETE FROM manager_change_votes WHERE voter_telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM manager_change_requests WHERE target_telegram_id=? OR initiator_telegram_id=?`).bind(tid,tid).run();
+  await env.DB.prepare(`DELETE FROM territory_approval_sessions WHERE inspector_chat_id=?`).bind(String(tid)).run();
   await env.DB.prepare(`UPDATE inspectors SET added_by=NULL WHERE added_by=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM inspectors WHERE telegram_id=?`).bind(tid).run();
   // Detach audit metadata on shared records without deleting the shared records themselves.
