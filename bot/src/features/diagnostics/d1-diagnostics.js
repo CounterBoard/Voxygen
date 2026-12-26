@@ -338,6 +338,187 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     }
   }
 
+  const accountLifecycle = {
+    available: false,
+    removedUsers: 0,
+    verifiedUsers: 0,
+    verifiedUsersMissingDirectory: 0,
+    visibleDirectoryRowsWithoutVerifiedUser: 0,
+    deletionLocks: 0,
+    staleDeletionLocks: 0,
+    deletionLocksWithoutUser: 0,
+  };
+  if (existing.has("users")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("users")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("telegram_id") && names.has("status")) {
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN status='removed' THEN 1 ELSE 0 END) AS removed_users,
+            SUM(CASE WHEN status='verified' THEN 1 ELSE 0 END) AS verified_users,
+            SUM(CASE WHEN status='verified' AND NOT EXISTS(
+              SELECT 1 FROM user_directory d WHERE d.telegram_id=users.telegram_id
+            ) THEN 1 ELSE 0 END) AS verified_without_directory
+          FROM users
+        `).first();
+        accountLifecycle.available = true;
+        accountLifecycle.removedUsers = Number(row?.removed_users || 0);
+        accountLifecycle.verifiedUsers = Number(row?.verified_users || 0);
+        accountLifecycle.verifiedUsersMissingDirectory = Number(row?.verified_without_directory || 0);
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "users", code: "ACCOUNT_LIFECYCLE_CHECK_FAILED" });
+    }
+  }
+  if (existing.has("user_directory") && existing.has("users")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("user_directory")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("telegram_id") && names.has("hidden")) {
+        const row = await env.DB.prepare(`
+          SELECT COUNT(*) AS row_count FROM user_directory d
+          WHERE d.hidden=0 AND NOT EXISTS(
+            SELECT 1 FROM users u WHERE u.telegram_id=d.telegram_id AND u.status='verified'
+          )
+        `).first();
+        accountLifecycle.visibleDirectoryRowsWithoutVerifiedUser = Number(row?.row_count || 0);
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "user_directory", code: "ACCOUNT_DIRECTORY_CHECK_FAILED" });
+    }
+  }
+  if (existing.has("account_deletion_locks")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("account_deletion_locks")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("telegram_id") && names.has("locked_at")) {
+        const lockRow = await env.DB.prepare(`
+          SELECT COUNT(*) AS total_rows,
+            SUM(CASE WHEN locked_at<? THEN 1 ELSE 0 END) AS stale_rows,
+            SUM(CASE WHEN NOT EXISTS(
+              SELECT 1 FROM users u WHERE u.telegram_id=account_deletion_locks.telegram_id
+            ) THEN 1 ELSE 0 END) AS missing_user_rows
+          FROM account_deletion_locks
+        `).bind(Date.now() - 24 * 60 * 60 * 1000).first();
+        accountLifecycle.deletionLocks = Number(lockRow?.total_rows || 0);
+        accountLifecycle.staleDeletionLocks = Number(lockRow?.stale_rows || 0);
+        accountLifecycle.deletionLocksWithoutUser = Number(lockRow?.missing_user_rows || 0);
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "account_deletion_locks", code: "DELETION_LOCK_CHECK_FAILED" });
+    }
+  }
+
+  // Historical records may intentionally outlive an account, but must not retain
+  // a dangling Telegram ID without being visible in diagnostics. Return counts only.
+  const orphanUserRelations = [];
+  if (existing.has("users")) {
+    const userReferenceChecks = [
+      ["events", "created_by"],
+      ["ratings", "telegram_id"],
+      ["inspector_ratings", "telegram_id"],
+      ["comments", "telegram_id"],
+      ["comment_replies", "telegram_id"],
+      ["screenshots", "telegram_id"],
+      ["gem_spend_log", "telegram_id"],
+      ["financial_operations", "telegram_id"],
+      ["bank_transactions", "actor_telegram_id"],
+      ["bank_transactions", "target_telegram_id"],
+      ["city_invites", "target_telegram_id"],
+      ["city_invites", "invited_by"],
+      ["manager_change_requests", "target_telegram_id"],
+      ["manager_change_requests", "initiator_telegram_id"],
+    ];
+    for (const [table, column] of userReferenceChecks) {
+      if (!existing.has(table)) continue;
+      try {
+        const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
+        if (!(cols.results || []).some(col => col.name === column)) continue;
+        const row = await env.DB.prepare(`
+          SELECT COUNT(*) AS row_count,
+            SUM(CASE WHEN EXISTS(
+              SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)} AND u.status='removed'
+            ) THEN 1 ELSE 0 END) AS removed_account_rows
+          FROM ${sqlIdentifier(table)} x
+          WHERE x.${sqlIdentifier(column)} IS NOT NULL
+            AND NOT EXISTS(SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)})
+        `).first();
+        const missingRows = Number(row?.row_count || 0);
+        const removedRows = Number(row?.removed_account_rows || 0);
+        if (missingRows || removedRows) orphanUserRelations.push({
+          table, column, missingAccountRows: missingRows, removedAccountRows: removedRows,
+        });
+      } catch (error) {
+        diagnosticsWarnings.push({ table, code: "USER_REFERENCE_CHECK_FAILED" });
+      }
+    }
+  }
+
+  const workflowLifecycle = {
+    available: false,
+    pendingInvitesOlderThan30Days: 0,
+    terminalInvitesOlderThan30Days: 0,
+    pendingManagerChangesPastExpiry: 0,
+    terminalManagerChangesOlderThan30Days: 0,
+    abandonedApprovalSessionsOlderThan24Hours: 0,
+  };
+  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  if (existing.has("city_invites")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("city_invites")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("status") && names.has("created_at")) {
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN status='pending' AND created_at<? THEN 1 ELSE 0 END) AS old_pending,
+            SUM(CASE WHEN status<>'pending' AND COALESCE(responded_at,created_at)<? THEN 1 ELSE 0 END) AS old_terminal
+          FROM city_invites
+        `).bind(thirtyDaysAgo, thirtyDaysAgo).first();
+        workflowLifecycle.available = true;
+        workflowLifecycle.pendingInvitesOlderThan30Days = Number(row?.old_pending || 0);
+        workflowLifecycle.terminalInvitesOlderThan30Days = Number(row?.old_terminal || 0);
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "city_invites", code: "INVITE_RETENTION_CHECK_FAILED" });
+    }
+  }
+  if (existing.has("manager_change_requests")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("manager_change_requests")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("status") && names.has("expires_at")) {
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN status='pending' AND expires_at<? THEN 1 ELSE 0 END) AS pending_past_expiry,
+            SUM(CASE WHEN status NOT IN ('pending','finalizing')
+              AND COALESCE(decided_at,expires_at,created_at)<? THEN 1 ELSE 0 END) AS old_terminal
+          FROM manager_change_requests
+        `).bind(Date.now(), thirtyDaysAgo).first();
+        workflowLifecycle.available = true;
+        workflowLifecycle.pendingManagerChangesPastExpiry = Number(row?.pending_past_expiry || 0);
+        workflowLifecycle.terminalManagerChangesOlderThan30Days = Number(row?.old_terminal || 0);
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "manager_change_requests", code: "MANAGER_CHANGE_RETENTION_CHECK_FAILED" });
+    }
+  }
+  if (existing.has("territory_approval_sessions")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("territory_approval_sessions")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("updated_at")) {
+        const row = await env.DB.prepare(`
+          SELECT COUNT(*) AS row_count FROM territory_approval_sessions WHERE updated_at<?
+        `).bind(Date.now() - 24 * 60 * 60 * 1000).first();
+        workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours = Number(row?.row_count || 0);
+        workflowLifecycle.available = true;
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "territory_approval_sessions", code: "APPROVAL_SESSION_RETENTION_CHECK_FAILED" });
+    }
+  }
+
   const orphanDataVolumes = [];
   const orphanVolumeChecks = [
     { table: "screenshots", column: "image_data", join: "LEFT JOIN territories t ON t.id=s.territory_id", where: "s.territory_id IS NOT NULL AND t.id IS NULL", alias: "s" },
@@ -390,6 +571,32 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     title: "Нарушены внешние ключи",
     detail: `Обнаружено нарушений: ${foreignKeyViolations.count}.`,
     recommendation: "Проверить связанные записи и причины нарушения; ничего не удалять автоматически.",
+  });
+  if (accountLifecycle.removedUsers || accountLifecycle.verifiedUsersMissingDirectory || accountLifecycle.visibleDirectoryRowsWithoutVerifiedUser) findings.push({
+    severity: "warning", code: "ACCOUNT_DIRECTORY_LIFECYCLE_REVIEW",
+    title: "Список пользователей требует проверки",
+    detail: `Удалённых аккаунтов в users: ${accountLifecycle.removedUsers}; действующих аккаунтов без записи в user_directory: ${accountLifecycle.verifiedUsersMissingDirectory}; видимых записей каталога без действующего аккаунта: ${accountLifecycle.visibleDirectoryRowsWithoutVerifiedUser}.`,
+    recommendation: "Сверить users и user_directory. Не удалять и не пересоздавать записи автоматически: основной список действующих пользователей должен быть сохранён.",
+  });
+  if (accountLifecycle.staleDeletionLocks || accountLifecycle.deletionLocksWithoutUser) findings.push({
+    severity: "warning", code: "ACCOUNT_DELETION_LOCKS_NEED_REVIEW",
+    title: "Есть зависшие блокировки удаления аккаунтов",
+    detail: `Всего блокировок: ${accountLifecycle.deletionLocks}; старше 24 часов: ${accountLifecycle.staleDeletionLocks}; без строки users: ${accountLifecycle.deletionLocksWithoutUser}.`,
+    recommendation: "Проверить этап незавершённого удаления и только после восстановления связей снять блокировку. Не удалять lock автоматически.",
+  });
+  if (orphanUserRelations.length) findings.push({
+    severity: "info", code: "HISTORICAL_ROWS_REFERENCE_MISSING_USERS",
+    title: "Исторические записи ссылаются на отсутствующие аккаунты",
+    detail: `Таблиц с такими ссылками: ${orphanUserRelations.length}; строк: ${orphanUserRelations.reduce((sum, item) => sum + item.missingAccountRows, 0)}.`,
+    recommendation: "Определить для каждой таблицы: удалить запись, обезличить автора или сохранить связь как финансовую/аудиторскую историю.",
+  });
+  if (workflowLifecycle.pendingInvitesOlderThan30Days || workflowLifecycle.terminalInvitesOlderThan30Days
+    || workflowLifecycle.pendingManagerChangesPastExpiry || workflowLifecycle.terminalManagerChangesOlderThan30Days
+    || workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours) findings.push({
+    severity: "info", code: "WORKFLOW_RECORDS_NEED_RETENTION_REVIEW",
+    title: "Найдены устаревшие записи рабочих процессов",
+    detail: `Старые ожидающие приглашения: ${workflowLifecycle.pendingInvitesOlderThan30Days}; завершённые приглашения старше 30 дней: ${workflowLifecycle.terminalInvitesOlderThan30Days}; просроченные запросы смены управления: ${workflowLifecycle.pendingManagerChangesPastExpiry}; завершённые запросы старше 30 дней: ${workflowLifecycle.terminalManagerChangesOlderThan30Days}; старые сессии согласования: ${workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours}.`,
+    recommendation: "Сначала проверить, что эти записи не участвуют в незавершённой операции. Затем назначить TTL и добавить безопасную плановую очистку.",
   });
   if (orphanRelationRows) findings.push({
     severity: "warning", code: "ORPHAN_RELATIONS",
@@ -466,6 +673,9 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     eventLifecycle,
     eventCreateRequests,
     screenshotLifecycle,
+    accountLifecycle,
+    orphanUserRelations,
+    workflowLifecycle,
     orphanTerritories,
     orphanRelations: extraOrphans,
     foreignKeyViolations,
