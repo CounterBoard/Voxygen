@@ -56,7 +56,7 @@ The current audit branch additionally:
 
 These changes affect future application operations only. Existing orphan rows in D1 are not retroactively deleted.
 
-`gem_spend_log` is deliberately not deleted with a territory in the current implementation. It appears to be financial history; its retention and display behavior after territory deletion must be explicitly documented and tested.
+`gem_spend_log` is territory-owned spend history and is deleted with the territory. Territory deletion also removes the territory treasury and territory awards. The only territory information retained is its name snapshot inside surviving events.
 
 ### Account deletion
 
@@ -69,12 +69,7 @@ Account deletion follows a strict retention allowlist:
 - Do not create a separate retained identity record just because an account was deleted. Retained content itself carries the author attribution required for display. Identity transfer must not merge the source user's retained content with a different historical author's content or permissions; reject conflicting transfers before any mutation.
 - A deleted account's events retain every entered value and remain subject only to the existing age-based purge or explicit main-inspector deletion. Remove account-specific reminders and creation-request records.
 
-Identity transfer is distinct from account deletion. The source user's retained content and author identity may follow the source user to a new Telegram ID, but the operation must never merge that identity with a historical identity already associated with the destination Telegram ID. In particular:
-
-- If the destination Telegram ID has a retained author-identity mapping from a previously deleted account, do not automatically combine the two identities, comments, screenshots or ratings.
-- The transfer service must detect this conflict before changing any rows. Until a deliberate, separately specified conflict-resolution policy exists, fail the transfer safely and leave both identities and all their records unchanged.
-- Never let the source user inherit the destination account's old content or rights, and never let a newly registered account inherit content solely because it reuses a Telegram ID.
-- Preserve historical nickname snapshots; an identity transfer must not rewrite the nickname displayed on an older comment or screenshot.
+Identity transfer is distinct from account deletion. A transfer may move the active account and its current operational relations, but it must not merge retained historical content with another author's history. The service checks the destination Telegram ID for retained comments, replies, screenshots and legacy event creator references before mutation. If any are present, the transfer is rejected without changing either identity. Historical nickname snapshots are never rewritten.
 
 Important unresolved dependencies before implementation:
 
