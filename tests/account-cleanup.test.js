@@ -57,7 +57,7 @@ test("required account cleanup processes manager relations and personal tables i
     db.executed.map((entry) => entry.sql.startsWith("UPDATE")
       ? "UPDATE manager_change_requests"
       : entry.sql.match(/DELETE FROM [a-z_]+/)?.[0]),
-    requiredStatements.map(([, statement]) => statement),
+    requiredStatements.map(([, statement]) => statement.match(/DELETE FROM [a-z_]+/)?.[0]),
   );
   assert.ok(db.executed.every((entry) => entry.values.includes(12345)));
 });
