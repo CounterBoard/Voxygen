@@ -57,11 +57,11 @@ export function createEventsService({
     // The frontend separates them into upcoming/past sections; older events are permanently purged above.
     const activeWhere = 'e.active=1 AND e.event_at>?';
     const rows = viewer?.id
-      ? await env.DB.prepare(`SELECT e.*,t.name AS territory_name,r.id AS reminder_id,r.lead_value AS reminder_value,r.lead_unit AS reminder_unit,r.remind_at AS reminder_at,r.status AS reminder_status
+      ? await env.DB.prepare(`SELECT e.*,COALESCE(t.name,NULLIF(e.place,'Не указано')) AS territory_name,r.id AS reminder_id,r.lead_value AS reminder_value,r.lead_unit AS reminder_unit,r.remind_at AS reminder_at,r.status AS reminder_status
           FROM events e LEFT JOIN territories t ON t.id=e.territory_id
           LEFT JOIN event_reminders r ON r.event_id=e.id AND r.telegram_id=?
           WHERE ${activeWhere} ORDER BY e.event_at ASC LIMIT 100`).bind(Number(viewer.id), cutoff).all()
-      : await env.DB.prepare(`SELECT e.*,t.name AS territory_name,NULL AS reminder_id,NULL AS reminder_value,NULL AS reminder_unit,NULL AS reminder_at,NULL AS reminder_status
+      : await env.DB.prepare(`SELECT e.*,COALESCE(t.name,NULLIF(e.place,'Не указано')) AS territory_name,NULL AS reminder_id,NULL AS reminder_value,NULL AS reminder_unit,NULL AS reminder_at,NULL AS reminder_status
           FROM events e LEFT JOIN territories t ON t.id=e.territory_id
           WHERE ${activeWhere} ORDER BY e.event_at ASC LIMIT 100`).bind(cutoff).all();
     return json({ ok: true, events: (rows.results || []).map(row => ({
