@@ -27,7 +27,7 @@ test("territory score calculation preserves resident weighting and recent-histor
   assert.ok(metrics.includes("votes: (players.results||[]).length"));
 });
 
-test("territory deletion preserves events and reminders while cleaning territory relations", () => {
+test("territory deletion preserves event payloads with only a territory-name snapshot and cleans territory relations", () => {
   const start = administration.indexOf("async function deleteTerritory");
   const end = administration.indexOf("  return {", start);
   const handler = administration.slice(start, end);
@@ -37,6 +37,7 @@ test("territory deletion preserves events and reminders while cleaning territory
     "DELETE FROM manager_change_requests",
     "DELETE FROM territory_approval_sessions",
     "DELETE FROM territory_notification_preferences WHERE territory_id=?",
+    "UPDATE events SET territory_id=NULL,updated_at=? WHERE territory_id=?",
     "DELETE FROM city_memberships",
     "DELETE FROM territory_managers",
     "DELETE FROM city_invites WHERE territory_id=?",
@@ -46,6 +47,9 @@ test("territory deletion preserves events and reminders while cleaning territory
     "DELETE FROM inspector_ratings WHERE territory_id=?",
     "DELETE FROM screenshots WHERE territory_id=?",
     "DELETE FROM achievement_awards WHERE territory_id=?",
+    "DELETE FROM territory_awards WHERE territory_id=?",
+    "DELETE FROM gem_spend_log WHERE territory_id=?",
+    "DELETE FROM city_treasury WHERE territory_id=?",
     "DELETE FROM city_items",
     "DELETE FROM city_customization",
     "DELETE FROM territories",
