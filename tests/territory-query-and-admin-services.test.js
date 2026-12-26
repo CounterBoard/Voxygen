@@ -91,4 +91,15 @@ test("identity transfer refuses a destination Telegram ID with retained author h
   assert.ok(identityTransfer.includes("has_screenshots"));
   assert.ok(identityTransfer.includes("has_events"));
   assert.ok(identityTransfer.includes("Перенос отменён без изменений"));
+  for (const statement of [
+    "DELETE FROM financial_operations WHERE telegram_id=?",
+    "DELETE FROM bank_transactions WHERE actor_telegram_id=? OR target_telegram_id=?",
+    "DELETE FROM gem_spend_log WHERE telegram_id=?",
+    "DELETE FROM visual_discount_operations WHERE actor_telegram_id=?",
+    "UPDATE financial_operations SET telegram_id=? WHERE telegram_id=?",
+    "UPDATE bank_transactions SET actor_telegram_id=? WHERE actor_telegram_id=?",
+    "UPDATE bank_transactions SET target_telegram_id=? WHERE target_telegram_id=?",
+    "UPDATE gem_spend_log SET telegram_id=? WHERE telegram_id=?",
+    "UPDATE visual_discount_operations SET actor_telegram_id=? WHERE actor_telegram_id=?",
+  ]) assert.ok(identityTransfer.includes(statement), "identity transfer must clean stale target or carry source operation references: "+statement);
 });
