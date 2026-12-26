@@ -232,3 +232,73 @@ test("D1 diagnostics reports event, request and screenshot retention metadata wi
   assert.ok(!statements.some(sql => /SELECT\s+(?:\w+\.)?image_data\b/i.test(sql) || /,\s*(?:\w+\.)?image_data\s+FROM/i.test(sql)));
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
 });
+
+
+test("D1 diagnostics reports account references, stale locks and terminal workflow retention without mutations", async () => {
+  const statements = [];
+  const tables = ["users","user_directory","account_deletion_locks","events","comments","city_invites","manager_change_requests","territory_approval_sessions"];
+  const columns = {
+    users: ["telegram_id","status"],
+    user_directory: ["telegram_id","hidden"],
+    account_deletion_locks: ["telegram_id","locked_at"],
+    events: ["created_by"],
+    comments: ["telegram_id"],
+    city_invites: ["status","created_at","responded_at","target_telegram_id","invited_by"],
+    manager_change_requests: ["status","expires_at","decided_at","created_at","target_telegram_id","initiator_telegram_id"],
+    territory_approval_sessions: ["updated_at"],
+  };
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      statements.push(statement);
+      return {
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (statement.includes("removed_users")) return { removed_users: 2, verified_users: 8, verified_without_directory: 1 };
+          if (statement.includes("visibleDirectoryRowsWithoutVerifiedUser")) return { row_count: 0 };
+          if (statement.includes("FROM user_directory d")) return { row_count: 3 };
+          if (statement.includes("FROM account_deletion_locks")) return { total_rows: 2, stale_rows: 1, missing_user_rows: 1 };
+          if (statement.includes("removed_account_rows")) return { row_count: 4, removed_account_rows: 0 };
+          if (statement.includes("old_pending")) return { old_pending: 2, old_terminal: 3 };
+          if (statement.includes("pending_past_expiry")) return { pending_past_expiry: 1, old_terminal: 2 };
+          if (statement.includes("territory_approval_sessions WHERE updated_at")) return { row_count: 5 };
+          return { row_count: 0, total_chars: 0, max_chars: 0 };
+        },
+        async all() {
+          if (statement.includes("sqlite_master")) return { results: tables.map(name => ({ name })) };
+          const match = statement.match(/PRAGMA table_info\("([^"]+)"\)/);
+          if (match) return { results: (columns[match[1]] || []).map(name => ({ name })) };
+          return { results: [] };
+        },
+      };
+    },
+  };
+  const response = await getD1Diagnostics(
+    new Request("https://voxygen.test/api/admin/diagnostics/d1"),
+    { DB },
+    { requireMainInspector: async () => ({ user: { id: 1 } }), json },
+  );
+  const report = await response.json();
+
+  assert.equal(report.readOnly, true);
+  assert.equal(report.accountLifecycle.removedUsers, 2);
+  assert.equal(report.accountLifecycle.verifiedUsersMissingDirectory, 1);
+  assert.equal(report.accountLifecycle.deletionLocks, 2);
+  assert.equal(report.accountLifecycle.staleDeletionLocks, 1);
+  assert.equal(report.accountLifecycle.deletionLocksWithoutUser, 1);
+  assert.deepEqual(report.orphanUserRelations, [
+    { table: "events", column: "created_by", missingAccountRows: 4, removedAccountRows: 0 },
+    { table: "comments", column: "telegram_id", missingAccountRows: 4, removedAccountRows: 0 },
+  ]);
+  assert.equal(report.workflowLifecycle.pendingInvitesOlderThan30Days, 2);
+  assert.equal(report.workflowLifecycle.terminalInvitesOlderThan30Days, 3);
+  assert.equal(report.workflowLifecycle.pendingManagerChangesPastExpiry, 1);
+  assert.equal(report.workflowLifecycle.terminalManagerChangesOlderThan30Days, 2);
+  assert.equal(report.workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours, 5);
+  assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DIRECTORY_LIFECYCLE_REVIEW"));
+  assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DELETION_LOCKS_NEED_REVIEW"));
+  assert.ok(report.summary.findings.some(item => item.code === "HISTORICAL_ROWS_REFERENCE_MISSING_USERS"));
+  assert.ok(report.summary.findings.some(item => item.code === "WORKFLOW_RECORDS_NEED_RETENTION_REVIEW"));
+  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\n"));
+  assert.ok(!statements.some(sql => /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(sql)));
+});
