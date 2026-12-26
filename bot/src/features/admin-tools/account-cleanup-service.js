@@ -87,6 +87,9 @@ async function removeManagedUserRelations(env, telegramId) {
   const oldUsername=actor?.telegram_username||directoryActor?.telegram_username||'';
   const oldNickname=actor?.mc_nickname||directoryActor?.mc_nickname||null;
   await stage('preserve_history_authors',()=>preserveAccountHistoryAuthor(env,tid,oldNickname));
+  // Keep the event payload, but detach its creator from the deleted Telegram account.
+  // Telegram IDs are positive; 0 is a non-account sentinel and cannot grant creator controls.
+  await stage('detach_event_creator',()=>env.DB.prepare(`UPDATE events SET created_by=0 WHERE created_by=?`).bind(tid).run());
 
   const owned=await stage('read_owned_territories',()=>env.DB.prepare(`SELECT id,name FROM territories WHERE owner_telegram_id=? AND status='approved'`).bind(tid).all());
   for(const territory of owned.results||[]){
