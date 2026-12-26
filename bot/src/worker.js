@@ -498,6 +498,7 @@ const {
   ensureManagerChangeTables,
   ensureUserPreferenceTables,
   ensureEventsTables,
+  ensureGlobalSettingsTable,
   hideRecruitmentIfContactLost,
   reconcileTerritoryVisualEquipment,
 });
