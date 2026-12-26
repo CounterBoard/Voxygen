@@ -369,3 +369,90 @@ test("D1 diagnostics inventories historical author ownership and age without exp
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
   assert.ok(!statements.some(sql => /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(sql)));
 });
+
+
+test("D1 diagnostics separates retained authors and ignores detached-account sentinel references", async () => {
+  const statements = [];
+  const tables = [
+    "users", "territories", "territory_managers", "events", "screenshots",
+    "territory_awards", "telegram_award_packs", "customization_categories",
+    "customization_items", "theme_access_settings", "global_setting_overrides",
+    "comments", "comment_replies",
+  ];
+  const columns = {
+    users: ["telegram_id", "status"],
+    territories: ["owner_telegram_id", "requested_by_id", "status"],
+    territory_managers: ["telegram_id", "granted_by"],
+    events: ["id", "event_at", "active", "created_at", "updated_at", "created_by", "image_data"],
+    screenshots: ["telegram_id", "moderated_by", "created_at", "status", "image_data"],
+    territory_awards: ["awarded_by_telegram_id"],
+    telegram_award_packs: ["added_by_telegram_id"],
+    customization_categories: ["created_by"],
+    customization_items: ["created_by", "image_data"],
+    theme_access_settings: ["updated_by"],
+    global_setting_overrides: ["updated_by"],
+    comments: ["telegram_id", "created_at", "author_mc_nickname"],
+    comment_replies: ["telegram_id", "created_at"],
+  };
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      statements.push(statement);
+      return {
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (statement.includes("COUNT(DISTINCT telegram_id)")) {
+            return { total_rows: 2, distinct_authors: 2, rows_without_author: 0,
+              missing_account_rows: 2, removed_account_rows: 0, verified_account_rows: 0,
+              missing_nickname_snapshot: 0, older_30_days: 0, older_90_days: 0,
+              older_365_days: 0, oldest_created_at: 1, newest_created_at: 2 };
+          }
+          if (statement.includes('FROM "events" x') && statement.includes("AS removed_account_rows")) {
+            return { row_count: 1, removed_account_rows: 0 };
+          }
+          return { row_count: 0, removed_account_rows: 0, total_chars: 0, max_chars: 0 };
+        },
+        async all() {
+          if (statement.includes("sqlite_master")) return { results: tables.map(name => ({ name })) };
+          const match = statement.match(/PRAGMA table_info\("([^"]+)"\)/);
+          if (match) return { results: (columns[match[1]] || []).map(name => ({ name })) };
+          return { results: [] };
+        },
+      };
+    },
+  };
+  const response = await getD1Diagnostics(
+    new Request("https://voxygen.test/api/admin/diagnostics/d1"),
+    { DB },
+    { requireMainInspector: async () => ({ user: { id: 1 } }), json },
+  );
+  const report = await response.json();
+
+  assert.equal(report.readOnly, true);
+  assert.deepEqual(report.orphanUserRelations, [
+    { table: "events", column: "created_by", missingAccountRows: 1, removedAccountRows: 0 },
+  ]);
+  assert.equal(report.authorHistory.tables.find(item => item.table === "comments").missingAccountRows, 2);
+  assert.equal(report.authorHistory.tables.find(item => item.table === "comment_replies").missingAccountRows, 2);
+
+  const relationQueries = statements.filter(sql => sql.includes("AS removed_account_rows") && sql.includes("WHERE x."));
+  for (const [table, column] of [
+    ["territories", "requested_by_id"],
+    ["territory_managers", "granted_by"],
+    ["events", "created_by"],
+    ["screenshots", "moderated_by"],
+    ["territory_awards", "awarded_by_telegram_id"],
+    ["telegram_award_packs", "added_by_telegram_id"],
+    ["customization_categories", "created_by"],
+    ["customization_items", "created_by"],
+    ["theme_access_settings", "updated_by"],
+    ["global_setting_overrides", "updated_by"],
+  ]) {
+    const query = relationQueries.find(sql => sql.includes(`FROM "${table}" x`) && sql.includes(`x."${column}"`));
+    assert.ok(query && query.includes(`x."${column}"<>0`),
+      `${table}.${column} must ignore the reserved non-account sentinel`);
+  }
+  assert.ok(!relationQueries.some(sql => sql.includes('FROM "comments" x') || sql.includes('FROM "comment_replies" x') || sql.includes('FROM "screenshots" x') && sql.includes('x."telegram_id"')),
+    "retained content authors belong in authorHistory, not the orphan relation list");
+  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
+});
