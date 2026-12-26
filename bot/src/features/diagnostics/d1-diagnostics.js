@@ -456,13 +456,15 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
         const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
         if (!(cols.results || []).some(col => col.name === column)) continue;
         const row = await env.DB.prepare(`
-          SELECT COUNT(*) AS row_count,
+          SELECT
+            SUM(CASE WHEN NOT EXISTS(
+              SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)}
+            ) THEN 1 ELSE 0 END) AS row_count,
             SUM(CASE WHEN EXISTS(
               SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)} AND u.status='removed'
             ) THEN 1 ELSE 0 END) AS removed_account_rows
           FROM ${sqlIdentifier(table)} x
           WHERE x.${sqlIdentifier(column)} IS NOT NULL
-            AND NOT EXISTS(SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)})
         `).first();
         const missingRows = Number(row?.row_count || 0);
         const removedRows = Number(row?.removed_account_rows || 0);
@@ -607,7 +609,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
   if (orphanUserRelations.length) findings.push({
     severity: "info", code: "HISTORICAL_ROWS_REFERENCE_MISSING_USERS",
     title: "Исторические записи ссылаются на отсутствующие аккаунты",
-    detail: `Таблиц с такими ссылками: ${orphanUserRelations.length}; строк: ${orphanUserRelations.reduce((sum, item) => sum + item.missingAccountRows, 0)}.`,
+    detail: `Таблиц с такими ссылками: ${orphanUserRelations.length}; строк без аккаунта: ${orphanUserRelations.reduce((sum, item) => sum + item.missingAccountRows, 0)}; строк со статусом removed: ${orphanUserRelations.reduce((sum, item) => sum + item.removedAccountRows, 0)}.`,
     recommendation: "Определить для каждой таблицы: удалить запись, обезличить автора или сохранить связь как финансовую/аудиторскую историю.",
   });
   if (workflowLifecycle.pendingInvitesOlderThan30Days || workflowLifecycle.terminalInvitesOlderThan30Days
