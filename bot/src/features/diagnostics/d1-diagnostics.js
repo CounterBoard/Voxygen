@@ -564,6 +564,9 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     pendingManagerChangesPastExpiry: 0,
     terminalManagerChangesOlderThan30Days: 0,
     abandonedApprovalSessionsOlderThan24Hours: 0,
+    expiredDiscountRows: 0,
+    completedVisualDiscountOperationsOlderThan30Days: 0,
+    unfinishedVisualDiscountOperations: 0,
   };
   const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
   if (existing.has("city_invites")) {
@@ -618,6 +621,39 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       }
     } catch (error) {
       diagnosticsWarnings.push({ table: "territory_approval_sessions", code: "APPROVAL_SESSION_RETENTION_CHECK_FAILED" });
+    }
+  }
+
+  if (existing.has("customization_discounts")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("customization_discounts")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("expires_at")) {
+        const row = await env.DB.prepare(`SELECT COUNT(*) AS row_count FROM customization_discounts WHERE expires_at<=?`).bind(Date.now()).first();
+        workflowLifecycle.expiredDiscountRows = Number(row?.row_count || 0);
+        workflowLifecycle.available = true;
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "customization_discounts", code: "DISCOUNT_RETENTION_CHECK_FAILED" });
+    }
+  }
+  if (existing.has("visual_discount_operations")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("visual_discount_operations")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("status") && names.has("updated_at")) {
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN status='completed' AND updated_at<? THEN 1 ELSE 0 END) AS old_completed,
+            SUM(CASE WHEN status IN ('processing','applying') THEN 1 ELSE 0 END) AS unfinished
+          FROM visual_discount_operations
+        `).bind(thirtyDaysAgo).first();
+        workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days = Number(row?.old_completed || 0);
+        workflowLifecycle.unfinishedVisualDiscountOperations = Number(row?.unfinished || 0);
+        workflowLifecycle.available = true;
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "visual_discount_operations", code: "VISUAL_DISCOUNT_RETENTION_CHECK_FAILED" });
     }
   }
 
@@ -679,11 +715,12 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
   });
   if (workflowLifecycle.pendingInvitesOlderThan30Days || workflowLifecycle.terminalInvitesOlderThan30Days
     || workflowLifecycle.pendingManagerChangesPastExpiry || workflowLifecycle.terminalManagerChangesOlderThan30Days
-    || workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours) findings.push({
+    || workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours || workflowLifecycle.expiredDiscountRows
+    || workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days || workflowLifecycle.unfinishedVisualDiscountOperations) findings.push({
     severity: "info", code: "WORKFLOW_RECORDS_NEED_RETENTION_REVIEW",
     title: "Найдены устаревшие записи рабочих процессов",
-    detail: `Старые ожидающие приглашения: ${workflowLifecycle.pendingInvitesOlderThan30Days}; завершённые приглашения старше 30 дней: ${workflowLifecycle.terminalInvitesOlderThan30Days}; просроченные запросы смены управления: ${workflowLifecycle.pendingManagerChangesPastExpiry}; завершённые запросы старше 30 дней: ${workflowLifecycle.terminalManagerChangesOlderThan30Days}; старые сессии согласования: ${workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours}.`,
-    recommendation: "Сначала проверить, что эти записи не участвуют в незавершённой операции. Затем назначить TTL и добавить безопасную плановую очистку.",
+    detail: `Старые ожидающие приглашения: ${workflowLifecycle.pendingInvitesOlderThan30Days}; завершённые приглашения старше 30 дней: ${workflowLifecycle.terminalInvitesOlderThan30Days}; просроченные запросы смены управления: ${workflowLifecycle.pendingManagerChangesPastExpiry}; завершённые запросы старше 30 дней: ${workflowLifecycle.terminalManagerChangesOlderThan30Days}; старые сессии согласования: ${workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours}; истёкшие скидки: ${workflowLifecycle.expiredDiscountRows}; завершённые команды скидок старше 30 дней: ${workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days}; незавершённые команды скидок: ${workflowLifecycle.unfinishedVisualDiscountOperations}.`,
+    recommendation: "Истёкшие скидки и завершённые команды скидок старше 30 дней очищаются планировщиком. Незавершённые команды скидок processing/applying не удалять автоматически: сначала восстановить или вручную завершить операцию.",
   });
   if (orphanRelationRows) findings.push({
     severity: "warning", code: "ORPHAN_RELATIONS",
