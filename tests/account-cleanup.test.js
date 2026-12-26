@@ -30,6 +30,7 @@ const requiredStatements = [
   ["manager_change_votes (request)", "DELETE FROM manager_change_votes WHERE request_id IN"],
   ["manager_change_votes (voter)", "DELETE FROM manager_change_votes WHERE voter_telegram_id"],
   ["manager_change_requests", "DELETE FROM manager_change_requests"],
+  ["territory_approval_sessions", "DELETE FROM territory_approval_sessions WHERE inspector_chat_id=?"],
   ["inspectors (grantor)", "UPDATE inspectors SET added_by=NULL"],
   ["inspectors", "DELETE FROM inspectors"],
   ["territory_managers (grantor)", "UPDATE territory_managers SET granted_by=0"],
