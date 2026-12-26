@@ -456,3 +456,50 @@ test("D1 diagnostics separates retained authors and ignores detached-account sen
     "retained content authors belong in authorHistory, not the orphan relation list");
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
 });
+
+
+test("D1 diagnostics does not excuse orphan territory rows because a legacy deleted_territories archive exists", async () => {
+  const statements = [];
+  const tables = ["territories", "gem_spend_log", "deleted_territories"];
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      statements.push(statement);
+      return {
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (statement.includes("COUNT(*) AS row_count FROM deleted_territories")) return { row_count: 3 };
+          if (statement.includes('FROM "gem_spend_log" x') && statement.includes("LEFT JOIN territories")) return { row_count: 2 };
+          if (statement.includes("MIN(x.") && statement.includes('FROM "gem_spend_log" x')) {
+            return { oldest: 1000, newest: 2000 };
+          }
+          return { row_count: 0 };
+        },
+        async all() {
+          if (statement.includes("sqlite_master")) return { results: tables.map(name => ({ name })) };
+          if (statement.includes('PRAGMA table_info("gem_spend_log")')) return { results: [{ name: "territory_id" }, { name: "telegram_id" }, { name: "created_at" }] };
+          if (statement.includes('SELECT DISTINCT x.territory_id AS id FROM "gem_spend_log"')) return { results: [{ id: "deleted-city-1" }] };
+          return { results: [] };
+        },
+      };
+    },
+  };
+  const response = await getD1Diagnostics(
+    new Request("https://voxygen.test/api/admin/diagnostics/d1"),
+    { DB },
+    { requireMainInspector: async () => ({ user: { id: 1 } }), json },
+  );
+  const report = await response.json();
+
+  assert.equal(report.readOnly, true);
+  assert.deepEqual(report.legacyDeletedTerritoryArchive, { available: true, rows: 3 });
+  assert.deepEqual(report.orphanTerritories, [{
+    table: "gem_spend_log", rows: 2, sampleIds: ["deleted-city-1"],
+    timestampColumn: "created_at", oldestTimestamp: 1000, newestTimestamp: 2000,
+  }]);
+  assert.ok(report.summary.findings.some(item => item.code === "LEGACY_DELETED_TERRITORY_ARCHIVE_NEEDS_CLEANUP"));
+  assert.ok(report.summary.findings.some(item => item.code === "TERRITORY_REFERENCES_WITHOUT_LIVE_TERRITORY"));
+  assert.ok(!statements.some(sql => sql.includes("JOIN deleted_territories")),
+    "legacy archive membership must not suppress orphan cleanup findings");
+  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
+});
