@@ -104,3 +104,9 @@ test("new-event announcements exclude accounts with an active deletion lock", as
   assert.ok(start >= 0 && end > start);
   assert.ok(notifier.includes("NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=user_preferences.telegram_id)"));
 });
+
+
+test("surviving events expose the stored territory-name snapshot after territory deletion", async () => {
+  const source = await readFile(new URL("../bot/src/features/events/service.js", import.meta.url), "utf8");
+  assert.equal((source.match(/COALESCE\(t\.name,NULLIF\(e\.place,'Не указано'\)\) AS territory_name/g) || []).length, 2);
+});
