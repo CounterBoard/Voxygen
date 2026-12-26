@@ -56,7 +56,7 @@ The current audit branch additionally:
 
 These changes affect future application operations only. Existing orphan rows in D1 are not retroactively deleted.
 
-`gem_spend_log` is territory-owned spend history and is deleted with the territory. Territory deletion also removes the territory treasury and territory awards. The only territory information retained is its name snapshot inside surviving events.
+`gem_spend_log` and `financial_operations` rows whose `target_id` is the deleted territory are removed with it. Territory deletion also removes the territory treasury and territory awards. The only territory information retained is its name snapshot inside surviving events.
 
 ### Account deletion
 
