@@ -108,6 +108,7 @@ async function removeManagedUserRelations(env, telegramId) {
   const directoryActor=await stage('read_directory_identity',()=>env.DB.prepare(`SELECT telegram_username,mc_nickname FROM user_directory WHERE telegram_id=? LIMIT 1`).bind(tid).first());
   const oldUsername=actor?.telegram_username||directoryActor?.telegram_username||'';
   const oldNickname=actor?.mc_nickname||directoryActor?.mc_nickname||null;
+  await stage('remove_pre_registration',()=>env.DB.prepare(`DELETE FROM pre_registered_users WHERE (?<>'' AND lower(telegram_username)=lower(?)) OR (?<>'' AND lower(mc_nickname)=lower(?))`).bind(oldUsername,oldUsername,oldNickname||'',oldNickname||'').run());
   await stage('preserve_history_authors',()=>preserveAccountHistoryAuthor(env,tid,oldNickname));
   // Keep the event payload, but detach its creator from the deleted Telegram account.
   // Telegram IDs are positive; 0 is a non-account sentinel and cannot grant creator controls.
