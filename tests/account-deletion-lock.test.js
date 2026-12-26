@@ -186,6 +186,12 @@ test("deletion lock guards active invitations, manager workflows, preferences an
     "guard_gem_spend_log_deletion_lock_insert",
     "guard_gem_spend_log_deletion_lock_update",
   ]) assert.ok(source.includes("CREATE TRIGGER IF NOT EXISTS "+trigger), "missing user-data deletion guard: "+trigger);
+  assert.ok(source.includes("DROP TRIGGER IF EXISTS guard_events_deletion_lock_update"));
+  assert.ok(source.includes("WHERE telegram_id=NEW.created_by"), "event creator detachment must be allowed without assigning events to locked accounts");
+  assert.ok(source.includes("DROP TRIGGER IF EXISTS guard_territory_manager_granter_deletion_lock_update"));
+  assert.ok(source.includes("WHERE telegram_id=NEW.granted_by"), "grantor metadata detachment must be allowed");
+  assert.ok(source.includes("DROP TRIGGER IF EXISTS guard_territory_requests_deletion_lock_update"));
+  assert.ok(source.includes("WHERE telegram_id=NEW.requested_by_id"), "territory requester metadata detachment must be allowed");
   const cleanup = (await readFile(new URL("../bot/src/features/admin-tools/account-cleanup-service.js", import.meta.url), "utf8"));
   for (const table of ["user_preferences","territory_notification_preferences","event_reminders","event_create_requests"]) {
     assert.ok(cleanup.includes("DELETE FROM "+table+" WHERE telegram_id=?"), "account cleanup must remove active personal state from "+table);
