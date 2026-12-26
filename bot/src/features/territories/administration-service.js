@@ -234,7 +234,7 @@ async function deleteTerritory(request, env) {
     env.DB.prepare(`DELETE FROM territory_notification_preferences WHERE territory_id=?`).bind(territoryId),
     // Events are independent historical content: keep their payload and the territory name snapshot in place,
     // but remove the live reference to the territory being deleted.
-    env.DB.prepare(`UPDATE events SET territory_id=NULL,updated_at=? WHERE territory_id=?`).bind(Date.now(),territoryId),
+    env.DB.prepare(`UPDATE events SET territory_id=NULL,place=(SELECT name FROM territories WHERE id=?),updated_at=? WHERE territory_id=?`).bind(territoryId,Date.now(),territoryId),
     env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM city_invites WHERE territory_id=?`).bind(territoryId),
