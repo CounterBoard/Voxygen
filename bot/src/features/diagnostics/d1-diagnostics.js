@@ -689,7 +689,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     severity: "warning", code: "ORPHAN_RELATIONS",
     title: "Есть ссылки на отсутствующие записи",
     detail: `Найдено строк: ${orphanRelationRows}.`,
-    recommendation: "Сверить таблицы и примеры ID. Это может быть следствием сохранённой истории, а не повреждением данных.",
+    recommendation: "Проверить примеры ID и зависимости. Сиротские связи не входят в разрешённую историю; удалить подтверждённые остатки после резервного копирования и исправления причины их появления.",
   });
   if (legacyDeletedTerritoryArchive.rows) findings.push({
     severity: "warning", code: "LEGACY_DELETED_TERRITORY_ARCHIVE_NEEDS_CLEANUP",
