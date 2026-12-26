@@ -101,7 +101,7 @@ test("event updates recheck creator, account lock and newly selected territory; 
   assert.match(calls.batch[1].sql, /changes\(\)=1/);
 });
 
-test("event deletion rechecks creator and account lock; reminder cancellation requires a successful delete", async () => {
+test("event deletion rechecks creator and account lock; physically removes event and all reminders", async () => {
   const calls = { batch: null };
   const DB = {
     prepare(sql) {
@@ -114,7 +114,7 @@ test("event deletion rechecks creator and account lock; reminder cancellation re
         },
       };
     },
-    async batch(statements) { calls.batch = statements; return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }]; },
+    async batch(statements) { calls.batch = statements; return [{ meta: { changes: 2 } }, { meta: { changes: 1 } }]; },
   };
   const service = createEventsService({
     ensureEventsTables: async () => {}, ensureWorldTables: async () => {},
@@ -125,10 +125,20 @@ test("event deletion rechecks creator and account lock; reminder cancellation re
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "event-1" }),
   }), { DB });
   assert.equal(result.body.status, "deleted");
-  assert.match(calls.batch[0].sql, /created_by=\?/);
-  assert.match(calls.batch[0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
-  assert.match(calls.batch[0].sql, /image_data=NULL/);
-  assert.match(calls.batch[1].sql, /changes\(\)=1/);
+  assert.equal(calls.batch.length, 2);
+  const removeReminders = calls.batch[0];
+  const removeEvent = calls.batch[1];
+  assert.match(removeReminders.sql, /^DELETE FROM event_reminders/);
+  assert.match(removeReminders.sql, /EXISTS\(SELECT 1 FROM events WHERE id=\? AND active=1/);
+  assert.match(removeReminders.sql, /created_by=\?/);
+  assert.match(removeReminders.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.match(removeEvent.sql, /^DELETE FROM events WHERE id=\? AND active=1/);
+  assert.match(removeEvent.sql, /created_by=\?/);
+  assert.match(removeEvent.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.ok(calls.batch.every(statement => !/\bUPDATE\b/i.test(statement.sql)),
+    "explicit event deletion must physically delete rows, not leave inactive tombstones");
+  assert.deepEqual(removeReminders.values, ["event-1", "event-1", 0, 1001, 1001]);
+  assert.deepEqual(removeEvent.values, ["event-1", 0, 1001, 1001]);
 });
 
 
