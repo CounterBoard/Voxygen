@@ -51,4 +51,5 @@ test("territory deletion remains an inspector-only atomic batch with complete re
   ]) assert.ok(handler.includes(statement), "missing territory deletion cleanup: " + statement);
   assert.ok(handler.includes("await env.DB.batch(["));
   assert.ok(worker.includes("deleteTerritory,"));
+  assert.match(worker, /createTerritoryAdministrationService\(\{[\s\S]*?ensureEventsTables,/);
 });
