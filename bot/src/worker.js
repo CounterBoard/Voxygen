@@ -288,6 +288,7 @@ const {
 } = createIdentityTransferService({
   ensureRecruitmentTable,
   ensureManagerChangeTables,
+  ensureApprovalSessionsTable,
   ensureUserPreferenceTables,
   ensureEventsTables,
   ensureGlobalSettingsTable,
