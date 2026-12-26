@@ -547,32 +547,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       }
     }
   }
-    for (const [table, column] of userReferenceChecks) {
-      if (!existing.has(table)) continue;
-      try {
-        const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
-        if (!(cols.results || []).some(col => col.name === column)) continue;
-        const row = await env.DB.prepare(`
-          SELECT
-            SUM(CASE WHEN NOT EXISTS(
-              SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)}
-            ) THEN 1 ELSE 0 END) AS row_count,
-            SUM(CASE WHEN EXISTS(
-              SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)} AND u.status='removed'
-            ) THEN 1 ELSE 0 END) AS removed_account_rows
-          FROM ${sqlIdentifier(table)} x
-          WHERE x.${sqlIdentifier(column)} IS NOT NULL
-        `).first();
-        const missingRows = Number(row?.row_count || 0);
-        const removedRows = Number(row?.removed_account_rows || 0);
-        if (missingRows || removedRows) orphanUserRelations.push({
-          table, column, missingAccountRows: missingRows, removedAccountRows: removedRows,
-        });
-      } catch (error) {
-        diagnosticsWarnings.push({ table, code: "USER_REFERENCE_CHECK_FAILED" });
-      }
-    }
-  }
+
 
   const workflowLifecycle = {
     available: false,
