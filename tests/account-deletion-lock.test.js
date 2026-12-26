@@ -279,3 +279,11 @@ test("normalized Minecraft nickname uniqueness is enforced by database triggers"
   assert.ok(schema.includes("mc_nickname already claimed"));
   assert.ok(schema.includes("2026-12-v45"));
 });
+
+
+test("deleting an unclaimed pre-registration removes its row instead of retaining hidden account data", async () => {
+  const userManagement = await readUserManagementSource();
+  const deletion = userManagement.slice(userManagement.indexOf("async function deleteManagedUser"), userManagement.indexOf("  return {"));
+  assert.ok(deletion.includes("DELETE FROM pre_registered_users WHERE id=?"));
+  assert.ok(!deletion.includes("UPDATE pre_registered_users SET hidden=1"));
+});
