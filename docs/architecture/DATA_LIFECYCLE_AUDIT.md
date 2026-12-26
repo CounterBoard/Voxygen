@@ -8,7 +8,7 @@ Status: in progress. This document records the current code-derived inventory an
 - Keep data only while it serves an active product function, security/idempotency, financial accounting, or an explicitly approved historical purpose.
 - Do not retain legacy payloads or deleted operational entities merely for backward compatibility.
 - Every transient record must have a defined terminal state and a cleanup deadline.
-- Account and territory deletion must clean up dependent operational records; historical records must be deliberately anonymized or retained under a documented policy.
+- Deleting an account removes that account's user-generated content and personal operational data. Exceptions are narrowly scoped to events (which remain intact) and financial/accounting records that are demonstrably required. Do not introduce permanent author-identity mappings merely to preserve deleted content.
 - Schema changes and data cleanup must be backed up, dependency-checked, tested, and separately reviewed. No live D1 data was modified by this audit.
 
 ## Current code-managed table inventory
@@ -20,7 +20,7 @@ The current schema/initializer sources declare 44 application tables. The Cloudf
 | Identity and access | `users`, `user_directory`, `pre_registered_users`, `inspectors`, `account_deletion_locks` | Preserve active identities and the user directory. Hidden/pre-registered records need a clear expiry or removal rule. Deletion locks are temporary safety guards; failed deletions need monitored recovery. |
 | Territories and membership | `territories`, `recruitment`, `city_memberships`, `territory_managers`, `city_invites`, `territory_notification_preferences`, `territory_approval_sessions`, `manager_change_requests`, `manager_change_votes` | Keep current territories, memberships and manager assignments. Invites, approval sessions, votes and manager-change requests are workflow records and need bounded retention. |
 | Events | `events`, `event_reminders`, `event_create_requests` | Events survive creator-account deletion and territory deletion with all entered values intact. They are removed only by the existing age-based purge or an explicit main-inspector action. Reminders remain attached when a territory is deleted, but reminders belonging to a deleted account are removed. Request keys are temporary idempotency records. |
-| Community content and scores | `ratings`, `inspector_ratings`, `comments`, `comment_replies`, `screenshots` | Territory deletion removes its content. Account deletion currently preserves authored history but also retains Telegram identifiers; this needs an explicit anonymization/deletion policy. Rejected screenshots are now deleted immediately by both moderation paths. |
+| Community content and scores | `ratings`, `inspector_ratings`, `comments`, `comment_replies`, `screenshots` | Territory deletion removes territory-scoped content. Account deletion must remove the account's comments, replies, ratings and screenshot records; it must not preserve authorship rows under another ID. Rejected screenshots are also deleted immediately by both moderation paths. Telegram-hosted media cleanup remains a separate dependency to solve. |
 | Currency and financial records | `user_currency`, `city_treasury`, `financial_operations`, `bank_transactions`, `gem_spend_log`, `visual_discount_operations` | Balances are operational state. Completed financial and gem-spend records may be necessary for accounting and idempotency; define final-state retention and anonymization rather than deleting them just because an account or territory is removed. |
 | Catalog, inventory and achievements | `customization_categories`, `customization_items`, `customization_discounts`, `city_customization`, `city_items`, `user_items`, `achievement_awards` | Active catalog/configuration and currently owned items are operational. Expired discounts and orphaned inventory/achievement references need cleanup rules. |
 | Awards | `territory_awards`, `telegram_award_packs`, `telegram_award_pack_stickers` | Keep while displayed or delivered by product features; remove pack stickers with their parent pack. Territory awards are territory-scoped and are removed with a deleted territory. |
@@ -60,23 +60,25 @@ These changes affect future application operations only. Existing orphan rows in
 
 ### Account deletion
 
-The current account cleanup:
-- transfers or clears territory ownership before removing the account;
-- removes memberships, manager roles, user preferences, territory notification preferences, event reminders, event-create request keys, owned items, user currency, inspector role and votes;
-- marks manager-change requests involving the account as rejected;
-- disables recruitment contact where the deleted account was the contact;
-- preserves comment and screenshot author nicknames.
+The confirmed direction is deletion-first, not historical identity preservation:
 
-Unresolved issues:
-1. Events created by the deleted account must remain unchanged, including `created_by` as a historical creator reference. The account deletion process removes that user's reminders and creation-request/idempotency rows, but must not delete, transfer, rewrite or otherwise alter the event itself. Creator-only edit/delete authorization naturally becomes unavailable to the deleted account; the main inspector retains moderation authority.
-2. Comments and screenshots must retain the visible author nickname snapshot (`author_mc_nickname`), including screenshot captions. Telegram identifiers should be detached from retained content only after a stable internal author identity preserves the original author's edit/delete permissions without allowing another account to inherit them.
-3. `ratings` and `inspector_ratings` retain the deleted account's Telegram ID. Removing these rows would affect aggregate scores; retaining them as-is keeps a personal identifier.
-4. `comment_replies` retain the reply author's Telegram ID and have no author-nickname snapshot field. Add an author nickname snapshot and stable internal author identity before unlinking Telegram IDs; preserve reply edit/delete authorization.
-5. Historical `city_invites` and `manager_change_requests` can remain indefinitely after reaching a terminal state.
-6. Financial records (`financial_operations`, `bank_transactions`, `gem_spend_log`) must retain the entries needed for accounting and idempotency when an account is deleted. Any identity detachment must preserve ledger correctness and must not change existing finance notifications/messages, their recipients, wording, delivery triggers or historical meaning.
-7. `account_deletion_locks` are removed after successful deletion but intentionally remain after a failed cleanup. There is no separate recovery/expiry workflow identified yet.
+- Remove the account's comments and their replies, ratings, inspector ratings, and screenshot records. Do not retain the rows by stripping only Telegram IDs, and do not transfer them to another account.
+- If a comment authored by the deleted account has a manager reply, remove both the comment and its dependent reply. If the deleted account authored a reply to somebody else's comment, remove only that reply; keep the other user's comment.
+- Remove the deleted account's remaining personal/operational records and active permissions as already handled by account cleanup.
+- Preserve events created by the account, with every user-entered value intact. They remain subject only to the existing age-based purge or explicit main-inspector deletion. Remove reminders and idempotency request rows belonging to the deleted account as current cleanup does.
+- Preserve financial ledger entries only where they are required for accounting, balance reconciliation or idempotency. Do not preserve an account's spendable balance as an active user balance after deletion. Finance bot messages (wording, recipients, triggers and delivery behavior) are compatibility invariants.
+- Remove account-specific references from non-ledger records where leaving the old Telegram ID could cause a later account using that ID to inherit access or appear to own the old record. Each such relation must be checked individually; do not blanket-rewrite historical records.
 
-Identity transfer is a distinct operation: it moves active relations and selected historical rows to the replacement Telegram ID. Its behavior must remain separate from account deletion so that a transfer does not accidentally erase the active user's data.
+Identity transfer is distinct from account deletion. The active source account's current operational relationships and retained event creator reference may follow the source user to the new Telegram ID. Any stale data belonging to a previously deleted destination account must not be inherited or merged. The destination's old comments, replies, ratings and screenshot rows should already have been deleted by account cleanup; for legacy leftovers, the transfer must discard them rather than preserve or combine them. Source content that is still active may be rekeyed to the new ID. Conflicting rating rows must never be silently combined: remove stale destination rows first, then move the source row, preserving the existing one-rating-per-territory constraint.
+
+Important unresolved dependencies before implementation:
+
+1. Events currently retain `created_by` after account deletion. If Telegram IDs can later be reused, that field can falsely make a new account appear to be the creator. Preserve the event payload, but detach the deleted creator reference safely (for example, make the field nullable) and ensure creator-only controls remain unavailable. Confirm schema and all event edit/delete/read paths before changing it.
+2. Finance and gem-spend rows may retain Telegram IDs for ledger/idempotency purposes. Verify whether these IDs are required by active queries or whether an immutable nickname/reference snapshot or nullable actor field is sufficient. Never let a newly registered account inherit access to another account's financial history.
+3. Screenshot rows reference Telegram-hosted media. Deleting the D1 row removes Voxygen's pointer, not the Telegram-hosted copy. Current storage uploads do not consistently persist the storage chat/message IDs needed for `deleteMessage`; pending moderation copies are sent to managers' chats. Audit media ownership and deletion capabilities before claiming physical media deletion.
+4. `screenshots.moderated_by` is a moderator reference, not the screenshot author's ownership. Decide whether to null it on moderator account deletion or retain a non-identifying moderation marker; do not let an ID reused later be treated as the historical moderator.
+5. `account_deletion_locks` are removed after successful deletion but intentionally remain after a failed cleanup. Keep the fail-closed behavior and provide a safe, audited recovery process; never auto-release a lock while cleanup may be incomplete.
+6. Territory ownership handoff is an intentional transfer of an active territory responsibility, not a transfer of the deleted user's personal content. Verify recruitment contacts, granted_by references and manager roles separately.
 
 ### Events and screenshots
 
@@ -101,7 +103,7 @@ These are review signals only. The diagnostics endpoint remains read-only; it do
 | Priority | Finding | Required action |
 |---|---|---|
 | High | Event records must survive creator-account and territory deletion | Preserve event rows and all entered values. Keep age-based purge and main-inspector deletion as the only deletion paths; add regression tests for both account and territory deletion. |
-| High | Historical user-generated content retains Telegram IDs after account deletion | Choose full deletion vs anonymized attribution for comments, replies, screenshots and ratings; then change schema and cleanup consistently. |
+| High | Account deletion currently preserves user-generated content | Delete comments/replies/ratings/screenshots for the deleted account; test dependent reply cleanup and Telegram media handling. Do not add stable author identity mappings. |
 | High | Financial/idempotency tables have no bounded retention policy | Distinguish processing records from completed ledger entries; retain only what is required and pseudonymize identity references where possible. |
 | Medium | Terminal invites and manager-change requests can accumulate indefinitely | Add explicit TTL cleanup after confirming no active UI or dispute workflow depends on them. |
 | Medium | Approval sessions have duplicate cleanup but no expiry cleanup | Add a short TTL and scheduled cleanup for abandoned sessions. |
@@ -120,7 +122,7 @@ These are review signals only. The diagnostics endpoint remains read-only; it do
 ## Next steps
 
 1. Complete the retention decision matrix for each table, including owner, creation path, read paths, terminal state, TTL and deletion dependencies.
-2. Implement account-deletion semantics: preserve events unchanged; preserve visible author nicknames and content ownership rights through stable internal author identities; preserve required financial ledger data without changing finance bot messages.
+2. Implement deletion-first account cleanup: delete the account's comments, replies, ratings and screenshot records; preserve event payloads and only required financial ledger records; prevent Telegram ID reuse from inheriting stale relationships.
 3. Add scheduled cleanup for approved transient records and diagnostics for stuck deletion locks.
 4. Plan a versioned schema rebuild only after all dependencies and data-preservation requirements are verified.
 5. Prepare a separate, backed-up D1 cleanup script for the existing rejected screenshot rows and known orphan records; execute only after reviewing its exact scope.
