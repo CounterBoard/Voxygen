@@ -39,7 +39,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
   const territoryRelations = [
     "ratings", "inspector_ratings", "comments", "screenshots", "recruitment",
     "city_invites", "city_memberships", "territory_managers", "city_items",
-    "city_customization", "city_treasury", "territory_approval_sessions",
+    "city_customization", "city_treasury", "territory_awards", "territory_approval_sessions",
     "manager_change_requests", "gem_spend_log", "achievement_awards", "territory_notification_preferences", "events",
   ];
   const hasArchive = existing.has("deleted_territories");
