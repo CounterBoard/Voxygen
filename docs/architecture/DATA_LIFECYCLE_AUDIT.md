@@ -91,7 +91,7 @@ Identity transfer is a distinct operation: it moves active relations and selecte
 The next diagnostics revision reports, without exposing Telegram IDs:
 - legacy `users.status='removed'` rows and mismatches between verified users and visible `user_directory` entries;
 - deletion locks older than 24 hours and locks whose user row is already absent;
-- historical references to absent users in events, ratings, comments, replies, screenshots and accounting/workflow tables;
+- historical references to absent users in territory ownership, membership, events, reminders, ratings, comments, replies, screenshots, permissions, awards, inventory, and accounting/workflow tables;
 - pending invitations older than 30 days, terminal invitations older than 30 days, expired manager-change requests, old terminal manager-change requests, and abandoned approval sessions older than 24 hours.
 
 These are review signals only. The diagnostics endpoint remains read-only; it does not purge rows or release deletion locks. Unit tests cover the new metadata and verify that the endpoint issues only SELECT/PRAGMA statements.
