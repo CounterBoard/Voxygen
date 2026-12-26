@@ -3,6 +3,7 @@ export function createIdentityTransferService({
   ensureManagerChangeTables,
   ensureUserPreferenceTables,
   ensureEventsTables,
+  ensureGlobalSettingsTable,
   normalizeUsername,
   reconcileTerritoryVisualEquipment,
 } = {}) {
@@ -61,6 +62,7 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
   await ensureManagerChangeTables(env);
   await ensureUserPreferenceTables(env);
   await ensureEventsTables(env);
+  if(ensureGlobalSettingsTable) await ensureGlobalSettingsTable(env);
 
   const oldUser=await env.DB.prepare(`SELECT telegram_id,telegram_username,mc_nickname,status,created_at,xuid,skin_texture_id FROM users WHERE telegram_id=? LIMIT 1`).bind(oldTid).first();
   if(!oldUser) throw new Error('Пользователь с текущим Telegram ID не найден');
@@ -132,14 +134,31 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
   statements.push(env.DB.prepare(`DELETE FROM territory_notification_preferences WHERE telegram_id=?`).bind(newTid));
   statements.push(env.DB.prepare(`DELETE FROM event_reminders WHERE telegram_id=?`).bind(newTid));
   statements.push(env.DB.prepare(`DELETE FROM event_create_requests WHERE telegram_id=?`).bind(newTid));
+  statements.push(env.DB.prepare(`UPDATE inspectors SET added_by=NULL WHERE added_by=?`).bind(newTid));
   statements.push(env.DB.prepare(`DELETE FROM inspectors WHERE telegram_id=?`).bind(newTid));
   statements.push(env.DB.prepare(`DELETE FROM ratings WHERE telegram_id=?`).bind(newTid));
   statements.push(env.DB.prepare(`DELETE FROM inspector_ratings WHERE telegram_id=?`).bind(newTid));
-statements.push(env.DB.prepare(`DELETE FROM manager_change_votes WHERE voter_telegram_id=?`).bind(newTid));
-  // Cancel destination workflows and source workflows already being finalized.
-  // Pending source requests remain transferable to the new identity below.
-  statements.push(env.DB.prepare(`UPDATE manager_change_requests SET status='rejected',decided_at=?,finalizing_at=NULL
-    WHERE status IN ('pending','finalizing') AND (target_telegram_id=? OR initiator_telegram_id=?)`).bind(now,newTid,newTid));
+  statements.push(env.DB.prepare(`DELETE FROM financial_operations WHERE telegram_id=?`).bind(newTid));
+  statements.push(env.DB.prepare(`DELETE FROM bank_transactions WHERE actor_telegram_id=? OR target_telegram_id=?`).bind(newTid,newTid));
+  statements.push(env.DB.prepare(`DELETE FROM gem_spend_log WHERE telegram_id=?`).bind(newTid));
+  statements.push(env.DB.prepare(`DELETE FROM visual_discount_operations WHERE actor_telegram_id=?`).bind(newTid));
+  statements.push(env.DB.prepare(`UPDATE territory_managers SET granted_by=0 WHERE granted_by=?`).bind(newTid));
+  statements.push(env.DB.prepare(`UPDATE territories SET requested_by_id=0 WHERE requested_by_id=?`).bind(newTid));
+  statements.push(env.DB.prepare(`UPDATE territory_awards SET awarded_by_telegram_id=0 WHERE awarded_by_telegram_id=?`).bind(newTid));
+  statements.push(env.DB.prepare(`UPDATE customization_categories SET created_by=0 WHERE created_by=?`).bind(newTid));
+  statements.push(env.DB.prepare(`UPDATE customization_items SET created_by=0 WHERE created_by=?`).bind(newTid));
+  statements.push(env.DB.prepare(`UPDATE telegram_award_packs SET added_by_telegram_id=0 WHERE added_by_telegram_id=?`).bind(newTid));
+  statements.push(env.DB.prepare(`UPDATE customization_discounts SET updated_by_telegram_id=NULL WHERE updated_by_telegram_id=?`).bind(newTid));
+  if(ensureGlobalSettingsTable){
+    statements.push(env.DB.prepare(`UPDATE theme_access_settings SET updated_by=0 WHERE updated_by=?`).bind(newTid));
+    statements.push(env.DB.prepare(`UPDATE global_setting_overrides SET updated_by=0 WHERE updated_by=?`).bind(newTid));
+  }
+  statements.push(env.DB.prepare(`UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?`).bind(newTid));
+  statements.push(env.DB.prepare(`DELETE FROM manager_change_votes WHERE request_id IN
+    (SELECT id FROM manager_change_requests WHERE target_telegram_id=? OR initiator_telegram_id=?)`).bind(newTid,newTid));
+  statements.push(env.DB.prepare(`DELETE FROM manager_change_votes WHERE voter_telegram_id=?`).bind(newTid));
+  // Remove destination-account workflows; source workflows already being finalized are cancelled.
+  statements.push(env.DB.prepare(`DELETE FROM manager_change_requests WHERE target_telegram_id=? OR initiator_telegram_id=?`).bind(newTid,newTid));
   statements.push(env.DB.prepare(`UPDATE manager_change_requests SET status='rejected',decided_at=?,finalizing_at=NULL
     WHERE status='finalizing' AND (target_telegram_id=? OR initiator_telegram_id=?)`).bind(now,oldTid,oldTid));
   statements.push(env.DB.prepare(`DELETE FROM city_invites WHERE target_telegram_id=? OR invited_by=?`).bind(newTid,newTid));
@@ -161,6 +180,18 @@ statements.push(env.DB.prepare(`DELETE FROM manager_change_votes WHERE voter_tel
   statements.push(env.DB.prepare(`UPDATE city_memberships SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE territory_managers SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE territory_managers SET granted_by=? WHERE granted_by=?`).bind(newTid,oldTid));
+  statements.push(env.DB.prepare(`UPDATE territories SET requested_by_id=? WHERE requested_by_id=?`).bind(newTid,oldTid));
+  statements.push(env.DB.prepare(`UPDATE territory_awards SET awarded_by_telegram_id=? WHERE awarded_by_telegram_id=?`).bind(newTid,oldTid));
+  statements.push(env.DB.prepare(`UPDATE customization_categories SET created_by=? WHERE created_by=?`).bind(newTid,oldTid));
+  statements.push(env.DB.prepare(`UPDATE customization_items SET created_by=? WHERE created_by=?`).bind(newTid,oldTid));
+  statements.push(env.DB.prepare(`UPDATE telegram_award_packs SET added_by_telegram_id=? WHERE added_by_telegram_id=?`).bind(newTid,oldTid));
+  statements.push(env.DB.prepare(`UPDATE customization_discounts SET updated_by_telegram_id=? WHERE updated_by_telegram_id=?`).bind(newTid,oldTid));
+  statements.push(env.DB.prepare(`UPDATE inspectors SET added_by=? WHERE added_by=?`).bind(newTid,oldTid));
+  if(ensureGlobalSettingsTable){
+    statements.push(env.DB.prepare(`UPDATE theme_access_settings SET updated_by=? WHERE updated_by=?`).bind(newTid,oldTid));
+    statements.push(env.DB.prepare(`UPDATE global_setting_overrides SET updated_by=? WHERE updated_by=?`).bind(newTid,oldTid));
+  }
+  statements.push(env.DB.prepare(`UPDATE screenshots SET moderated_by=? WHERE moderated_by=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE user_items SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE user_currency SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE user_preferences SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
