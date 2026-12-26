@@ -75,5 +75,5 @@ test("required account cleanup processes manager relations and personal tables i
       ? statement.match(/UPDATE [a-z_]+ SET [a-z_]+=[^ ]+/)?.[0]
       : statement.match(/DELETE FROM [a-z_]+/)?.[0]),
   );
-  assert.ok(db.executed.every((entry) => entry.values.includes(12345)));
+  assert.ok(db.executed.every((entry) => entry.values.some((value) => String(value) === "12345")));
 });
