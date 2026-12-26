@@ -22,6 +22,7 @@ test("storage cleanup deletes only expired workflow/configuration rows in bounde
         { meta: { changes: 3 } },
         { meta: { changes: 4 } },
         { meta: { changes: 5 } },
+        { meta: { changes: 6 } },
       ];
     },
   };
@@ -34,23 +35,25 @@ test("storage cleanup deletes only expired workflow/configuration rows in bounde
 
   assert.deepEqual(initialized, ["world", "approval"]);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].length, 5);
+  assert.equal(calls[0].length, 6);
   assert.deepEqual(result.deleted, {
     managerChangeVotes: 2,
     managerChangeRequests: 1,
     cityInvites: 3,
     approvalSessions: 4,
     expiredDiscounts: 5,
+    visualDiscountOperations: 6,
   });
-  assert.equal(result.total, 15);
+  assert.equal(result.total, 21);
   assert.deepEqual(result.cutoffs, {
     invitationsBefore: now - 30 * 24 * 60 * 60 * 1000,
     managerChangesBefore: now - 30 * 24 * 60 * 60 * 1000,
     approvalSessionsBefore: now - 24 * 60 * 60 * 1000,
     discountsAtOrBefore: now,
+    visualDiscountOperationsBefore: now - 30 * 24 * 60 * 60 * 1000,
   });
 
-  const [votes, requests, invites, sessions, discounts] = calls[0];
+  const [votes, requests, invites, sessions, discounts, discountOperations] = calls[0];
   assert.match(votes.sql, /^DELETE FROM manager_change_votes/);
   assert.match(votes.sql, /status NOT IN \('pending','finalizing'\)/);
   assert.match(votes.sql, /LIMIT 100/);
@@ -62,12 +65,17 @@ test("storage cleanup deletes only expired workflow/configuration rows in bounde
   assert.match(sessions.sql, /updated_at<\?/);
   assert.match(discounts.sql, /^DELETE FROM customization_discounts/);
   assert.match(discounts.sql, /expires_at<=\?/);
+  assert.match(discountOperations.sql, /^DELETE FROM visual_discount_operations/);
+  assert.match(discountOperations.sql, /status='completed'/);
+  assert.match(discountOperations.sql, /updated_at<\?/);
+  assert.match(discountOperations.sql, /LIMIT 100/);
   assert.deepEqual(calls[0].map(statement => statement.values), [
     [now - 30 * 24 * 60 * 60 * 1000],
     [now - 30 * 24 * 60 * 60 * 1000],
     [now - 30 * 24 * 60 * 60 * 1000],
     [now - 24 * 60 * 60 * 1000],
     [now],
+    [now - 30 * 24 * 60 * 60 * 1000],
   ]);
   assert.ok(calls[0].every(statement => /^DELETE FROM /.test(statement.sql)));
   assert.ok(calls[0].every(statement => !/financial_operations|bank_transactions|account_deletion_locks/.test(statement.sql)),
@@ -87,7 +95,7 @@ test("storage cleanup propagates D1 failure and does not report partial success"
   });
   await assert.rejects(cleanup.cleanupExpiredStorageRows({ DB }, 100000000), error);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].length, 5);
+  assert.equal(calls[0].length, 6);
 });
 
 
@@ -97,7 +105,7 @@ test("storage cleanup reuses initialized tables within one Worker isolate", asyn
     prepare(sql) { return { sql: String(sql), values: [], bind(...values) { this.values = values; return this; } }; },
     async batch() {
       batches += 1;
-      return Array.from({ length: 5 }, () => ({ meta: { changes: 0 } }));
+      return Array.from({ length: 6 }, () => ({ meta: { changes: 0 } }));
     },
   };
   const cleanup = createStorageLifecycleCleanupService({
