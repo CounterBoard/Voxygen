@@ -497,6 +497,7 @@ const {
 } = createAccountCleanupService({
   ensureWorldTables,
   ensureManagerChangeTables,
+  ensureApprovalSessionsTable,
   ensureUserPreferenceTables,
   ensureEventsTables,
   ensureGlobalSettingsTable,
