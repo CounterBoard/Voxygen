@@ -110,3 +110,64 @@ test("surviving events expose the stored territory-name snapshot after territory
   const source = await readFile(new URL("../bot/src/features/events/service.js", import.meta.url), "utf8");
   assert.equal((source.match(/COALESCE\(t\.name,NULLIF\(e\.place,'Не указано'\)\) AS territory_name/g) || []).length, 2);
 });
+
+
+test("explicit event deletion physically removes the event and every reminder", async () => {
+  const calls = [];
+  let batchCalls = 0;
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      return {
+        sql: statement,
+        bind(...values) {
+          return {
+            sql: statement,
+            values,
+            async first() {
+              if (statement.includes("SELECT id,created_by,active FROM events")) {
+                return { id: "event-1", created_by: 12345, active: 1 };
+              }
+              return null;
+            },
+          };
+        },
+      };
+    },
+    async batch(statements) {
+      batchCalls += 1;
+      calls.push(statements.map(item => ({ sql: item.sql, values: item.values })));
+      return [{ meta: { changes: 2 } }, { meta: { changes: 1 } }];
+    },
+  };
+  const service = createEventsService({
+    requireUser: async () => ({ user: { id: 12345, username: "owner" } }),
+    ensureWorldTables: async () => {},
+    ensureEventsTables: async () => {},
+    getRoleByTelegramId: async () => "user",
+    json(data, status = 200) {
+      return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+    },
+  });
+  const response = await service.deleteEvent(
+    new Request("https://voxygen.test/api/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: "event-1" }),
+    }),
+    { DB },
+  );
+  const result = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(result, { ok: true, id: "event-1", status: "deleted" });
+  assert.equal(batchCalls, 1);
+  assert.match(calls[0][0].sql, /^DELETE FROM event_reminders/);
+  assert.match(calls[0][0].sql, /EXISTS\(SELECT 1 FROM events WHERE id=\? AND active=1/);
+  assert.match(calls[0][1].sql, /^DELETE FROM events WHERE id=\? AND active=1/);
+  assert.ok(calls[0].every(item => !/\bUPDATE\b/i.test(item.sql)));
+  assert.deepEqual(calls[0].map(item => item.values), [
+    ["event-1", "event-1", 0, 12345, 12345],
+    ["event-1", 0, 12345, 12345],
+  ]);
+});
