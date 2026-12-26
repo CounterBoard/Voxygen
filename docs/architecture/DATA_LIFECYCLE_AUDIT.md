@@ -28,6 +28,21 @@ The current schema/initializer sources declare 44 application tables. The Cloudf
 | Schema metadata | `voxygen_schema_meta` | Keep current migration-version metadata. |
 | Migration staging | `city_memberships_multi` | Not a steady-state product table. It is created only while migrating the old single-city membership schema and should disappear after a successful migration. Its recovery logic must remain until all deployed databases are known to have completed migration. |
 
+## Referential-integrity structure
+
+The schema definitions currently contain explicit foreign keys in seven steady-state application tables:
+- `city_memberships.territory_id -> territories.id`;
+- `territory_managers.territory_id -> territories.id`;
+- `city_treasury.territory_id -> territories.id`;
+- `territory_awards.territory_id -> territories.id`;
+- `telegram_award_pack_stickers.pack_id -> telegram_award_packs.id`;
+- `city_items.territory_id -> territories.id` and `city_items.item_id -> customization_items.id`;
+- `recruitment.territory_id -> territories.id`.
+
+The migration-only `city_memberships_multi` staging table also has a territory foreign key. Most other relationships (including event reminders, comments/replies, screenshots, ratings, user inventories, user preferences and financial references) are enforced only by application code. Consequently, a clean `PRAGMA foreign_key_check` does not prove that the database has no orphan references. The diagnostics now checks several important application-level user and territory references independently.
+
+A target schema should add database-level constraints where the relationship is unambiguous and stable. Historical/ledger records should use explicit retention or nullable/pseudonymous references rather than cascading away accounting history.
+
 ## Confirmed lifecycle behavior
 
 ### Territory deletion
