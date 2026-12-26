@@ -70,6 +70,19 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
     throw new Error('Новый Telegram ID уже принадлежит другому активному пользователю');
   }
 
+  // A destination ID may still identify a deleted account's retained author history.
+  // Never merge that history into the source identity or grant the source account its controls.
+  const targetHistory=await env.DB.prepare(`
+    SELECT
+      EXISTS(SELECT 1 FROM comments WHERE telegram_id=?) AS has_comments,
+      EXISTS(SELECT 1 FROM comment_replies WHERE telegram_id=?) AS has_replies,
+      EXISTS(SELECT 1 FROM screenshots WHERE telegram_id=?) AS has_screenshots,
+      EXISTS(SELECT 1 FROM events WHERE created_by=?) AS has_events
+  `).bind(newTid,newTid,newTid,newTid).first();
+  if(Number(targetHistory?.has_comments||0)||Number(targetHistory?.has_replies||0)||Number(targetHistory?.has_screenshots||0)||Number(targetHistory?.has_events||0)){
+    throw new Error('Новый Telegram ID уже связан с сохранённой историей другого автора. Перенос отменён без изменений.');
+  }
+
   // A deleted/legacy account may have historical records under this Telegram ID.
   // Its ACTIVE data must be discarded before the identity is moved here, while
   // comments/screenshots/ratings are intentionally kept as history.
@@ -120,6 +133,8 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
   statements.push(env.DB.prepare(`DELETE FROM event_reminders WHERE telegram_id=?`).bind(newTid));
   statements.push(env.DB.prepare(`DELETE FROM event_create_requests WHERE telegram_id=?`).bind(newTid));
   statements.push(env.DB.prepare(`DELETE FROM inspectors WHERE telegram_id=?`).bind(newTid));
+  statements.push(env.DB.prepare(`DELETE FROM ratings WHERE telegram_id=?`).bind(newTid));
+  statements.push(env.DB.prepare(`DELETE FROM inspector_ratings WHERE telegram_id=?`).bind(newTid));
 statements.push(env.DB.prepare(`DELETE FROM manager_change_votes WHERE voter_telegram_id=?`).bind(newTid));
   // Cancel destination workflows and source workflows already being finalized.
   // Pending source requests remain transferable to the new identity below.
