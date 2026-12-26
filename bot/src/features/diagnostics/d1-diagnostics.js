@@ -40,7 +40,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     "ratings", "inspector_ratings", "comments", "screenshots", "recruitment",
     "city_invites", "city_memberships", "territory_managers", "city_items",
     "city_customization", "city_treasury", "territory_approval_sessions",
-    "manager_change_requests", "gem_spend_log", "achievement_awards",
+    "manager_change_requests", "gem_spend_log", "achievement_awards", "territory_notification_preferences", "events",
   ];
   const hasArchive = existing.has("deleted_territories");
   for (const table of territoryRelations) {
@@ -108,6 +108,113 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       }
     } catch (error) {
       diagnosticsWarnings.push({ table: "app_settings", code: "SETTING_METADATA_FAILED" });
+    }
+  }
+
+  // Event lifecycle details are aggregate/sanitized metadata only. Never return event
+  // descriptions, cover bytes, creator Telegram IDs, or idempotency keys.
+  let eventLifecycle = { available: false, totalRows: 0, activeRows: 0, inactiveRows: 0, pastRows: 0, overdueForPurgeRows: 0, activeImageCharacters: 0, inactiveImageCharacters: 0, records: [] };
+  if (existing.has("events")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("events")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (["id", "event_at", "active"].every(name => names.has(name))) {
+        const createdColumn = names.has("created_at") ? "created_at" : null;
+        const imageColumn = names.has("image_data") ? "image_data" : null;
+        const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+        const imageExpr = imageColumn ? "LENGTH(image_data)" : "0";
+        const aggregate = await env.DB.prepare(`
+          SELECT COUNT(*) AS total_rows,
+            SUM(CASE WHEN active=1 THEN 1 ELSE 0 END) AS active_rows,
+            SUM(CASE WHEN active<>1 OR active IS NULL THEN 1 ELSE 0 END) AS inactive_rows,
+            SUM(CASE WHEN event_at<=? THEN 1 ELSE 0 END) AS past_rows,
+            SUM(CASE WHEN event_at<=? THEN 1 ELSE 0 END) AS overdue_rows,
+            COALESCE(SUM(CASE WHEN active=1 THEN ${imageExpr} ELSE 0 END),0) AS active_image_characters,
+            COALESCE(SUM(CASE WHEN active<>1 OR active IS NULL THEN ${imageExpr} ELSE 0 END),0) AS inactive_image_characters
+          FROM events
+        `).bind(Date.now(), cutoff).first();
+        const selected = ["id", "event_at", "active"];
+        if (createdColumn) selected.push(createdColumn);
+        if (imageColumn) selected.push(imageColumn);
+        const records = await env.DB.prepare(`SELECT ${selected.map(sqlIdentifier).join(", ")} FROM events ORDER BY ${createdColumn ? sqlIdentifier(createdColumn) : sqlIdentifier("event_at")} DESC LIMIT 100`).all();
+        eventLifecycle = {
+          available: true,
+          totalRows: Number(aggregate?.total_rows || 0),
+          activeRows: Number(aggregate?.active_rows || 0),
+          inactiveRows: Number(aggregate?.inactive_rows || 0),
+          pastRows: Number(aggregate?.past_rows || 0),
+          overdueForPurgeRows: Number(aggregate?.overdue_rows || 0),
+          activeImageCharacters: Number(aggregate?.active_image_characters || 0),
+          inactiveImageCharacters: Number(aggregate?.inactive_image_characters || 0),
+          records: (records.results || []).map(row => ({
+            id: String(row.id || ""),
+            eventAt: Number(row.event_at || 0),
+            active: Number(row.active || 0) === 1,
+            ...(createdColumn ? { createdAt: Number(row.created_at || 0) } : {}),
+            imageCharacters: imageColumn ? Number(String(row.image_data || "").length) : 0,
+            hasImage: imageColumn ? Boolean(row.image_data) : false,
+          })),
+        };
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "events", code: "EVENT_LIFECYCLE_CHECK_FAILED" });
+    }
+  }
+
+  let eventCreateRequests = { available: false, totalRows: 0, byStatus: {}, olderThan30Days: 0, completedWithoutEvent: 0, oldestCreatedAt: null, newestCreatedAt: null };
+  if (existing.has("event_create_requests")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("event_create_requests")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (["event_id", "status", "created_at"].every(name => names.has(name))) {
+        const grouped = await env.DB.prepare('SELECT status, COUNT(*) AS row_count FROM event_create_requests GROUP BY status').all();
+        const age = await env.DB.prepare(`
+          SELECT COUNT(*) AS total_rows,
+            SUM(CASE WHEN created_at<? THEN 1 ELSE 0 END) AS older_rows,
+            SUM(CASE WHEN status='completed' AND NOT EXISTS(SELECT 1 FROM events e WHERE e.id=event_create_requests.event_id) THEN 1 ELSE 0 END) AS completed_missing_event,
+            MIN(created_at) AS oldest_created_at, MAX(created_at) AS newest_created_at
+          FROM event_create_requests
+        `).bind(Date.now() - 30 * 24 * 60 * 60 * 1000).first();
+        eventCreateRequests = {
+          available: true,
+          totalRows: Number(age?.total_rows || 0),
+          byStatus: Object.fromEntries((grouped.results || []).map(row => [String(row.status || "null"), Number(row.row_count || 0)])),
+          olderThan30Days: Number(age?.older_rows || 0),
+          completedWithoutEvent: Number(age?.completed_missing_event || 0),
+          oldestCreatedAt: age?.oldest_created_at == null ? null : Number(age.oldest_created_at),
+          newestCreatedAt: age?.newest_created_at == null ? null : Number(age.newest_created_at),
+        };
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "event_create_requests", code: "REQUEST_LIFECYCLE_CHECK_FAILED" });
+    }
+  }
+
+  let screenshotLifecycle = { available: false, byStatus: {} };
+  if (existing.has("screenshots")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("screenshots")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (names.has("status")) {
+        const createdExpr = names.has("created_at") ? "MIN(created_at) AS oldest_created_at, MAX(created_at) AS newest_created_at" : "NULL AS oldest_created_at, NULL AS newest_created_at";
+        const imageExpr = names.has("image_data") ? "COALESCE(SUM(LENGTH(image_data)),0)" : "0";
+        const fileExpr = names.has("file_id") ? "SUM(CASE WHEN COALESCE(file_id,'')<>'' THEN 1 ELSE 0 END)" : "0";
+        const rows = await env.DB.prepare(`SELECT status, COUNT(*) AS row_count, ${imageExpr} AS image_characters,
+          ${fileExpr} AS telegram_file_id_rows, ${createdExpr}
+          FROM screenshots GROUP BY status`).all();
+        screenshotLifecycle = {
+          available: true,
+          byStatus: Object.fromEntries((rows.results || []).map(row => [String(row.status || "null"), {
+            rows: Number(row.row_count || 0),
+            imageCharacters: Number(row.image_characters || 0),
+            telegramFileIdRows: Number(row.telegram_file_id_rows || 0),
+            oldestCreatedAt: row.oldest_created_at == null ? null : Number(row.oldest_created_at),
+            newestCreatedAt: row.newest_created_at == null ? null : Number(row.newest_created_at),
+          }])),
+        };
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "screenshots", code: "SCREENSHOT_LIFECYCLE_CHECK_FAILED" });
     }
   }
 
@@ -179,7 +286,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     { table: "manager_change_votes", sql: `SELECT COUNT(*) AS row_count FROM manager_change_votes v LEFT JOIN manager_change_requests r ON r.id=v.request_id WHERE r.id IS NULL`, sample: `SELECT v.request_id AS id FROM manager_change_votes v LEFT JOIN manager_change_requests r ON r.id=v.request_id WHERE r.id IS NULL LIMIT 5` },
     { table: "user_items", sql: `SELECT COUNT(*) AS row_count FROM user_items u LEFT JOIN customization_items i ON i.id=u.item_id WHERE i.id IS NULL`, sample: `SELECT u.item_id AS id FROM user_items u LEFT JOIN customization_items i ON i.id=u.item_id WHERE i.id IS NULL LIMIT 5` },
     { table: "city_items", requires: ["customization_items"], sql: `SELECT COUNT(*) AS row_count FROM city_items ci LEFT JOIN customization_items i ON i.id=ci.item_id WHERE i.id IS NULL`, sample: `SELECT ci.item_id AS id FROM city_items ci LEFT JOIN customization_items i ON i.id=ci.item_id WHERE i.id IS NULL LIMIT 5` },
-    { table: "city_customization", requires: ["customization_items"], sql: `SELECT COUNT(*) AS row_count FROM city_customization cc LEFT JOIN customization_items mi ON mi.id=cc.marker_item_id WHERE cc.marker_item_id IS NOT NULL AND mi.id IS NULL`, sample: `SELECT cc.territory_id AS id FROM city_customization cc LEFT JOIN customization_items mi ON mi.id=cc.marker_item_id WHERE cc.marker_item_id IS NOT NULL AND mi.id IS NULL LIMIT 5` },
+    { table: "city_customization", requires: ["customization_items"], sql: `SELECT COUNT(*) AS row_count FROM city_customization cc LEFT JOIN customization_items mi ON mi.id=cc.marker_item_id WHERE cc.marker_item_id IS NOT NULL AND mi.id IS NULL`, sample: `SELECT cc.territory_id AS id FROM city_customization cc LEFT JOIN customization_items mi ON mi.id=cc.marker_item_id WHERE cc.marker_item_id IS NOT NULL AND mi.id IS NULL LIMIT 5` },\n    { table: "recruitment", sql: `SELECT COUNT(*) AS row_count FROM recruitment r LEFT JOIN territories t ON t.id=r.territory_id WHERE r.territory_id IS NOT NULL AND t.id IS NULL`, sample: `SELECT r.territory_id AS id FROM recruitment r LEFT JOIN territories t ON t.id=r.territory_id WHERE r.territory_id IS NOT NULL AND t.id IS NULL LIMIT 5` },\n    { table: "territory_notification_preferences", sql: `SELECT COUNT(*) AS row_count FROM territory_notification_preferences p LEFT JOIN territories t ON t.id=p.territory_id WHERE p.territory_id IS NOT NULL AND t.id IS NULL`, sample: `SELECT p.territory_id AS id FROM territory_notification_preferences p LEFT JOIN territories t ON t.id=p.territory_id WHERE p.territory_id IS NOT NULL AND t.id IS NULL LIMIT 5` },
   ];
   for (const check of relationChecks) {
     if (!existing.has(check.table) || (check.requires || []).some(table => !existing.has(table))) continue;
