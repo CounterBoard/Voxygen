@@ -1,4 +1,4 @@
-const WORLD_SCHEMA_VERSION = '2026-12-v45';
+const WORLD_SCHEMA_VERSION = '2026-12-v46';
 
 export async function initializeWorldTables(env, {
   ensureManagerChangeTables,
