@@ -403,6 +403,25 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     detail: `Найдено строк: ${orphanTerritoryRows}. Диагностика отдельно учитывает архив deleted_territories, если он существует.`,
     recommendation: "Проверить, относятся ли ссылки к намеренно сохранённой истории. Финансовые и наградные записи не удалять без отдельного решения.",
   });
+  if (eventLifecycle.available && eventLifecycle.overdueForPurgeRows) findings.push({
+    severity: "warning", code: "EVENTS_OVERDUE_FOR_PURGE",
+    title: "Есть ивенты, срок хранения которых истёк",
+    detail: `Под очистку подходят строк: ${eventLifecycle.overdueForPurgeRows}.`,
+    recommendation: "Проверить выполнение scheduled purge. Диагностика ничего не удаляет; не запускать ручную очистку до проверки связанной идемпотентности.",
+  });
+  if (eventCreateRequests.available && eventCreateRequests.completedWithoutEvent) findings.push({
+    severity: "info", code: "COMPLETED_EVENT_REQUESTS_WITHOUT_EVENT",
+    title: "Есть завершённые заявки на уже очищенные ивенты",
+    detail: `Заявок: ${eventCreateRequests.completedWithoutEvent}. Они сохраняют защиту от повторного создания по старому ключу.`,
+    recommendation: "Это может быть штатным результатом очистки. Не удалять такие заявки до истечения их 30-дневного окна.",
+  });
+  const rejectedScreenshot = screenshotLifecycle.byStatus?.rejected;
+  if (rejectedScreenshot?.rows && rejectedScreenshot.imageCharacters) findings.push({
+    severity: "info", code: "REJECTED_SCREENSHOT_MEDIA_RETAINED",
+    title: "Изображения отклонённых скриншотов продолжают храниться",
+    detail: `Записей: ${rejectedScreenshot.rows}; символов image_data: ${rejectedScreenshot.imageCharacters}.`,
+    recommendation: "Определить срок хранения материалов модерации отдельно. Не удалять изображения автоматически без утверждённой политики.",
+  });
   for (const item of largeValues) {
     const setting = item.table === "app_settings"
       ? appSettings.find(row => row.valueCharacters === item.largestValueCharacters)
