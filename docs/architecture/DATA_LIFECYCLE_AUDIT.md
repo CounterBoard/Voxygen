@@ -122,6 +122,6 @@ These are review signals only. The diagnostics endpoint remains read-only; it do
 
 1. Add integration-level tests that execute account and territory deletion against a representative D1 schema, verifying exact retained rows and removed dependencies.
 2. Finish the audit of any remaining account/territory identifier columns and verify shared treasury/balance behavior after account-owned operation rows are removed.
-3. Review the scheduled cleanup counts after deployment and add explicit recovery for stuck `processing`/`applying` financial operations. The cleanup intentionally does not delete these rows or release account-deletion locks.
+3. Review the scheduled cleanup counts after deployment and add explicit recovery for stuck `processing`/`applying` financial operations or visual-discount operations. The cleanup intentionally does not delete these rows or release account-deletion locks.
 4. Retire the legacy screenshot payload path before dropping `screenshots.image_data`, and separately verify whether Telegram-hosted media can be physically removed.
 5. Prepare a backed-up D1 cleanup script for existing rejected screenshot rows and verified orphan records; execute only after reviewing its exact scope.
