@@ -71,6 +71,10 @@ test("territory deletion preserves event payloads with only a territory-name sna
 test("account deletion keeps authored content and events, deletes ratings and detaches event creator identity", () => {
   assert.ok(accountCleanup.includes("UPDATE comments SET author_mc_nickname=COALESCE(author_mc_nickname,?)"));
   assert.ok(accountCleanup.includes("UPDATE screenshots SET author_mc_nickname=COALESCE(author_mc_nickname,?)"));
+  assert.ok(accountCleanup.includes("UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?"));
+  for (const table of ["financial_operations","bank_transactions","gem_spend_log","visual_discount_operations"]) {
+    assert.ok(accountCleanup.includes("DELETE FROM "+table), "account cleanup must remove account-owned rows from "+table);
+  }
   assert.ok(accountCleanup.includes("DELETE FROM ratings WHERE telegram_id=?"));
   assert.ok(accountCleanup.includes("DELETE FROM inspector_ratings WHERE telegram_id=?"));
   assert.ok(accountCleanup.includes("UPDATE events SET created_by=0 WHERE created_by=?"));
