@@ -258,7 +258,8 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
           if (statement.includes("visibleDirectoryRowsWithoutVerifiedUser")) return { row_count: 0 };
           if (statement.includes("FROM user_directory d")) return { row_count: 3 };
           if (statement.includes("FROM account_deletion_locks")) return { total_rows: 2, stale_rows: 1, missing_user_rows: 1 };
-          if (statement.includes("removed_account_rows")) return { row_count: 4, removed_account_rows: 0 };
+          if (statement.includes('FROM "events" x') || statement.includes('FROM "comments" x')) return { row_count: 4, removed_account_rows: 0 };
+          if (statement.includes("removed_account_rows")) return { row_count: 0, removed_account_rows: 0 };
           if (statement.includes("old_pending")) return { old_pending: 2, old_terminal: 3 };
           if (statement.includes("pending_past_expiry")) return { pending_past_expiry: 1, old_terminal: 2 };
           if (statement.includes("territory_approval_sessions WHERE updated_at")) return { row_count: 5 };
