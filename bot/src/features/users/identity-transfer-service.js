@@ -139,7 +139,8 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
   statements.push(env.DB.prepare(`DELETE FROM ratings WHERE telegram_id=?`).bind(newTid));
   statements.push(env.DB.prepare(`DELETE FROM inspector_ratings WHERE telegram_id=?`).bind(newTid));
   statements.push(env.DB.prepare(`DELETE FROM financial_operations WHERE telegram_id=?`).bind(newTid));
-  statements.push(env.DB.prepare(`DELETE FROM bank_transactions WHERE actor_telegram_id=? OR target_telegram_id=?`).bind(newTid,newTid));
+  statements.push(env.DB.prepare(`DELETE FROM bank_transactions WHERE actor_telegram_id=?`).bind(newTid));
+  statements.push(env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=NULL,target_query='' WHERE target_telegram_id=? AND actor_telegram_id<>?`).bind(newTid,newTid));
   statements.push(env.DB.prepare(`DELETE FROM gem_spend_log WHERE telegram_id=?`).bind(newTid));
   statements.push(env.DB.prepare(`DELETE FROM visual_discount_operations WHERE actor_telegram_id=?`).bind(newTid));
   statements.push(env.DB.prepare(`UPDATE territory_managers SET granted_by=0 WHERE granted_by=?`).bind(newTid));
@@ -196,6 +197,7 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
   statements.push(env.DB.prepare(`UPDATE user_currency SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE financial_operations SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE bank_transactions SET actor_telegram_id=? WHERE actor_telegram_id=?`).bind(newTid,oldTid));
+  statements.push(env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=? WHERE target_telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=? WHERE target_telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE gem_spend_log SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE visual_discount_operations SET actor_telegram_id=? WHERE actor_telegram_id=?`).bind(newTid,oldTid));
