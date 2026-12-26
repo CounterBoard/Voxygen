@@ -37,7 +37,7 @@ test("territory deletion preserves event payloads with only a territory-name sna
     "DELETE FROM manager_change_requests",
     "DELETE FROM territory_approval_sessions",
     "DELETE FROM territory_notification_preferences WHERE territory_id=?",
-    "UPDATE events SET territory_id=NULL,place=(SELECT name FROM territories WHERE id=?),updated_at=? WHERE territory_id=?",
+    "UPDATE events SET territory_id=NULL,place=?,updated_at=? WHERE territory_id=?",
     "DELETE FROM city_memberships",
     "DELETE FROM territory_managers",
     "DELETE FROM city_invites WHERE territory_id=?",
