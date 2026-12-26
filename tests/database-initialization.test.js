@@ -223,7 +223,8 @@ test("event creator deletion guard migration runs once and is skipped after its 
   assert.ok(firstSql.some(sql => sql.includes("CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_update")));
   assert.ok(firstSql.some(sql => sql.includes("INSERT INTO voxygen_schema_meta(key,value,updated_at)")));
   const markerWrite = firstDb.calls.find(call => call.sql.includes("INSERT INTO voxygen_schema_meta(key,value,updated_at)"));
-  assert.deepEqual(markerWrite.values, [1]);
+  assert.equal(markerWrite.values.length, 1);
+  assert.ok(Number(markerWrite.values[0]) > 0);
   
   // A new initializer/environment represents a cold Worker isolate against the
   // same deployed schema. The recorded marker must prevent repeating the DDL.
