@@ -164,8 +164,8 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
             eventAt: Number(row.event_at || 0),
             active: Number(row.active || 0) === 1,
             ...(createdColumn ? { createdAt: Number(row.created_at || 0) } : {}),
-            imageCharacters: imageColumn ? Number(String(row.image_data || "").length) : 0,
-            hasImage: imageColumn ? Boolean(row.image_data) : false,
+            imageCharacters: imageColumn ? Number(row.image_characters || 0) : 0,
+            hasImage: imageColumn ? Number(row.image_characters || 0) > 0 : false,
           })),
         };
       }
