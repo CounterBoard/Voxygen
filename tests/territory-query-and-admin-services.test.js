@@ -50,6 +50,13 @@ test("territory deletion remains an inspector-only atomic batch with complete re
     "DELETE FROM territories",
   ]) assert.ok(handler.includes(statement), "missing territory deletion cleanup: " + statement);
   assert.ok(handler.includes("await env.DB.batch(["));
+  const reminderCleanup = handler.indexOf("DELETE FROM event_reminders");
+  const eventCleanup = handler.indexOf("DELETE FROM events");
+  const territoryCleanup = handler.indexOf("DELETE FROM territories");
+  assert.ok(reminderCleanup >= 0 && eventCleanup > reminderCleanup && territoryCleanup > eventCleanup,
+    "event reminders and territory events are removed before the territory row");
+  assert.ok(!handler.includes("DELETE FROM event_create_requests"),
+    "creation request keys remain temporarily for the 30-day idempotency window");
   assert.ok(worker.includes("deleteTerritory,"));
   assert.match(worker, /createTerritoryAdministrationService\(\{[\s\S]*?ensureEventsTables,/);
 });
