@@ -8,6 +8,14 @@ export function createStorageLifecycleCleanupService({
   ensureWorldTables,
   ensureApprovalSessionsTable,
 } = {}) {
+  const initializedEnvs = new WeakSet();
+
+  async function ensureCleanupTables(env) {
+    if (initializedEnvs.has(env)) return;
+    await ensureCleanupTables(env);
+    initializedEnvs.add(env);
+  }
+
   async function cleanupExpiredStorageRows(env, at = Date.now()) {
     const now = Number(at) || Date.now();
     const inviteCutoff = now - INVITE_RETENTION_MS;
