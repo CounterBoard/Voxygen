@@ -39,7 +39,7 @@ The schema definitions currently contain explicit foreign keys in seven steady-s
 - `city_items.territory_id -> territories.id` and `city_items.item_id -> customization_items.id`;
 - `recruitment.territory_id -> territories.id`.
 
-The migration-only `city_memberships_multi` staging table also has a territory foreign key. Most other relationships (including event reminders, comments/replies, screenshots, ratings, user inventories, user preferences and financial references) are enforced only by application code. Consequently, a clean `PRAGMA foreign_key_check` does not prove that the database has no orphan references. The diagnostics now checks several important application-level user and territory references independently.
+The migration-only `city_memberships_multi` staging table also has a territory foreign key. Most other relationships (including event reminders, comments/replies, screenshots, ratings, user inventories, user preferences and financial references) are enforced only by application code. Consequently, a clean `PRAGMA foreign_key_check` does not prove that the database has no orphan references. The diagnostics now checks application-level user and territory references independently. It no longer treats a legacy `deleted_territories` archive as a valid reason to retain dependent rows: all relations pointing to a missing live territory are reported as cleanup candidates. If the optional legacy archive table itself exists, its row count is reported separately for review and removal after checking for any hidden dependencies.
 
 A target schema should add database-level constraints where the relationship is unambiguous and stable. Shared territory state must be deleted with its territory; account-owned operation rows must be deleted with the account. Retained event and review content must not retain active-account permissions.
 
@@ -95,7 +95,7 @@ The next diagnostics revision reports, without exposing Telegram IDs:
 - historical references to absent users in territory ownership, membership, events, reminders, ratings, comments, replies, screenshots, permissions, awards, inventory, and accounting/workflow tables;
 - pending invitations older than 30 days, terminal invitations older than 30 days, expired manager-change requests, old terminal manager-change requests, and abandoned approval sessions older than 24 hours.
 
-These are review signals only. The diagnostics endpoint remains read-only; it does not purge rows or release deletion locks. Retained author references in comments, replies and screenshots are reported by the author-history section rather than misclassified as orphan operational relations. The reserved `0` sentinel used to detach deleted-account attribution is excluded from missing-account checks. Other shared metadata references are now included in the account-reference audit.
+These are review signals only. The diagnostics endpoint remains read-only; it does not purge rows or release deletion locks. Legacy `deleted_territories` records are not a retention exception under the current policy. Retained author references in comments, replies and screenshots are reported by the author-history section rather than misclassified as orphan operational relations. The reserved `0` sentinel used to detach deleted-account attribution is excluded from missing-account checks. Other shared metadata references are now included in the account-reference audit.
 
 ## Priority findings for the next audit pass
 
