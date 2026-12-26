@@ -146,10 +146,10 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
             COALESCE(SUM(CASE WHEN active<>1 OR active IS NULL THEN ${imageExpr} ELSE 0 END),0) AS inactive_image_characters
           FROM events
         `).bind(...(names.has("updated_at") ? [Date.now(), cutoff, cutoff] : [Date.now(), cutoff])).first();
-        const selected = ["id", "event_at", "active"];
-        if (createdColumn) selected.push(createdColumn);
+        const selected = [sqlIdentifier("id"), sqlIdentifier("event_at"), sqlIdentifier("active")];
+        if (createdColumn) selected.push(sqlIdentifier(createdColumn));
         if (imageColumn) selected.push("LENGTH(image_data) AS image_characters");
-        const records = await env.DB.prepare(`SELECT ${selected.map(sqlIdentifier).join(", ")} FROM events ORDER BY ${createdColumn ? sqlIdentifier(createdColumn) : sqlIdentifier("event_at")} DESC LIMIT 100`).all();
+        const records = await env.DB.prepare(`SELECT ${selected.join(", ")} FROM events ORDER BY ${createdColumn ? sqlIdentifier(createdColumn) : sqlIdentifier("event_at")} DESC LIMIT 100`).all();
         eventLifecycle = {
           available: true,
           totalRows: Number(aggregate?.total_rows || 0),
