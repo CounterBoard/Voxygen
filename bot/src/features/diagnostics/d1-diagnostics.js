@@ -480,39 +480,73 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
   // a dangling Telegram ID without being visible in diagnostics. Return counts only.
   const orphanUserRelations = [];
   if (existing.has("users")) {
+    // Retained content authors may outlive their account by design. Their IDs
+    // are measured by authorHistory below, not misreported as broken operational
+    // relations. Zero is the explicit non-account sentinel used when detaching
+    // attribution from shared records during account deletion.
     const userReferenceChecks = [
-      ["territories", "owner_telegram_id"],
-      ["territories", "requested_by_id"],
-      ["territory_managers", "telegram_id"],
-      ["territory_managers", "granted_by"],
-      ["city_memberships", "telegram_id"],
-      ["territory_notification_preferences", "telegram_id"],
-      ["events", "created_by"],
-      ["event_reminders", "telegram_id"],
-      ["event_create_requests", "telegram_id"],
-      ["ratings", "telegram_id"],
-      ["inspector_ratings", "telegram_id"],
-      ["comments", "telegram_id"],
-      ["comment_replies", "telegram_id"],
-      ["screenshots", "telegram_id"],
-      ["inspectors", "telegram_id"],
-      ["inspectors", "added_by"],
-      ["manager_change_votes", "voter_telegram_id"],
-      ["city_invites", "target_telegram_id"],
-      ["city_invites", "invited_by"],
-      ["manager_change_requests", "target_telegram_id"],
-      ["manager_change_requests", "initiator_telegram_id"],
-      ["user_items", "telegram_id"],
-      ["user_currency", "telegram_id"],
-      ["user_preferences", "telegram_id"],
-      ["gem_spend_log", "telegram_id"],
-      ["financial_operations", "telegram_id"],
-      ["bank_transactions", "actor_telegram_id"],
-      ["bank_transactions", "target_telegram_id"],
-      ["visual_discount_operations", "actor_telegram_id"],
-      ["territory_awards", "awarded_by_telegram_id"],
-      ["telegram_award_packs", "added_by_telegram_id"],
+      { table: "territories", column: "owner_telegram_id" },
+      { table: "territories", column: "requested_by_id", sentinel: 0 },
+      { table: "territory_managers", column: "telegram_id" },
+      { table: "territory_managers", column: "granted_by", sentinel: 0 },
+      { table: "city_memberships", column: "telegram_id" },
+      { table: "territory_notification_preferences", column: "telegram_id" },
+      { table: "events", column: "created_by", sentinel: 0 },
+      { table: "event_reminders", column: "telegram_id" },
+      { table: "event_create_requests", column: "telegram_id" },
+      { table: "ratings", column: "telegram_id" },
+      { table: "inspector_ratings", column: "telegram_id" },
+      { table: "inspectors", column: "telegram_id" },
+      { table: "inspectors", column: "added_by" },
+      { table: "manager_change_votes", column: "voter_telegram_id" },
+      { table: "city_invites", column: "target_telegram_id" },
+      { table: "city_invites", column: "invited_by" },
+      { table: "manager_change_requests", column: "target_telegram_id" },
+      { table: "manager_change_requests", column: "initiator_telegram_id" },
+      { table: "user_items", column: "telegram_id" },
+      { table: "user_currency", column: "telegram_id" },
+      { table: "user_preferences", column: "telegram_id" },
+      { table: "gem_spend_log", column: "telegram_id" },
+      { table: "financial_operations", column: "telegram_id" },
+      { table: "bank_transactions", column: "actor_telegram_id" },
+      { table: "bank_transactions", column: "target_telegram_id" },
+      { table: "visual_discount_operations", column: "actor_telegram_id" },
+      { table: "screenshots", column: "moderated_by", sentinel: 0 },
+      { table: "territory_awards", column: "awarded_by_telegram_id", sentinel: 0 },
+      { table: "telegram_award_packs", column: "added_by_telegram_id", sentinel: 0 },
+      { table: "customization_categories", column: "created_by", sentinel: 0 },
+      { table: "customization_items", column: "created_by", sentinel: 0 },
+      { table: "customization_discounts", column: "updated_by_telegram_id" },
+      { table: "theme_access_settings", column: "updated_by", sentinel: 0 },
+      { table: "global_setting_overrides", column: "updated_by", sentinel: 0 },
     ];
+    for (const { table, column, sentinel } of userReferenceChecks) {
+      if (!existing.has(table)) continue;
+      try {
+        const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
+        if (!(cols.results || []).some(col => col.name === column)) continue;
+        const sentinelFilter = sentinel === undefined ? "" : `AND x.${sqlIdentifier(column)}<>${Number(sentinel)}`;
+        const row = await env.DB.prepare(`
+          SELECT
+            SUM(CASE WHEN NOT EXISTS(
+              SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)}
+            ) THEN 1 ELSE 0 END) AS row_count,
+            SUM(CASE WHEN EXISTS(
+              SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)} AND u.status='removed'
+            ) THEN 1 ELSE 0 END) AS removed_account_rows
+          FROM ${sqlIdentifier(table)} x
+          WHERE x.${sqlIdentifier(column)} IS NOT NULL ${sentinelFilter}
+        `).first();
+        const missingRows = Number(row?.row_count || 0);
+        const removedRows = Number(row?.removed_account_rows || 0);
+        if (missingRows || removedRows) orphanUserRelations.push({
+          table, column, missingAccountRows: missingRows, removedAccountRows: removedRows,
+        });
+      } catch (error) {
+        diagnosticsWarnings.push({ table, code: "USER_REFERENCE_CHECK_FAILED" });
+      }
+    }
+  }
     for (const [table, column] of userReferenceChecks) {
       if (!existing.has(table)) continue;
       try {
