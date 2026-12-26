@@ -353,13 +353,16 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       const cols = await env.DB.prepare('PRAGMA table_info("users")').all();
       const names = new Set((cols.results || []).map(col => col.name));
       if (names.has("telegram_id") && names.has("status")) {
+        const verifiedWithoutDirectoryExpr = existing.has("user_directory")
+          ? `SUM(CASE WHEN status='verified' AND NOT EXISTS(
+              SELECT 1 FROM user_directory d WHERE d.telegram_id=users.telegram_id
+            ) THEN 1 ELSE 0 END)`
+          : "0";
         const row = await env.DB.prepare(`
           SELECT
             SUM(CASE WHEN status='removed' THEN 1 ELSE 0 END) AS removed_users,
             SUM(CASE WHEN status='verified' THEN 1 ELSE 0 END) AS verified_users,
-            SUM(CASE WHEN status='verified' AND NOT EXISTS(
-              SELECT 1 FROM user_directory d WHERE d.telegram_id=users.telegram_id
-            ) THEN 1 ELSE 0 END) AS verified_without_directory
+            ${verifiedWithoutDirectoryExpr} AS verified_without_directory
           FROM users
         `).first();
         accountLifecycle.available = true;
