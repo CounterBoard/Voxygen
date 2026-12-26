@@ -49,6 +49,7 @@ test("territory deletion preserves event payloads with only a territory-name sna
     "DELETE FROM achievement_awards WHERE territory_id=?",
     "DELETE FROM territory_awards WHERE territory_id=?",
     "DELETE FROM gem_spend_log WHERE territory_id=?",
+    "DELETE FROM financial_operations WHERE target_id=?",
     "DELETE FROM city_treasury WHERE territory_id=?",
     "DELETE FROM city_items",
     "DELETE FROM city_customization",
