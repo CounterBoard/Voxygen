@@ -33,6 +33,7 @@ test("territory deletion remains an inspector-only atomic batch with complete re
     "DELETE FROM manager_change_votes",
     "DELETE FROM manager_change_requests",
     "DELETE FROM territory_approval_sessions",
+    "DELETE FROM territory_notification_preferences WHERE territory_id=?",
     "DELETE FROM city_memberships",
     "DELETE FROM territory_managers",
     "UPDATE city_invites SET status='cancelled'",
