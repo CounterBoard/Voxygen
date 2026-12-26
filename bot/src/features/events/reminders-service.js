@@ -17,7 +17,7 @@ export function createEventRemindersService({
     const batch = await env.DB.batch([
       env.DB.prepare(`DELETE FROM event_reminders WHERE event_id IN (SELECT id FROM events WHERE (active=0 AND updated_at<=?) OR event_at<=?)`).bind(cutoff,cutoff),
       env.DB.prepare(`DELETE FROM events WHERE (active=0 AND updated_at<=?) OR event_at<=?`).bind(cutoff,cutoff),
-      env.DB.prepare(`DELETE FROM event_create_requests WHERE created_at<? AND (status<>'completed' OR NOT EXISTS(SELECT 1 FROM events e WHERE e.id=event_create_requests.event_id))`).bind(Number(at || Date.now()) - 30 * 24 * 60 * 60 * 1000),
+      env.DB.prepare(`DELETE FROM event_create_requests WHERE created_at<? AND NOT EXISTS(SELECT 1 FROM events e WHERE e.id=event_create_requests.event_id)`).bind(Number(at || Date.now()) - 30 * 24 * 60 * 60 * 1000),
     ]);
     return Number(batch?.[1]?.meta?.changes || 0);
   }
