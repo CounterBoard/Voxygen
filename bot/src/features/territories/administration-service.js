@@ -226,6 +226,8 @@ async function deleteTerritory(request, env) {
   await ensureWorldTables(env);
   await ensureApprovalSessionsTable(env);
   await ensureEventsTables(env);
+  const territory=await env.DB.prepare(`SELECT name FROM territories WHERE id=? LIMIT 1`).bind(territoryId).first();
+  if(!territory)return json({ok:false,error:'City not found'},404);
   const deleted=await env.DB.batch([
     env.DB.prepare(`DELETE FROM manager_change_votes WHERE request_id IN
       (SELECT id FROM manager_change_requests WHERE territory_id=?)`).bind(territoryId),
@@ -234,7 +236,7 @@ async function deleteTerritory(request, env) {
     env.DB.prepare(`DELETE FROM territory_notification_preferences WHERE territory_id=?`).bind(territoryId),
     // Events are independent historical content: keep their payload and the territory name snapshot in place,
     // but remove the live reference to the territory being deleted.
-    env.DB.prepare(`UPDATE events SET territory_id=NULL,place=(SELECT name FROM territories WHERE id=?),updated_at=? WHERE territory_id=?`).bind(territoryId,Date.now(),territoryId),
+    env.DB.prepare(`UPDATE events SET territory_id=NULL,place=?,updated_at=? WHERE territory_id=?`).bind(territory.name,Date.now(),territoryId),
     env.DB.prepare(`DELETE FROM city_memberships WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM territory_managers WHERE territory_id=?`).bind(territoryId),
     env.DB.prepare(`DELETE FROM city_invites WHERE territory_id=?`).bind(territoryId),
