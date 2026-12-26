@@ -37,6 +37,7 @@ Event retention metadata is also included without exposing event content:
 - `eventCreateRequests` reports reservation counts by status, age bounds, reservations older than 30 days and completed reservations whose event row is already absent. Request keys and Telegram IDs are never returned.
 - `screenshotLifecycle` groups rows by moderation status and reports row counts, inline-image character totals, Telegram file-reference counts and creation-time bounds. It does not expose screenshot authors or image contents.
 - Territory-reference checks include `events` and `territory_notification_preferences`; orphaned territory history includes timestamp bounds where a recognized timestamp column exists.
+- Findings explicitly flag events whose cleanup deadline has passed, completed creation reservations whose event rows are already gone, and rejected screenshots whose image payloads are still retained. The first is a scheduler/cleanup signal; the latter two describe retention state and are not automatic deletion instructions.
 
 These are observations only. They do not decide whether a rejected screenshot or a retained historical record should be deleted. In particular, a completed event-creation reservation whose event is absent is a useful idempotency signal, not a cleanup command.
 
