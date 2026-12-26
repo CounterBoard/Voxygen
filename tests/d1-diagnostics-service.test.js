@@ -150,3 +150,82 @@ test("D1 diagnostics reports safe app-setting metadata, event image volume and s
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\n"));
   assert.ok(!statements.some(sql => /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(sql)));
 });
+
+
+test("D1 diagnostics reports event, request and screenshot retention metadata without reading image payloads", async () => {
+  const statements = [];
+  const tables = ["territories", "events", "event_create_requests", "screenshots"];
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      statements.push(statement);
+      return {
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (statement.includes("SELECT COUNT(*) AS total_rows")) return {
+            total_rows: 2, active_rows: 1, inactive_rows: 1, past_rows: 1, overdue_rows: 1,
+            active_image_characters: 0, inactive_image_characters: 155500,
+          };
+          if (statement.includes("completed_missing_event")) return {
+            total_rows: 3, older_rows: 1, completed_missing_event: 1,
+            oldest_created_at: 1000, newest_created_at: 3000,
+          };
+          if (statement.includes("SUM(LENGTH")) return { total_chars: 155500, max_chars: 155500 };
+          return { row_count: 0, total_chars: 0, max_chars: 0 };
+        },
+        async all() {
+          if (statement.includes("sqlite_master")) return { results: tables.map(name => ({ name })) };
+          if (statement.includes('PRAGMA table_info("events")')) return { results: [
+            { name: "id" }, { name: "event_at" }, { name: "active" }, { name: "created_at" },
+            { name: "updated_at" }, { name: "image_data" }, { name: "territory_id" },
+          ] };
+          if (statement.includes('PRAGMA table_info("event_create_requests")')) return { results: [
+            { name: "event_id" }, { name: "status" }, { name: "created_at" },
+          ] };
+          if (statement.includes('PRAGMA table_info("screenshots")')) return { results: [
+            { name: "status" }, { name: "created_at" }, { name: "image_data" }, { name: "file_id" },
+            { name: "territory_id" },
+          ] };
+          if (statement.includes('PRAGMA table_info("territories")')) return { results: [{ name: "status" }] };
+          if (statement.includes("SELECT status, COUNT(*) AS row_count FROM event_create_requests")) return { results: [
+            { status: "completed", row_count: 3 },
+          ] };
+          if (statement.includes("telegram_file_id_rows")) return { results: [
+            { status: "rejected", row_count: 2, image_characters: 155500, telegram_file_id_rows: 1, oldest_created_at: 1000, newest_created_at: 2000 },
+          ] };
+          if (statement.includes("LENGTH(image_data) AS image_characters")) return { results: [
+            { id: "event-old", event_at: 100, active: 0, created_at: 50, image_characters: 155500 },
+          ] };
+          if (statement.includes("GROUP BY \"status\"")) return { results: [{ status: "rejected", row_count: 2 }] };
+          return { results: [] };
+        },
+      };
+    },
+  };
+  const response = await getD1Diagnostics(
+    new Request("https://voxygen.test/api/admin/diagnostics/d1"),
+    { DB },
+    { requireMainInspector: async () => ({ user: { id: 1 } }), json },
+  );
+  const report = await response.json();
+
+  assert.equal(report.readOnly, true);
+  assert.deepEqual(report.eventLifecycle, {
+    available: true,
+    totalRows: 2,
+    activeRows: 1,
+    inactiveRows: 1,
+    pastRows: 1,
+    overdueForPurgeRows: 1,
+    activeImageCharacters: 0,
+    inactiveImageCharacters: 155500,
+    records: [{ id: "event-old", eventAt: 100, active: false, createdAt: 50, imageCharacters: 155500, hasImage: true }],
+  });
+  assert.equal(report.eventCreateRequests.completedWithoutEvent, 1);
+  assert.equal(report.eventCreateRequests.olderThan30Days, 1);
+  assert.equal(report.screenshotLifecycle.byStatus.rejected.imageCharacters, 155500);
+  assert.equal(report.screenshotLifecycle.byStatus.rejected.telegramFileIdRows, 1);
+  assert.ok(statements.some(sql => sql.includes("LENGTH(image_data) AS image_characters")));
+  assert.ok(!statements.some(sql => /SELECT[^;]*\bimage_data\b\s*(,|FROM)/i.test(sql)));
+  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
+});
