@@ -281,7 +281,7 @@ export function createEventsService({
     }
     const now=Date.now();
     const batch = await env.DB.batch([
-      env.DB.prepare(`UPDATE events SET active=0,updated_at=? WHERE id=? AND active=1
+      env.DB.prepare(`UPDATE events SET active=0,image_data=NULL,updated_at=? WHERE id=? AND active=1
         AND (?=1 OR created_by=?) AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(now,id,role==='main_inspector'?1:0,Number(auth.user.id),Number(auth.user.id)),
       env.DB.prepare(`UPDATE event_reminders SET status='cancelled',claim_token=NULL,updated_at=? WHERE event_id=? AND status IN ('pending','sending') AND changes()=1`).bind(now,id),
     ]);
