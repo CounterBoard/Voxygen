@@ -11,7 +11,6 @@ export function createAccountCleanupService({
 async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCities=[]) {
   const tid=Number(telegramId);
   await ensureManagerChangeTables(env);
-  if(ensureApprovalSessionsTable) await ensureApprovalSessionsTable(env);
   if(ensureGlobalSettingsTable) await ensureGlobalSettingsTable(env);
   // Remove account-owned workflow and idempotency records instead of retaining
   // cancelled rows that no longer serve an active account.
@@ -101,6 +100,7 @@ async function removeManagedUserRelations(env, telegramId) {
   await stage('initialize_personal_tables',async()=>{
     await ensureUserPreferenceTables(env);
     await ensureEventsTables(env);
+    if(ensureApprovalSessionsTable) await ensureApprovalSessionsTable(env);
   });
   const affectedVisualCities=await stage('read_affected_territories',()=>env.DB.prepare(`
     SELECT territory_id FROM city_memberships WHERE telegram_id=?
