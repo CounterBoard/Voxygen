@@ -1,6 +1,7 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 const INVITE_RETENTION_MS = 30 * DAY_MS;
 const MANAGER_CHANGE_RETENTION_MS = 30 * DAY_MS;
+const VISUAL_DISCOUNT_OPERATION_RETENTION_MS = 30 * DAY_MS;
 const APPROVAL_SESSION_RETENTION_MS = DAY_MS;
 const CLEANUP_BATCH_SIZE = 100;
 
@@ -21,6 +22,7 @@ export function createStorageLifecycleCleanupService({
     const now = Number(at) || Date.now();
     const inviteCutoff = now - INVITE_RETENTION_MS;
     const managerChangeCutoff = now - MANAGER_CHANGE_RETENTION_MS;
+    const visualDiscountOperationCutoff = now - VISUAL_DISCOUNT_OPERATION_RETENTION_MS;
     const approvalSessionCutoff = now - APPROVAL_SESSION_RETENTION_MS;
 
     await ensureCleanupTables(env);
@@ -69,6 +71,15 @@ export function createStorageLifecycleCleanupService({
           ORDER BY expires_at ASC
           LIMIT ${CLEANUP_BATCH_SIZE}
         )`).bind(now),
+      // The Telegram update_id protects webhook retries for a bounded window.
+      // Keep unfinished commands for recovery; only terminal commands are purged.
+      env.DB.prepare(`DELETE FROM visual_discount_operations
+        WHERE update_id IN (
+          SELECT update_id FROM visual_discount_operations
+          WHERE status='completed' AND updated_at<?
+          ORDER BY updated_at ASC
+          LIMIT ${CLEANUP_BATCH_SIZE}
+        )`).bind(visualDiscountOperationCutoff),
     ];
 
     const results = await env.DB.batch(statements);
@@ -78,6 +89,7 @@ export function createStorageLifecycleCleanupService({
       cityInvites: Number(results?.[2]?.meta?.changes || 0),
       approvalSessions: Number(results?.[3]?.meta?.changes || 0),
       expiredDiscounts: Number(results?.[4]?.meta?.changes || 0),
+      visualDiscountOperations: Number(results?.[5]?.meta?.changes || 0),
     };
     return {
       deleted,
@@ -87,6 +99,7 @@ export function createStorageLifecycleCleanupService({
         managerChangesBefore: managerChangeCutoff,
         approvalSessionsBefore: approvalSessionCutoff,
         discountsAtOrBefore: now,
+        visualDiscountOperationsBefore: visualDiscountOperationCutoff,
       },
     };
   }
