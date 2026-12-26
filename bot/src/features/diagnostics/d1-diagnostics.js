@@ -42,32 +42,26 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     "city_customization", "city_treasury", "territory_awards", "territory_approval_sessions",
     "manager_change_requests", "gem_spend_log", "achievement_awards", "territory_notification_preferences", "events",
   ];
-  const hasArchive = existing.has("deleted_territories");
   for (const table of territoryRelations) {
     if (!existing.has(table)) continue;
     try {
       const quoted = sqlIdentifier(table);
-      const archivedHistoryTable = ["gem_spend_log", "achievement_awards"].includes(table);
-      const archivedWorkflowTable = ["city_invites", "manager_change_requests"].includes(table);
-      const archiveJoin = hasArchive && (archivedHistoryTable || archivedWorkflowTable) ? `LEFT JOIN deleted_territories a ON a.id=x.territory_id` : "";
-      const archiveFilter = !hasArchive ? "" : archivedHistoryTable ? "AND a.id IS NULL"
-        : archivedWorkflowTable ? "AND (a.id IS NULL OR x.status='pending')" : "";
       const countResult = await env.DB.prepare(`SELECT COUNT(*) AS row_count FROM ${quoted} x
-        LEFT JOIN territories t ON t.id=x.territory_id ${archiveJoin}
-        WHERE x.territory_id IS NOT NULL AND t.id IS NULL ${archiveFilter}`).first();
+        LEFT JOIN territories t ON t.id=x.territory_id
+        WHERE x.territory_id IS NOT NULL AND t.id IS NULL`).first();
       const orphanRows = Number(countResult?.row_count || 0);
       if (orphanRows) {
         const sample = await env.DB.prepare(`SELECT DISTINCT x.territory_id AS id FROM ${quoted} x
-          LEFT JOIN territories t ON t.id=x.territory_id ${archiveJoin}
-          WHERE x.territory_id IS NOT NULL AND t.id IS NULL ${archiveFilter} LIMIT 5`).all();
+          LEFT JOIN territories t ON t.id=x.territory_id
+          WHERE x.territory_id IS NOT NULL AND t.id IS NULL LIMIT 5`).all();
         const orphan = { table, rows: orphanRows, sampleIds: (sample.results || []).map(row => String(row.id)) };
         const tableColumns = await env.DB.prepare(`PRAGMA table_info(${quoted})`).all();
         const availableColumns = new Set((tableColumns.results || []).map(column => column.name));
         const timestampColumn = ["awarded_at", "created_at", "createdAt", "timestamp"].find(name => availableColumns.has(name));
         if (timestampColumn) {
           const dates = await env.DB.prepare(`SELECT MIN(x.${sqlIdentifier(timestampColumn)}) AS oldest, MAX(x.${sqlIdentifier(timestampColumn)}) AS newest
-            FROM ${quoted} x LEFT JOIN territories t ON t.id=x.territory_id ${archiveJoin}
-            WHERE x.territory_id IS NOT NULL AND t.id IS NULL ${archiveFilter}`).first();
+            FROM ${quoted} x LEFT JOIN territories t ON t.id=x.territory_id
+            WHERE x.territory_id IS NOT NULL AND t.id IS NULL`).first();
           orphan.timestampColumn = timestampColumn;
           orphan.oldestTimestamp = dates?.oldest == null ? null : Number(dates.oldest);
           orphan.newestTimestamp = dates?.newest == null ? null : Number(dates.newest);
@@ -76,6 +70,20 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       }
     } catch (error) {
       diagnosticsWarnings.push({ table, code: "ORPHAN_CHECK_FAILED" });
+    }
+  }
+
+  // This table is not part of the current schema inventory. If it exists in a
+  // deployed database, report it as a legacy archive candidate rather than
+  // using it to excuse orphaned territory records.
+  const legacyDeletedTerritoryArchive = { available: false, rows: 0 };
+  if (existing.has("deleted_territories")) {
+    try {
+      const row = await env.DB.prepare(`SELECT COUNT(*) AS row_count FROM deleted_territories`).first();
+      legacyDeletedTerritoryArchive.available = true;
+      legacyDeletedTerritoryArchive.rows = Number(row?.row_count || 0);
+    } catch (error) {
+      diagnosticsWarnings.push({ table: "deleted_territories", code: "LEGACY_ARCHIVE_CHECK_FAILED" });
     }
   }
 
@@ -632,29 +640,6 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
   }
 
   const retainedHistory = {};
-  if (existing.has("deleted_territories")) {
-    for (const table of ["gem_spend_log", "achievement_awards", "city_invites", "manager_change_requests"]) {
-      if (!existing.has(table)) continue;
-      try {
-        const closedWorkflowFilter = ["city_invites", "manager_change_requests"].includes(table) ? "AND x.status<>'pending'" : "";
-        const row = await env.DB.prepare(`SELECT COUNT(*) AS row_count FROM ${sqlIdentifier(table)} x JOIN deleted_territories a ON a.id=x.territory_id WHERE 1=1 ${closedWorkflowFilter}`).first();
-        retainedHistory[table] = Number(row?.row_count || 0);
-      } catch (error) {
-        diagnosticsWarnings.push({ table, code: "ARCHIVE_HISTORY_CHECK_FAILED" });
-      }
-    }
-    if (existing.has("manager_change_votes") && existing.has("manager_change_requests")) {
-      try {
-        const row = await env.DB.prepare(`SELECT COUNT(*) AS row_count FROM manager_change_votes v
-          JOIN manager_change_requests r ON r.id=v.request_id
-          JOIN deleted_territories a ON a.id=r.territory_id
-          WHERE r.status<>'pending'`).first();
-        retainedHistory.manager_change_votes = Number(row?.row_count || 0);
-      } catch (error) {
-        diagnosticsWarnings.push({ table: "manager_change_votes", code: "ARCHIVE_HISTORY_CHECK_FAILED" });
-      }
-    }
-  }
 
   const orphanTerritoryRows = orphanTerritories.reduce((sum, item) => sum + Number(item.rows || 0), 0);
   const orphanRelationRows = extraOrphans.reduce((sum, item) => sum + Number(item.rows || 0), 0);
@@ -706,11 +691,17 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     detail: `Найдено строк: ${orphanRelationRows}.`,
     recommendation: "Сверить таблицы и примеры ID. Это может быть следствием сохранённой истории, а не повреждением данных.",
   });
+  if (legacyDeletedTerritoryArchive.rows) findings.push({
+    severity: "warning", code: "LEGACY_DELETED_TERRITORY_ARCHIVE_NEEDS_CLEANUP",
+    title: "Найдена устаревшая таблица архива территорий",
+    detail: `Строк в deleted_territories: ${legacyDeletedTerritoryArchive.rows}. Эта таблица отсутствует в текущей схеме и не является разрешённым местом хранения удалённых территорий.`,
+    recommendation: "Проверить, какие старые запросы или данные ещё зависят от таблицы. После проверки сделать резервную копию и удалить архивную таблицу вместе с её устаревшими зависимостями.",
+  });
   if (orphanTerritoryRows) findings.push({
     severity: "info", code: "TERRITORY_REFERENCES_WITHOUT_LIVE_TERRITORY",
     title: "Есть записи без действующей территории",
-    detail: `Найдено строк: ${orphanTerritoryRows}. Диагностика отдельно учитывает архив deleted_territories, если он существует.`,
-    recommendation: "Проверить, относятся ли ссылки к намеренно сохранённой истории. Финансовые и наградные записи не удалять без отдельного решения.",
+    detail: `Найдено строк: ${orphanTerritoryRows}. Включая ссылки, совпадающие с legacy-архивом deleted_territories.`,
+    recommendation: "По текущей политике записи от удалённых территорий не должны сохраняться вне названия в событиях. Проверить строки и удалить подтверждённые остатки после резервного копирования.",
   });
   if (eventLifecycle.available && eventLifecycle.overdueForPurgeRows) findings.push({
     severity: "warning", code: "EVENTS_OVERDUE_FOR_PURGE",
@@ -785,6 +776,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     largeDataFields: dataVolumes,
     orphanDataVolumes,
     retainedArchivedHistory: retainedHistory,
+    legacyDeletedTerritoryArchive,
     indexInventory,
     databaseSize: {
       available: false,
