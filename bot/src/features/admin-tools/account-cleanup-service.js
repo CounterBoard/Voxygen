@@ -3,19 +3,34 @@ export function createAccountCleanupService({
   ensureManagerChangeTables,
   ensureUserPreferenceTables,
   ensureEventsTables,
+  ensureGlobalSettingsTable,
   hideRecruitmentIfContactLost,
   reconcileTerritoryVisualEquipment,
 } = {}) {
 async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCities=[]) {
   const tid=Number(telegramId);
   await ensureManagerChangeTables(env);
+  if(ensureGlobalSettingsTable) await ensureGlobalSettingsTable(env);
   // Remove account-owned workflow and idempotency records instead of retaining
   // cancelled rows that no longer serve an active account.
   await env.DB.prepare(`DELETE FROM manager_change_votes WHERE request_id IN
     (SELECT id FROM manager_change_requests WHERE target_telegram_id=? OR initiator_telegram_id=?)`).bind(tid,tid).run();
   await env.DB.prepare(`DELETE FROM manager_change_votes WHERE voter_telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM manager_change_requests WHERE target_telegram_id=? OR initiator_telegram_id=?`).bind(tid,tid).run();
+  await env.DB.prepare(`UPDATE inspectors SET added_by=NULL WHERE added_by=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM inspectors WHERE telegram_id=?`).bind(tid).run();
+  // Detach audit metadata on shared records without deleting the shared records themselves.
+  await env.DB.prepare(`UPDATE territory_managers SET granted_by=0 WHERE granted_by=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE territories SET requested_by_id=0 WHERE requested_by_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE territory_awards SET awarded_by_telegram_id=0 WHERE awarded_by_telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE customization_categories SET created_by=0 WHERE created_by=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE customization_items SET created_by=0 WHERE created_by=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE telegram_award_packs SET added_by_telegram_id=0 WHERE added_by_telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE customization_discounts SET updated_by_telegram_id=NULL WHERE updated_by_telegram_id=?`).bind(tid).run();
+  if(ensureGlobalSettingsTable){
+    await env.DB.prepare(`UPDATE theme_access_settings SET updated_by=0 WHERE updated_by=?`).bind(tid).run();
+    await env.DB.prepare(`UPDATE global_setting_overrides SET updated_by=0 WHERE updated_by=?`).bind(tid).run();
+  }
   await env.DB.prepare(`DELETE FROM user_items WHERE telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM user_currency WHERE telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM financial_operations WHERE telegram_id=?`).bind(tid).run();
