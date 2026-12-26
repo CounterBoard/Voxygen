@@ -127,6 +127,7 @@ test("event deletion rechecks creator and account lock; reminder cancellation re
   assert.equal(result.body.status, "deleted");
   assert.match(calls.batch[0].sql, /created_by=\?/);
   assert.match(calls.batch[0].sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
+  assert.match(calls.batch[0].sql, /image_data=NULL/);
   assert.match(calls.batch[1].sql, /changes\(\)=1/);
 });
 
