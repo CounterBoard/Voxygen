@@ -19,7 +19,7 @@ The current schema/initializer sources declare 44 application tables. The Cloudf
 |---|---|---|
 | Identity and access | `users`, `user_directory`, `pre_registered_users`, `inspectors`, `account_deletion_locks` | Preserve active identities and the user directory. Hidden/pre-registered records need a clear expiry or removal rule. Deletion locks are temporary safety guards; failed deletions need monitored recovery. |
 | Territories and membership | `territories`, `recruitment`, `city_memberships`, `territory_managers`, `city_invites`, `territory_notification_preferences`, `territory_approval_sessions`, `manager_change_requests`, `manager_change_votes` | Keep current territories, memberships and manager assignments. Invites, approval sessions, votes and manager-change requests are workflow records and need bounded retention. |
-| Events | `events`, `event_reminders`, `event_create_requests` | Events survive creator-account deletion with all entered values intact. When a territory is deleted, its events survive but retain only the territory name as a historical snapshot; the live territory relationship and all other territory-owned data are removed. Events are removed only by the existing age-based purge or an explicit main-inspector action. Reminders remain attached to surviving events; reminders belonging to a deleted account are removed. Request keys are temporary idempotency records. |
+| Events | `events`, `event_reminders`, `event_create_requests` | Events survive creator-account deletion with all entered values intact. When a territory is deleted, its events survive but retain only the territory name as a historical snapshot; the live territory relationship and all other territory-owned data are removed. Events are removed by their creator or the main inspector through immediate physical deletion, or by the existing age-based purge. An explicit deletion also removes every event reminder; the compact `event_create_requests` idempotency key may remain for at most 30 days to prevent delayed client retries from recreating a deliberately deleted event. Reminders remain attached to surviving events; reminders belonging to a deleted account are removed. Request keys are temporary idempotency records. |
 | Community content and scores | `ratings`, `inspector_ratings`, `comments`, `comment_replies`, `screenshots` | Territory deletion removes territory-scoped content. Account deletion preserves authored reviews/comments (including replies), screenshot records and events only. It deletes both player and inspector ratings, along with all other account-linked operational/history records. Preserve screenshot and review author snapshots. Rejected screenshots are deleted immediately by both moderation paths. Retained author attribution must not be reassigned when Telegram IDs are reused. Telegram-hosted media cleanup remains a separate dependency to solve. |
 | Currency and financial records | `user_currency`, `city_treasury`, `financial_operations`, `bank_transactions`, `gem_spend_log`, `visual_discount_operations` | Balances are operational state. Account-owned financial operations and gem-spend rows are deleted with the account; territory treasury and territory-owned spend rows are deleted with the territory. Do not retain actor-linked operational rows after account deletion. |
 | Catalog, inventory and achievements | `customization_categories`, `customization_items`, `customization_discounts`, `city_customization`, `city_items`, `user_items`, `achievement_awards` | Active catalog/configuration and currently owned items are operational. Expired discounts and orphaned inventory/achievement references need cleanup rules. |
@@ -47,7 +47,7 @@ A target schema should add database-level constraints where the relationship is 
 
 ### Territory deletion
 
-The deletion service removes territory-scoped memberships, managers, invitations, notification preferences, comments/replies, ratings, screenshots, achievement awards, city items and customization, and then the territory itself.
+The deletion service removes territory-scoped memberships, managers, invitations, notification preferences, comments/replies, ratings, screenshots, achievement awards, territory awards, territory treasury, gem-spend rows, territory-targeted financial operation keys, city items and customization, and then the territory itself. Recruitment and territory awards also have database-level territory cascades.
 
 The current audit branch additionally:
 - preserves events and their reminders when deleting a territory, sets `events.territory_id=NULL`, and keeps the territory name in the event's existing `place` snapshot;
@@ -56,7 +56,7 @@ The current audit branch additionally:
 
 These changes affect future application operations only. Existing orphan rows in D1 are not retroactively deleted.
 
-`gem_spend_log` and `financial_operations` rows whose `target_id` is the deleted territory are removed with it. Territory deletion also removes the territory treasury and territory awards. The only territory information retained is its name snapshot inside surviving events.
+`gem_spend_log` and `financial_operations` rows whose `target_id` is the deleted territory are removed with it. Territory deletion also removes the territory treasury and territory awards. The only territory information retained is its name snapshot inside surviving events. The events API uses that snapshot when the live territory row is gone.
 
 ### Account deletion
 
@@ -81,7 +81,7 @@ Remaining dependencies and verification:
 6. Territory ownership handoff is an intentional transfer of active territory responsibility, not a transfer of the deleted user's personal content. Account cleanup now detaches shared-record attribution fields (`territory_managers.granted_by`, `territories.requested_by_id`, `territory_awards.awarded_by_telegram_id`, catalog creators, award-pack creators, discount updaters and global-setting updaters) to a non-account value or NULL. Continue auditing any newly introduced account-reference columns.
 ### Events and screenshots
 
-- Expired/deleted events are purged with reminders; event creation request keys are retained for 30 days when their event no longer exists.
+- Expired events are physically purged with their reminders. Explicit creator/main-inspector deletion now physically removes the event and all reminders immediately; the small event-creation idempotency key is retained for at most 30 days after the event disappears.
 - Rejected screenshot rows are now deleted immediately after final rejection, including their Telegram `file_id` and legacy `image_data`.
 - Deleting a `file_id` from D1 removes Voxygen's reference; it does not delete media from Telegram.
 - `screenshots.image_data` cannot yet be dropped safely: the screenshot retrieval path still reads and serves this field when populated. A legacy upload path can still write it. First retire that path and verify existing approved screenshots have no required inline payload.
@@ -95,7 +95,7 @@ The next diagnostics revision reports, without exposing Telegram IDs:
 - historical references to absent users in territory ownership, membership, events, reminders, ratings, comments, replies, screenshots, permissions, awards, inventory, and accounting/workflow tables;
 - pending invitations older than 30 days, terminal invitations older than 30 days, expired manager-change requests, old terminal manager-change requests, and abandoned approval sessions older than 24 hours.
 
-These are review signals only. The diagnostics endpoint remains read-only; it does not purge rows or release deletion locks. Unit tests cover the new metadata and verify that the endpoint issues only SELECT/PRAGMA statements.
+These are review signals only. The diagnostics endpoint remains read-only; it does not purge rows or release deletion locks. Retained author references in comments, replies and screenshots are reported by the author-history section rather than misclassified as orphan operational relations. The reserved `0` sentinel used to detach deleted-account attribution is excluded from missing-account checks. Other shared metadata references are now included in the account-reference audit.
 
 ## Priority findings for the next audit pass
 
