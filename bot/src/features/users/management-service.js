@@ -285,7 +285,7 @@ async function deleteManagedUser(request, env, userDirectoryId) {
     }
   }
   const pre=await env.DB.prepare(`SELECT id FROM pre_registered_users WHERE id=? AND hidden=0 LIMIT 1`).bind(userDirectoryId).first();
-  if(pre){await env.DB.prepare(`UPDATE pre_registered_users SET hidden=1,updated_at=? WHERE id=?`).bind(Date.now(),userDirectoryId).run();return json({ok:true})}
+  if(pre){await env.DB.prepare(`DELETE FROM pre_registered_users WHERE id=?`).bind(userDirectoryId).run();return json({ok:true})}
   return json({ok:false,error:'Пользователь не найден'},404);
 }
 
