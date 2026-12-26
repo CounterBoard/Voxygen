@@ -60,7 +60,19 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
         const sample = await env.DB.prepare(`SELECT DISTINCT x.territory_id AS id FROM ${quoted} x
           LEFT JOIN territories t ON t.id=x.territory_id ${archiveJoin}
           WHERE x.territory_id IS NOT NULL AND t.id IS NULL ${archiveFilter} LIMIT 5`).all();
-        orphanTerritories.push({ table, rows: orphanRows, sampleIds: (sample.results || []).map(row => String(row.id)) });
+        const orphan = { table, rows: orphanRows, sampleIds: (sample.results || []).map(row => String(row.id)) };
+        const tableColumns = await env.DB.prepare(`PRAGMA table_info(${quoted})`).all();
+        const availableColumns = new Set((tableColumns.results || []).map(column => column.name));
+        const timestampColumn = ["awarded_at", "created_at", "createdAt", "timestamp"].find(name => availableColumns.has(name));
+        if (timestampColumn) {
+          const dates = await env.DB.prepare(`SELECT MIN(x.${sqlIdentifier(timestampColumn)}) AS oldest, MAX(x.${sqlIdentifier(timestampColumn)}) AS newest
+            FROM ${quoted} x LEFT JOIN territories t ON t.id=x.territory_id ${archiveJoin}
+            WHERE x.territory_id IS NOT NULL AND t.id IS NULL ${archiveFilter}`).first();
+          orphan.timestampColumn = timestampColumn;
+          orphan.oldestTimestamp = dates?.oldest == null ? null : Number(dates.oldest);
+          orphan.newestTimestamp = dates?.newest == null ? null : Number(dates.newest);
+        }
+        orphanTerritories.push(orphan);
       }
     } catch (error) {
       diagnosticsWarnings.push({ table, code: "ORPHAN_CHECK_FAILED" });
@@ -123,16 +135,17 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
         const imageColumn = names.has("image_data") ? "image_data" : null;
         const cutoff = Date.now() - 24 * 60 * 60 * 1000;
         const imageExpr = imageColumn ? "LENGTH(image_data)" : "0";
+        const inactiveExpiry = names.has("updated_at") ? "(active=0 AND updated_at<=?) OR event_at<=?" : "event_at<=?";
         const aggregate = await env.DB.prepare(`
           SELECT COUNT(*) AS total_rows,
             SUM(CASE WHEN active=1 THEN 1 ELSE 0 END) AS active_rows,
             SUM(CASE WHEN active<>1 OR active IS NULL THEN 1 ELSE 0 END) AS inactive_rows,
             SUM(CASE WHEN event_at<=? THEN 1 ELSE 0 END) AS past_rows,
-            SUM(CASE WHEN event_at<=? THEN 1 ELSE 0 END) AS overdue_rows,
+            SUM(CASE WHEN ${inactiveExpiry} THEN 1 ELSE 0 END) AS overdue_rows,
             COALESCE(SUM(CASE WHEN active=1 THEN ${imageExpr} ELSE 0 END),0) AS active_image_characters,
             COALESCE(SUM(CASE WHEN active<>1 OR active IS NULL THEN ${imageExpr} ELSE 0 END),0) AS inactive_image_characters
           FROM events
-        `).bind(Date.now(), cutoff).first();
+        `).bind(...(names.has("updated_at") ? [Date.now(), cutoff, cutoff] : [Date.now(), cutoff])).first();
         const selected = ["id", "event_at", "active"];
         if (createdColumn) selected.push(createdColumn);
         if (imageColumn) selected.push("LENGTH(image_data) AS image_characters");
