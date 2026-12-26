@@ -6,6 +6,9 @@ const managerReads = await readFile(new URL("../bot/src/features/territories/man
 const metrics = await readFile(new URL("../bot/src/features/territories/metrics-service.js", import.meta.url), "utf8");
 const administration = await readFile(new URL("../bot/src/features/territories/administration-service.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../bot/src/worker.js", import.meta.url), "utf8");
+const accountCleanup = await readFile(new URL("../bot/src/features/admin-tools/account-cleanup-service.js", import.meta.url), "utf8");
+const identityTransfer = await readFile(new URL("../bot/src/features/users/identity-transfer-service.js", import.meta.url), "utf8");
+const eventsSchema = await readFile(new URL("../bot/src/db/initializers/events-schema.js", import.meta.url), "utf8");
 
 test("territory manager reads preserve approved-city filtering, deterministic order and owner-first deduplication", () => {
   assert.ok(managerReads.includes("status='approved'"));
@@ -58,4 +61,26 @@ test("territory deletion preserves events and reminders while cleaning territory
     "creation request keys remain temporarily for the 30-day idempotency window");
   assert.ok(worker.includes("deleteTerritory,"));
   assert.match(worker, /createTerritoryAdministrationService\(\{[\s\S]*?ensureEventsTables,/);
+});
+
+
+test("account deletion keeps authored content and events, deletes ratings and detaches event creator identity", () => {
+  assert.ok(accountCleanup.includes("UPDATE comments SET author_mc_nickname=COALESCE(author_mc_nickname,?)"));
+  assert.ok(accountCleanup.includes("UPDATE screenshots SET author_mc_nickname=COALESCE(author_mc_nickname,?)"));
+  assert.ok(accountCleanup.includes("DELETE FROM ratings WHERE telegram_id=?"));
+  assert.ok(accountCleanup.includes("DELETE FROM inspector_ratings WHERE telegram_id=?"));
+  assert.ok(accountCleanup.includes("UPDATE events SET created_by=0 WHERE created_by=?"));
+  assert.ok(!accountCleanup.includes("DELETE FROM comments WHERE telegram_id=?"));
+  assert.ok(!accountCleanup.includes("DELETE FROM screenshots WHERE telegram_id=?"));
+  assert.ok(!accountCleanup.includes("DELETE FROM events WHERE created_by=?"));
+  assert.ok(eventsSchema.includes("DROP TRIGGER IF EXISTS guard_events_deletion_lock_update"));
+  assert.ok(eventsSchema.includes("WHERE telegram_id=NEW.created_by"));
+});
+
+test("identity transfer refuses a destination Telegram ID with retained author history", () => {
+  assert.ok(identityTransfer.includes("has_comments"));
+  assert.ok(identityTransfer.includes("has_replies"));
+  assert.ok(identityTransfer.includes("has_screenshots"));
+  assert.ok(identityTransfer.includes("has_events"));
+  assert.ok(identityTransfer.includes("Перенос отменён без изменений"));
 });
