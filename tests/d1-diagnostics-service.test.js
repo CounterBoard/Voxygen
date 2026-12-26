@@ -162,13 +162,13 @@ test("D1 diagnostics reports event, request and screenshot retention metadata wi
       return {
         bind(...values) { this.values = values; return this; },
         async first() {
-          if (statement.includes("SELECT COUNT(*) AS total_rows")) return {
-            total_rows: 2, active_rows: 1, inactive_rows: 1, past_rows: 1, overdue_rows: 1,
-            active_image_characters: 0, inactive_image_characters: 155500,
-          };
           if (statement.includes("completed_missing_event")) return {
             total_rows: 3, older_rows: 1, completed_missing_event: 1,
             oldest_created_at: 1000, newest_created_at: 3000,
+          };
+          if (statement.includes("SELECT COUNT(*) AS total_rows")) return {
+            total_rows: 2, active_rows: 1, inactive_rows: 1, past_rows: 1, overdue_rows: 1,
+            active_image_characters: 0, inactive_image_characters: 155500,
           };
           if (statement.includes("SUM(LENGTH")) return { total_chars: 155500, max_chars: 155500 };
           return { row_count: 0, total_chars: 0, max_chars: 0 };
