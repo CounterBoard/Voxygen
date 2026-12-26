@@ -617,6 +617,7 @@ const {
   requireUser,
   requireMainInspector,
   ensureWorldTables,
+  ensureEventsTables,
   ensureManagerChangeTables,
   ensureApprovalSessionsTable,
   isTerritoryManager,
