@@ -469,10 +469,10 @@ test("D1 diagnostics does not excuse orphan territory rows because a legacy dele
         bind(...values) { this.values = values; return this; },
         async first() {
           if (statement.includes("COUNT(*) AS row_count FROM deleted_territories")) return { row_count: 3 };
-          if (statement.includes('FROM "gem_spend_log" x') && statement.includes("LEFT JOIN territories")) return { row_count: 2 };
           if (statement.includes("MIN(x.") && statement.includes('FROM "gem_spend_log" x')) {
             return { oldest: 1000, newest: 2000 };
           }
+          if (statement.includes('FROM "gem_spend_log" x') && statement.includes("LEFT JOIN territories")) return { row_count: 2 };
           return { row_count: 0 };
         },
         async all() {
