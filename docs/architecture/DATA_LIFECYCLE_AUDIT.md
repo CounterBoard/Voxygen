@@ -71,7 +71,7 @@ Identity transfer is a distinct operation: it moves active relations and selecte
 - `screenshots.image_data` cannot yet be dropped safely: the screenshot retrieval path still reads and serves this field when populated. A legacy upload path can still write it. First retire that path and verify existing approved screenshots have no required inline payload.
 - Current direct screenshot uploads use Telegram `file_id` and write `image_data=NULL`.
 
-## Additional read-only diagnostics being added
+## Additional read-only diagnostics implemented in this audit branch
 
 The next diagnostics revision reports, without exposing Telegram IDs:
 - legacy `users.status='removed'` rows and mismatches between verified users and visible `user_directory` entries;
@@ -79,7 +79,7 @@ The next diagnostics revision reports, without exposing Telegram IDs:
 - historical references to absent users in events, ratings, comments, replies, screenshots and accounting/workflow tables;
 - pending invitations older than 30 days, terminal invitations older than 30 days, expired manager-change requests, old terminal manager-change requests, and abandoned approval sessions older than 24 hours.
 
-These are review signals only. The diagnostics endpoint remains read-only; it does not purge rows or release deletion locks.
+These are review signals only. The diagnostics endpoint remains read-only; it does not purge rows or release deletion locks. Unit tests cover the new metadata and verify that the endpoint issues only SELECT/PRAGMA statements.
 
 ## Priority findings for the next audit pass
 
