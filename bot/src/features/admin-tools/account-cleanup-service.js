@@ -34,7 +34,8 @@ async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCitie
   await env.DB.prepare(`DELETE FROM user_items WHERE telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM user_currency WHERE telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM financial_operations WHERE telegram_id=?`).bind(tid).run();
-  await env.DB.prepare(`DELETE FROM bank_transactions WHERE actor_telegram_id=? OR target_telegram_id=?`).bind(tid,tid).run();
+  await env.DB.prepare(`DELETE FROM bank_transactions WHERE actor_telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=NULL,target_query='' WHERE target_telegram_id=? AND actor_telegram_id<>?`).bind(tid,tid).run();
   await env.DB.prepare(`DELETE FROM gem_spend_log WHERE telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM visual_discount_operations WHERE actor_telegram_id=?`).bind(tid).run();
   // Ratings are derived contributions, not retained authored content.
