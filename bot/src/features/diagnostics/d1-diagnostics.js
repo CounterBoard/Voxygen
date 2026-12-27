@@ -335,69 +335,6 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     diagnosticsWarnings.push({ code: "FOREIGN_KEY_CHECK_FAILED" });
   }
 
-  // Author-history inventory is aggregate-only: never expose Telegram IDs, usernames,
-  // nicknames, comment text, or screenshot metadata. This supplies age and ownership
-  // counts for the identity audit without changing schema or stored records.
-  const authorHistory = { available: false, tables: [] };
-  const authorHistoryTables = ["comments", "comment_replies", "ratings", "inspector_ratings", "screenshots"];
-  for (const table of authorHistoryTables) {
-    if (!existing.has(table)) continue;
-    try {
-      const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
-      const names = new Set((cols.results || []).map(col => col.name));
-      if (!names.has("telegram_id")) continue;
-      const hasCreatedAt = names.has("created_at");
-      const hasNicknameSnapshot = names.has("author_mc_nickname");
-      const ageColumns = hasCreatedAt ? `,
-        SUM(CASE WHEN created_at<? THEN 1 ELSE 0 END) AS older_30_days,
-        SUM(CASE WHEN created_at<? THEN 1 ELSE 0 END) AS older_90_days,
-        SUM(CASE WHEN created_at<? THEN 1 ELSE 0 END) AS older_365_days,
-        MIN(created_at) AS oldest_created_at,
-        MAX(created_at) AS newest_created_at` : ", 0 AS older_30_days, 0 AS older_90_days, 0 AS older_365_days, NULL AS oldest_created_at, NULL AS newest_created_at";
-      const nicknameColumn = hasNicknameSnapshot
-        ? `, SUM(CASE WHEN TRIM(COALESCE(author_mc_nickname,''))='' THEN 1 ELSE 0 END) AS missing_nickname_snapshot`
-        : ", NULL AS missing_nickname_snapshot";
-      const userJoinColumns = existing.has("users")
-        ? `,
-          SUM(CASE WHEN telegram_id IS NOT NULL AND NOT EXISTS(
-            SELECT 1 FROM users u WHERE u.telegram_id=x.telegram_id
-          ) THEN 1 ELSE 0 END) AS missing_account_rows,
-          SUM(CASE WHEN EXISTS(
-            SELECT 1 FROM users u WHERE u.telegram_id=x.telegram_id AND u.status='removed'
-          ) THEN 1 ELSE 0 END) AS removed_account_rows,
-          SUM(CASE WHEN EXISTS(
-            SELECT 1 FROM users u WHERE u.telegram_id=x.telegram_id AND u.status='verified'
-          ) THEN 1 ELSE 0 END) AS verified_account_rows`
-        : ", NULL AS missing_account_rows, NULL AS removed_account_rows, NULL AS verified_account_rows";
-      const query = `SELECT COUNT(*) AS total_rows,
-        COUNT(DISTINCT telegram_id) AS distinct_authors,
-        SUM(CASE WHEN telegram_id IS NULL THEN 1 ELSE 0 END) AS rows_without_author
-        ${userJoinColumns}${nicknameColumn}${ageColumns}
-        FROM ${sqlIdentifier(table)} x`;
-      const binds = hasCreatedAt ? [Date.now() - 30 * 24 * 60 * 60 * 1000, Date.now() - 90 * 24 * 60 * 60 * 1000, Date.now() - 365 * 24 * 60 * 60 * 1000] : [];
-      const row = await env.DB.prepare(query).bind(...binds).first();
-      authorHistory.tables.push({
-        table,
-        rows: Number(row?.total_rows || 0),
-        distinctAuthors: Number(row?.distinct_authors || 0),
-        rowsWithoutAuthor: Number(row?.rows_without_author || 0),
-        missingAccountRows: row?.missing_account_rows == null ? null : Number(row.missing_account_rows),
-        removedAccountRows: Number(row?.removed_account_rows || 0),
-        verifiedAccountRows: row?.verified_account_rows == null ? null : Number(row.verified_account_rows),
-        nicknameSnapshotColumn: hasNicknameSnapshot ? "author_mc_nickname" : null,
-        rowsMissingNicknameSnapshot: row?.missing_nickname_snapshot == null ? null : Number(row.missing_nickname_snapshot),
-        olderThan30Days: Number(row?.older_30_days || 0),
-        olderThan90Days: Number(row?.older_90_days || 0),
-        olderThan365Days: Number(row?.older_365_days || 0),
-        oldestCreatedAt: row?.oldest_created_at == null ? null : Number(row.oldest_created_at),
-        newestCreatedAt: row?.newest_created_at == null ? null : Number(row.newest_created_at),
-      });
-      authorHistory.available = true;
-    } catch (error) {
-      diagnosticsWarnings.push({ table, code: "AUTHOR_HISTORY_CHECK_FAILED" });
-    }
-  }
-
   const statusCounts = {};
   for (const [table, column] of [["territories", "status"], ["users", "status"], ["screenshots", "status"], ["city_invites", "status"], ["manager_change_requests", "status"]]) {
     if (!existing.has(table)) continue;
@@ -484,14 +421,11 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     }
   }
 
-  // Historical records may intentionally outlive an account, but must not retain
-  // a dangling Telegram ID without being visible in diagnostics. Return counts only.
+  // Account-owned rows must not outlive their account. User-authored comments,
+  // replies, screenshots and ratings are included as legacy cleanup candidates;
+  // events are the explicit exception and use creator sentinel 0 after deletion.
   const orphanUserRelations = [];
   if (existing.has("users")) {
-    // Retained content authors may outlive their account by design. Their IDs
-    // are measured by authorHistory below, not misreported as broken operational
-    // relations. Zero is the explicit non-account sentinel used when detaching
-    // attribution from shared records during account deletion.
     const userReferenceChecks = [
       { table: "territories", column: "owner_telegram_id" },
       { table: "territories", column: "requested_by_id", sentinel: 0 },
@@ -502,6 +436,9 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       { table: "events", column: "created_by", sentinel: 0 },
       { table: "event_reminders", column: "telegram_id" },
       { table: "event_create_requests", column: "telegram_id" },
+      { table: "comments", column: "telegram_id" },
+      { table: "comment_replies", column: "telegram_id" },
+      { table: "screenshots", column: "telegram_id" },
       { table: "ratings", column: "telegram_id" },
       { table: "inspector_ratings", column: "telegram_id" },
       { table: "inspectors", column: "telegram_id" },
@@ -702,8 +639,6 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     }
   }
 
-  const retainedHistory = {};
-
   const orphanTerritoryRows = orphanTerritories.reduce((sum, item) => sum + Number(item.rows || 0), 0);
   const orphanRelationRows = extraOrphans.reduce((sum, item) => sum + Number(item.rows || 0), 0);
   const largeValues = dataVolumes.filter(item => Number(item.largestValueCharacters || 0) >= 50000);
@@ -727,18 +662,10 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     recommendation: "Проверить этап незавершённого удаления и только после восстановления связей снять блокировку. Не удалять lock автоматически.",
   });
   if (orphanUserRelations.length) findings.push({
-    severity: "info", code: "HISTORICAL_ROWS_REFERENCE_MISSING_USERS",
-    title: "Исторические записи ссылаются на отсутствующие аккаунты",
+    severity: "warning", code: "ACCOUNT_ROWS_REFERENCE_MISSING_USERS",
+    title: "Аккаунтные записи ссылаются на отсутствующих пользователей",
     detail: `Таблиц с такими ссылками: ${orphanUserRelations.length}; строк без аккаунта: ${orphanUserRelations.reduce((sum, item) => sum + item.missingAccountRows, 0)}; строк со статусом removed: ${orphanUserRelations.reduce((sum, item) => sum + item.removedAccountRows, 0)}.`,
-    recommendation: "Определить для каждой таблицы: удалить запись, обезличить автора или сохранить связь как финансовую/аудиторскую историю.",
-  });
-  const authorHistoryNeedsReview = authorHistory.tables.some(item => item.rowsWithoutAuthor || item.rowsMissingNicknameSnapshot);
-  if (authorHistoryNeedsReview) findings.push({
-    severity: "info", code: "AUTHOR_HISTORY_NEEDS_REVIEW",
-    title: "Историческое авторство требует проверки",
-    detail: authorHistory.tables.filter(item => item.rowsWithoutAuthor || item.rowsMissingNicknameSnapshot)
-      .map(item => `${item.table}: без автора ${item.rowsWithoutAuthor}; без снимка никнейма ${item.rowsMissingNicknameSnapshot ?? "поле отсутствует"}.`).join(" "),
-    recommendation: "Перед отделением исторического авторства от Telegram ID определить внутренний идентификатор автора и правила восстановления прав. Диагностика не изменяет данные.",
+    recommendation: "Комментарии, ответы, рейтинги и скриншоты не должны переживать удаление автора: их legacy-остатки удалить после резервного копирования и проверки зависимостей. События сохранить с created_by=0; банковские записи и финансовые ключи проверять отдельно по правилам финансовой истории, не удалять автоматически.",
   });
   if (workflowLifecycle.pendingInvitesOlderThan30Days || workflowLifecycle.legacyTerminalInvites
     || workflowLifecycle.pendingManagerChangesPastExpiry || workflowLifecycle.legacyTerminalManagerChanges
@@ -832,7 +759,6 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     eventCreateRequests,
     screenshotLifecycle,
     accountLifecycle,
-    authorHistory,
     orphanUserRelations,
     workflowLifecycle,
     orphanTerritories,
@@ -840,7 +766,6 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     foreignKeyViolations,
     largeDataFields: dataVolumes,
     orphanDataVolumes,
-    retainedArchivedHistory: retainedHistory,
     legacyDeletedTerritoryArchive,
     indexInventory,
     databaseSize: {
