@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createTreasuryService } from "../bot/src/features/treasury/service.js";
 
-function makeDb({ existing = null, saved = null, locked = false, batchError = null } = {}) {
+function makeDb({ existing = null, saved = null, locked = false, batchError = null, accountCreatedAt = 1700000000000 } = {}) {
   const calls = [];
   let operationReads = 0;
   const db = {
@@ -19,6 +19,9 @@ function makeDb({ existing = null, saved = null, locked = false, batchError = nu
           if (this.sql.includes("SELECT operation_id,telegram_id,operation_type,target_id,amount,status FROM financial_operations")) {
             operationReads += 1;
             return operationReads === 1 ? existing : saved;
+          }
+          if (this.sql.includes("SELECT created_at FROM users WHERE telegram_id=? AND status='verified'")) {
+            return accountCreatedAt == null ? null : { created_at: accountCreatedAt };
           }
           if (this.sql.includes("SELECT 1 AS locked FROM account_deletion_locks")) {
             return locked ? { locked: 1 } : null;
@@ -80,6 +83,59 @@ test("new financial transfers batch idempotency record, debit, credit and final 
   assert.equal(batch.statements[1].sql, "DEBIT");
   assert.equal(batch.statements[2].sql, "CREDIT");
   assert.match(batch.statements[3].sql, /UPDATE financial_operations SET status=CASE/);
+});
+
+test("a legacy key may replay an existing result but cannot create a new financial operation", async () => {
+  const existing = {
+    operation_id: "operation-1234", telegram_id: 1001,
+    operation_type: "treasury_deposit", target_id: "territory-1",
+    amount: 50, status: "completed",
+  };
+  const existingDb = makeDb({ existing });
+  const service = createTreasuryService();
+  const replay = await service.executeIdempotentFinancialTransfer(
+    { DB: existingDb.DB },
+    transferArgs(existingDb.DB, { requireAccountGeneration: true, legacyOperationKey: true }),
+  );
+  assert.equal(replay.status, "completed");
+  assert.equal(replay.replayed, true);
+  assert.equal(existingDb.calls.some(call => call.method === "batch"), false);
+
+  const missingDb = makeDb();
+  const stale = await service.executeIdempotentFinancialTransfer(
+    { DB: missingDb.DB },
+    transferArgs(missingDb.DB, { requireAccountGeneration: true, legacyOperationKey: true }),
+  );
+  assert.equal(stale.status, 409);
+  assert.equal(stale.code, "STALE_IDEMPOTENCY_KEY");
+  assert.equal(missingDb.calls.some(call => call.method === "batch"), false);
+});
+
+test("new browser financial operations require the current account creation timestamp", async () => {
+  const db = makeDb({ accountCreatedAt: 1700000000000 });
+  const service = createTreasuryService();
+  const mismatch = await service.executeIdempotentFinancialTransfer(
+    { DB: db.DB },
+    transferArgs(db.DB, {
+      requireAccountGeneration: true,
+      accountCreatedAt: 1699999999999,
+    }),
+  );
+  assert.equal(mismatch.status, 409);
+  assert.equal(mismatch.code, "ACCOUNT_GENERATION_MISMATCH");
+  assert.equal(db.calls.some(call => call.method === "batch"), false);
+
+  const valid = await service.executeIdempotentFinancialTransfer(
+    { DB: db.DB },
+    transferArgs(db.DB, {
+      operationId: "operation-5678",
+      requireAccountGeneration: true,
+      accountCreatedAt: 1700000000000,
+    }),
+  );
+  assert.equal(valid.status, "completed");
+  assert.equal(valid.replayed, false);
+  assert.equal(db.calls.filter(call => call.method === "batch").length, 1);
 });
 
 test("a matching operation ID replays without a second D1 batch", async () => {
@@ -177,6 +233,7 @@ function createTreasuryRouteHarness() {
             operationReads += 1;
             return operationReads === 1 ? null : operation;
           }
+          if (this.sql.includes("SELECT created_at FROM users WHERE telegram_id=? AND status='verified'")) return { created_at: 1700000000000 };
           if (this.sql.includes("SELECT balance FROM city_treasury")) return { balance: 75 };
           if (this.sql.includes("SELECT balance FROM user_currency")) return { balance: 75 };
           if (this.sql.includes("SELECT mc_nickname FROM users")) return { mc_nickname: "Player" };
@@ -212,7 +269,7 @@ async function runTreasuryRoute(service, DB, route) {
   const request = new Request("https://voxygen.test/api/treasury/" + route, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ territoryId: "territory-1", amount: 25, operationId: "operation-1234" }),
+    body: JSON.stringify({ territoryId: "territory-1", amount: 25, operationId: "operation-1234", accountCreatedAt: 1700000000000, legacyOperationKey: false }),
   });
   const method = route === "deposit" ? "treasuryDeposit" : route === "donate" ? "treasuryDonate" : "treasuryWithdraw";
   return service[method](request, { DB });
