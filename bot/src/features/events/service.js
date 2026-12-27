@@ -99,22 +99,27 @@ export function createEventsService({
     const creatorId = Number(auth.user.id);
     const deletionLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(creatorId).first();
     if(deletionLock)return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
-    const creatorIdentity=await env.DB.prepare(`
-      SELECT COALESCE(
-        (SELECT created_at FROM users WHERE telegram_id=? LIMIT 1),
-        (SELECT created_at FROM inspectors WHERE telegram_id=? LIMIT 1)
-      ) AS created_at
-    `).bind(creatorId,creatorId).first();
-    const accountGeneration=Number(creatorIdentity?.created_at);
-    if(!Number.isSafeInteger(accountGeneration)||accountGeneration<=0){
-      return json({ok:false,code:'ACCOUNT_GENERATION_UNAVAILABLE',error:'Не удалось подтвердить текущую учётную запись. Обновите профиль и повторите попытку.'},409);
-    }
-    const submittedGeneration=body?.accountCreatedAt==null?null:Number(body.accountCreatedAt);
-    if(submittedGeneration!==null&&(!Number.isSafeInteger(submittedGeneration)||submittedGeneration!==accountGeneration)){
-      return json({ok:false,code:'ACCOUNT_GENERATION_MISMATCH',error:'Учётная запись изменилась. Обновите приложение и повторите создание ивента.'},409);
-    }
     const creatorRole = await getRoleByTelegramId(env, creatorId, auth.user.username || '');
     const isMainInspector = creatorRole === 'main_inspector';
+    const creatorIdentity=await env.DB.prepare(`
+      SELECT
+        (SELECT created_at FROM users WHERE telegram_id=? LIMIT 1) AS user_created_at,
+        (SELECT created_at FROM inspectors WHERE telegram_id=? LIMIT 1) AS inspector_created_at
+    `).bind(creatorId,creatorId).first();
+    const userCreatedAt=creatorIdentity?.user_created_at==null?null:Number(creatorIdentity.user_created_at);
+    const inspectorCreatedAt=creatorIdentity?.inspector_created_at==null?null:Number(creatorIdentity.inspector_created_at);
+    const accountGeneration=Number.isSafeInteger(userCreatedAt)&&userCreatedAt>0
+      ? `user:${userCreatedAt}`
+      : Number.isSafeInteger(inspectorCreatedAt)&&inspectorCreatedAt>0
+        ? `inspector:${inspectorCreatedAt}`
+        : isMainInspector ? `main:${creatorId}` : null;
+    if(!accountGeneration){
+      return json({ok:false,code:'ACCOUNT_GENERATION_UNAVAILABLE',error:'Не удалось подтвердить текущую учётную запись. Обновите профиль и повторите попытку.'},409);
+    }
+    const submittedGeneration=body?.accountGeneration==null?null:String(body.accountGeneration).trim();
+    if(submittedGeneration!==null&&submittedGeneration!==accountGeneration){
+      return json({ok:false,code:'ACCOUNT_GENERATION_MISMATCH',error:'Учётная запись изменилась. Обновите приложение и повторите создание ивента.'},409);
+    }
     let selectedCity = null;
   
     if (e.territoryId) {
@@ -133,9 +138,10 @@ export function createEventsService({
     if (!e.place) e.place = 'Не указано';
     const now = Date.now();
     await ensureEventsTables(env);
-    const requestKey = String(body?.requestKey || '').trim() || crypto.randomUUID();
-    if (requestKey.length < 8 || requestKey.length > 120) return json({ ok: false, error: 'Некорректный ключ отправки ивента' }, 400);
     const generationPrefix = `event:${accountGeneration}:`;
+    const suppliedRequestKey=String(body?.requestKey||'').trim();
+    const requestKey = suppliedRequestKey || (submittedGeneration===accountGeneration ? `${generationPrefix}${crypto.randomUUID()}` : crypto.randomUUID());
+    if (requestKey.length < 8 || requestKey.length > 120) return json({ ok: false, error: 'Некорректный ключ отправки ивента' }, 400);
     const hasGenerationPrefix = requestKey.startsWith('event:');
     if(hasGenerationPrefix&&!requestKey.startsWith(generationPrefix)){
       return json({ok:false,code:'STALE_EVENT_REQUEST_KEY',error:'Ключ публикации относится к предыдущей учётной записи. Обновите ивенты и отправьте публикацию заново.'},409);
@@ -151,7 +157,7 @@ export function createEventsService({
       // Legacy unprefixed requests may be replayed only when they were created
       // during this account incarnation. Account deletion removes these rows;
       // this timestamp also protects against a stale row surviving a partial legacy cleanup.
-      if(!hasGenerationPrefix&&Number(reservation.created_at)<accountGeneration){
+      if(!hasGenerationPrefix&&Number.isSafeInteger(userCreatedAt??inspectorCreatedAt)&&(userCreatedAt??inspectorCreatedAt)!==null&&Number(reservation.created_at)<Number(userCreatedAt??inspectorCreatedAt)){
         return json({ok:false,code:'STALE_EVENT_REQUEST_KEY',error:'Ключ публикации относится к предыдущей учётной записи. Обновите ивенты и отправьте публикацию заново.'},409);
       }
     }else{
@@ -168,7 +174,8 @@ export function createEventsService({
             AND (
               EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND created_at=?)
               OR EXISTS(SELECT 1 FROM inspectors WHERE telegram_id=? AND created_at=?)
-            )`).bind(creatorId,requestKey,crypto.randomUUID(),payloadHash,now,now,creatorId,creatorId,accountGeneration,creatorId,accountGeneration).run();
+              OR ?=1
+            )`).bind(creatorId,requestKey,crypto.randomUUID(),payloadHash,now,now,creatorId,creatorId,userCreatedAt,creatorId,inspectorCreatedAt,isMainInspector?1:0).run();
       }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
       reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status,created_at FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
       if(!reservation?.event_id){
@@ -209,6 +216,7 @@ export function createEventsService({
             AND (
               EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND created_at=?)
               OR EXISTS(SELECT 1 FROM inspectors WHERE telegram_id=? AND created_at=?)
+              OR ?=1
             )
             AND (? IS NULL OR EXISTS(
               SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
@@ -220,7 +228,7 @@ export function createEventsService({
                     SELECT 1 FROM city_memberships cm WHERE cm.territory_id=t.id AND cm.telegram_id=?
                   ))
                 ))
-            ))`).bind(id,e.title,e.territoryId,e.place,e.eventAt,e.coords,e.description,e.imageData,e.pageUrl,e.eventTimezone,creatorId,now,now,creatorId,creatorId,accountGeneration,creatorId,accountGeneration,e.territoryId,e.territoryId,isMainInspector?1:0,creatorId,creatorId,creatorId),
+            ))`).bind(id,e.title,e.territoryId,e.place,e.eventAt,e.coords,e.description,e.imageData,e.pageUrl,e.eventTimezone,creatorId,now,now,creatorId,creatorId,userCreatedAt,creatorId,inspectorCreatedAt,isMainInspector?1:0,e.territoryId,e.territoryId,isMainInspector?1:0,creatorId,creatorId,creatorId),
         env.DB.prepare(`UPDATE event_create_requests SET status='completed',updated_at=? WHERE telegram_id=? AND request_key=?
           AND EXISTS(SELECT 1 FROM events WHERE id=? AND created_by=?)`).bind(now,creatorId,requestKey,id,creatorId)
       ]);
