@@ -26,6 +26,11 @@ test("profile loading keeps external skin and owner-repair work off the response
   assert.ok(profileService.includes("skinCheckDue"));
 });
 
+test("profile API includes account creation timestamp for browser operation generation", () => {
+  assert.match(profileService, /SELECT telegram_id, telegram_username, mc_nickname, status, xuid, skin_texture_id, skin_checked_at, created_at FROM users/);
+  assert.match(profileService, /profile:profile\|\|null/);
+});
+
 test("Worker composes profile and Telegram username synchronization through the feature boundary", () => {
   assert.ok(worker.includes("createUserProfileService"));
   assert.ok(worker.includes("syncTelegramUsernameEverywhere,"));
