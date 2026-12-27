@@ -13,9 +13,8 @@ function normalizeScreenshotMediaMessages(messages = []) {
   }).filter(Boolean);
 }
 
-export function createScreenshotMediaService({ telegram, ensureWorldTables } = {}) {
+export function createScreenshotMediaService({ telegram } = {}) {
   async function saveScreenshotWithMediaMessages(env, screenshotStatement, screenshotId, messages = []) {
-    if(ensureWorldTables) await ensureWorldTables(env);
     const refs=normalizeScreenshotMediaMessages(messages);
     if(!refs.length || refs.length!==(Array.isArray(messages)?messages.length:0)) throw new Error('Telegram screenshot message reference is missing or incomplete');
     const now=Date.now();
@@ -64,7 +63,6 @@ export function createScreenshotMediaService({ telegram, ensureWorldTables } = {
   async function deleteScreenshotMediaMessages(env,screenshotId) {
     const id=String(screenshotId||'').trim();
     if(!id)return {attempted:0,deleted:0,failed:0};
-    if(ensureWorldTables) await ensureWorldTables(env);
     const rows=await env.DB.prepare(`
       SELECT chat_id,message_id,kind
       FROM screenshot_media_messages
