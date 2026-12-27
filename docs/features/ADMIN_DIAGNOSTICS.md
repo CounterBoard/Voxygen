@@ -47,7 +47,7 @@ The report lists SQLite indexes and their columns as an inventory only. It does 
 ## Retention decisions confirmed by the operator
 
 - A screenshot that reaches the final `rejected` moderation decision is deleted immediately, rather than retained as a moderation-history row. Both moderation entry points (HTTP and Telegram callback) remove the complete `screenshots` row, including `file_id` and any legacy `image_data`.
-- The deletion only removes Voxygen's database reference. Telegram-hosted media is not deleted by removing a Telegram `file_id` from D1.
+- Since schema v47, Voxygen records original storage and moderation message coordinates in `screenshot_media_messages` and makes a best-effort `deleteMessage` call when a screenshot is deleted. This is limited by Telegram's 48-hour rule and chat permissions; messages from earlier uploads are untracked, and Telegram failures can leave external copies.
 - Deleting a territory deletes its `territory_notification_preferences`, invitations, reviews/comments/replies, ratings, screenshots, awards, treasury, gem-spend rows, territory-targeted operation keys and other territory-owned state. Events and their reminders survive; each event loses its live `territory_id` and keeps the deleted territory name in `place`. Event-creation request keys are not age-purged while the client can retry with the same key; a bounded client/server retry contract is still required before a retention deadline can be set.
 - These application rules do not retroactively mutate existing D1 rows. Existing rejected screenshots and orphan preferences require a separately reviewed, backed-up data cleanup operation.
 
