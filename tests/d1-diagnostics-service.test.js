@@ -245,9 +245,9 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
     comments: ["telegram_id"],
     city_invites: ["status","created_at","responded_at","target_telegram_id","invited_by"],
     manager_change_requests: ["status","expires_at","decided_at","created_at","target_telegram_id","initiator_telegram_id"],
-    territory_approval_sessions: ["updated_at"],
+    territory_approval_sessions: ["territory_id","updated_at"],
     customization_discounts: ["item_id","expires_at"],
-    visual_discount_operations: ["update_id","status","updated_at"],
+    visual_discount_operations: ["update_id","status","created_at","updated_at"],
   };
   const DB = {
     prepare(sql) {
@@ -263,9 +263,9 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
           if (statement.includes('FROM "events" x')) return { row_count: 4, removed_account_rows: 0 };
           if (statement.includes('FROM "comments" x')) return { row_count: 4, removed_account_rows: 2 };
           if (statement.includes("removed_account_rows")) return { row_count: 0, removed_account_rows: 0 };
-          if (statement.includes("old_pending")) return { old_pending: 2, old_terminal: 3 };
-          if (statement.includes("pending_past_expiry")) return { pending_past_expiry: 1, old_terminal: 2 };
-          if (statement.includes("territory_approval_sessions WHERE updated_at")) return { row_count: 5 };
+          if (statement.includes("old_pending")) return { old_pending: 2, legacy_terminal: 3 };
+          if (statement.includes("pending_past_expiry")) return { pending_past_expiry: 1, legacy_terminal: 2 };
+          if (statement.includes("FROM territory_approval_sessions s")) return { row_count: 5 };
           if (statement.includes("customization_discounts WHERE expires_at")) return { row_count: 7 };
           if (statement.includes("FROM visual_discount_operations")) return { old_completed: 4, unfinished: 2 };
           return { row_count: 0, total_chars: 0, max_chars: 0 };
@@ -298,12 +298,12 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
   assert.ok(!report.orphanUserRelations.some(item => ["comments", "comment_replies", "screenshots"].includes(item.table)),
     "retained content author references are reported in authorHistory, not as broken operational relations");
   assert.equal(report.workflowLifecycle.pendingInvitesOlderThan30Days, 2);
-  assert.equal(report.workflowLifecycle.terminalInvitesOlderThan30Days, 3);
+  assert.equal(report.workflowLifecycle.legacyTerminalInvites, 3);
   assert.equal(report.workflowLifecycle.pendingManagerChangesPastExpiry, 1);
-  assert.equal(report.workflowLifecycle.terminalManagerChangesOlderThan30Days, 2);
-  assert.equal(report.workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours, 5);
+  assert.equal(report.workflowLifecycle.legacyTerminalManagerChanges, 2);
+  assert.equal(report.workflowLifecycle.approvalSessionsWithoutPendingTerritory, 5);
   assert.equal(report.workflowLifecycle.expiredDiscountRows, 7);
-  assert.equal(report.workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days, 4);
+  assert.equal(report.workflowLifecycle.completedVisualDiscountOperationsOlderThan24Hours, 4);
   assert.equal(report.workflowLifecycle.unfinishedVisualDiscountOperations, 2);
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DIRECTORY_LIFECYCLE_REVIEW"));
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DELETION_LOCKS_NEED_REVIEW"));
