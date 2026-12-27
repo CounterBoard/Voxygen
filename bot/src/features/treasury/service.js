@@ -67,7 +67,7 @@ export function createTreasuryService({
   
   async function treasuryDeposit(request, env) {
     const auth=await requireUser(request,env); if(auth.error)return auth.error; await ensureWorldTables(env); let body; try{body=await request.json()}catch{return json({ok:false,error:'Invalid JSON'},400)}
-    const userId=Number(auth.user.id),territoryId=String(body?.territoryId||'').trim(),amount=Number(body?.amount); if(!territoryId||!Number.isSafeInteger(amount)||amount<=0)return json({ok:false,error:'Введите положительное количество самоцветов'},400);
+    const userId=Number(auth.user.id),territoryId=String(body?.territoryId||'').trim(),amount=Number(body?.amount),accountCreatedAt=body?.accountCreatedAt,legacyOperationKey=Boolean(body?.legacyOperationKey); if(!territoryId||!Number.isSafeInteger(amount)||amount<=0)return json({ok:false,error:'Введите положительное количество самоцветов'},400);
     const territory=await env.DB.prepare(`SELECT id,name FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first(); if(!territory)return json({ok:false,error:'City not found'},404);
     const allowed=await isTerritoryManager(env,territoryId,userId) || !!(await env.DB.prepare(`SELECT 1 FROM city_memberships WHERE telegram_id=? AND territory_id=?`).bind(userId,territoryId).first()); if(!allowed)return json({ok:false,error:'Только жители города могут пополнять казну'},403);
     await env.DB.prepare(`INSERT OR IGNORE INTO user_currency(telegram_id,balance) SELECT ?,0 WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(userId,userId).run(); await env.DB.prepare(`INSERT OR IGNORE INTO city_treasury(territory_id,balance,updated_at) VALUES(?,?,?)`).bind(territoryId,0,Date.now()).run();
@@ -100,7 +100,7 @@ export function createTreasuryService({
   async function treasuryDonate(request, env) {
     const auth=await requireUser(request,env); if(auth.error)return auth.error; await ensureWorldTables(env);
     let body; try{body=await request.json()}catch{return json({ok:false,error:'Invalid JSON'},400)}
-    const userId=Number(auth.user.id),territoryId=String(body?.territoryId||'').trim(),amount=Number(body?.amount);
+    const userId=Number(auth.user.id),territoryId=String(body?.territoryId||'').trim(),amount=Number(body?.amount),accountCreatedAt=body?.accountCreatedAt,legacyOperationKey=Boolean(body?.legacyOperationKey);
     if(!territoryId||!Number.isSafeInteger(amount)||amount<=0)return json({ok:false,error:'Укажите положительное количество самоцветов'},400);
     const territory=await env.DB.prepare(`SELECT id,name,owner_telegram_id,is_government FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first();
     if(!territory)return json({ok:false,error:'City not found'},404);
@@ -143,7 +143,7 @@ export function createTreasuryService({
   
   async function treasuryWithdraw(request, env) {
     const auth=await requireUser(request,env); if(auth.error)return auth.error; await ensureWorldTables(env); let body; try{body=await request.json()}catch{return json({ok:false,error:'Invalid JSON'},400)}
-    const userId=Number(auth.user.id),territoryId=String(body?.territoryId||'').trim(),amount=Number(body?.amount); if(!territoryId||!Number.isSafeInteger(amount)||amount<=0)return json({ok:false,error:'Введите положительное количество самоцветов'},400);
+    const userId=Number(auth.user.id),territoryId=String(body?.territoryId||'').trim(),amount=Number(body?.amount),accountCreatedAt=body?.accountCreatedAt,legacyOperationKey=Boolean(body?.legacyOperationKey); if(!territoryId||!Number.isSafeInteger(amount)||amount<=0)return json({ok:false,error:'Введите положительное количество самоцветов'},400);
     const territory=await env.DB.prepare(`SELECT id,name FROM territories WHERE id=? AND status='approved'`).bind(territoryId).first(); if(!territory)return json({ok:false,error:'City not found'},404); if(!(await isTerritoryManager(env,territoryId,userId)))return json({ok:false,error:'Только основатель/мэр может тратить средства казны'},403);
     await env.DB.prepare(`INSERT OR IGNORE INTO user_currency(telegram_id,balance) SELECT ?,0 WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(userId,userId).run(); await env.DB.prepare(`INSERT OR IGNORE INTO city_treasury(territory_id,balance,updated_at) VALUES(?,?,?)`).bind(territoryId,0,Date.now()).run();
     const transfer=await executeIdempotentFinancialTransfer(env,{
