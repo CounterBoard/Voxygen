@@ -46,7 +46,7 @@ export function createStorageLifecycleCleanupService({
       env.DB.prepare(`DELETE FROM visual_discount_operations
         WHERE update_id IN (
           SELECT update_id FROM visual_discount_operations
-          WHERE status='completed' AND updated_at<?
+          WHERE status='completed' AND created_at<?
           ORDER BY updated_at ASC
           LIMIT ${CLEANUP_BATCH_SIZE}
         )`).bind(telegramUpdateCutoff),
