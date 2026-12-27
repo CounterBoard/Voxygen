@@ -114,6 +114,58 @@ test("deleting screenshot media attempts every known chat message and retains re
   assert.ok(!pointerDeletes.some(item=>item.values[1]==="9001"),"failed 48-hour deletion keeps its media pointer for diagnosis/retry");
 });
 
+test("retry treats a Telegram message already absent as deleted and removes its D1 pointer", async () => {
+  const calls=[];
+  const DB={
+    prepare(sql){
+      const statement=String(sql);
+      return {
+        values:[],
+        bind(...values){this.values=values;return this;},
+        async all(){return {results:[{chat_id:"9001",message_id:7,kind:"moderation"}]};},
+        async run(){calls.push({sql:statement,values:this.values});return {meta:{changes:1}};},
+      };
+    },
+  };
+  const service=createScreenshotMediaService({telegram:async()=>({
+    response:{ok:false,status:400},
+    data:{ok:false,error_code:400,description:"Bad Request: message to delete not found"},
+  })});
+  const result=await service.deleteScreenshotMediaMessages({DB},"shot-1");
+  assert.deepEqual(result,{attempted:1,deleted:1,failed:0});
+  assert.equal(calls.length,1);
+  assert.match(calls[0].sql,/DELETE FROM screenshot_media_messages/);
+});
+
+test("D1 pointer cleanup failure does not stop attempts for other Telegram messages", async () => {
+  const calls=[];
+  const DB={
+    prepare(sql){
+      const statement=String(sql);
+      return {
+        values:[],
+        bind(...values){this.values=values;return this;},
+        async all(){return {results:[
+          {chat_id:"9001",message_id:7,kind:"moderation"},
+          {chat_id:"9002",message_id:8,kind:"moderation"},
+        ]};},
+        async run(){
+          calls.push({sql:statement,values:this.values});
+          if(this.values[1]==="9001")throw new Error("simulated D1 error");
+          return {meta:{changes:1}};
+        },
+      };
+    },
+  };
+  const service=createScreenshotMediaService({telegram:async()=>({response:{ok:true},data:{ok:true}})});
+  const result=await service.deleteScreenshotMediaMessages({DB},"shot-1");
+  assert.deepEqual(result,{attempted:2,deleted:2,failed:1});
+  assert.equal(calls.length,2);
+  assert.deepEqual(calls.map(call=>call.values),[
+    ["shot-1","9001",7],["shot-1","9002",8],
+  ]);
+});
+
 test("media cleanup for an account or territory processes every screenshot without failing on Telegram deletion errors", async () => {
   const calls=[];
   const idsByOwner={
