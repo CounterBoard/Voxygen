@@ -39,6 +39,38 @@ test("saving a screenshot and all Telegram source messages is one atomic D1 batc
   ]);
 });
 
+test("failed screenshot insert persists orphan media refs for compensation and diagnostics", async () => {
+  const calls=[];
+  const DB={
+    prepare(sql){
+      const statement=String(sql);
+      return {
+        sql:statement,values:[],
+        bind(...values){this.values=values;return this;},
+      };
+    },
+    async batch(statements){
+      calls.push(statements.map(item=>({sql:item.sql,values:item.values})));
+      if(calls.length===1)throw new Error("simulated screenshot insert failure");
+      return statements.map(()=>({meta:{changes:1}}));
+    },
+  };
+  const service=createScreenshotMediaService({telegram:async()=>({response:{ok:false},data:{ok:false}})});
+  const screenshot=DB.prepare("INSERT INTO screenshots(id,file_id) VALUES(?,?)").bind("shot-fail","telegram-file");
+  await assert.rejects(service.saveScreenshotWithMediaMessages({DB},screenshot,"shot-fail",[
+    {chatId:"-100123",messageId:101,kind:"storage"},
+    {chatId:"9001",messageId:202,kind:"moderation"},
+  ]),/simulated screenshot insert failure/);
+  assert.equal(calls.length,2);
+  assert.match(calls[0][0].sql,/INSERT INTO screenshots/);
+  assert.equal(calls[1].length,2,"fallback persists only Telegram coordinates, not a screenshot row");
+  assert.ok(calls[1].every(item=>item.sql.includes("INSERT OR IGNORE INTO screenshot_media_messages")));
+  assert.deepEqual(calls[1].map(item=>item.values.slice(0,4)),[
+    ["shot-fail","-100123",101,"storage"],
+    ["shot-fail","9001",202,"moderation"],
+  ]);
+});
+
 test("incomplete or duplicate message references cannot be persisted", async () => {
   let batchCalls=0;
   const DB={
