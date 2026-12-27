@@ -95,7 +95,8 @@ async function uploadScreenshot(request, env, ctx) {
       try{
         await saveScreenshotWithMediaMessages(env,screenshotStatement,screenshotId,[storageMessage]);
       }catch(error){
-        await deleteTelegramScreenshotMessages?.(env,[storageMessage]).catch(()=>{});
+        const cleanup=await deleteScreenshotMediaMessages?.(env,screenshotId).catch(()=>null);
+        if(!cleanup?.attempted) await deleteTelegramScreenshotMessages?.(env,[storageMessage]).catch(()=>{});
         throw error;
       }
       if(!isGovernment){
@@ -164,7 +165,8 @@ async function uploadScreenshot(request, env, ctx) {
     try{
       await saveScreenshotWithMediaMessages(env,screenshotStatement,screenshotId,mediaMessages);
     }catch(error){
-      await deleteTelegramScreenshotMessages?.(env,mediaMessages).catch(()=>{});
+      const cleanup=await deleteScreenshotMediaMessages?.(env,screenshotId).catch(()=>null);
+      if(!cleanup?.attempted) await deleteTelegramScreenshotMessages?.(env,mediaMessages).catch(()=>{});
       throw error;
     }
   }
