@@ -99,7 +99,7 @@ test("account content deletion integration preserves other authors and detaches 
     ]);
     assert.deepEqual(db.prepare("SELECT id FROM ratings").all().map(row => row.id), ["other-rating"]);
     assert.deepEqual(db.prepare("SELECT id FROM inspector_ratings").all().map(row => row.id), ["other-inspector-rating"]);
-    assert.deepEqual(db.prepare("SELECT actor_telegram_id,target_telegram_id,target_query FROM bank_transactions").all(), [
+    assert.deepEqual(db.prepare("SELECT actor_telegram_id,target_telegram_id,target_query FROM bank_transactions").all().map(row => ({ ...row })), [
       { actor_telegram_id: 202, target_telegram_id: null, target_query: "" },
     ]);
     assert.deepEqual(deletedMedia, ["owned-shot"]);
@@ -148,14 +148,14 @@ test("full account cleanup retains every event field and detaches only its creat
     const events = db.prepare("SELECT * FROM events ORDER BY id").all().map(row => ({ ...row }));
     assert.deepEqual(events, [
       {
-        id: "other-event", created_by: 202, title: "Other event", description: "Other description",
-        event_date: "2027-01-04", event_time: "19:00", place: "Other place", territory_id: "territory-2",
-        image_file_id: null, image_data: null, extra_json: '{"rounds":1}', updated_at: 123457,
-      },
-      {
         id: "kept-event", created_by: 0, title: "Tournament", description: "Full description",
         event_date: "2027-01-03", event_time: "18:45", place: "Old Town", territory_id: "territory-1",
         image_file_id: "telegram-file", image_data: "legacy-image-payload", extra_json: '{"rounds":3}', updated_at: 123456,
+      },
+      {
+        id: "other-event", created_by: 202, title: "Other event", description: "Other description",
+        event_date: "2027-01-04", event_time: "19:00", place: "Other place", territory_id: "territory-2",
+        image_file_id: null, image_data: null, extra_json: '{"rounds":1}', updated_at: 123457,
       },
     ]);
     assert.deepEqual(db.prepare("SELECT telegram_id FROM event_create_requests ORDER BY telegram_id").all().map(row => row.telegram_id), [202]);
