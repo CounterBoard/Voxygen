@@ -261,7 +261,7 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
     // Rejected media has no ongoing product purpose: remove the complete row,
     // including both the Telegram file reference and any legacy inline payload.
     await env.DB.prepare(`DELETE FROM screenshots WHERE id=? AND status='rejected'`).bind(screenshotId).run();
-    await deleteScreenshotMediaMessages?.(env,screenshotId);
+    await deleteScreenshotMediaMessages?.(env,screenshotId).catch(error=>console.warn('Telegram screenshot media cleanup failed:',String(error?.message||error)));
   }
   return json({ ok: true, status: approve ? "approved" : "rejected" });
 }
@@ -287,7 +287,7 @@ async function deleteScreenshot(request, env, screenshotId) {
         SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))
   )`).bind(screenshotId,Number(auth.user.id),role==='main_inspector'?1:0,Number(auth.user.id),Number(auth.user.id)).run();
   if(!deleted.meta?.changes)return json({ok:false,error:'Права доступа изменились или скриншот уже удалён'},409);
-  await deleteScreenshotMediaMessages?.(env,screenshotId);
+  await deleteScreenshotMediaMessages?.(env,screenshotId).catch(error=>console.warn('Telegram screenshot media cleanup failed:',String(error?.message||error)));
   return json({ok:true});
 }
 
@@ -419,7 +419,7 @@ async function handleScreenshotCallback(env, callbackQuery) {
     // The moderation callback is the second rejection path; apply the same
     // immediate-retention rule as the HTTP moderation endpoint.
     await env.DB.prepare(`DELETE FROM screenshots WHERE id=? AND status='rejected'`).bind(screenshotId).run();
-    await deleteScreenshotMediaMessages?.(env,screenshotId);
+    await deleteScreenshotMediaMessages?.(env,screenshotId).catch(error=>console.warn('Telegram screenshot media cleanup failed:',String(error?.message||error)));
   }
 
   return json({ ok: true });
