@@ -73,6 +73,7 @@ export function useTelegramProfile({ initialTelegramId, onTelegramIdentityChange
           xuid: data.profile.xuid || null,
           skinTextureId: data.profile.skin_texture_id || null,
           createdAt: Number(data.accountCreatedAt ?? data.profile.created_at) || null,
+          accountGeneration: data.accountGeneration || null,
           city: data.city || null,
         };
         setProfile(nextProfile);
@@ -80,7 +81,7 @@ export function useTelegramProfile({ initialTelegramId, onTelegramIdentityChange
         else if (nextProfile.status === 'rejected' || !nextProfile.nickname) setProfileLoadState('needs_nickname');
         else setProfileLoadState('loaded');
       } else if (data.role === 'inspector' || data.role === 'main_inspector') {
-        setProfile({ nickname: '', status: 'verified', skinUrl: null, createdAt: Number(data.accountCreatedAt) || null, city: data.city || null });
+        setProfile({ nickname: '', status: 'verified', skinUrl: null, createdAt: Number(data.accountCreatedAt) || null, accountGeneration: data.accountGeneration || null, city: data.city || null });
         setProfileLoadState('verified');
       } else {
         // Only a successful /api/me response with an empty profile authorizes
