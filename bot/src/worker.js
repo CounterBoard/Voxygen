@@ -125,7 +125,7 @@ const {
   deleteScreenshotMediaMessages,
   deleteTelegramScreenshotMessages,
   deleteScreenshotMediaForIds,
-} = createScreenshotMediaService({ telegram });
+} = createScreenshotMediaService({ telegram, ensureWorldTables });
 
 const { listInspectors, addInspector, removeInspector } = createInspectorManagementService({
   requireMainInspector,
