@@ -249,7 +249,7 @@ test("Telegram ID rekey transfers personal settings and event state atomically",
     assert.ok(rekey.includes("DELETE FROM "+table+" WHERE telegram_id=?"), "stale destination state must be removed from "+table);
     assert.ok(rekey.includes("UPDATE "+table+" SET telegram_id=? WHERE telegram_id=?"), "source state must follow the new Telegram ID in "+table);
   }
-  assert.ok(rekey.includes("UPDATE events SET created_by=? WHERE created_by=?"), "event authorship must follow the rekeyed identity");
+  assert.ok(rekey.includes("UPDATE events SET created_by=0 WHERE created_by=?"), "events survive an identity change but are not reassigned to another Telegram ID");
   assert.ok(rekey.includes("await ensureUserPreferenceTables(env)") && rekey.includes("await ensureEventsTables(env)"));
   assert.ok(rekey.includes("await env.DB.batch(statements)"), "all identity and personal-state transfers must remain atomic");
 });
