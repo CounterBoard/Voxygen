@@ -34,7 +34,7 @@ async function getMe(request, env, ctx = null) {
   await ensureWorldTables(env);
   const [role, profileRow] = await Promise.all([
     getRoleByTelegramId(env, user.id, user.username),
-    env.DB.prepare(`SELECT telegram_id, telegram_username, mc_nickname, status, xuid, skin_texture_id, skin_checked_at FROM users WHERE telegram_id = ? LIMIT 1`).bind(Number(user.id)).first(),
+    env.DB.prepare(`SELECT telegram_id, telegram_username, mc_nickname, status, xuid, skin_texture_id, skin_checked_at, created_at FROM users WHERE telegram_id = ? LIMIT 1`).bind(Number(user.id)).first(),
   ]);
   const nextUsername=normalizeUsername(user.username||'');
   let profile=profileRow||null;
