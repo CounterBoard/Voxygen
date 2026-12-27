@@ -512,6 +512,7 @@ test("inspector and main-inspector uploads to ordinary territories require found
     assert.equal(result.body.screenshot.status, "pending");
     const insert = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots"));
     assert.equal(insert.values[7], "pending");
+    assert.equal(insert.values[8], null, "pending screenshots must also store only Telegram file references, never Base64 in D1");
     assert.ok(h.calls.multipart.some(call => call[1] === "sendPhoto"));
     assert.equal(h.calls.notifications.length, 0);
     assert.equal(h.calls.telegram.some(call => call[1] === "getFile"), false);
