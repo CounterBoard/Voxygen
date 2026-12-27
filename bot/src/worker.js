@@ -494,7 +494,7 @@ const {
 const {
   completeRequiredAccountCleanup,
   transferTerritoryOwnerAfterAccountRemoval,
-  preserveAccountHistoryAuthor,
+  removeAccountUserContent,
   removeManagedUserRelations,
 } = createAccountCleanupService({
   ensureWorldTables,
