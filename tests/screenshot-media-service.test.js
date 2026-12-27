@@ -65,7 +65,7 @@ test("incomplete or duplicate message references cannot be persisted", async () 
   assert.equal(batchCalls,0);
 });
 
-test("deleting screenshot media attempts every known chat message and clears D1 references", async () => {
+test("deleting screenshot media attempts every known chat message and retains refs for failed Telegram deletions", async () => {
   const calls={telegram:[],sql:[]};
   const mediaRows=[
     {chat_id:"-100123",message_id:101,kind:"storage"},
@@ -104,9 +104,14 @@ test("deleting screenshot media attempts every known chat message and clears D1 
   assert.deepEqual(calls.telegram.map(item=>[item.args.chat_id,item.args.message_id]),[
     ["-100123",101],["9001",202],["9002",203],
   ]);
-  const pointerDelete=calls.sql.find(item=>item.method==="run");
-  assert.match(pointerDelete.sql,/DELETE FROM screenshot_media_messages WHERE screenshot_id=\?/);
-  assert.deepEqual(pointerDelete.values,["shot-1"]);
+  const pointerDeletes=calls.sql.filter(item=>item.method==="run");
+  assert.equal(pointerDeletes.length,2,"only Telegram-confirmed deletions lose their D1 pointers");
+  assert.ok(pointerDeletes.every(item=>/DELETE FROM screenshot_media_messages WHERE screenshot_id=\? AND chat_id=\? AND message_id=\?/.test(item.sql)));
+  assert.deepEqual(pointerDeletes.map(item=>item.values),[
+    ["shot-1","-100123",101],
+    ["shot-1","9002",203],
+  ]);
+  assert.ok(!pointerDeletes.some(item=>item.values[1]==="9001"),"failed 48-hour deletion keeps its media pointer for diagnosis/retry");
 });
 
 test("media cleanup for an account or territory processes every screenshot without failing on Telegram deletion errors", async () => {
