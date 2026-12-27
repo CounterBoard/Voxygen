@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStorageLifecycleCleanupService } from "../bot/src/features/storage/lifecycle-cleanup-service.js";
 
-test("scheduled expiry removes only domain-expired invitations, discounts and Telegram deduplication rows", async () => {
+test("scheduled expiry removes only expired discounts and Telegram deduplication rows", async () => {
   const calls = [];
   const initialized = [];
   let approvalInitCalls = 0;
@@ -13,7 +13,7 @@ test("scheduled expiry removes only domain-expired invitations, discounts and Te
     },
     async batch(statements) {
       calls.push(statements.map(statement => ({ sql: statement.sql, values: statement.values })));
-      return [{ meta: { changes: 2 } }, { meta: { changes: 5 } }, { meta: { changes: 6 } }];
+      return [{ meta: { changes: 5 } }, { meta: { changes: 6 } }];
     },
   };
   const cleanup = createStorageLifecycleCleanupService({
@@ -26,27 +26,22 @@ test("scheduled expiry removes only domain-expired invitations, discounts and Te
   assert.deepEqual(initialized, ["world"]);
   assert.equal(approvalInitCalls, 0);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].length, 3);
-  assert.deepEqual(result.deleted, { cityInvites: 2, expiredDiscounts: 5, visualDiscountOperations: 6 });
-  assert.equal(result.total, 13);
+  assert.equal(calls[0].length, 2);
+  assert.deepEqual(result.deleted, { expiredDiscounts: 5, visualDiscountOperations: 6 });
+  assert.equal(result.total, 11);
   assert.deepEqual(result.cutoffs, {
-    invitationsBefore: now - 30 * 24 * 60 * 60 * 1000,
     discountsAtOrBefore: now,
     visualDiscountOperationsBefore: now - 24 * 60 * 60 * 1000,
   });
 
-  const [invites, discounts, discountOperations] = calls[0];
-  assert.match(invites.sql, /^DELETE FROM city_invites/);
-  assert.match(invites.sql, /status='pending'/);
-  assert.match(invites.sql, /created_at<\?/);
-  assert.match(invites.sql, /LIMIT 100/);
+  const [discounts, discountOperations] = calls[0];
   assert.match(discounts.sql, /^DELETE FROM customization_discounts/);
   assert.match(discounts.sql, /expires_at<=\?/);
   assert.match(discountOperations.sql, /^DELETE FROM visual_discount_operations/);
   assert.match(discountOperations.sql, /status='completed'/);
   assert.match(discountOperations.sql, /created_at<\?/);
   assert.deepEqual(calls[0].map(statement => statement.values), [
-    [now - 30 * 24 * 60 * 60 * 1000], [now], [now - 24 * 60 * 60 * 1000],
+    [now], [now - 24 * 60 * 60 * 1000],
   ]);
   assert.ok(calls[0].every(statement => /^DELETE FROM /.test(statement.sql)));
   assert.ok(calls[0].every(statement => !/manager_change_requests|manager_change_votes|territory_approval_sessions|financial_operations|bank_transactions|account_deletion_locks/.test(statement.sql)),
@@ -70,7 +65,7 @@ test("scheduled expiry reuses world schema initialization within one Worker isol
   let worldCalls = 0, batches = 0;
   const DB = {
     prepare(sql) { return { sql: String(sql), values: [], bind(...values) { this.values = values; return this; } }; },
-    async batch() { batches += 1; return Array.from({ length: 3 }, () => ({ meta: { changes: 0 } })); },
+    async batch() { batches += 1; return Array.from({ length: 2 }, () => ({ meta: { changes: 0 } })); },
   };
   const cleanup = createStorageLifecycleCleanupService({ ensureWorldTables: async () => { worldCalls += 1; } });
   const env = { DB };
