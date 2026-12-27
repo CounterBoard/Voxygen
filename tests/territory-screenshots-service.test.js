@@ -429,6 +429,10 @@ test("verified territory founders and mayors publish directly using the private 
   assert.equal(storedScreenshot.values[6], "photo-unique-id");
   assert.equal(storedScreenshot.values[7], "approved");
   assert.equal(storedScreenshot.values[8], null, "new direct uploads must not consume D1 image storage");
+  const storageMediaRef=h.calls.sql.find(query=>query.method==="run"&&query.sql.includes("INSERT OR IGNORE INTO screenshot_media_messages"));
+  assert.ok(storageMediaRef,"the storage-channel source message must be tracked");
+  assert.equal(storageMediaRef.values[0],result.body.screenshot.id);
+  assert.deepEqual(storageMediaRef.values.slice(1,4),["-1001234567890",555,"storage"]);
   const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
   assert.deepEqual(preferenceQuery.values, ["city-1", 44]);
   assert.ok(preferenceQuery.sql.includes("EXISTS(SELECT 1 FROM city_memberships cm"));
@@ -537,10 +541,31 @@ test("inspector and main-inspector uploads to ordinary territories require found
     const insert = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots"));
     assert.equal(insert.values[7], "pending");
     assert.equal(insert.values[8], null, "pending screenshots must also store only Telegram file references, never Base64 in D1");
+    const mediaRef=h.calls.sql.find(query=>query.method==="run"&&query.sql.includes("INSERT OR IGNORE INTO screenshot_media_messages"));
+    assert.ok(mediaRef,"pending moderation photo source must be tracked");
+    assert.deepEqual(mediaRef.values.slice(1,4),["9001",555,"moderation"]);
     assert.ok(h.calls.multipart.some(call => call[1] === "sendPhoto"));
     assert.equal(h.calls.notifications.length, 0);
     assert.equal(h.calls.telegram.some(call => call[1] === "getFile"), false);
   }
+});
+
+
+test("pending screenshot upload records every manager-chat media copy", async () => {
+  const managers=[{telegram_id:9001},{telegram_id:9002}];
+  const h=harness({role:"inspector",isManager:false,managers});
+  const form=new FormData();
+  form.set("territoryId","city-1");
+  form.set("photo",new File([new Uint8Array([1,2,3])],"shot.jpg",{type:"image/jpeg"}));
+  const result=await h.uploadScreenshot({formData:async()=>form},h.env);
+  assert.equal(result.body.ok,true);
+  assert.equal(result.body.screenshot.status,"pending");
+  assert.equal(h.calls.multipart.length,2);
+  const refs=h.calls.sql.filter(query=>query.method==="run"&&query.sql.includes("INSERT OR IGNORE INTO screenshot_media_messages"));
+  assert.equal(refs.length,2);
+  assert.deepEqual(refs.map(ref=>ref.values.slice(1,4)).sort((a,b)=>a[0].localeCompare(b[0])),[
+    ["9001",555,"moderation"],["9002",555,"moderation"],
+  ]);
 });
 
 test("approved screenshot notifications include an ordinary resident author who subscribed", async () => {
