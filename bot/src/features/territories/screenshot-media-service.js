@@ -40,7 +40,9 @@ export function createScreenshotMediaService({ telegram } = {}) {
           chat_id:ref.chatId,
           message_id:ref.messageId,
         });
-        if(result?.response?.ok && result?.data?.ok){
+        const description=String(result?.data?.description||'');
+        const alreadyDeleted=result?.data?.error_code===400 && /message to delete not found/i.test(description);
+        if((result?.response?.ok && result?.data?.ok)||alreadyDeleted){
           deleted+=1;
           deletedRefs.push(ref);
         } else {
@@ -49,7 +51,7 @@ export function createScreenshotMediaService({ telegram } = {}) {
             chatId:ref.chatId,messageId:ref.messageId,
             status:result?.response?.status||null,
             errorCode:result?.data?.error_code||null,
-            description:result?.data?.description||'Telegram rejected deleteMessage',
+            description:description||'Telegram rejected deleteMessage',
           });
         }
       }catch(error){
@@ -82,11 +84,20 @@ export function createScreenshotMediaService({ telegram } = {}) {
     })));
     // Keep references for messages Telegram did not confirm deleting. This allows
     // diagnostics/manual recovery to distinguish stale external media from cleanup success.
+    let pointerCleanupFailures=0;
     for(const ref of result.deletedRefs){
-      await env.DB.prepare(`DELETE FROM screenshot_media_messages
-        WHERE screenshot_id=? AND chat_id=? AND message_id=?`).bind(id,ref.chatId,ref.messageId).run();
+      try{
+        await env.DB.prepare(`DELETE FROM screenshot_media_messages
+          WHERE screenshot_id=? AND chat_id=? AND message_id=?`).bind(id,ref.chatId,ref.messageId).run();
+      }catch(error){
+        pointerCleanupFailures+=1;
+        console.warn('Screenshot media pointer cleanup failed:',{
+          screenshotId:id,chatId:ref.chatId,messageId:ref.messageId,
+          error:String(error?.message||error),
+        });
+      }
     }
-    return {attempted:result.attempted,deleted:result.deleted,failed:result.failed};
+    return {attempted:result.attempted,deleted:result.deleted,failed:result.failed+pointerCleanupFailures};
   }
 
   async function deleteScreenshotMediaForAuthor(env,telegramId) {
