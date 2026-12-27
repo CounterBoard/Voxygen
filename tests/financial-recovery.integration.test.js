@@ -198,7 +198,7 @@ test("bank transaction processing is finalized atomically and replay cannot move
 test("the documented Cloudflare recovery query pack contains SELECT statements only", () => {
   const sql = readFileSync(new URL("../docs/operations/READ_ONLY_RECOVERY_QUERIES.sql", import.meta.url), "utf8");
   const statements = sql
-    .replace(/^\s*--.*$/gm, "")
+    .replace(/--[^\r\n]*/g, "")
     .split(";")
     .map(statement => statement.trim())
     .filter(Boolean);
