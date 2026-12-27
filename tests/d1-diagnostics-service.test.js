@@ -270,8 +270,8 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
           if (statement.includes("FROM territory_approval_sessions s")) return { row_count: 5 };
           if (statement.includes("customization_discounts WHERE expires_at")) return { row_count: 7 };
           if (statement.includes("FROM visual_discount_operations")) return { old_completed: 4, unfinished: 2 };
-          if (statement.includes("FROM financial_operations WHERE status='processing'")) return { processing_count: 2, oldest_created_at: 5000 };
-          if (statement.includes("FROM bank_transactions WHERE status='processing'")) return { processing_count: 1, oldest_created_at: 4000 };
+          if (statement.includes('FROM "financial_operations" WHERE status=\'processing\'')) return { processing_count: 2, oldest_created_at: 5000 };
+          if (statement.includes('FROM "bank_transactions" WHERE status=\'processing\'')) return { processing_count: 1, oldest_created_at: 4000 };
           return { row_count: 0, total_chars: 0, max_chars: 0 };
         },
         async all() {
