@@ -250,7 +250,7 @@ test("Telegram ID rekey transfers personal settings and event state atomically",
     assert.ok(rekey.includes("UPDATE "+table+" SET telegram_id=? WHERE telegram_id=?"), "source state must follow the new Telegram ID in "+table);
   }
   assert.ok(rekey.includes("UPDATE events SET created_by=0 WHERE created_by=?"), "events survive an identity change but are not reassigned to another Telegram ID");
-  assert.ok(rekey.includes("DELETE FROM comment_replies WHERE telegram_id=? OR comment_id IN (SELECT id FROM comments WHERE telegram_id=?)"));
+  assert.match(rekey, /DELETE FROM comment_replies WHERE telegram_id=\?\s+OR comment_id IN \(SELECT id FROM comments WHERE telegram_id=\?\)/);
   assert.ok(rekey.includes("DELETE FROM comments WHERE telegram_id=?"));
   assert.ok(rekey.includes("DELETE FROM screenshots WHERE telegram_id=?"));
   assert.ok(rekey.includes("DELETE FROM ratings WHERE telegram_id=?"));
