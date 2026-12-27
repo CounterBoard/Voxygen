@@ -59,7 +59,7 @@ function seedSchema(db) {
     CREATE TABLE events (id TEXT PRIMARY KEY, created_by INTEGER, title TEXT, description TEXT, event_date TEXT, event_time TEXT, place TEXT, territory_id TEXT, image_file_id TEXT, image_data TEXT, extra_json TEXT, updated_at INTEGER);
     CREATE TABLE comments (id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL);
     CREATE TABLE comment_replies (id TEXT PRIMARY KEY, comment_id TEXT NOT NULL, telegram_id INTEGER NOT NULL);
-    CREATE TABLE screenshots (id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL, moderated_by INTEGER);
+    CREATE TABLE screenshots (id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL, moderated_by INTEGER, created_at INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE ratings (id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL);
     CREATE TABLE inspector_ratings (id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL);
   `);
