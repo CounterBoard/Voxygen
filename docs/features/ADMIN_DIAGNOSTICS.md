@@ -1,7 +1,7 @@
 # Main inspector D1 diagnostics
 
 **Status:** current implementation  
-**Updated:** 2026-12-26  
+**Updated:** 2026-12-28  
 **UI source:** `src/features/admin-tools/D1DiagnosticsPanel.jsx`  
 **API route:** `bot/src/http/router.js` — `GET /api/admin/diagnostics/d1`  
 **Read-only report service:** `bot/src/features/diagnostics/d1-diagnostics.js` — `getD1Diagnostics`, `sqlIdentifier`
@@ -67,7 +67,7 @@ The diagnostic timestamps are triage signals, not authorization to replay or rew
 - **`bank_transactions` (`processing`):** the original Telegram `update_id` is the idempotency key. The webhook handler can resume the same processing row, and balance movement plus final ledger status are committed in one D1 batch. A duplicate update must not be synthesized with a new update ID. If the original update is redelivered, the existing handler path is the safe retry path; otherwise review the stored transaction context and balances before any manual action. Never delete a processing ledger row.
 - **`visual_discount_operations` (`processing`/`applying`):** these operations do not move currency, but replay safety depends on the mode. Reapplying `set` can be idempotent only when the exact original item set and expiry are known. Replaying `decrease` can apply the reduction twice. The current row stores a target summary, not a durable snapshot of selected item IDs and prior discount values, so the diagnostics must not automatically resume either state. Treat both statuses as manual-review candidates; do not change status or discount rows until the exact effects are reconstructed.
 
-No recovery endpoint, scheduled retry, status rewrite or balance correction is introduced by this audit. The current change improves read-only last-progress visibility only.
+No recovery endpoint, scheduled retry, status rewrite or balance correction is introduced by this audit. The current change improves read-only last-progress visibility only. For a live database review, `docs/operations/READ_ONLY_RECOVERY_QUERIES.sql` contains SELECT-only aggregate and detail queries for Cloudflare D1 Console; confirm the selected environment before running them and share only the fields needed for reconciliation.
 
 ## Export and safety
 
