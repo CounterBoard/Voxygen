@@ -8,6 +8,7 @@ class ContentD1 {
     return {
       bind: (...values) => ({
         all: async () => ({ results: sql.includes("SELECT id FROM screenshots") ? [{ id: "shot-1" }] : [] }),
+        all: async () => ({ results: sql.includes("SELECT id FROM screenshots") ? [{ id: "shot-1" }] : [] }),
         run: async () => {
           this.calls.push({ sql, values });
           if (this.failSql && sql.startsWith(this.failSql)) throw new Error(`simulated D1 failure: ${this.failSql}`);
