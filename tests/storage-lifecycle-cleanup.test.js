@@ -44,7 +44,7 @@ test("scheduled expiry removes only domain-expired invitations, discounts and Te
   assert.match(discounts.sql, /expires_at<=\?/);
   assert.match(discountOperations.sql, /^DELETE FROM visual_discount_operations/);
   assert.match(discountOperations.sql, /status='completed'/);
-  assert.match(discountOperations.sql, /updated_at<\?/);
+  assert.match(discountOperations.sql, /created_at<\?/);
   assert.deepEqual(calls[0].map(statement => statement.values), [
     [now - 30 * 24 * 60 * 60 * 1000], [now], [now - 24 * 60 * 60 * 1000],
   ]);
