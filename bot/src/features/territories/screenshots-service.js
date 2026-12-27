@@ -203,6 +203,7 @@ async function getScreenshots(request, env, url) {
 async function moderateScreenshot(request, env, screenshotId, approve) {
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
+  await ensureWorldTables(env);
   if (typeof approve !== 'boolean') {
     let body; try { body = await request.json(); } catch { return json({ok:false,error:'Invalid JSON'},400); }
     if (typeof body?.approve === 'boolean') approve = body.approve;
@@ -266,7 +267,7 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
 }
 
 async function deleteScreenshot(request, env, screenshotId) {
-  const auth=await requireUser(request,env);if(auth.error)return auth.error;
+  const auth=await requireUser(request,env);if(auth.error)return auth.error;await ensureWorldTables(env);
   const row=await env.DB.prepare(`SELECT s.id,s.territory_id,s.telegram_id,t.owner_telegram_id,t.is_government FROM screenshots s JOIN territories t ON t.id=s.territory_id WHERE s.id=? AND s.status='approved'`).bind(screenshotId).first();
   if(!row)return json({ok:false,error:'Screenshot not found'},404);
   const role=await getRoleByTelegramId(env,auth.user.id,auth.user.username);
@@ -330,6 +331,7 @@ async function handleScreenshotCallback(env, callbackQuery) {
   if (!["screenshot_ok", "screenshot_no"].includes(action) || !screenshotId) {
     return json({ ok: true });
   }
+  await ensureWorldTables(env);
 
   const screenshot = await env.DB.prepare(`
     SELECT s.*, t.owner_telegram_id, t.requested_by_id, t.name AS territory_name
