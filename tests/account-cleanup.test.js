@@ -22,7 +22,10 @@ class CleanupD1 {
     return {
       all: async () => ({ results: [{ name: "finalizing_at" }] }),
       run: async () => execute(),
-      bind: (...values) => ({ run: async () => execute(values) }),
+      bind: (...values) => ({
+        all: async () => ({ results: sql.includes("SELECT id FROM screenshots") ? [{ id: "shot-1" }] : [] }),
+        run: async () => execute(values),
+      }),
     };
   }}
 
@@ -52,6 +55,7 @@ const requiredStatements = [
   ["comment_replies", "DELETE FROM comment_replies WHERE telegram_id=?"],
   ["comments", "DELETE FROM comments WHERE telegram_id=?"],
   ["screenshots", "DELETE FROM screenshots WHERE telegram_id=?"],
+  ["screenshot media references", "DELETE FROM screenshot_media_messages WHERE screenshot_id=?"],
   ["screenshots (moderator attribution)", "UPDATE screenshots SET moderated_by=0"],
   ["ratings", "DELETE FROM ratings"],
   ["inspector_ratings", "DELETE FROM inspector_ratings"],
