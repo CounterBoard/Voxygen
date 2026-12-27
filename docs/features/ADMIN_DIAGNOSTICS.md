@@ -53,11 +53,11 @@ The report lists SQLite indexes and their columns as an inventory only. It does 
 
 ### Account and author-reference checks
 
-The report distinguishes operational references from content that is intentionally retained after account deletion:
+The report distinguishes active operational references from account-owned content that must be deleted with its account:
 
-- `orphanUserRelations` reports missing/removed accounts in operational or metadata references such as ownership, manager attribution, reminders, invites, balances, operations, catalog creators and moderation metadata. The reserved `0` sentinel used for detached attribution is excluded.
-- Comments, manager replies and screenshots are retained author content. Their author IDs may outlive the corresponding `users` row by design; the aggregate `authorHistory` section reports those counts and age/snapshot coverage separately.
-- A zero-sentinel reference is not an orphan and does not restore account access. A non-zero missing account reference in a shared or operational table remains a review finding. If `deleted_territories` exists, the report shows its row count as a legacy cleanup candidate; it is not an approved historical archive.
+- `orphanUserRelations` reports missing/removed accounts in operational or metadata references such as ownership, manager attribution, reminders, invites, balances, operations, catalog creators and moderation metadata. It also includes comments, replies, screenshots and ratings that still reference an absent or removed account. The report exposes table names and aggregate counts only.
+- Legacy comments, manager replies, screenshots and ratings whose authors no longer have an active account are cleanup candidates, not retained author history. Events are the deliberate exception and use `created_by=0`; a zero-sentinel reference is not an orphan and does not restore account access.
+- A non-zero missing account reference in a shared or operational table remains a review finding. If `deleted_territories` exists, the report shows its row count as a legacy cleanup candidate; it is not an approved historical archive.
 ## Export and safety
 
 The panel first attempts to copy the full JSON to the clipboard. If clipboard access is missing or denied, it exposes a read-only text area with the same JSON and instructs the operator to copy it manually.
