@@ -101,6 +101,7 @@ async function removeManagedUserRelations(env, telegramId) {
     catch(error){throw new Error(`account_cleanup_stage:${name}: ${String(error?.message||error)}`)}
   };
   await stage('initialize_personal_tables',async()=>{
+    await ensureWorldTables(env);
     await ensureUserPreferenceTables(env);
     await ensureEventsTables(env);
     if(ensureApprovalSessionsTable) await ensureApprovalSessionsTable(env);
