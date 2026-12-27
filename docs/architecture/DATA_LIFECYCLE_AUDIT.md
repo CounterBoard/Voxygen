@@ -62,8 +62,8 @@ These changes affect future application operations only. Existing orphan rows in
 
 Account deletion follows a strict retention allowlist:
 
-- Retain only the account's authored reviews/comments (including replies), screenshots and created events. Preserve the content and its existing author/nickname snapshots.
-- Delete player ratings and inspector ratings. They must no longer contribute to territory aggregates after account deletion; recalculate affected territory scores using the remaining ratings.
+- Retain only the account's created events, preserving every entered field and detaching `created_by` to sentinel `0`.
+- Delete the account's authored comments and replies, every reply under its authored comments, screenshots and both player/inspector ratings. Rating aggregates are calculated from the remaining rows, so deleted ratings no longer contribute.
 - Delete all other account-linked data: profile/directory entries, roles, memberships, invites, preferences, reminders, creation-request/idempotency rows, inspector approval sessions, inventories, spendable balances and account-specific operational records. For sender-owned bank transactions addressed to the deleted account, preserve the sender's ledger/idempotency row but clear the deleted recipient's ID and query text. Financial/account-linked rows are not exempt from this rule merely because they are historical; remove them unless they are shared territory state rather than records belonging to the deleted account. Do not change finance bot messages or their delivery behavior.
 - Keep replies with their parent review/comment; do not treat them as independent account records. Preserve the existing permission model for manager replies.
 - Do not create a separate retained identity record just because an account was deleted. Retained content itself carries the author attribution required for display. Identity transfer must not merge the source user's retained content with a different historical author's content or permissions; reject conflicting transfers before any mutation.
