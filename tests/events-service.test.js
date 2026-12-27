@@ -81,7 +81,7 @@ test("expired-event cleanup remains atomic and returns the deleted event count",
 
   const deleted = await service.purgeExpiredEvents({ DB }, Date.parse("2026-05-01T12:00:00Z"));
   assert.equal(initialized, 1);
-  assert.equal(deleted, 0);
+  assert.equal(deleted, 3);
   assert.equal(calls.length, 1);
   assert.match(calls[0][0].sql, /DELETE FROM event_reminders/);
   assert.match(calls[0][0].sql, /active=0 AND updated_at<=\?/);
