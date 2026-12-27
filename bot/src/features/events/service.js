@@ -99,6 +99,20 @@ export function createEventsService({
     const creatorId = Number(auth.user.id);
     const deletionLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(creatorId).first();
     if(deletionLock)return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
+    const creatorIdentity=await env.DB.prepare(`
+      SELECT COALESCE(
+        (SELECT created_at FROM users WHERE telegram_id=? LIMIT 1),
+        (SELECT created_at FROM inspectors WHERE telegram_id=? LIMIT 1)
+      ) AS created_at
+    `).bind(creatorId,creatorId).first();
+    const accountGeneration=Number(creatorIdentity?.created_at);
+    if(!Number.isSafeInteger(accountGeneration)||accountGeneration<=0){
+      return json({ok:false,code:'ACCOUNT_GENERATION_UNAVAILABLE',error:'Не удалось подтвердить текущую учётную запись. Обновите профиль и повторите попытку.'},409);
+    }
+    const submittedGeneration=body?.accountCreatedAt==null?null:Number(body.accountCreatedAt);
+    if(submittedGeneration!==null&&(!Number.isSafeInteger(submittedGeneration)||submittedGeneration!==accountGeneration)){
+      return json({ok:false,code:'ACCOUNT_GENERATION_MISMATCH',error:'Учётная запись изменилась. Обновите приложение и повторите создание ивента.'},409);
+    }
     const creatorRole = await getRoleByTelegramId(env, creatorId, auth.user.username || '');
     const isMainInspector = creatorRole === 'main_inspector';
     let selectedCity = null;
@@ -121,19 +135,46 @@ export function createEventsService({
     await ensureEventsTables(env);
     const requestKey = String(body?.requestKey || '').trim() || crypto.randomUUID();
     if (requestKey.length < 8 || requestKey.length > 120) return json({ ok: false, error: 'Некорректный ключ отправки ивента' }, 400);
+    const generationPrefix = `event:${accountGeneration}:`;
+    const hasGenerationPrefix = requestKey.startsWith('event:');
+    if(hasGenerationPrefix&&!requestKey.startsWith(generationPrefix)){
+      return json({ok:false,code:'STALE_EVENT_REQUEST_KEY',error:'Ключ публикации относится к предыдущей учётной записи. Обновите ивенты и отправьте публикацию заново.'},409);
+    }
     const payloadForHash = JSON.stringify([
       e.title, e.territoryId, e.place, e.eventAt, e.coords, e.description,
       e.imageData, e.pageUrl, e.eventTimezone,
     ]);
     const payloadDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payloadForHash));
     const payloadHash = [...new Uint8Array(payloadDigest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-    const candidateId = crypto.randomUUID();
-    try{
-      await env.DB.prepare(`INSERT OR IGNORE INTO event_create_requests(telegram_id,request_key,event_id,payload_hash,status,created_at,updated_at)
-        VALUES(?,?,?,?, 'processing',?,?)`).bind(creatorId,requestKey,candidateId,payloadHash,now,now).run();
-    }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
-    let reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
-    if (!reservation?.event_id) return json({ ok: false, error: 'Не удалось зарезервировать публикацию ивента' }, 500);
+    let reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status,created_at FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
+    if(reservation){
+      // Legacy unprefixed requests may be replayed only when they were created
+      // during this account incarnation. Account deletion removes these rows;
+      // this timestamp also protects against a stale row surviving a partial legacy cleanup.
+      if(!hasGenerationPrefix&&Number(reservation.created_at)<accountGeneration){
+        return json({ok:false,code:'STALE_EVENT_REQUEST_KEY',error:'Ключ публикации относится к предыдущей учётной записи. Обновите ивенты и отправьте публикацию заново.'},409);
+      }
+    }else{
+      // New reservations require an explicit account generation and a key that
+      // embeds it. Old open clients can still replay an existing legacy request,
+      // but cannot create a fresh reservation under a different account incarnation.
+      if(submittedGeneration!==accountGeneration||!requestKey.startsWith(generationPrefix)){
+        return json({ok:false,code:'ACCOUNT_GENERATION_MISMATCH',error:'Обновите приложение, чтобы безопасно создать ивент в текущей учётной записи.'},409);
+      }
+      try{
+        await env.DB.prepare(`INSERT OR IGNORE INTO event_create_requests(telegram_id,request_key,event_id,payload_hash,status,created_at,updated_at)
+          SELECT ?,?,?,?,'processing',?,?
+          WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+            AND (
+              EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND created_at=?)
+              OR EXISTS(SELECT 1 FROM inspectors WHERE telegram_id=? AND created_at=?)
+            )`).bind(creatorId,requestKey,crypto.randomUUID(),payloadHash,now,now,creatorId,creatorId,accountGeneration,creatorId,accountGeneration).run();
+      }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
+      reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status,created_at FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
+      if(!reservation?.event_id){
+        return json({ok:false,code:'ACCOUNT_GENERATION_MISMATCH',error:'Учётная запись изменилась во время публикации. Обновите ивенты и повторите попытку.'},409);
+      }
+    }
     // Backfill keys created by older versions without a payload fingerprint. The
     // conditional update makes competing retries agree on the first accepted body.
     if (!reservation.payload_hash) {
@@ -165,6 +206,10 @@ export function createEventsService({
         env.DB.prepare(`INSERT OR IGNORE INTO events(id,title,territory_id,place,event_at,coords,description,image_data,page_url,event_timezone,created_by,created_at,updated_at,active)
           SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,1
           WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+            AND (
+              EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND created_at=?)
+              OR EXISTS(SELECT 1 FROM inspectors WHERE telegram_id=? AND created_at=?)
+            )
             AND (? IS NULL OR EXISTS(
               SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
                 AND (?=1 OR (
@@ -175,7 +220,7 @@ export function createEventsService({
                     SELECT 1 FROM city_memberships cm WHERE cm.territory_id=t.id AND cm.telegram_id=?
                   ))
                 ))
-            ))`).bind(id,e.title,e.territoryId,e.place,e.eventAt,e.coords,e.description,e.imageData,e.pageUrl,e.eventTimezone,creatorId,now,now,creatorId,e.territoryId,e.territoryId,isMainInspector?1:0,creatorId,creatorId,creatorId),
+            ))`).bind(id,e.title,e.territoryId,e.place,e.eventAt,e.coords,e.description,e.imageData,e.pageUrl,e.eventTimezone,creatorId,now,now,creatorId,creatorId,accountGeneration,creatorId,accountGeneration,e.territoryId,e.territoryId,isMainInspector?1:0,creatorId,creatorId,creatorId),
         env.DB.prepare(`UPDATE event_create_requests SET status='completed',updated_at=? WHERE telegram_id=? AND request_key=?
           AND EXISTS(SELECT 1 FROM events WHERE id=? AND created_by=?)`).bind(now,creatorId,requestKey,id,creatorId)
       ]);
@@ -280,8 +325,8 @@ export function createEventsService({
     }
     const accountId=Number(auth.user.id),isMainInspector=role==='main_inspector'?1:0;
     // Explicit deletion means physical removal, not a 24-hour inactive tombstone.
-    // Keep only the bounded event_create_requests idempotency key so a delayed
-    // client retry cannot recreate an event that was deliberately deleted.
+    // Keep the event_create_requests key while the originating form can still retry.
+    // New keys are scoped to users.created_at; do not attach an old key to a new account.
     const batch = await env.DB.batch([
       env.DB.prepare(`DELETE FROM event_reminders WHERE event_id=?
         AND EXISTS(SELECT 1 FROM events WHERE id=? AND active=1
