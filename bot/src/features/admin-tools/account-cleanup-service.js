@@ -95,7 +95,8 @@ async function removeAccountUserContent(env,telegramId,mediaCleanup=deleteScreen
   await env.DB.prepare(`DELETE FROM screenshots WHERE telegram_id=?`).bind(tid).run();
   if(mediaCleanup){
     for(const row of authoredScreenshots.results||[]){
-      await mediaCleanup(env,row.id);
+      try{await mediaCleanup(env,row.id);}
+      catch(error){console.warn('Screenshot Telegram media cleanup during account deletion failed:',String(error?.message||error));}
     }
   }
   await env.DB.prepare(`UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?`).bind(tid).run();
