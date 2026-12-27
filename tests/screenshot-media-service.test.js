@@ -106,7 +106,7 @@ test("deleting screenshot media attempts every known chat message and retains re
   ]);
   const pointerDeletes=calls.sql.filter(item=>item.method==="run");
   assert.equal(pointerDeletes.length,2,"only Telegram-confirmed deletions lose their D1 pointers");
-  assert.ok(pointerDeletes.every(item=>/DELETE FROM screenshot_media_messages WHERE screenshot_id=\? AND chat_id=\? AND message_id=\?/.test(item.sql)));
+  assert.ok(pointerDeletes.every(item=>/DELETE FROM screenshot_media_messages\s+WHERE screenshot_id=\? AND chat_id=\? AND message_id=\?/.test(item.sql)));
   assert.deepEqual(pointerDeletes.map(item=>item.values),[
     ["shot-1","-100123",101],
     ["shot-1","9002",203],
@@ -150,5 +150,5 @@ test("media cleanup for an account or territory processes every screenshot witho
   await service.deleteScreenshotMediaForAuthor({DB},44);
   await service.deleteScreenshotMediaForTerritory({DB},"city-1");
   assert.deepEqual(calls.filter(item=>item.delete).map(item=>item.delete),[11,12,12,13]);
-  assert.equal(calls.filter(item=>item.sql?.includes("DELETE FROM screenshot_media_messages")).length,4);
+  assert.equal(calls.filter(item=>item.sql?.includes("DELETE FROM screenshot_media_messages")).length,0,"failed Telegram deletions retain their D1 pointers");
 });
