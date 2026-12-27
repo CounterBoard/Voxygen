@@ -35,12 +35,12 @@ test('event creation keys are scoped to the current account incarnation and sent
   const screen = events.slice(screenStart, createStart);
   const formEnd = events.indexOf('function EventInlineEditor(', createStart);
   const form = events.slice(createStart, formEnd);
-  assert.match(screen, /accountCreatedAt = null/);
-  assert.match(screen, /accountCreatedAt=\{accountCreatedAt\}/);
-  assert.match(form, /requestAccountCreatedAt/);
+  assert.match(screen, /accountGeneration = null/);
+  assert.match(screen, /accountGeneration=\{accountGeneration\}/);
+  assert.match(form, /requestAccountGeneration/);
   assert.match(form, /event:\$\{generation\}:/);
-  assert.match(form, /Number\(form\.requestAccountCreatedAt\)!==accountGeneration/);
-  assert.match(form, /accountCreatedAt:accountGeneration/);
+  assert.match(form, /String\(form\.requestAccountGeneration\)!==accountGenerationValue/);
+  assert.match(form, /accountGeneration:accountGenerationValue/);
 });
 
 test('event creation success can repeat with the same text and still restarts its toast', () => {
