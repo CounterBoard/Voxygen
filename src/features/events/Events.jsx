@@ -12,7 +12,7 @@ import {
   formatEventCoords, formatEventCoordsInput, normalizeTimezoneOffset, reminderUnitLabel,
 } from './date-time.js';
 
-export function EventsScreen({ initData, territories = [], onSelectTerritory, isMainInspector = false, tgUser = null, accountCreatedAt = null, expandedEventId = null, setExpandedEventId = () => {}, timezoneOffset = 'UTC+3', timezoneReady = true, timezoneLoadError = '', onRetryTimezone = () => {}, ui = {} }) {
+export function EventsScreen({ initData, territories = [], onSelectTerritory, isMainInspector = false, tgUser = null, accountGeneration = null, expandedEventId = null, setExpandedEventId = () => {}, timezoneOffset = 'UTC+3', timezoneReady = true, timezoneLoadError = '', onRetryTimezone = () => {}, ui = {} }) {
   const { MinecraftText, FixedToast, Field, TextAreaField, apiErrorMessage, safeCaughtError, stripMinecraftCodes, readEventImage } = ui;
   const [events, setEvents] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [createExpanded,setCreateExpanded]=useState(false);
@@ -144,7 +144,7 @@ export function EventsScreen({ initData, territories = [], onSelectTerritory, is
         <span style={{flex:1,minWidth:0,fontSize:14,fontWeight:800}}>Создать ивент</span>
         {createExpanded?<ChevronUp size={18} color="var(--theme-color-action-primary)"/>:<ChevronDown size={18} color="var(--theme-color-action-primary)"/>}
       </button>
-      {createExpanded&&<div style={{borderTop:'1px solid var(--theme-color-border)',padding: '0 12px 12px'}}><ProfileEventCreateForm ui={ui} embedded initData={initData} territories={territories} isMainInspector={isMainInspector} tgUser={tgUser} accountCreatedAt={accountCreatedAt} timezoneOffset={timezoneOffset} onPublished={async()=>{setCreateExpanded(false);await load();}}/></div>}
+      {createExpanded&&<div style={{borderTop:'1px solid var(--theme-color-border)',padding: '0 12px 12px'}}><ProfileEventCreateForm ui={ui} embedded initData={initData} territories={territories} isMainInspector={isMainInspector} tgUser={tgUser} accountGeneration={accountGeneration} timezoneOffset={timezoneOffset} onPublished={async()=>{setCreateExpanded(false);await load();}}/></div>}
     </div>
     <div style={{ display:'flex', alignItems:'center', gap: 8, margin: '0 0 8px' }}><CalendarDays size={18} color="var(--theme-color-action-primary)"/><div className="atlas-display" style={{fontSize:19,fontWeight:800}}>Ближайшие ивенты</div><span style={{marginLeft: 'auto',fontSize:12,color:'var(--theme-color-text-muted)'}}>{upcomingEvents.length}</span></div>
     {!loading && !upcomingEvents.length && <div style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding: 18,color:'var(--theme-color-text-muted)',fontSize:13,lineHeight:1.5}}>Предстоящих ивентов пока нет.</div>}
@@ -156,7 +156,7 @@ export function EventsScreen({ initData, territories = [], onSelectTerritory, is
   </div>;
 }
 
-function ProfileEventCreateForm({ initData, territories = [], isMainInspector = false, tgUser = null, accountCreatedAt = null, embedded = false, timezoneOffset = 'UTC+3', onPublished = () => {}, ui = {} }) {
+function ProfileEventCreateForm({ initData, territories = [], isMainInspector = false, tgUser = null, accountGeneration = null, embedded = false, timezoneOffset = 'UTC+3', onPublished = () => {}, ui = {} }) {
   const { MinecraftText, FixedToast, Field, TextAreaField, apiErrorMessage, safeCaughtError, stripMinecraftCodes, readEventImage } = ui;
   const userId=String(tgUser?.id||'');
   const eventInputTimezone=normalizeTimezoneOffset(timezoneOffset);
@@ -167,7 +167,7 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
   const [dateParts,setDateParts]=useState(()=>defaultEventDateParts(eventInputTimezone));
   const [dateEdited,setDateEdited]=useState(false);
   const dateTimezoneRef=useRef(eventInputTimezone);
-  const [form,setForm]=useState({title:'',coords:'',description:'',imageData:null,requestKey:null,requestAccountCreatedAt:null,requestAttempted:false});
+  const [form,setForm]=useState({title:'',coords:'',description:'',imageData:null,requestKey:null,requestAccountGeneration:null,requestAttempted:false});
   const [busy,setBusy]=useState(false),[imageBusy,setImageBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0),[titleErrorToast,setTitleErrorToast]=useState(0),[dateLimitToast,setDateLimitToast]=useState(0),[dateLimitToastRevision,setDateLimitToastRevision]=useState(0);
   const fileRef=useRef(null);
   useEffect(()=>{
@@ -187,8 +187,8 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
     }catch{}
   },[]);
   const inputStyle={width:'100%',boxSizing:'border-box',minHeight:44,background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:11,padding: '10px 12px',color:'var(--theme-color-text-primary)',fontSize:13,marginTop: 4};
-  function ensureRequestKey(generation){return form.requestKey&&Number(form.requestAccountCreatedAt)===generation?form.requestKey:`event:${generation}:${window.crypto?.randomUUID?.()||`vox-event-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;}
-  function patch(key,value){if(busy)return;setForm(v=>({...v,[key]:value,requestKey:v.requestAttempted?null:v.requestKey,requestAccountCreatedAt:v.requestAttempted?null:v.requestAccountCreatedAt,requestAttempted:false}));}
+  function ensureRequestKey(generation){return form.requestKey&&String(form.requestAccountGeneration)===generation?form.requestKey:`event:${generation}:${window.crypto?.randomUUID?.()||`vox-event-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;}
+  function patch(key,value){if(busy)return;setForm(v=>({...v,[key]:value,requestKey:v.requestAttempted?null:v.requestKey,requestAccountGeneration:v.requestAttempted?null:v.requestAccountGeneration,requestAttempted:false}));}
   function choosePlace(id){if(busy)return;const city=selectable.find(item=>String(item.id)===String(id));setPlaceId(city?String(city.id):'');patch('coords',formatEventCoords(city?.coords||''));setError('');}
   async function chooseImage(event){const input=event.currentTarget,file=input.files?.[0];if(!file){patch('imageData',null);return;}try{setImageBusy(true);setError('');setNotice('');patch('imageData',await readEventImage(file));}catch(e){input.value='';patch('imageData',null);setError(safeCaughtError(e,'Не удалось подготовить изображение.'));}finally{setImageBusy(false);}}
   async function publish(){
@@ -198,17 +198,17 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
     if(eventAt<=Date.now()){setError('Выберите дату и время в будущем.');return;}
     if(eventAt>addUtcCalendarMonths(creationWindowStartedAt.current,2)){setDateLimitToast(value=>value+1);setDateLimitToastRevision(value=>value+1);return;}
     try{
-      const accountGeneration=Number(accountCreatedAt);
-      if(!Number.isSafeInteger(accountGeneration)||accountGeneration<=0){setError('Не удалось проверить текущий аккаунт. Обновите профиль и повторите попытку.');return;}
-      if(form.requestAttempted&&Number(form.requestAccountCreatedAt)!==accountGeneration){setForm(value=>({...value,requestKey:null,requestAccountCreatedAt:null,requestAttempted:false}));setError('Учётная запись изменилась. Проверьте список ивентов и отправьте публикацию заново.');return;}
+      const accountGenerationValue=String(accountGeneration||'').trim();
+      if(!/^(?:user|inspector|main):[1-9][0-9]*$/.test(accountGenerationValue)){setError('Не удалось проверить текущий аккаунт. Обновите профиль и повторите попытку.');return;}
+      if(form.requestAttempted&&String(form.requestAccountGeneration)!==accountGenerationValue){setForm(value=>({...value,requestKey:null,requestAccountGeneration:null,requestAttempted:false}));setError('Учётная запись изменилась. Проверьте список ивентов и отправьте публикацию заново.');return;}
       setBusy(true);setError('');setNotice('');
-      const requestKey=ensureRequestKey(accountGeneration);
-      const attemptedForm={...form,requestKey,requestAccountCreatedAt:accountGeneration,requestAttempted:true};
+      const requestKey=ensureRequestKey(accountGenerationValue);
+      const attemptedForm={...form,requestKey,requestAccountGeneration:accountGenerationValue,requestAttempted:true};
       setForm(attemptedForm);
-      const payload={initData,requestKey,accountCreatedAt:accountGeneration,title,territoryId:selectedPlace?String(selectedPlace.id):null,place:selectedPlace?String(selectedPlace.name||''):'Не указано',eventAt,eventTimezone:eventInputTimezone,coords:formatEventCoords(form.coords),description:String(form.description||'').trim(),imageData:form.imageData||null};
+      const payload={initData,requestKey,accountGeneration:accountGenerationValue,title,territoryId:selectedPlace?String(selectedPlace.id):null,place:selectedPlace?String(selectedPlace.name||''):'Не указано',eventAt,eventTimezone:eventInputTimezone,coords:formatEventCoords(form.coords),description:String(form.description||'').trim(),imageData:form.imageData||null};
       const response=await fetch(`${API_BASE}/api/events`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify(payload)});
       const data=await response.json().catch(()=>null);if(!response.ok||!data?.ok)throw new Error(apiErrorMessage(response,data,'Не удалось опубликовать ивент.'));
-      setForm({title:'',coords:'',description:'',imageData:null,requestKey:null,requestAccountCreatedAt:null,requestAttempted:false});setPlaceId('');setDateParts(defaultEventDateParts(eventInputTimezone));setDateEdited(false);if(fileRef.current)fileRef.current.value='';setNotice(data?.replayed?'Ивент уже был создан ранее. Повтор не создал копию.':'Ивент создан');setNoticeRevision(value=>value+1);await onPublished?.(data);
+      setForm({title:'',coords:'',description:'',imageData:null,requestKey:null,requestAccountGeneration:null,requestAttempted:false});setPlaceId('');setDateParts(defaultEventDateParts(eventInputTimezone));setDateEdited(false);if(fileRef.current)fileRef.current.value='';setNotice(data?.replayed?'Ивент уже был создан ранее. Повтор не создал копию.':'Ивент создан');setNoticeRevision(value=>value+1);await onPublished?.(data);
     }catch(e){const message=safeCaughtError(e,'Не удалось опубликовать ивент.');if(message===EVENT_DATE_LIMIT_MESSAGE){setDateLimitToast(value=>value+1);setDateLimitToastRevision(value=>value+1);}else setError(message);}finally{setBusy(false);}
   }
   const selectBtn=(active)=>({display:'flex',alignItems:'center',gap: 6,minHeight:42,maxWidth:'100%',border:active?'1px solid var(--theme-color-action-primary)':'1px solid var(--theme-color-border)',borderRadius:11,padding: '8px 11px',background:active?'var(--theme-color-action-primary-soft)':'var(--theme-color-surface-raised)',color:active?'var(--theme-color-action-primary)':'var(--theme-color-text-primary)',fontSize:12.5,fontWeight:750,textAlign:'left'});
