@@ -14,7 +14,7 @@ function createSqliteD1(db) {
         return { success: true, meta: { changes: Number(result.changes || 0) } };
       },
       all() {
-        return { results: prepared.all(...values) };
+        return { results: prepared.all(...values).map(row => ({ ...row })) };
       },
       first() {
         return prepared.get(...values) || null;
