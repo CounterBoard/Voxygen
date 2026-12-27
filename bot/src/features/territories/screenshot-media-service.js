@@ -95,10 +95,17 @@ export function createScreenshotMediaService({ telegram } = {}) {
     const rows=await env.DB.prepare('SELECT id FROM screenshots WHERE telegram_id=? ORDER BY created_at,id').bind(tid).all();
     const totals={attempted:0,deleted:0,failed:0};
     for(const row of rows.results||[]){
-      const result=await deleteScreenshotMediaMessages(env,row.id);
-      totals.attempted+=result.attempted;
-      totals.deleted+=result.deleted;
-      totals.failed+=result.failed;
+      try{
+        const result=await deleteScreenshotMediaMessages(env,row.id);
+        totals.attempted+=result.attempted;
+        totals.deleted+=result.deleted;
+        totals.failed+=result.failed;
+      }catch(error){
+        totals.failed+=1;
+        console.warn('Screenshot media cleanup failed for account-owned screenshot:',{
+          screenshotId:row.id,error:String(error?.message||error),
+        });
+      }
     }
     return totals;
   }
@@ -109,10 +116,17 @@ export function createScreenshotMediaService({ telegram } = {}) {
     const rows=await env.DB.prepare('SELECT id FROM screenshots WHERE territory_id=? ORDER BY created_at,id').bind(id).all();
     const totals={attempted:0,deleted:0,failed:0};
     for(const row of rows.results||[]){
-      const result=await deleteScreenshotMediaMessages(env,row.id);
-      totals.attempted+=result.attempted;
-      totals.deleted+=result.deleted;
-      totals.failed+=result.failed;
+      try{
+        const result=await deleteScreenshotMediaMessages(env,row.id);
+        totals.attempted+=result.attempted;
+        totals.deleted+=result.deleted;
+        totals.failed+=result.failed;
+      }catch(error){
+        totals.failed+=1;
+        console.warn('Screenshot media cleanup failed for account-owned screenshot:',{
+          screenshotId:row.id,error:String(error?.message||error),
+        });
+      }
     }
     return totals;
   }
