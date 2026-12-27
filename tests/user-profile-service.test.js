@@ -31,6 +31,12 @@ test("profile API includes account creation timestamp for browser operation gene
   assert.match(profileService, /profile:profile\|\|null/);
 });
 
+test("frontend profile state keeps account creation generation for regular and inspector accounts", async () => {
+  const frontend = await readFile(new URL("../src/features/profile/useTelegramProfile.js", import.meta.url), "utf8");
+  assert.match(frontend, /createdAt: Number\(data\.accountCreatedAt \?\? data\.profile\.created_at\)/);
+  assert.match(frontend, /createdAt: Number\(data\.accountCreatedAt\) \|\| null/);
+});
+
 test("profile API exposes a creation timestamp for inspector-only accounts", () => {
   assert.match(profileService, /SELECT created_at FROM inspectors WHERE telegram_id=\? LIMIT 1/);
   assert.match(profileService, /accountCreatedAt,profile:profile\|\|null/);
