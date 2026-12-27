@@ -178,3 +178,19 @@ test("a banker discount command is rejected when deletion begins before the D1 b
   assert.equal(h.calls.telegram.length, 1);
   assert.match(h.calls.telegram[0].payload.text, /аккаунт банкира находится в процессе удаления/);
 });
+
+
+test("unfinished discount operations are not automatically replayed on duplicate delivery", async () => {
+  for (const operationStatus of ["processing", "applying"]) {
+    const h = createHarness({
+      items: [{ id: "visual-1", name: "Blue Banner" }],
+      operationStatus,
+      claimed: false,
+    });
+    const result = await h.handler(h.env, h.update, h.message, allDiscount);
+    assert.deepEqual(result.body, { ok: true, handled: "bank_visual_discount_duplicate" });
+    assert.equal(h.calls.batches.length, 1);
+    assert.equal(h.calls.telegram.length, 1);
+    assert.match(h.calls.telegram[0].payload.text, /Команда скидки уже обрабатывается/);
+  }
+});
