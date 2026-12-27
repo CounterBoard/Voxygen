@@ -1,0 +1,127 @@
+function normalizeScreenshotMediaMessages(messages = []) {
+  const seen = new Set();
+  return (Array.isArray(messages) ? messages : []).map(item => {
+    const chatId=String(item?.chatId ?? item?.chat_id ?? '').trim();
+    const messageId=Number(item?.messageId ?? item?.message_id);
+    const kind=String(item?.kind || 'moderation');
+    if(!chatId||!Number.isSafeInteger(messageId)||messageId<=0) return null;
+    if(!['storage','moderation'].includes(kind)) return null;
+    const key=`${chatId}:${messageId}`;
+    if(seen.has(key)) return null;
+    seen.add(key);
+    return { chatId, messageId, kind };
+  }).filter(Boolean);
+}
+
+export function createScreenshotMediaService({ telegram } = {}) {
+  async function saveScreenshotWithMediaMessages(env, screenshotStatement, screenshotId, messages = []) {
+    const refs=normalizeScreenshotMediaMessages(messages);
+    if(!refs.length) throw new Error('Telegram screenshot message reference is missing');
+    const now=Date.now();
+    const statements=[
+      screenshotStatement,
+      ...refs.map(ref=>env.DB.prepare(`
+        INSERT OR IGNORE INTO screenshot_media_messages
+          (screenshot_id,chat_id,message_id,kind,created_at)
+        VALUES(?,?,?,?,?)
+      `).bind(String(screenshotId),ref.chatId,ref.messageId,ref.kind,now)),
+    ];
+    await env.DB.batch(statements);
+    return refs;
+  }
+
+  async function deleteTelegramScreenshotMessages(env, messages = []) {
+    const refs=normalizeScreenshotMediaMessages(messages);
+    let deleted=0,failed=0;
+    for(const ref of refs){
+      try{
+        const result=await telegram(env,'deleteMessage',{
+          chat_id:ref.chatId,
+          message_id:ref.messageId,
+        });
+        if(result?.response?.ok && result?.data?.ok) deleted+=1;
+        else {
+          failed+=1;
+          console.warn('Telegram screenshot media deletion failed:',{
+            chatId:ref.chatId,messageId:ref.messageId,
+            status:result?.response?.status||null,
+            errorCode:result?.data?.error_code||null,
+            description:result?.data?.description||'Telegram rejected deleteMessage',
+          });
+        }
+      }catch(error){
+        failed+=1;
+        console.warn('Telegram screenshot media deletion error:',{
+          chatId:ref.chatId,messageId:ref.messageId,
+          error:String(error?.message||error),
+        });
+      }
+    }
+    return {attempted:refs.length,deleted,failed};
+  }
+
+  async function deleteScreenshotMediaMessages(env,screenshotId) {
+    const id=String(screenshotId||'').trim();
+    if(!id)return {attempted:0,deleted:0,failed:0};
+    const rows=await env.DB.prepare(`
+      SELECT chat_id,message_id,kind
+      FROM screenshot_media_messages
+      WHERE screenshot_id=?
+      ORDER BY created_at ASC,chat_id ASC,message_id ASC
+    `).bind(id).all();
+    const result=await deleteTelegramScreenshotMessages(env,(rows.results||[]).map(row=>({
+      chatId:row.chat_id,messageId:row.message_id,kind:row.kind,
+    })));
+    await env.DB.prepare('DELETE FROM screenshot_media_messages WHERE screenshot_id=?').bind(id).run();
+    return result;
+  }
+
+  async function deleteScreenshotMediaForAuthor(env,telegramId) {
+    const tid=Number(telegramId);
+    if(!Number.isSafeInteger(tid)||tid<=0) return {attempted:0,deleted:0,failed:0};
+    const rows=await env.DB.prepare('SELECT id FROM screenshots WHERE telegram_id=? ORDER BY created_at,id').bind(tid).all();
+    const totals={attempted:0,deleted:0,failed:0};
+    for(const row of rows.results||[]){
+      const result=await deleteScreenshotMediaMessages(env,row.id);
+      totals.attempted+=result.attempted;
+      totals.deleted+=result.deleted;
+      totals.failed+=result.failed;
+    }
+    return totals;
+  }
+
+  async function deleteScreenshotMediaForTerritory(env,territoryId) {
+    const id=String(territoryId||'').trim();
+    if(!id)return {attempted:0,deleted:0,failed:0};
+    const rows=await env.DB.prepare('SELECT id FROM screenshots WHERE territory_id=? ORDER BY created_at,id').bind(id).all();
+    const totals={attempted:0,deleted:0,failed:0};
+    for(const row of rows.results||[]){
+      const result=await deleteScreenshotMediaMessages(env,row.id);
+      totals.attempted+=result.attempted;
+      totals.deleted+=result.deleted;
+      totals.failed+=result.failed;
+    }
+    return totals;
+  }
+
+  async function deleteScreenshotMediaForIds(env, screenshotIds = []) {
+    const ids=[...new Set((Array.isArray(screenshotIds)?screenshotIds:[]).map(value=>String(value||'').trim()).filter(Boolean))];
+    const totals={attempted:0,deleted:0,failed:0};
+    for(const id of ids){
+      const result=await deleteScreenshotMediaMessages(env,id);
+      totals.attempted+=result.attempted;
+      totals.deleted+=result.deleted;
+      totals.failed+=result.failed;
+    }
+    return totals;
+  }
+
+  return {
+    saveScreenshotWithMediaMessages,
+    deleteTelegramScreenshotMessages,
+    deleteScreenshotMediaMessages,
+    deleteScreenshotMediaForAuthor,
+    deleteScreenshotMediaForTerritory,
+    deleteScreenshotMediaForIds,
+  };
+}
