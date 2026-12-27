@@ -39,6 +39,7 @@ import { cleanupCustomizationCategories } from './features/customization/categor
 import { createManagerChangeService } from './features/territories/manager-change-service.js';
 import { createTerritoryFeedbackService } from './features/territories/feedback-service.js';
 import { createTerritoryScreenshotsService } from './features/territories/screenshots-service.js';
+import { createScreenshotMediaService } from './features/territories/screenshot-media-service.js';
 import { createTerritoryMembershipService } from './features/territories/membership-service.js';
 import { createTerritoryRecruitmentService } from './features/territories/recruitment-service.js';
 import { createTerritoryReadService } from './features/territories/read-service.js';
@@ -118,6 +119,13 @@ const {
   requireMainInspector,
   isTerritoryManager,
 } = createPermissions({ getCurrentUser, json, ensureWorldTables });
+
+const {
+  saveScreenshotWithMediaMessages,
+  deleteScreenshotMediaMessages,
+  deleteTelegramScreenshotMessages,
+  deleteScreenshotMediaForIds,
+} = createScreenshotMediaService({ telegram });
 
 const { listInspectors, addInspector, removeInspector } = createInspectorManagementService({
   requireMainInspector,
@@ -287,6 +295,7 @@ const {
   rekeyManagedUserId,
   buildStaleDestinationOwnerTransferStatements,
 } = createIdentityTransferService({
+  ensureWorldTables,
   ensureRecruitmentTable,
   ensureManagerChangeTables,
   ensureApprovalSessionsTable,
@@ -295,6 +304,7 @@ const {
   ensureGlobalSettingsTable,
   normalizeUsername,
   reconcileTerritoryVisualEquipment,
+  deleteScreenshotMediaForIds,
 });
 
 const {
@@ -398,6 +408,9 @@ const {
   telegram,
   telegramMultipart,
   telegramFile,
+  saveScreenshotWithMediaMessages,
+  deleteScreenshotMediaMessages,
+  deleteTelegramScreenshotMessages,
   evaluateAchievementsForTerritory,
   ensureUserPreferenceTables,
   sendTerritoryNotificationToUser,
@@ -505,6 +518,7 @@ const {
   ensureGlobalSettingsTable,
   hideRecruitmentIfContactLost,
   reconcileTerritoryVisualEquipment,
+  deleteScreenshotMediaMessages,
 });
 
 const {
@@ -634,6 +648,7 @@ const {
   formatTelegramNickname,
   normalizeUsername,
   json,
+  deleteScreenshotMediaForIds,
   hideRecruitmentIfContactLost,
   ensureFirstCityMarker,
   evaluateAchievementsForTerritory,
