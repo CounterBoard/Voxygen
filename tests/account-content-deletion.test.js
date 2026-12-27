@@ -36,7 +36,9 @@ for (const [prefix] of required) {
 
 test("account content cleanup deletes replies, comments and screenshots, but only detaches moderation references on other screenshots", async () => {
   const DB = new ContentD1();
-  await removeAccountUserContent({ DB }, 12345);
+  await removeAccountUserContent({ DB }, 12345, async (env,id)=>{
+      await env.DB.prepare('DELETE FROM screenshot_media_messages WHERE screenshot_id=?').bind(id).run();
+    });
   assert.equal(DB.calls.length, required.length);
   for (let i=0;i<required.length;i++) {
     assert.ok(DB.calls[i].sql.startsWith(required[i][0]));
