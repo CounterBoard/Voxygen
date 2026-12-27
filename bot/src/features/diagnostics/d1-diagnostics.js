@@ -211,6 +211,33 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     }
   }
 
+  let screenshotMediaLifecycle = { available: false, totalRows: 0, byKind: {}, orphanScreenshotRows: 0 };
+  if (existing.has("screenshot_media_messages")) {
+    try {
+      const cols = await env.DB.prepare('PRAGMA table_info("screenshot_media_messages")').all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (["screenshot_id","chat_id","message_id","kind","created_at"].every(name=>names.has(name))) {
+        const rows = await env.DB.prepare(`
+          SELECT kind,COUNT(*) AS row_count,
+            SUM(CASE WHEN NOT EXISTS(SELECT 1 FROM screenshots s WHERE s.id=m.screenshot_id) THEN 1 ELSE 0 END) AS orphan_rows
+          FROM screenshot_media_messages m GROUP BY kind
+        `).all();
+        const byKind = Object.fromEntries((rows.results || []).map(row=>[String(row.kind||"unknown"),{
+          rows:Number(row.row_count||0),
+          orphanScreenshotRows:Number(row.orphan_rows||0),
+        }]));
+        screenshotMediaLifecycle = {
+          available:true,
+          totalRows:Object.values(byKind).reduce((sum,item)=>sum+item.rows,0),
+          orphanScreenshotRows:Object.values(byKind).reduce((sum,item)=>sum+item.orphanScreenshotRows,0),
+          byKind,
+        };
+      }
+    } catch (error) {
+      diagnosticsWarnings.push({table:"screenshot_media_messages",code:"SCREENSHOT_MEDIA_LIFECYCLE_CHECK_FAILED"});
+    }
+  }
+
   let screenshotLifecycle = { available: false, byStatus: {} };
   if (existing.has("screenshots")) {
     try {
@@ -707,6 +734,13 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     detail: `Заявок: ${eventCreateRequests.completedWithoutEvent}. Они сохраняют защиту от повторного создания по старому ключу.`,
     recommendation: "Это может быть штатным результатом очистки. Не удалять такие заявки до истечения их 30-дневного окна.",
   });
+  if (screenshotMediaLifecycle.orphanScreenshotRows) findings.push({
+    severity:"info",
+    code:"SCREENSHOT_MEDIA_REFERENCES_NEED_REVIEW",
+    title:"Остались Telegram-ссылки на удалённые скриншоты",
+    detail:`Ссылок на сообщения без родительской строки скриншота: ${screenshotMediaLifecycle.orphanScreenshotRows} из ${screenshotMediaLifecycle.totalRows}. Разбивка по типам: ${Object.entries(screenshotMediaLifecycle.byKind).map(([kind,value])=>`${kind}: ${value.rows}, без скриншота: ${value.orphanScreenshotRows}`).join("; ")}.`,
+    recommendation:"Такие ссылки остаются после неудачной попытки deleteMessage, например если сообщение старше 48 часов или Telegram отклонил удаление. Повторно проверить права бота и возможность удаления; не удалять указатели, пока внешнее сообщение не удалено или не принято отдельное решение о его остаточном хранении.",
+  });
   const rejectedScreenshot = screenshotLifecycle.byStatus?.rejected;
   if (rejectedScreenshot?.rows && rejectedScreenshot.imageCharacters) findings.push({
     severity: "info", code: "REJECTED_SCREENSHOT_MEDIA_RETAINED",
@@ -758,6 +792,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     eventLifecycle,
     eventCreateRequests,
     screenshotLifecycle,
+    screenshotMediaLifecycle,
     accountLifecycle,
     orphanUserRelations,
     workflowLifecycle,
