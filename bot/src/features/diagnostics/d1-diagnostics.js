@@ -531,10 +531,15 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     expiredDiscountRows: 0,
     completedVisualDiscountOperationsOlderThan24Hours: 0,
     unfinishedVisualDiscountOperations: 0,
+    processingVisualDiscountOperations: 0,
+    applyingVisualDiscountOperations: 0,
+    oldestUnfinishedVisualDiscountOperationUpdatedAt: null,
     processingFinancialOperations: 0,
     oldestProcessingFinancialOperationAt: null,
+    oldestProcessingFinancialOperationUpdatedAt: null,
     processingBankTransactions: 0,
     oldestProcessingBankTransactionAt: null,
+    oldestProcessingBankTransactionUpdatedAt: null,
   };
   const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const telegramUpdateCutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -612,14 +617,21 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       const cols = await env.DB.prepare('PRAGMA table_info("visual_discount_operations")').all();
       const names = new Set((cols.results || []).map(col => col.name));
       if (names.has("status") && names.has("created_at")) {
+        const progressTimestamp = names.has("updated_at") ? "updated_at" : "created_at";
         const row = await env.DB.prepare(`
           SELECT
             SUM(CASE WHEN status='completed' AND created_at<? THEN 1 ELSE 0 END) AS old_completed,
-            SUM(CASE WHEN status IN ('processing','applying') THEN 1 ELSE 0 END) AS unfinished
+            SUM(CASE WHEN status IN ('processing','applying') THEN 1 ELSE 0 END) AS unfinished,
+            SUM(CASE WHEN status='processing' THEN 1 ELSE 0 END) AS processing,
+            SUM(CASE WHEN status='applying' THEN 1 ELSE 0 END) AS applying,
+            MIN(CASE WHEN status IN ('processing','applying') THEN ${sqlIdentifier(progressTimestamp)} END) AS oldest_unfinished_updated_at
           FROM visual_discount_operations
         `).bind(telegramUpdateCutoff).first();
         workflowLifecycle.completedVisualDiscountOperationsOlderThan24Hours = Number(row?.old_completed || 0);
         workflowLifecycle.unfinishedVisualDiscountOperations = Number(row?.unfinished || 0);
+        workflowLifecycle.processingVisualDiscountOperations = Number(row?.processing || 0);
+        workflowLifecycle.applyingVisualDiscountOperations = Number(row?.applying || 0);
+        workflowLifecycle.oldestUnfinishedVisualDiscountOperationUpdatedAt = row?.oldest_unfinished_updated_at == null ? null : Number(row.oldest_unfinished_updated_at);
         workflowLifecycle.available = true;
       }
     } catch (error) {
@@ -627,21 +639,25 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     }
   }
   // In-progress money movement is a recovery concern, never a retention cleanup target.
-  for (const [table, countKey, oldestKey, code] of [
-    ["financial_operations", "processingFinancialOperations", "oldestProcessingFinancialOperationAt", "FINANCIAL_OPERATION_RECOVERY_CHECK_FAILED"],
-    ["bank_transactions", "processingBankTransactions", "oldestProcessingBankTransactionAt", "BANK_TRANSACTION_RECOVERY_CHECK_FAILED"],
+  for (const [table, countKey, oldestKey, oldestUpdatedKey, code] of [
+    ["financial_operations", "processingFinancialOperations", "oldestProcessingFinancialOperationAt", "oldestProcessingFinancialOperationUpdatedAt", "FINANCIAL_OPERATION_RECOVERY_CHECK_FAILED"],
+    ["bank_transactions", "processingBankTransactions", "oldestProcessingBankTransactionAt", "oldestProcessingBankTransactionUpdatedAt", "BANK_TRANSACTION_RECOVERY_CHECK_FAILED"],
   ]) {
     if (!existing.has(table)) continue;
     try {
       const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
       const names = new Set((cols.results || []).map(col => col.name));
       if (!names.has("status") || !names.has("created_at")) continue;
+      const progressTimestamp = names.has("updated_at") ? "updated_at" : "created_at";
       const row = await env.DB.prepare(`
-        SELECT COUNT(*) AS processing_count, MIN(created_at) AS oldest_created_at
+        SELECT COUNT(*) AS processing_count,
+          MIN(created_at) AS oldest_created_at,
+          MIN(${sqlIdentifier(progressTimestamp)}) AS oldest_updated_at
         FROM ${sqlIdentifier(table)} WHERE status='processing'
       `).first();
       workflowLifecycle[countKey] = Number(row?.processing_count || 0);
       workflowLifecycle[oldestKey] = row?.oldest_created_at == null ? null : Number(row.oldest_created_at);
+      workflowLifecycle[oldestUpdatedKey] = row?.oldest_updated_at == null ? null : Number(row.oldest_updated_at);
       workflowLifecycle.available = true;
     } catch (error) {
       diagnosticsWarnings.push({ table, code });
