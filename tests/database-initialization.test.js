@@ -383,6 +383,8 @@ test("world schema v46 migrates to v47 and installs account cleanup guards", asy
   assert.ok(runSql.some(query => query.includes("guard_users_nickname_normalized_insert")));
   assert.ok(runSql.some(query => query.includes("guard_users_nickname_normalized_update")));
   assert.ok(runSql.some(query => query.includes("idx_users_mc_nickname_normalized")));
+  assert.ok(runSql.some(query => query.includes("CREATE TABLE IF NOT EXISTS screenshot_media_messages")));
+  assert.ok(runSql.some(query => query.includes("idx_screenshot_media_messages_screenshot")));
   const versionWrite = db.calls.filter(call => call.method === "run").find(call => call.sql.includes("world_schema_version"));
   assert.ok(versionWrite);
   assert.equal(versionWrite.values[0], "2026-12-v47");
