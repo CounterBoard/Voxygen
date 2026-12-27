@@ -144,6 +144,9 @@ async function handleTerritoryCallback(env, callbackQuery) {
       UPDATE territories SET status = 'rejected'
       WHERE id = ? AND status = 'pending'
     `).bind(id).run();
+    if (Number(result.meta?.changes || 0)) {
+      await env.DB.prepare('DELETE FROM territory_approval_sessions WHERE territory_id=?').bind(id).run();
+    }
 
     await telegram(env, "answerCallbackQuery", {
       callback_query_id: callbackQuery.id,
