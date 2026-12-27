@@ -5,7 +5,6 @@ import { createStorageLifecycleCleanupService } from "../bot/src/features/storag
 test("scheduled expiry removes only expired discounts and Telegram deduplication rows", async () => {
   const calls = [];
   const initialized = [];
-  let approvalInitCalls = 0;
   const DB = {
     prepare(sql) {
       const statement = String(sql);
@@ -18,13 +17,11 @@ test("scheduled expiry removes only expired discounts and Telegram deduplication
   };
   const cleanup = createStorageLifecycleCleanupService({
     ensureWorldTables: async () => initialized.push("world"),
-    ensureApprovalSessionsTable: async () => { approvalInitCalls += 1; },
   });
   const now = Date.parse("2026-12-26T12:00:00Z");
   const result = await cleanup.cleanupExpiredStorageRows({ DB }, now);
 
   assert.deepEqual(initialized, ["world"]);
-  assert.equal(approvalInitCalls, 0);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].length, 2);
   assert.deepEqual(result.deleted, { expiredDiscounts: 5, visualDiscountOperations: 6 });
@@ -58,7 +55,7 @@ test("scheduled expiry propagates D1 failure and does not report partial success
   const cleanup = createStorageLifecycleCleanupService({ ensureWorldTables: async () => {} });
   await assert.rejects(cleanup.cleanupExpiredStorageRows({ DB }, 100000000), error);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].length, 3);
+  assert.equal(calls[0].length, 2);
 });
 
 test("scheduled expiry reuses world schema initialization within one Worker isolate", async () => {
