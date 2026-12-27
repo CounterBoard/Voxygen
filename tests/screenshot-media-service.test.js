@@ -26,7 +26,7 @@ test("saving a screenshot and all Telegram source messages is one atomic D1 batc
     {chatId:"9002",messageId:203,kind:"moderation"},
   ]);
   assert.equal(refs.length,3);
-  assert.equal(calls.length,4);
+  assert.equal(calls.length,1,"the screenshot row and media references are submitted in one D1 batch");
   const batch=calls.find(item=>item.type==="batch");
   assert.ok(batch);
   assert.equal(batch.statements.length,4);
