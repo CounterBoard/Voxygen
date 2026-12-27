@@ -40,6 +40,13 @@ async function getMe(request, env, ctx = null) {
     ? await env.DB.prepare(`SELECT created_at FROM inspectors WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first()
     : null;
   const accountCreatedAt = Number(profileRow?.created_at ?? inspectorGeneration?.created_at) || null;
+  const accountGeneration = profileRow
+    ? `user:${Number(profileRow.created_at)}`
+    : inspectorGeneration
+      ? `inspector:${Number(inspectorGeneration.created_at)}`
+      : role === 'main_inspector'
+        ? `main:${Number(user.id)}`
+        : null;
   const nextUsername=normalizeUsername(user.username||'');
   let profile=profileRow||null;
   try {
@@ -90,7 +97,7 @@ async function getMe(request, env, ctx = null) {
   for(const c of residentRows.results||[])if(!citiesMap.has(c.id))citiesMap.set(c.id,{...c,role:'resident'});
   const cities=[...citiesMap.values()];
   if(profile) profile={...profile,skin_url:skinUrlFromTexture(profile.skin_texture_id,profile.mc_nickname)};
-  return json({ok:true,city:cities[0]||null,cities,user:{id:user.id,username:user.username||null,first_name:user.first_name||null,last_name:user.last_name||null},role,accountCreatedAt,profile:profile||null});
+  return json({ok:true,city:cities[0]||null,cities,user:{id:user.id,username:user.username||null,first_name:user.first_name||null,last_name:user.last_name||null},role,accountCreatedAt,accountGeneration,profile:profile||null});
 }
 
   return { syncTelegramUsernameEverywhere, getMe };
