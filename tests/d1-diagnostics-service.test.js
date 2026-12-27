@@ -262,8 +262,8 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
     territory_approval_sessions: ["territory_id","updated_at"],
     customization_discounts: ["item_id","expires_at"],
     visual_discount_operations: ["update_id","status","created_at","updated_at"],
-    financial_operations: ["status","created_at"],
-    bank_transactions: ["status","created_at"],
+    financial_operations: ["status","created_at","updated_at"],
+    bank_transactions: ["status","created_at","updated_at"],
   };
   const DB = {
     prepare(sql) {
@@ -322,10 +322,17 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
   assert.equal(report.workflowLifecycle.expiredDiscountRows, 7);
   assert.equal(report.workflowLifecycle.completedVisualDiscountOperationsOlderThan24Hours, 4);
   assert.equal(report.workflowLifecycle.unfinishedVisualDiscountOperations, 2);
+  assert.equal(report.workflowLifecycle.processingVisualDiscountOperations, 1);
+  assert.equal(report.workflowLifecycle.applyingVisualDiscountOperations, 1);
+  assert.equal(report.workflowLifecycle.oldestUnfinishedVisualDiscountOperationUpdatedAt, 3500);
   assert.equal(report.workflowLifecycle.processingFinancialOperations, 2);
   assert.equal(report.workflowLifecycle.oldestProcessingFinancialOperationAt, 5000);
+  assert.equal(report.workflowLifecycle.oldestProcessingFinancialOperationUpdatedAt, 5100);
   assert.equal(report.workflowLifecycle.processingBankTransactions, 1);
   assert.equal(report.workflowLifecycle.oldestProcessingBankTransactionAt, 4000);
+  assert.equal(report.workflowLifecycle.oldestProcessingBankTransactionUpdatedAt, 4200);
+  assert.ok(statements.some(sql => sql.includes('MIN("updated_at") AS oldest_updated_at')));
+  assert.ok(statements.some(sql => sql.includes('MIN(CASE WHEN status IN (\'processing\',\'applying\') THEN "updated_at" END)')));
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DIRECTORY_LIFECYCLE_REVIEW"));
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DELETION_LOCKS_NEED_REVIEW"));
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_ROWS_REFERENCE_MISSING_USERS"));
