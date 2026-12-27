@@ -13,6 +13,10 @@ function normalizeScreenshotMediaMessages(messages = []) {
   }).filter(Boolean);
 }
 
+function deletedRefsForResult(rows, result, deletedRefs) {
+  return deletedRefs;
+}
+
 export function createScreenshotMediaService({ telegram } = {}) {
   async function saveScreenshotWithMediaMessages(env, screenshotStatement, screenshotId, messages = []) {
     const refs=normalizeScreenshotMediaMessages(messages);
@@ -33,13 +37,14 @@ export function createScreenshotMediaService({ telegram } = {}) {
   async function deleteTelegramScreenshotMessages(env, messages = []) {
     const refs=normalizeScreenshotMediaMessages(messages);
     let deleted=0,failed=0;
+    const deletedRefs=[];
     for(const ref of refs){
       try{
         const result=await telegram(env,'deleteMessage',{
           chat_id:ref.chatId,
           message_id:ref.messageId,
         });
-        if(result?.response?.ok && result?.data?.ok) deleted+=1;
+        if(result?.response?.ok && result?.data?.ok){deleted+=1;deletedRefs.push(ref);}
         else {
           failed+=1;
           console.warn('Telegram screenshot media deletion failed:',{
@@ -72,7 +77,12 @@ export function createScreenshotMediaService({ telegram } = {}) {
     const result=await deleteTelegramScreenshotMessages(env,(rows.results||[]).map(row=>({
       chatId:row.chat_id,messageId:row.message_id,kind:row.kind,
     })));
-    await env.DB.prepare('DELETE FROM screenshot_media_messages WHERE screenshot_id=?').bind(id).run();
+    // Keep references for messages Telegram did not confirm deleting. This allows
+    // diagnostics/manual recovery to distinguish stale external media from cleanup success.
+    for(const ref of deletedRefsForResult(rows.results||[],result,deletedRefs)){
+      await env.DB.prepare(`DELETE FROM screenshot_media_messages
+        WHERE screenshot_id=? AND chat_id=? AND message_id=?`).bind(id,ref.chatId,ref.messageId).run();
+    }
     return result;
   }
 
