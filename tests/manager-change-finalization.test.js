@@ -99,6 +99,7 @@ function createFinalizationHarness({ request, yes, total }) {
       return {
         bind(...values) {
           return {
+            sql: String(sql),
             async first() {
               if (sql.includes("FROM manager_change_requests") && sql.includes("status='finalizing'") && sql.includes("finalizing_at=?")) {
                 return state.request.status === "finalizing" && state.request.finalizing_at === values[1]
