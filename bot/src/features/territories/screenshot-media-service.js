@@ -26,7 +26,19 @@ export function createScreenshotMediaService({ telegram } = {}) {
         VALUES(?,?,?,?,?)
       `).bind(String(screenshotId),ref.chatId,ref.messageId,ref.kind,now)),
     ];
-    await env.DB.batch(statements);
+    try{
+      await env.DB.batch(statements);
+    }catch(error){
+      // If the atomic screenshot insert failed, still try to persist only the
+      // external message coordinates. The caller will attempt compensation;
+      // failed Telegram deletions remain visible as orphan media references.
+      try{
+        await env.DB.batch(statements.slice(1));
+      }catch(referenceError){
+        console.warn('Screenshot media fallback reference persistence failed:',String(referenceError?.message||referenceError));
+      }
+      throw error;
+    }
     return refs;
   }
 
