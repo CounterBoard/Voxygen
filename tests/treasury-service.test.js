@@ -287,7 +287,7 @@ test("treasury deposit rechecks current membership or manager role and deletion 
   assert.deepEqual(debit.values.slice(-4), ["territory-1", 1001, "territory-1", 1001]);
   assert.match(debit.sql, /EXISTS\(SELECT 1 FROM city_memberships WHERE territory_id=\? AND telegram_id=\?\)/);
   assert.equal(debit.values[4], 1001);
-  assert.deepEqual(debit.values.slice(6), ["territory-1", 1001, "territory-1", 1001, "territory-1", 1001]);
+  assert.deepEqual(debit.values.slice(7), ["territory-1", 1001, "territory-1", 1001, "territory-1", 1001]);
 });
 
 test("treasury donation rechecks an active non-government territory and excludes deletion-locked managers atomically", async () => {
