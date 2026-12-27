@@ -865,7 +865,7 @@ test('toast sits 4px above the persistent navigation strip', () => {
 test('treasury deposit insufficient funds is a global error toast, not inline text', () => {
   const treasuryStart=app.indexOf('function TreasuryCard(');
   const treasury=app.slice(treasuryStart,app.indexOf('function DonationModal(',treasuryStart));
-  assert.ok(treasury.includes('function TreasuryCard({city,initData,tgUser,onToast,embedded=false}={})'));
+  assert.ok(treasury.includes('function TreasuryCard({city,initData,tgUser,onToast,accountCreatedAt,embedded=false}={})'));
   assert.ok(treasury.includes("onToast?.('Недостаточно самоцветов','error')"));
   assert.ok(treasury.includes("if(/недостаточно самоцветов/i.test(message)){setError('');"));
   assert.ok(app.includes('onToast={onToast}/>'));
@@ -892,7 +892,7 @@ test('SimpleModal portals above animated territory content so its blur covers th
 
 test('donation modal insufficient funds uses a global toast visible above the modal layer', () => {
   const donation=app.slice(app.indexOf('function DonationModal('),app.indexOf('function ResidentsModal('));
-  assert.ok(donation.includes('function DonationModal({territory,initData,onClose,onSuccess,onToast})'));
+  assert.ok(donation.includes('function DonationModal({territory,initData,onClose,onSuccess,onToast,accountCreatedAt})'));
   assert.ok(donation.includes("onToast?.('Недостаточно самоцветов','error')"));
   assert.ok(app.includes('onToast={onToast}/>'));
   assert.ok(app.includes('onToast={showGlobalToast}'));
