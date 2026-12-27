@@ -12,12 +12,12 @@ export function createEventRemindersService({
   async function purgeExpiredEvents(env, at = Date.now()) {
     await ensureEventsTables(env);
     const cutoff = Number(at || Date.now()) - 24 * 60 * 60 * 1000;
-    // Keep reminder/event/request cleanup atomic so a failed statement cannot leave
+    // Keep reminder/event cleanup atomic so a failed statement cannot leave
     // expired events without their reminders (or remove reminders while retaining events).
     const batch = await env.DB.batch([
       env.DB.prepare(`DELETE FROM event_reminders WHERE event_id IN (SELECT id FROM events WHERE (active=0 AND updated_at<=?) OR event_at<=?)`).bind(cutoff,cutoff),
       env.DB.prepare(`DELETE FROM events WHERE (active=0 AND updated_at<=?) OR event_at<=?`).bind(cutoff,cutoff),
-      env.DB.prepare(`DELETE FROM event_create_requests WHERE created_at<? AND NOT EXISTS(SELECT 1 FROM events e WHERE e.id=event_create_requests.event_id)`).bind(Number(at || Date.now()) - 30 * 24 * 60 * 60 * 1000),
+
     ]);
     return Number(batch?.[1]?.meta?.changes || 0);
   }
