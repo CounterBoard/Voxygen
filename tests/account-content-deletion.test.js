@@ -22,7 +22,6 @@ const required = [
   ["DELETE FROM comment_replies", [12345, 12345]],
   ["DELETE FROM comments", [12345]],
   ["DELETE FROM screenshots WHERE telegram_id=?", [12345]],
-  ["DELETE FROM screenshot_media_messages WHERE screenshot_id=?", ["shot-1"]],
   ["UPDATE screenshots SET moderated_by=0", [12345]],
 ];
 
@@ -39,14 +38,26 @@ test("account content cleanup deletes replies, comments and screenshots, but onl
   await removeAccountUserContent({ DB }, 12345, async (env,id)=>{
       await env.DB.prepare('DELETE FROM screenshot_media_messages WHERE screenshot_id=?').bind(id).run();
     });
-  assert.equal(DB.calls.length, required.length);
-  for (let i=0;i<required.length;i++) {
-    assert.ok(DB.calls[i].sql.startsWith(required[i][0]));
-    assert.deepEqual(DB.calls[i].values, required[i][1]);
-  }
+  assert.equal(DB.calls.length, required.length+1);
+  assert.ok(DB.calls[0].sql.startsWith(required[0][0]));
+  assert.ok(DB.calls[1].sql.startsWith(required[1][0]));
+  assert.ok(DB.calls[2].sql.startsWith(required[2][0]));
+  assert.equal(DB.calls[3].sql,"DELETE FROM screenshot_media_messages WHERE screenshot_id=?");
+  assert.deepEqual(DB.calls[3].values,["shot-1"]);
+  assert.ok(DB.calls[4].sql.startsWith(required[3][0]));
+  assert.deepEqual(DB.calls[4].values,required[3][1]);
   assert.match(DB.calls[0].sql, /telegram_id=\?\s+OR comment_id IN \(SELECT id FROM comments WHERE telegram_id=\?\)/);
   assert.match(DB.calls[1].sql, /DELETE FROM comments WHERE telegram_id=\?/);
   assert.match(DB.calls[2].sql, /DELETE FROM screenshots WHERE telegram_id=\?/);
-  assert.match(DB.calls[3].sql, /DELETE FROM screenshot_media_messages WHERE screenshot_id=\?/);
   assert.match(DB.calls[4].sql, /UPDATE screenshots SET moderated_by=0 WHERE moderated_by=\?/);
+});
+
+test("account content cleanup continues when Telegram media cleanup cannot update its pointer rows", async () => {
+  const DB = new ContentD1();
+  await assert.doesNotReject(removeAccountUserContent({DB},12345,async()=> {
+    throw new Error("simulated media cleanup failure");
+  }));
+  assert.ok(DB.calls.some(call=>call.sql.includes("DELETE FROM comments")));
+  assert.ok(DB.calls.some(call=>call.sql.includes("DELETE FROM screenshots WHERE telegram_id=?")));
+  assert.ok(DB.calls.some(call=>call.sql.includes("UPDATE screenshots SET moderated_by=0")));
 });
