@@ -49,6 +49,10 @@ const requiredStatements = [
   ["bank_transactions (recipient)", "UPDATE bank_transactions SET target_telegram_id=NULL,target_query=''"],
   ["gem_spend_log", "DELETE FROM gem_spend_log"],
   ["visual_discount_operations", "DELETE FROM visual_discount_operations"],
+  ["comment_replies", "DELETE FROM comment_replies WHERE telegram_id=?"],
+  ["comments", "DELETE FROM comments WHERE telegram_id=?"],
+  ["screenshots", "DELETE FROM screenshots WHERE telegram_id=?"],
+  ["screenshots (moderator attribution)", "UPDATE screenshots SET moderated_by=0"],
   ["ratings", "DELETE FROM ratings"],
   ["inspector_ratings", "DELETE FROM inspector_ratings"],
 ];
