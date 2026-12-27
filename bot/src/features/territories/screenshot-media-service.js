@@ -13,10 +13,6 @@ function normalizeScreenshotMediaMessages(messages = []) {
   }).filter(Boolean);
 }
 
-function deletedRefsForResult(rows, result, deletedRefs) {
-  return deletedRefs;
-}
-
 export function createScreenshotMediaService({ telegram } = {}) {
   async function saveScreenshotWithMediaMessages(env, screenshotStatement, screenshotId, messages = []) {
     const refs=normalizeScreenshotMediaMessages(messages);
@@ -34,7 +30,7 @@ export function createScreenshotMediaService({ telegram } = {}) {
     return refs;
   }
 
-  async function deleteTelegramScreenshotMessages(env, messages = []) {
+  async function attemptTelegramScreenshotMessageDeletes(env, messages = []) {
     const refs=normalizeScreenshotMediaMessages(messages);
     let deleted=0,failed=0;
     const deletedRefs=[];
@@ -44,8 +40,10 @@ export function createScreenshotMediaService({ telegram } = {}) {
           chat_id:ref.chatId,
           message_id:ref.messageId,
         });
-        if(result?.response?.ok && result?.data?.ok){deleted+=1;deletedRefs.push(ref);}
-        else {
+        if(result?.response?.ok && result?.data?.ok){
+          deleted+=1;
+          deletedRefs.push(ref);
+        } else {
           failed+=1;
           console.warn('Telegram screenshot media deletion failed:',{
             chatId:ref.chatId,messageId:ref.messageId,
@@ -62,7 +60,12 @@ export function createScreenshotMediaService({ telegram } = {}) {
         });
       }
     }
-    return {attempted:refs.length,deleted,failed};
+    return {attempted:refs.length,deleted,failed,deletedRefs};
+  }
+
+  async function deleteTelegramScreenshotMessages(env, messages = []) {
+    const {attempted,deleted,failed}=await attemptTelegramScreenshotMessageDeletes(env,messages);
+    return {attempted,deleted,failed};
   }
 
   async function deleteScreenshotMediaMessages(env,screenshotId) {
@@ -74,16 +77,16 @@ export function createScreenshotMediaService({ telegram } = {}) {
       WHERE screenshot_id=?
       ORDER BY created_at ASC,chat_id ASC,message_id ASC
     `).bind(id).all();
-    const result=await deleteTelegramScreenshotMessages(env,(rows.results||[]).map(row=>({
+    const result=await attemptTelegramScreenshotMessageDeletes(env,(rows.results||[]).map(row=>({
       chatId:row.chat_id,messageId:row.message_id,kind:row.kind,
     })));
     // Keep references for messages Telegram did not confirm deleting. This allows
     // diagnostics/manual recovery to distinguish stale external media from cleanup success.
-    for(const ref of deletedRefsForResult(rows.results||[],result,deletedRefs)){
+    for(const ref of result.deletedRefs){
       await env.DB.prepare(`DELETE FROM screenshot_media_messages
         WHERE screenshot_id=? AND chat_id=? AND message_id=?`).bind(id,ref.chatId,ref.messageId).run();
     }
-    return result;
+    return {attempted:result.attempted,deleted:result.deleted,failed:result.failed};
   }
 
   async function deleteScreenshotMediaForAuthor(env,telegramId) {
