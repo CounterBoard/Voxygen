@@ -154,7 +154,7 @@ test("D1 diagnostics reports safe app-setting metadata, event image volume and s
 
 test("D1 diagnostics reports event, request and screenshot retention metadata without reading image payloads", async () => {
   const statements = [];
-  const tables = ["territories", "events", "event_create_requests", "screenshots"];
+  const tables = ["territories", "events", "event_create_requests", "screenshots", "screenshot_media_messages"];
   const DB = {
     prepare(sql) {
       const statement = String(sql);
@@ -186,12 +186,19 @@ test("D1 diagnostics reports event, request and screenshot retention metadata wi
             { name: "status" }, { name: "created_at" }, { name: "image_data" }, { name: "file_id" },
             { name: "territory_id" },
           ] };
+          if (statement.includes('PRAGMA table_info("screenshot_media_messages")')) return { results: [
+            { name: "screenshot_id" }, { name: "chat_id" }, { name: "message_id" }, { name: "kind" }, { name: "created_at" },
+          ] };
           if (statement.includes('PRAGMA table_info("territories")')) return { results: [{ name: "status" }] };
           if (statement.includes("SELECT status, COUNT(*) AS row_count FROM event_create_requests")) return { results: [
             { status: "completed", row_count: 3 },
           ] };
           if (statement.includes("telegram_file_id_rows")) return { results: [
             { status: "rejected", row_count: 2, image_characters: 155500, telegram_file_id_rows: 1, oldest_created_at: 1000, newest_created_at: 2000 },
+          ] };
+          if (statement.includes("GROUP BY kind")) return { results: [
+            { kind: "storage", row_count: 3, orphan_rows: 1 },
+            { kind: "moderation", row_count: 5, orphan_rows: 2 },
           ] };
           if (statement.includes("LENGTH(image_data) AS image_characters")) return { results: [
             { id: "event-old", event_at: 100, active: 0, created_at: 50, image_characters: 155500 },
@@ -225,6 +232,11 @@ test("D1 diagnostics reports event, request and screenshot retention metadata wi
   assert.equal(report.eventCreateRequests.olderThan30Days, 1);
   assert.equal(report.screenshotLifecycle.byStatus.rejected.imageCharacters, 155500);
   assert.equal(report.screenshotLifecycle.byStatus.rejected.telegramFileIdRows, 1);
+  assert.deepEqual(report.screenshotMediaLifecycle,{
+    available:true,totalRows:8,orphanScreenshotRows:3,
+    byKind:{storage:{rows:3,orphanScreenshotRows:1},moderation:{rows:5,orphanScreenshotRows:2}},
+  });
+  assert.ok(report.summary.findings.some(item=>item.code==="SCREENSHOT_MEDIA_REFERENCES_NEED_REVIEW"));
   assert.ok(report.summary.findings.some(item => item.code === "EVENTS_OVERDUE_FOR_PURGE"));
   assert.ok(report.summary.findings.some(item => item.code === "COMPLETED_EVENT_REQUESTS_WITHOUT_EVENT"));
   assert.ok(report.summary.findings.some(item => item.code === "REJECTED_SCREENSHOT_MEDIA_RETAINED"));
