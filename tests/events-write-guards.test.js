@@ -38,7 +38,7 @@ test("event creation scopes new idempotency reservations and atomic event insert
           if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) {
             calls.reservationReads += 1;
             return reservationCreated
-              ? { event_id: "event-1", payload_hash: payloadHash, status: "processing", created_at: accountGeneration + 1 }
+              ? { event_id: "event-1", payload_hash: payloadHash, status: "processing", created_at: accountCreatedAt + 1 }
               : null;
           }
           if (statement.includes("SELECT id FROM events WHERE id=? LIMIT 1")) return created ? { id: "event-1" } : null;
@@ -190,7 +190,7 @@ test("completed event request cannot recreate an event after the event row was p
         async run() { return { meta: { changes: 1 } }; },
         async first() {
           if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
-          if (statement.includes("SELECT COALESCE(") && statement.includes("FROM inspectors")) return { created_at: 1700000000000 };
+          if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: 1700000000000, inspector_created_at: null };
           if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) {
             return { event_id: "purged-event", payload_hash: payloadHash, status: "completed", created_at: 1700000000001 };
           }
@@ -276,7 +276,7 @@ test("event creation requires a generation-scoped key for a new reservation", as
         async run() { writes += 1; throw new Error("A legacy key must not reserve a new event"); },
         async first() {
           if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
-          if (statement.includes("SELECT COALESCE(") && statement.includes("FROM inspectors")) return { created_at: accountGeneration };
+          if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: accountGeneration, inspector_created_at: null };
           if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) return null;
           throw new Error("Unexpected query: " + statement);
         },
@@ -308,13 +308,14 @@ test("main inspector can create events when no users or inspectors row exists", 
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payload)));
   const payloadHash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
   let reservationCreated = false, eventCreated = false, batch = null;
+  const runs = [];
   const DB = {
     prepare(sql) {
       const statement = String(sql);
       return {
         sql: statement, values: [],
         bind(...values) { this.values = values; return this; },
-        async run() { if (statement.includes("INSERT OR IGNORE INTO event_create_requests")) reservationCreated = true; return { meta: { changes: 1 } }; },
+        async run() { runs.push({ sql: statement, values: this.values }); if (statement.includes("INSERT OR IGNORE INTO event_create_requests")) reservationCreated = true; return { meta: { changes: 1 } }; },
         async first() {
           if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
           if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: null, inspector_created_at: null };
@@ -343,6 +344,11 @@ test("main inspector can create events when no users or inspectors row exists", 
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   }), { DB });
   assert.equal(result.body.status, "created");
-  const reservationInsert = batch ? null : "not-used";
   assert.ok(eventCreated);
+  const reservationInsert = runs.find(row => row.sql.includes("INSERT OR IGNORE INTO event_create_requests"));
+  assert.ok(reservationInsert);
+  assert.match(reservationInsert.sql, /OR \?=1/);
+  assert.equal(reservationInsert.values.at(-1), 1);
+  assert.match(batch[0].sql, /OR \?=1/);
+  assert.equal(batch[0].values[18], 1);
 });
