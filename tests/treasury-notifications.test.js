@@ -20,6 +20,7 @@ function makeTreasuryHarness({ userId = 1001, nickname = "DonorMC", replay = fal
         values: [],
         bind(...values) { this.values = values; return this; },
         async first() {
+          if (this.sql.includes("SELECT created_at FROM users WHERE telegram_id=? AND status='verified'")) return { created_at: 1700000000000 };
           if (this.sql.includes("SELECT operation_id,telegram_id,operation_type,target_id,amount,status FROM financial_operations")) {
             financialReads += 1;
             return replay ? savedOperation : financialReads === 1 ? null : savedOperation;
