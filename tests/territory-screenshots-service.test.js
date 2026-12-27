@@ -24,6 +24,7 @@ function harness(overrides = {}) {
         },
         async all() {
           calls.sql.push({ method: "all", sql: this.sql, values: this.values });
+          if (this.sql.includes("screenshot_media_messages")) return { results: overrides.mediaMessageRows ?? [] };
           if (this.sql.includes("territory_notification_preferences")) return { results: overrides.notificationRows ?? [{ telegram_id: 777 }] };
           return { results: overrides.rows ?? [{
             id: "shot-1", territory_id: "city-1", telegram_id: 44,
@@ -38,6 +39,10 @@ function harness(overrides = {}) {
       };
       return statement;
     },
+    async batch(statements) {
+      calls.sql.push({ method: "batch", statements: statements.map(item=>({sql:item.sql,values:item.values})) });
+      return Promise.all(statements.map(statement=>statement.run()));
+    },
   };
   const service = createTerritoryScreenshotsService({
     requireUser: async () => overrides.auth ?? { user: { id: 44, username: "reviewer" } },
@@ -48,11 +53,30 @@ function harness(overrides = {}) {
     normalizeUsername: value => value ? `@${String(value).replace(/^@+/, "")}` : "",
     isTerritoryManager: async () => typeof overrides.isManager === "function" ? overrides.isManager() : overrides.isManager ?? true,
     telegram: async (...args) => { calls.telegram.push(args); return { response: { ok: true }, data: { ok: true, result: { file_path: "photos/screenshot.jpg" } } }; },
-    telegramMultipart: async (...args) => { calls.multipart.push(args); if (overrides.telegramMultipart) return overrides.telegramMultipart(...args); return { response: { ok: true }, data: { ok: true, result: { photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
+    telegramMultipart: async (...args) => { calls.multipart.push(args); if (overrides.telegramMultipart) return overrides.telegramMultipart(...args); return { response: { ok: true }, data: { ok: true, result: { message_id: 555, photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
     evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
     ensureUserPreferenceTables: async () => { calls.preferenceEnsured += 1; },
     sendTerritoryNotificationToUser: overrides.sendTerritoryNotificationToUser ?? (async (...args) => { calls.notifications.push(args); return true; }),
+    saveScreenshotWithMediaMessages: async (env, screenshotStatement, screenshotId, messages) => {
+      const statements=[screenshotStatement,...messages.map(message=>env.DB.prepare(`
+        INSERT OR IGNORE INTO screenshot_media_messages(screenshot_id,chat_id,message_id,kind,created_at)
+        VALUES(?,?,?,?,?)
+      `).bind(screenshotId,message.chatId,message.messageId,message.kind,Date.now()))];
+      await env.DB.batch(statements);
+      return messages;
+    },
+    deleteScreenshotMediaMessages: async (env,screenshotId) => {
+      const rows=await env.DB.prepare("SELECT chat_id,message_id,kind FROM screenshot_media_messages WHERE screenshot_id=?").bind(screenshotId).all();
+      const deleted=[];
+      for(const row of rows.results||[]){
+        const result=await env.DB.prepare("DELETE FROM screenshot_media_messages WHERE screenshot_id=? AND chat_id=? AND message_id=?").bind(screenshotId,row.chat_id,row.message_id).run();
+        deleted.push(result);
+      }
+      await env.DB.prepare("DELETE FROM screenshot_media_messages WHERE screenshot_id=?").bind(screenshotId).run();
+      return deleted;
+    },
+    deleteTelegramScreenshotMessages: async (env,messages) => { calls.mediaDeletes=(calls.mediaDeletes||[]).concat(messages); return {attempted:messages.length,deleted:messages.length,failed:0}; },
     json: (body, status = 200) => ({ body, status }),
     withCors: response => response,
   });
