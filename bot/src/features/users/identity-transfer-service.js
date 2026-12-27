@@ -1,4 +1,5 @@
 export function createIdentityTransferService({
+  ensureWorldTables,
   ensureRecruitmentTable,
   ensureManagerChangeTables,
   ensureUserPreferenceTables,
@@ -7,6 +8,7 @@ export function createIdentityTransferService({
   ensureGlobalSettingsTable,
   normalizeUsername,
   reconcileTerritoryVisualEquipment,
+  deleteScreenshotMediaForIds,
 } = {}) {
 function buildStaleDestinationOwnerTransferStatements(env,territoryId,staleOwnerId) {
   const territory=String(territoryId||'').trim();
@@ -52,6 +54,7 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
   const oldTid=Number(oldId),newTid=Number(newId);
   if(oldTid===newTid)return;
   if(!Number.isSafeInteger(oldTid)||!Number.isSafeInteger(newTid)||oldTid<=0||newTid<=0) throw new Error('Некорректный Telegram ID');
+  if(ensureWorldTables) await ensureWorldTables(env);
   // Never merge an identity into or out of an account whose deletion cleanup
   // is in progress. The trigger barrier remains authoritative for races after
   // this read; the D1 batch is atomic and will roll back if a lock appears later.
@@ -68,6 +71,8 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
 
   const oldUser=await env.DB.prepare(`SELECT telegram_id,telegram_username,mc_nickname,status,created_at,xuid,skin_texture_id FROM users WHERE telegram_id=? LIMIT 1`).bind(oldTid).first();
   if(!oldUser) throw new Error('Пользователь с текущим Telegram ID не найден');
+  const sourceScreenshotRows=await env.DB.prepare(`SELECT id FROM screenshots WHERE telegram_id=? ORDER BY created_at,id`).bind(oldTid).all();
+  const sourceScreenshotIds=(sourceScreenshotRows.results||[]).map(row=>row.id);
 
   const targetUser=await env.DB.prepare(`SELECT telegram_id,status,telegram_username,mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(newTid).first();
   if(targetUser && ['verified','pending'].includes(String(targetUser.status||''))) {
@@ -237,6 +242,9 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
       throw new Error('Нельзя изменить Telegram ID: один из аккаунтов находится в процессе удаления');
     }
     throw new Error(`Не удалось безопасно перенести Telegram ID: ${detail}`);
+  }
+  if(deleteScreenshotMediaForIds && sourceScreenshotIds.length){
+    await deleteScreenshotMediaForIds(env,sourceScreenshotIds).catch(error=>console.warn('Screenshot Telegram media cleanup after account rekey failed:',String(error?.message||error)));
   }
   for(const row of targetVisualCities.results||[]){
     await reconcileTerritoryVisualEquipment(env,row.territory_id).catch(error=>console.error('Equipment reconciliation after Telegram ID rekey:',error));
