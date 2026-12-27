@@ -1705,7 +1705,7 @@ export default function CityRatingApp() {
             ui={{
               apiErrorMessage, safeCaughtError, getBannerGradient, formatTerritoryCoords, formatTerritoryAwardDate,
               MinecraftText, TelegramMinecraftText, ScoreBadge, SimpleModal, AvatarHead, Lightbox,
-              DonationModal: donationProps => <DonationModal {...donationProps} accountCreatedAt={profile?.createdAt}/>, FixedToast, SectionTitle, ShotThumb, Slider, Field, iconBtn,
+              DonationModal, FixedToast, SectionTitle, ShotThumb, Slider, Field, iconBtn,
             }}
           />
         ) : (
