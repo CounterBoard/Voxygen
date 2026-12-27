@@ -1,4 +1,4 @@
-const WORLD_SCHEMA_VERSION = '2026-12-v46';
+const WORLD_SCHEMA_VERSION = '2026-12-v47';
 
 export async function initializeWorldTables(env, {
   ensureManagerChangeTables,
@@ -43,6 +43,14 @@ export async function initializeWorldTables(env, {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS ratings (id TEXT PRIMARY KEY, territory_id TEXT NOT NULL, telegram_id INTEGER NOT NULL, role TEXT NOT NULL DEFAULT 'user', integrity REAL NOT NULL, comfort REAL NOT NULL, atmosphere REAL NOT NULL, detail REAL NOT NULL, created_at INTEGER NOT NULL, UNIQUE (territory_id, telegram_id))`).run();
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, territory_id TEXT NOT NULL, telegram_id INTEGER NOT NULL, telegram_username TEXT, text TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at INTEGER NOT NULL)`).run();
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS screenshots (id TEXT PRIMARY KEY, territory_id TEXT NOT NULL, telegram_id INTEGER NOT NULL, telegram_username TEXT, file_id TEXT NOT NULL, file_unique_id TEXT, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, moderated_by INTEGER, moderated_at INTEGER)`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS screenshot_media_messages (
+    screenshot_id TEXT NOT NULL,
+    chat_id TEXT NOT NULL,
+    message_id INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('storage','moderation')),
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY(screenshot_id,chat_id,message_id)
+  )`).run();
   const reviewCols = await env.DB.prepare(`PRAGMA table_info(ratings)`).all();
   const reviewNames = new Set((reviewCols.results || []).map(r => r.name));
   if (!reviewNames.has('role')) { try { await env.DB.prepare(`ALTER TABLE ratings ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`).run(); } catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; } }
@@ -525,6 +533,7 @@ export async function initializeWorldTables(env, {
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_territories_status_created_at ON territories(status,created_at DESC)`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_comments_territory_created_at ON comments(territory_id,created_at DESC)`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_screenshots_territory_status_created_at ON screenshots(territory_id,status,created_at DESC)`).run();
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_screenshot_media_messages_screenshot ON screenshot_media_messages(screenshot_id,created_at)`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_ratings_territory_created_at ON ratings(territory_id,created_at DESC)`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_inspector_ratings_territory_created_at ON inspector_ratings(territory_id,created_at DESC)`).run();
   await env.DB.prepare(`INSERT INTO voxygen_schema_meta(key,value,updated_at) VALUES('world_schema_version',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`).bind(WORLD_SCHEMA_VERSION,Date.now()).run();
