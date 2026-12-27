@@ -116,7 +116,7 @@ These are review signals only. The diagnostics endpoint remains read-only; it do
 - No production database schema has been rebuilt.
 - No legacy column or table has been dropped.
 - No claim is made that the Worker changes are deployed to Cloudflare.
-- The cleanup PR is still awaiting review. Latest CI run #2298 passed 969 of 971 tests; the only failures are the two known profile-settings UI assertions. The app build, Worker syntax check and bundle dry-run were skipped because the test step failed, so those checks remain unvalidated for this revision.
+- The cleanup PR is still awaiting review. Latest CI run #2350 passed 984 of 986 tests; the only failures are the two known profile-settings UI assertions. The app build, Worker syntax check and bundle dry-run were skipped because the test step failed, so those checks remain unvalidated for this revision.
 
 ## Next steps
 
