@@ -74,8 +74,8 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
     throw new Error('Новый Telegram ID уже принадлежит другому активному пользователю');
   }
 
-  // A destination ID may still identify a deleted account's retained author history.
-  // Never merge that history into the source identity or grant the source account its controls.
+  // A destination ID may still have legacy authored content from an earlier account.
+  // Never merge that material into the source identity or grant the source account its controls.
   const targetHistory=await env.DB.prepare(`
     SELECT
       EXISTS(SELECT 1 FROM comments WHERE telegram_id=?) AS has_comments,
@@ -87,9 +87,8 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
     throw new Error('Новый Telegram ID уже связан с сохранённой историей другого автора. Перенос отменён без изменений.');
   }
 
-  // A deleted/legacy account may have historical records under this Telegram ID.
-  // Its ACTIVE data must be discarded before the identity is moved here, while
-  // comments/screenshots/ratings are intentionally kept as history.
+  // Remove stale destination operational state before moving the active identity.
+  // Any legacy authored content at the destination is protected by the earlier conflict check.
   const targetDirectory=await env.DB.prepare(`SELECT id FROM user_directory WHERE telegram_id=? LIMIT 1`).bind(newTid).first();
   const targetVisualCities=await env.DB.prepare(`
     SELECT territory_id FROM city_memberships WHERE telegram_id=?
@@ -102,13 +101,6 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
   const targetNickname=String(targetUser?.mc_nickname||'').trim()||null;
   const statements=[];
   const now=Date.now();
-
-  if(targetUser){
-    try {
-      statements.push(env.DB.prepare(`UPDATE comments SET author_mc_nickname=COALESCE(author_mc_nickname,?) WHERE telegram_id=?`).bind(targetNickname,newTid));
-      statements.push(env.DB.prepare(`UPDATE screenshots SET author_mc_nickname=COALESCE(author_mc_nickname,?) WHERE telegram_id=?`).bind(targetNickname,newTid));
-    } catch {}
-  }
 
   // Remove stale/deleted target-account ownership. If other managers exist,
   // the earliest one inherits ownership; otherwise the territory becomes ownerless.
@@ -176,6 +168,16 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
     statements.push(env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(newTid));
   }
 
+  // User-authored community materials never move to a different Telegram ID.
+  // Delete this account's replies first (including replies under its own comments),
+  // then remove authored comments/screenshots and rating contributions.
+  statements.push(env.DB.prepare(`DELETE FROM comment_replies WHERE telegram_id=?
+    OR comment_id IN (SELECT id FROM comments WHERE telegram_id=?)`).bind(oldTid,oldTid));
+  statements.push(env.DB.prepare(`DELETE FROM comments WHERE telegram_id=?`).bind(oldTid));
+  statements.push(env.DB.prepare(`DELETE FROM screenshots WHERE telegram_id=?`).bind(oldTid));
+  statements.push(env.DB.prepare(`DELETE FROM ratings WHERE telegram_id=?`).bind(oldTid));
+  statements.push(env.DB.prepare(`DELETE FROM inspector_ratings WHERE telegram_id=?`).bind(oldTid));
+
   // Transfer the active identity itself.
   statements.push(env.DB.prepare(`UPDATE users SET telegram_id=?,telegram_username=?,mc_nickname=?,status=?,xuid=?,skin_texture_id=? WHERE telegram_id=?`)
     .bind(newTid,username||null,nickname||oldUser.mc_nickname||null,oldUser.status||'verified',xuid||oldUser.xuid||null,skinTextureId||oldUser.skin_texture_id||null,oldTid));
@@ -209,46 +211,15 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
   statements.push(env.DB.prepare(`UPDATE event_reminders SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE event_create_requests SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE territory_approval_sessions SET inspector_chat_id=? WHERE inspector_chat_id=?`).bind(String(newTid),String(oldTid)));
-  statements.push(env.DB.prepare(`UPDATE events SET created_by=? WHERE created_by=?`).bind(newTid,oldTid));
-
-  // Ratings are one row per city+Telegram ID. Preserve an old deleted user's
-  // historical rating when the destination ID already has one; move the source
-  // rating only where the destination has no row.
-  statements.push(env.DB.prepare(`
-    UPDATE ratings
-    SET telegram_id=?
-    WHERE telegram_id=?
-      AND NOT EXISTS (
-        SELECT 1 FROM ratings r2
-        WHERE r2.territory_id=ratings.territory_id AND r2.telegram_id=?
-      )
-  `).bind(newTid,oldTid,newTid));
-  statements.push(env.DB.prepare(`
-    UPDATE inspector_ratings
-    SET telegram_id=?
-    WHERE telegram_id=?
-      AND NOT EXISTS (
-        SELECT 1 FROM inspector_ratings r2
-        WHERE r2.territory_id=inspector_ratings.territory_id AND r2.telegram_id=?
-      )
-  `).bind(newTid,oldTid,newTid));
+  // Events are the explicit exception to authored-content deletion: keep every
+  // entered value, but detach the old creator rather than assigning a new Telegram ID.
+  statements.push(env.DB.prepare(`UPDATE events SET created_by=0 WHERE created_by=?`).bind(oldTid));
 
   statements.push(env.DB.prepare(`UPDATE inspectors SET telegram_id=?,telegram_username=? WHERE telegram_id=?`).bind(newTid,username||null,oldTid));
-  statements.push(env.DB.prepare(`UPDATE comments SET telegram_id=?,telegram_username=? WHERE telegram_id=?`).bind(newTid,username||null,oldTid));
-  statements.push(env.DB.prepare(`UPDATE screenshots SET telegram_id=?,telegram_username=? WHERE telegram_id=?`).bind(newTid,username||null,oldTid));
   statements.push(env.DB.prepare(`UPDATE territories SET owner_telegram_id=?,owner_telegram_username=?,owner_input=? WHERE owner_telegram_id=?`).bind(newTid,username||null,nickname||oldUser.mc_nickname||null,oldTid));
   statements.push(env.DB.prepare(`UPDATE territories SET requested_by_id=?,requested_by_username=? WHERE requested_by_id=?`).bind(newTid,username||null,oldTid));
   statements.push(env.DB.prepare(`UPDATE city_invites SET target_telegram_id=? WHERE target_telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE city_invites SET invited_by=? WHERE invited_by=?`).bind(newTid,oldTid));
-  statements.push(env.DB.prepare(`
-    UPDATE comment_replies
-    SET telegram_id=?
-    WHERE telegram_id=?
-      AND NOT EXISTS (
-        SELECT 1 FROM comment_replies cr2
-        WHERE cr2.comment_id=comment_replies.comment_id AND cr2.telegram_id=?
-      )
-  `).bind(newTid,oldTid,newTid));
   statements.push(env.DB.prepare(`UPDATE screenshots SET moderated_by=? WHERE moderated_by=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE gem_spend_log SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE manager_change_requests SET target_telegram_id=? WHERE target_telegram_id=?`).bind(newTid,oldTid));
