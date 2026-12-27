@@ -287,10 +287,10 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
             old_completed: 4, unfinished: 2, processing: 1, applying: 1,
             oldest_unfinished_updated_at: 3500,
           };
-          if (statement.includes('FROM "financial_operations" WHERE status=\\'processing\\'')) return {
+          if (statement.includes(`FROM "financial_operations" WHERE status='processing'`)) return {
             processing_count: 2, oldest_created_at: 5000, oldest_updated_at: 5100,
           };
-          if (statement.includes('FROM "bank_transactions" WHERE status=\\'processing\\'')) return {
+          if (statement.includes(`FROM "bank_transactions" WHERE status='processing'`)) return {
             processing_count: 1, oldest_created_at: 4000, oldest_updated_at: 4200,
           };
           return { row_count: 0, total_chars: 0, max_chars: 0 };
