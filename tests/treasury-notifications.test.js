@@ -54,7 +54,7 @@ function makeTreasuryHarness({ userId = 1001, nickname = "DonorMC", replay = fal
     }[char])),
   });
   const env = { DB };
-  const request = { json: async () => ({ territoryId: "city-1", amount: 50, operationId: "treasury-op-0001" }) };
+  const request = { json: async () => ({ territoryId: "city-1", amount: 50, operationId: "treasury-op-0001", accountCreatedAt: 1700000000000, legacyOperationKey: false }) };
   return { service, env, request, calls };
 }
 
