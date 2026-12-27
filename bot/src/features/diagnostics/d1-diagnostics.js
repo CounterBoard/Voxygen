@@ -567,6 +567,10 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     expiredDiscountRows: 0,
     completedVisualDiscountOperationsOlderThan24Hours: 0,
     unfinishedVisualDiscountOperations: 0,
+    processingFinancialOperations: 0,
+    oldestProcessingFinancialOperationAt: null,
+    processingBankTransactions: 0,
+    oldestProcessingBankTransactionAt: null,
   };
   const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const telegramUpdateCutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -658,6 +662,28 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       diagnosticsWarnings.push({ table: "visual_discount_operations", code: "VISUAL_DISCOUNT_RETENTION_CHECK_FAILED" });
     }
   }
+  // In-progress money movement is a recovery concern, never a retention cleanup target.
+  for (const [table, countKey, oldestKey, code] of [
+    ["financial_operations", "processingFinancialOperations", "oldestProcessingFinancialOperationAt", "FINANCIAL_OPERATION_RECOVERY_CHECK_FAILED"],
+    ["bank_transactions", "processingBankTransactions", "oldestProcessingBankTransactionAt", "BANK_TRANSACTION_RECOVERY_CHECK_FAILED"],
+  ]) {
+    if (!existing.has(table)) continue;
+    try {
+      const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
+      const names = new Set((cols.results || []).map(col => col.name));
+      if (!names.has("status") || !names.has("created_at")) continue;
+      const row = await env.DB.prepare(`
+        SELECT COUNT(*) AS processing_count, MIN(created_at) AS oldest_created_at
+        FROM ${sqlIdentifier(table)} WHERE status='processing'
+      `).first();
+      workflowLifecycle[countKey] = Number(row?.processing_count || 0);
+      workflowLifecycle[oldestKey] = row?.oldest_created_at == null ? null : Number(row.oldest_created_at);
+      workflowLifecycle.available = true;
+    } catch (error) {
+      diagnosticsWarnings.push({ table, code });
+    }
+  }
+
   const orphanDataVolumes = [];
   const orphanVolumeChecks = [
     { table: "screenshots", column: "image_data", join: "LEFT JOIN territories t ON t.id=s.territory_id", where: "s.territory_id IS NOT NULL AND t.id IS NULL", alias: "s" },
@@ -717,11 +743,12 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
   if (workflowLifecycle.pendingInvitesOlderThan30Days || workflowLifecycle.legacyTerminalInvites
     || workflowLifecycle.pendingManagerChangesPastExpiry || workflowLifecycle.legacyTerminalManagerChanges
     || workflowLifecycle.approvalSessionsWithoutPendingTerritory || workflowLifecycle.expiredDiscountRows
-    || workflowLifecycle.completedVisualDiscountOperationsOlderThan24Hours || workflowLifecycle.unfinishedVisualDiscountOperations) findings.push({
+    || workflowLifecycle.completedVisualDiscountOperationsOlderThan24Hours || workflowLifecycle.unfinishedVisualDiscountOperations
+    || workflowLifecycle.processingFinancialOperations || workflowLifecycle.processingBankTransactions) findings.push({
     severity: "info", code: "WORKFLOW_RECORDS_NEED_RETENTION_REVIEW",
     title: "Найдены устаревшие записи рабочих процессов",
-    detail: `Ожидающие приглашения старше 30 дней: ${workflowLifecycle.pendingInvitesOlderThan30Days}; оставшиеся терминальные приглашения: ${workflowLifecycle.legacyTerminalInvites}; просроченные запросы смены управления: ${workflowLifecycle.pendingManagerChangesPastExpiry}; оставшиеся терминальные запросы смены управления: ${workflowLifecycle.legacyTerminalManagerChanges}; сессии без ожидающей заявки территории: ${workflowLifecycle.approvalSessionsWithoutPendingTerritory}; истёкшие скидки: ${workflowLifecycle.expiredDiscountRows}; завершённые команды скидок старше 24 часов: ${workflowLifecycle.completedVisualDiscountOperationsOlderThan24Hours}; незавершённые команды скидок: ${workflowLifecycle.unfinishedVisualDiscountOperations}.`,
-    recommendation: "Завершённые приглашения и заявки менеджеров должны удаляться при переходе в терминальное состояние; оставшиеся строки являются legacy-кандидатами для отдельной проверки. Сессии без ожидающей заявки также можно проверить и удалить отдельно. Истёкшие скидки и завершённые Telegram-команды после 24-часового срока очищаются планировщиком. Незавершённые команды скидок processing/applying не удалять автоматически: сначала восстановить или вручную завершить операцию.",
+    detail: `Ожидающие приглашения старше 30 дней: ${workflowLifecycle.pendingInvitesOlderThan30Days}; оставшиеся терминальные приглашения: ${workflowLifecycle.legacyTerminalInvites}; просроченные запросы смены управления: ${workflowLifecycle.pendingManagerChangesPastExpiry}; оставшиеся терминальные запросы смены управления: ${workflowLifecycle.legacyTerminalManagerChanges}; сессии без ожидающей заявки территории: ${workflowLifecycle.approvalSessionsWithoutPendingTerritory}; истёкшие скидки: ${workflowLifecycle.expiredDiscountRows}; завершённые команды скидок старше 24 часов: ${workflowLifecycle.completedVisualDiscountOperationsOlderThan24Hours}; незавершённые команды скидок: ${workflowLifecycle.unfinishedVisualDiscountOperations}; финансовые операции в processing: ${workflowLifecycle.processingFinancialOperations} (самая старая создана: ${workflowLifecycle.oldestProcessingFinancialOperationAt ?? "нет"}); банковские операции в processing: ${workflowLifecycle.processingBankTransactions} (самая старая создана: ${workflowLifecycle.oldestProcessingBankTransactionAt ?? "нет"}).`,
+    recommendation: "Завершённые приглашения и заявки менеджеров должны удаляться при переходе в терминальное состояние; оставшиеся строки являются legacy-кандидатами для отдельной проверки. Сессии без ожидающей заявки также можно проверить и удалить отдельно. Истёкшие скидки и завершённые Telegram-команды после 24-часового срока очищаются планировщиком. Незавершённые команды скидок, финансовые операции и банковские операции processing не удалять автоматически: сначала проверить состояние балансов/проводок и восстановить, безопасно завершить или вручную разрешить операцию.",
   });
   if (orphanRelationRows) findings.push({
     severity: "warning", code: "ORPHAN_RELATIONS",
