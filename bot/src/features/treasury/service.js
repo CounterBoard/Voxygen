@@ -21,15 +21,29 @@ export function createTreasuryService({
     const id=String(value||'').trim();
     return /^[A-Za-z0-9._:-]{8,120}$/.test(id) ? id : null;
   }
-  async function executeIdempotentFinancialTransfer(env, { operationId, telegramId, operationType, targetId, amount, debitStatement, creditStatement }) {
+  async function executeIdempotentFinancialTransfer(env, {
+    operationId, telegramId, operationType, targetId, amount, debitStatement, creditStatement,
+    accountCreatedAt = null, legacyOperationKey = false, requireAccountGeneration = false,
+  }) {
     const suppliedOperationId=String(operationId??'').trim();
     if(suppliedOperationId&&!normalizeFinancialOperationId(suppliedOperationId))return {error:'ID операции указан некорректно',status:400};
-    // Missing IDs are supported only for older clients; v40 always submits a persistent key.
+    // Missing IDs are supported only for older internal callers; browser treasury
+    // routes additionally require the current account generation below.
     const id=normalizeFinancialOperationId(suppliedOperationId)||crypto.randomUUID();
     const existing=await env.DB.prepare(`SELECT operation_id,telegram_id,operation_type,target_id,amount,status FROM financial_operations WHERE operation_id=? LIMIT 1`).bind(id).first();
     if(existing){
       if(Number(existing.telegram_id)!==Number(telegramId)||existing.operation_type!==operationType||String(existing.target_id)!==String(targetId)||Number(existing.amount)!==Number(amount))return {error:'ID операции уже использован для другого действия',status:409,replayed:true};
       return {status:String(existing.status||'processing'),operationId:id,replayed:true};
+    }
+    if(requireAccountGeneration){
+      // A token created by an older account incarnation may survive in browser
+      // localStorage after an account is deleted and re-added with the same Telegram ID.
+      // Legacy tokens may only retrieve an existing result; they must never create a transfer.
+      if(legacyOperationKey)return {error:'Старый ключ операции больше не действителен. Повторите операцию.',status:409,code:'STALE_IDEMPOTENCY_KEY'};
+      const account=await env.DB.prepare(`SELECT created_at FROM users WHERE telegram_id=? AND status='verified' LIMIT 1`).bind(Number(telegramId)).first();
+      if(!account || !Number.isSafeInteger(Number(accountCreatedAt)) || Number(accountCreatedAt)!==Number(account.created_at)){
+        return {error:'Сессия аккаунта изменилась. Обновите приложение и повторите операцию.',status:409,code:'ACCOUNT_GENERATION_MISMATCH'};
+      }
     }
     const now=Date.now();
     let batchResult;
@@ -59,6 +73,7 @@ export function createTreasuryService({
     await env.DB.prepare(`INSERT OR IGNORE INTO user_currency(telegram_id,balance) SELECT ?,0 WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(userId,userId).run(); await env.DB.prepare(`INSERT OR IGNORE INTO city_treasury(territory_id,balance,updated_at) VALUES(?,?,?)`).bind(territoryId,0,Date.now()).run();
     const transfer=await executeIdempotentFinancialTransfer(env,{
       operationId:body?.operationId,telegramId:userId,operationType:'treasury_deposit',targetId:territoryId,amount,
+      accountCreatedAt:body?.accountCreatedAt,legacyOperationKey:Boolean(body?.legacyOperationKey),requireAccountGeneration:true,
       debitStatement:env.DB.prepare(`UPDATE user_currency SET balance=balance-? WHERE telegram_id=? AND balance>=? AND changes()=1
         AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
         AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
@@ -68,7 +83,7 @@ export function createTreasuryService({
           OR EXISTS(SELECT 1 FROM city_memberships WHERE territory_id=? AND telegram_id=?))`).bind(amount,userId,amount,userId,userId,territoryId,territoryId,userId,territoryId,userId,territoryId,userId),
       creditStatement:env.DB.prepare(`INSERT INTO city_treasury(territory_id,balance,updated_at) SELECT ?,?,? WHERE changes()=1 ON CONFLICT(territory_id) DO UPDATE SET balance=city_treasury.balance+excluded.balance,updated_at=excluded.updated_at`).bind(territoryId,amount,Date.now())
     });
-    if(transfer.error)return json({ok:false,error:transfer.error},transfer.status||500);
+    if(transfer.error)return json({ok:false,code:transfer.code||null,error:transfer.error},transfer.status||500);
     if(transfer.status!=='completed')return json({ok:false,error:transfer.status==='rejected'?'Недостаточно самоцветов':'Операция ещё обрабатывается'},transfer.status==='rejected'?400:409);
     const [treasury,personal,donor]=await Promise.all([
       env.DB.prepare(`SELECT balance FROM city_treasury WHERE territory_id=?`).bind(territoryId).first(),
@@ -101,6 +116,7 @@ export function createTreasuryService({
     await env.DB.prepare(`INSERT OR IGNORE INTO city_treasury(territory_id,balance,updated_at) VALUES(?,?,?)`).bind(territoryId,0,Date.now()).run();
     const transfer=await executeIdempotentFinancialTransfer(env,{
       operationId:body?.operationId,telegramId:userId,operationType:'treasury_donate',targetId:territoryId,amount,
+      accountCreatedAt:body?.accountCreatedAt,legacyOperationKey:Boolean(body?.legacyOperationKey),requireAccountGeneration:true,
       debitStatement:env.DB.prepare(`UPDATE user_currency SET balance=balance-? WHERE telegram_id=? AND balance>=? AND changes()=1
         AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
         AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
@@ -132,6 +148,7 @@ export function createTreasuryService({
     await env.DB.prepare(`INSERT OR IGNORE INTO user_currency(telegram_id,balance) SELECT ?,0 WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(userId,userId).run(); await env.DB.prepare(`INSERT OR IGNORE INTO city_treasury(territory_id,balance,updated_at) VALUES(?,?,?)`).bind(territoryId,0,Date.now()).run();
     const transfer=await executeIdempotentFinancialTransfer(env,{
       operationId:body?.operationId,telegramId:userId,operationType:'treasury_withdraw',targetId:territoryId,amount,
+      accountCreatedAt:body?.accountCreatedAt,legacyOperationKey:Boolean(body?.legacyOperationKey),requireAccountGeneration:true,
       debitStatement:env.DB.prepare(`UPDATE city_treasury SET balance=balance-?,updated_at=? WHERE territory_id=? AND balance>=? AND changes()=1
         AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
         AND EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND status='verified' AND trim(COALESCE(mc_nickname,''))<>'')
