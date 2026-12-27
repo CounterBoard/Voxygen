@@ -127,7 +127,7 @@ export function createTreasuryService({
             AND NOT EXISTS(SELECT 1 FROM account_deletion_locks l WHERE l.telegram_id=tm.telegram_id))))`).bind(amount,userId,amount,userId,userId,accountCreatedAt,territoryId,territoryId),
       creditStatement:env.DB.prepare(`INSERT INTO city_treasury(territory_id,balance,updated_at) SELECT ?,?,? WHERE changes()=1 ON CONFLICT(territory_id) DO UPDATE SET balance=city_treasury.balance+excluded.balance,updated_at=excluded.updated_at`).bind(territoryId,amount,Date.now())
     });
-    if(transfer.error)return json({ok:false,error:transfer.error},transfer.status||500);
+    if(transfer.error)return json({ok:false,code:transfer.code||null,error:transfer.error},transfer.status||500);
     if(transfer.status!=='completed')return json({ok:false,error:transfer.status==='rejected'?'Недостаточно самоцветов':'Операция ещё обрабатывается'},transfer.status==='rejected'?400:409);
     const [personal,donor]=await Promise.all([
       env.DB.prepare(`SELECT balance FROM user_currency WHERE telegram_id=?`).bind(userId).first(),
@@ -157,7 +157,7 @@ export function createTreasuryService({
           OR EXISTS(SELECT 1 FROM territory_managers WHERE territory_id=? AND telegram_id=?))`).bind(amount,Date.now(),territoryId,amount,userId,userId,accountCreatedAt,territoryId,territoryId,userId,territoryId,userId),
       creditStatement:env.DB.prepare(`INSERT INTO user_currency(telegram_id,balance) SELECT ?,? WHERE changes()=1 ON CONFLICT(telegram_id) DO UPDATE SET balance=user_currency.balance+excluded.balance`).bind(userId,amount)
     });
-    if(transfer.error)return json({ok:false,error:transfer.error},transfer.status||500);
+    if(transfer.error)return json({ok:false,code:transfer.code||null,error:transfer.error},transfer.status||500);
     if(transfer.status!=='completed')return json({ok:false,error:transfer.status==='rejected'?'Недостаточно средств в казне':'Операция ещё обрабатывается'},transfer.status==='rejected'?400:409);
     const [treasury,personal,spender]=await Promise.all([
       env.DB.prepare(`SELECT balance FROM city_treasury WHERE territory_id=?`).bind(territoryId).first(),
