@@ -7,6 +7,7 @@ export function createAccountCleanupService({
   ensureGlobalSettingsTable,
   hideRecruitmentIfContactLost,
   reconcileTerritoryVisualEquipment,
+  deleteScreenshotMediaMessages,
 } = {}) {
 async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCities=[]) {
   const tid=Number(telegramId);
@@ -90,7 +91,13 @@ async function removeAccountUserContent(env,telegramId) {
   await env.DB.prepare(`DELETE FROM comment_replies WHERE telegram_id=?
     OR comment_id IN (SELECT id FROM comments WHERE telegram_id=?)`).bind(tid,tid).run();
   await env.DB.prepare(`DELETE FROM comments WHERE telegram_id=?`).bind(tid).run();
+  const authoredScreenshots=await env.DB.prepare(`SELECT id FROM screenshots WHERE telegram_id=? ORDER BY created_at,id`).bind(tid).all();
   await env.DB.prepare(`DELETE FROM screenshots WHERE telegram_id=?`).bind(tid).run();
+  if(deleteScreenshotMediaMessages){
+    for(const row of authoredScreenshots.results||[]){
+      await deleteScreenshotMediaMessages(env,row.id);
+    }
+  }
   await env.DB.prepare(`UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?`).bind(tid).run();
 }
 
