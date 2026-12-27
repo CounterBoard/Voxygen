@@ -116,7 +116,7 @@ These are review signals only. The diagnostics endpoint remains read-only; it do
 - No production database schema has been rebuilt.
 - No legacy column or table has been dropped.
 - No claim is made that the Worker changes are deployed to Cloudflare.
-- The cleanup PR is still awaiting review. Latest CI run #2362 passed 989 of 991 tests. The account-content, territory-deletion and explicit event-deletion SQLite integration tests passed. The only failures are the two known profile-settings UI assertions. The app build, Worker syntax check and bundle dry-run were skipped because the test step failed, so those checks remain unvalidated for this revision.
+- The cleanup PR is still awaiting review. Latest CI run #2370 passed 993 of 995 tests. Four new SQLite integration tests cover financial transfer atomicity, insufficient-funds rejection, safe handling of pre-existing `processing` keys, and bank transaction replay without duplicate balance movement. The account-content, territory-deletion and explicit event-deletion SQLite integration tests passed. The only failures are the two known profile-settings UI assertions. The app build, Worker syntax check and bundle dry-run were skipped because the test step failed, so those checks remain unvalidated for this revision.
 
 ## Next steps
 
