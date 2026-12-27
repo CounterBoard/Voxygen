@@ -94,7 +94,7 @@ test("account content deletion integration preserves other authors and detaches 
 
     assert.deepEqual(db.prepare("SELECT id FROM comments ORDER BY id").all().map(row => row.id), ["other-comment"]);
     assert.deepEqual(db.prepare("SELECT id FROM comment_replies ORDER BY id").all().map(row => row.id), ["other-authors-reply"]);
-    assert.deepEqual(db.prepare("SELECT id,telegram_id,moderated_by FROM screenshots").all().map(row => ({ ...row })), [
+    assert.deepEqual(db.prepare("SELECT id,telegram_id,moderated_by FROM screenshots").all().map(row => ({ ...row })).map(row => ({ ...row })), [
       { id: "other-shot", telegram_id: 202, moderated_by: 0 },
     ]);
     assert.deepEqual(db.prepare("SELECT id FROM ratings").all().map(row => row.id), ["other-rating"]);
@@ -162,7 +162,7 @@ test("full account cleanup retains every event field and detaches only its creat
     assert.deepEqual(db.prepare("SELECT telegram_id FROM event_reminders ORDER BY telegram_id").all().map(row => row.telegram_id), [202]);
     assert.deepEqual(db.prepare("SELECT id FROM comments").all().map(row => row.id), ["other-comment"]);
     assert.deepEqual(db.prepare("SELECT id FROM comment_replies").all().map(row => row.id), ["other-authors-reply"]);
-    assert.deepEqual(db.prepare("SELECT id,telegram_id,moderated_by FROM screenshots").all(), [
+    assert.deepEqual(db.prepare("SELECT id,telegram_id,moderated_by FROM screenshots").all().map(row => ({ ...row })), [
       { id: "other-shot", telegram_id: 202, moderated_by: 0 },
     ]);
     assert.deepEqual(deletedMedia, ["owned-shot"]);
