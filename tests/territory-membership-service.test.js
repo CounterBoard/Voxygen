@@ -276,11 +276,11 @@ test("a manager can cancel only a still-pending resident invitation", async () =
 
   assert.deepEqual(result.body, { ok: true });
   assert.equal(h.calls.managerChecks.length, 1);
-  const update = h.calls.runs.find(query => query.sql.includes("SET status='cancelled'"));
+  const update = h.calls.runs.find(query => query.sql.includes("DELETE FROM city_invites"));
   assert.ok(update);
   assert.match(update.sql, /u.status='verified'/);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
-  assert.deepEqual(update.values.slice(1), ["invite-3", 7]);
+  assert.deepEqual(update.values, ["invite-3", 7]);
 });
 
 test("rejecting an invitation changes its status without creating membership", async () => {
@@ -304,7 +304,7 @@ test("rejecting an invitation changes its status without creating membership", a
   });
 
   assert.deepEqual(result, { body: { ok: true }, status: 200 });
-  assert.ok(h.calls.runs.some(query => query.sql.includes("SET status='rejected'")));
+  assert.ok(h.calls.runs.some(query => query.sql.includes("DELETE FROM city_invites")));
   assert.equal(h.calls.runs.some(query => query.sql.includes("INSERT OR IGNORE INTO city_memberships")), false);
   assert.equal(h.calls.firstMarker.length, 0);
   assert.ok(h.calls.telegram.some(([, method, payload]) => method === "answerCallbackQuery" && payload.text === "Приглашение отклонено"));
@@ -431,7 +431,7 @@ test("rejecting an invitation updates only the still-pending invitation for its 
     message: { chat: { id: 99 }, message_id: 56 },
   });
   assert.deepEqual(result, { body: { ok: true }, status: 200 });
-  const reject = h.calls.runs.find(query => query.sql.includes("SET status='rejected'"));
+  const reject = h.calls.runs.find(query => query.sql.includes("DELETE FROM city_invites"));
   assert.ok(reject);
   assert.match(reject.sql, /target_telegram_id=\?/);
   assert.match(reject.sql, /status='pending'/);
@@ -476,10 +476,10 @@ test("replacing a verified resident invite cancels the previous invite and inser
   const batch = h.calls.batches.find(items => items.some(query => query.sql.includes("INSERT INTO city_invites")));
   assert.ok(batch);
   assert.equal(batch.length, 2);
-  assert.match(batch[0].sql, /SET status='cancelled'/);
+  assert.match(batch[0].sql, /^DELETE FROM city_invites/);
   assert.match(batch[0].sql, /account_deletion_locks WHERE telegram_id=\\?/) ;
   assert.match(batch[1].sql, /INSERT INTO city_invites/);
-  assert.equal(h.calls.runs.some(query => query.sql.includes("SET status='cancelled'")), false);
+  assert.equal(h.calls.runs.some(query => query.sql.includes("DELETE FROM city_invites")), false);
 });
 
 test("a deletion lock appearing before invite notification claim prevents Telegram delivery", async () => {
