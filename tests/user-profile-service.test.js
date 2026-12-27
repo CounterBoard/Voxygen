@@ -35,11 +35,12 @@ test("frontend profile state keeps account creation generation for regular and i
   const frontend = await readFile(new URL("../src/features/profile/useTelegramProfile.js", import.meta.url), "utf8");
   assert.match(frontend, /createdAt: Number\(data\.accountCreatedAt \?\? data\.profile\.created_at\)/);
   assert.match(frontend, /createdAt: Number\(data\.accountCreatedAt\) \|\| null/);
+  assert.match(frontend, /accountGeneration: data.accountGeneration/);
 });
 
 test("profile API exposes a creation timestamp for inspector-only accounts", () => {
   assert.match(profileService, /SELECT created_at FROM inspectors WHERE telegram_id=\? LIMIT 1/);
-  assert.match(profileService, /accountCreatedAt,profile:profile\|\|null/);
+  assert.match(profileService, /accountCreatedAt,accountGeneration,profile:profile\|\|null/);
 });
 
 test("Worker composes profile and Telegram username synchronization through the feature boundary", () => {
