@@ -5,6 +5,7 @@ import { createTreasuryService } from "../bot/src/features/treasury/service.js";
 function makeDb({ existing = null, saved = null, locked = false, batchError = null, accountCreatedAt = 1700000000000 } = {}) {
   const calls = [];
   let operationReads = 0;
+  let operationAfterBatch = saved;
   const db = {
     prepare(sql) {
       const statement = {
@@ -18,7 +19,7 @@ function makeDb({ existing = null, saved = null, locked = false, batchError = nu
           calls.push({ method: "first", sql: this.sql, values: this.values });
           if (this.sql.includes("SELECT operation_id,telegram_id,operation_type,target_id,amount,status FROM financial_operations")) {
             operationReads += 1;
-            return operationReads === 1 ? existing : saved;
+            return operationReads === 1 ? existing : operationAfterBatch;
           }
           if (this.sql.includes("SELECT created_at FROM users WHERE telegram_id=? AND status='verified'")) {
             return accountCreatedAt == null ? null : { created_at: accountCreatedAt };
@@ -38,6 +39,11 @@ function makeDb({ existing = null, saved = null, locked = false, batchError = nu
     async batch(statements) {
       calls.push({ method: "batch", statements });
       if (batchError) throw batchError;
+      const values = statements[0]?.values || [];
+      operationAfterBatch = {
+        operation_id: values[0], telegram_id: values[1], operation_type: values[2],
+        target_id: values[3], amount: values[4], status: "completed",
+      };
       return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }, { meta: { changes: 1 } }];
     },
   };
