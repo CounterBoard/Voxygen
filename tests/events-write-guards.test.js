@@ -5,12 +5,13 @@ import { createEventsService } from "../bot/src/features/events/service.js";
 const json = (body, status = 200) => ({ body, status });
 
 test("event creation scopes new idempotency reservations and atomic event insertion to the current account generation", async () => {
-  const accountGeneration = 1700000000000;
+  const accountCreatedAt = 1700000000000;
+  const accountGeneration = `user:${accountCreatedAt}`;
   const body = {
     title: "Test event", territoryId: "city-1", eventAt: Date.now() + 60 * 60 * 1000,
     coords: "X 10 / Z 20", description: "Description", eventTimezone: "UTC",
     requestKey: `event:${accountGeneration}:event-request-123`,
-    accountCreatedAt: accountGeneration,
+    accountGeneration,
   };
   const payload = [body.title, body.territoryId, "North", body.eventAt, body.coords, body.description, null, null, body.eventTimezone];
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payload)));
@@ -31,7 +32,7 @@ test("event creation scopes new idempotency reservations and atomic event insert
         },
         async first() {
           if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
-          if (statement.includes("SELECT COALESCE(") && statement.includes("FROM inspectors")) return { created_at: accountGeneration };
+          if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: accountCreatedAt, inspector_created_at: null };
           if (statement.includes("SELECT id,name,coords,is_government FROM territories")) return { id: "city-1", name: "North", coords: "X 10 / Z 20", is_government: 0 };
           if (statement.includes("FROM city_memberships")) return null;
           if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) {
@@ -69,7 +70,7 @@ test("event creation scopes new idempotency reservations and atomic event insert
   assert.match(reservationInsert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(reservationInsert.sql, /users WHERE telegram_id=\? AND created_at=\?/);
   assert.match(reservationInsert.sql, /inspectors WHERE telegram_id=\? AND created_at=\?/);
-  assert.deepEqual(reservationInsert.values.slice(-4), [1001, accountGeneration, 1001, accountGeneration]);
+  assert.deepEqual(reservationInsert.values.slice(-5), [1001, accountCreatedAt, 1001, null, 0]);
 
   const insert = calls.batch[0];
   assert.match(insert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
@@ -79,8 +80,8 @@ test("event creation scopes new idempotency reservations and atomic event insert
   assert.match(insert.sql, /COALESCE\(t.is_government,0\)<>1/);
   assert.match(insert.sql, /territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=\?/);
   assert.match(insert.sql, /city_memberships cm WHERE cm.territory_id=t.id AND cm.telegram_id=\?/);
-  assert.deepEqual(insert.values.slice(13, 17), [1001, 1001, accountGeneration, 1001]);
-  assert.deepEqual(insert.values.slice(17), [accountGeneration, "city-1", "city-1", 0, 1001, 1001, 1001]);
+  assert.deepEqual(insert.values.slice(13, 19), [1001, 1001, accountCreatedAt, 1001, null, 0]);
+  assert.deepEqual(insert.values.slice(19), ["city-1", "city-1", 0, 1001, 1001, 1001]);
   assert.match(calls.batch[1].sql, /EXISTS\(SELECT 1 FROM events WHERE id=\? AND created_by=\?\)/);
 });
 test("event updates recheck creator, account lock and newly selected territory; reminders depend on the update", async () => {
@@ -237,7 +238,7 @@ test("event creation rejects a legacy reservation from a previous incarnation of
         async run() { throw new Error("Stale key must not write a reservation"); },
         async first() {
           if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
-          if (statement.includes("SELECT COALESCE(") && statement.includes("FROM inspectors")) return { created_at: accountGeneration };
+          if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: accountGeneration, inspector_created_at: null };
           if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) {
             return { event_id: "old-event", payload_hash: payloadHash, status: "processing", created_at: accountGeneration - 1000 };
           }
@@ -293,4 +294,55 @@ test("event creation requires a generation-scoped key for a new reservation", as
   assert.equal(result.status, 409);
   assert.equal(result.body.code, "ACCOUNT_GENERATION_MISMATCH");
   assert.equal(writes, 0);
+});
+
+test("main inspector can create events when no users or inspectors row exists", async () => {
+  const accountGeneration = "main:1001";
+  const requestKey = `event:${accountGeneration}:main-inspector-event-key`;
+  const body = {
+    title: "Main inspector event", eventAt: Date.now() + 60 * 60 * 1000,
+    coords: "X 10 / Z 20", description: "Description", eventTimezone: "UTC",
+    requestKey, accountGeneration,
+  };
+  const payload = [body.title, null, "Не указано", body.eventAt, body.coords, body.description, null, null, body.eventTimezone];
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(payload)));
+  const payloadHash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  let reservationCreated = false, eventCreated = false, batch = null;
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      return {
+        sql: statement, values: [],
+        bind(...values) { this.values = values; return this; },
+        async run() { if (statement.includes("INSERT OR IGNORE INTO event_create_requests")) reservationCreated = true; return { meta: { changes: 1 } }; },
+        async first() {
+          if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
+          if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: null, inspector_created_at: null };
+          if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) return reservationCreated
+            ? { event_id: "main-event-1", payload_hash: payloadHash, status: "processing", created_at: Date.now() }
+            : null;
+          if (statement.includes("SELECT id FROM events WHERE id=? LIMIT 1")) return eventCreated ? { id: "main-event-1" } : null;
+          throw new Error("Unexpected query: " + statement);
+        },
+        async all() { return { results: [] }; },
+      };
+    },
+    async batch(statements) { batch = statements; eventCreated = true; return [{ meta: { changes: 1 } }, { meta: { changes: 1 } }]; },
+  };
+  const service = createEventsService({
+    ensureEventsTables: async () => {}, ensureWorldTables: async () => {},
+    ensureUserPreferenceTables: async () => {},
+    requireUser: async () => ({ user: { id: 1001, username: "main-inspector" } }),
+    getCurrentUser: async () => ({ id: 1001 }),
+    getRoleByTelegramId: async () => "main_inspector", isTerritoryManager: async () => false,
+    json, telegram: async () => {}, normalizeUserTimezone: value => value,
+    escapeHtml: String, stripMinecraftFormatting: String,
+    formatEventTimeForUser: String, formatTerritoryCoords: String,
+  });
+  const result = await service.createEvent(new Request("https://voxygen.test/api/events", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  }), { DB });
+  assert.equal(result.body.status, "created");
+  const reservationInsert = batch ? null : "not-used";
+  assert.ok(eventCreated);
 });
