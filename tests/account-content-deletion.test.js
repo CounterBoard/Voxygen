@@ -29,7 +29,7 @@ const required = [
 for (const [prefix] of required) {
   test(`account content cleanup stops when ${prefix} fails`, async () => {
     const DB = new ContentD1(prefix);
-    await assert.rejects(removeAccountUserContent({ DB }, 12345), new RegExp(`simulated D1 failure: ${prefix}`));
+    await assert.rejects(removeAccountUserContent({ DB }, 12345, async (env,id)=>env.DB.prepare('DELETE FROM screenshot_media_messages WHERE screenshot_id=?').bind(id).run()), new RegExp(`simulated D1 failure: ${prefix}`));
     assert.equal(DB.calls.at(-1).sql.startsWith(prefix), true);
   });
 }
