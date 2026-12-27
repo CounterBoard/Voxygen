@@ -7,6 +7,7 @@ class ContentD1 {
   prepare(sql) {
     return {
       bind: (...values) => ({
+        all: async () => ({ results: sql.includes("SELECT id FROM screenshots") ? [{ id: "shot-1" }] : [] }),
         run: async () => {
           this.calls.push({ sql, values });
           if (this.failSql && sql.startsWith(this.failSql)) throw new Error(`simulated D1 failure: ${this.failSql}`);
@@ -21,6 +22,7 @@ const required = [
   ["DELETE FROM comment_replies", [12345, 12345]],
   ["DELETE FROM comments", [12345]],
   ["DELETE FROM screenshots WHERE telegram_id=?", [12345]],
+  ["DELETE FROM screenshot_media_messages WHERE screenshot_id=?", ["shot-1"]],
   ["UPDATE screenshots SET moderated_by=0", [12345]],
 ];
 
