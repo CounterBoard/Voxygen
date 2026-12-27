@@ -560,15 +560,16 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
   const workflowLifecycle = {
     available: false,
     pendingInvitesOlderThan30Days: 0,
-    terminalInvitesOlderThan30Days: 0,
+    legacyTerminalInvites: 0,
     pendingManagerChangesPastExpiry: 0,
-    terminalManagerChangesOlderThan30Days: 0,
-    abandonedApprovalSessionsOlderThan24Hours: 0,
+    legacyTerminalManagerChanges: 0,
+    approvalSessionsWithoutPendingTerritory: 0,
     expiredDiscountRows: 0,
-    completedVisualDiscountOperationsOlderThan30Days: 0,
+    completedVisualDiscountOperationsOlderThan24Hours: 0,
     unfinishedVisualDiscountOperations: 0,
   };
   const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const telegramUpdateCutoff = Date.now() - 24 * 60 * 60 * 1000;
   if (existing.has("city_invites")) {
     try {
       const cols = await env.DB.prepare('PRAGMA table_info("city_invites")').all();
@@ -577,12 +578,12 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
         const row = await env.DB.prepare(`
           SELECT
             SUM(CASE WHEN status='pending' AND created_at<? THEN 1 ELSE 0 END) AS old_pending,
-            SUM(CASE WHEN status<>'pending' AND COALESCE(responded_at,created_at)<? THEN 1 ELSE 0 END) AS old_terminal
+            SUM(CASE WHEN status<>'pending' THEN 1 ELSE 0 END) AS legacy_terminal
           FROM city_invites
-        `).bind(thirtyDaysAgo, thirtyDaysAgo).first();
+        `).bind(thirtyDaysAgo).first();
         workflowLifecycle.available = true;
         workflowLifecycle.pendingInvitesOlderThan30Days = Number(row?.old_pending || 0);
-        workflowLifecycle.terminalInvitesOlderThan30Days = Number(row?.old_terminal || 0);
+        workflowLifecycle.legacyTerminalInvites = Number(row?.legacy_terminal || 0);
       }
     } catch (error) {
       diagnosticsWarnings.push({ table: "city_invites", code: "INVITE_RETENTION_CHECK_FAILED" });
@@ -596,13 +597,12 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
         const row = await env.DB.prepare(`
           SELECT
             SUM(CASE WHEN status='pending' AND expires_at<? THEN 1 ELSE 0 END) AS pending_past_expiry,
-            SUM(CASE WHEN status NOT IN ('pending','finalizing')
-              AND COALESCE(decided_at,expires_at,created_at)<? THEN 1 ELSE 0 END) AS old_terminal
+            SUM(CASE WHEN status NOT IN ('pending','finalizing') THEN 1 ELSE 0 END) AS legacy_terminal
           FROM manager_change_requests
-        `).bind(Date.now(), thirtyDaysAgo).first();
+        `).bind(Date.now()).first();
         workflowLifecycle.available = true;
         workflowLifecycle.pendingManagerChangesPastExpiry = Number(row?.pending_past_expiry || 0);
-        workflowLifecycle.terminalManagerChangesOlderThan30Days = Number(row?.old_terminal || 0);
+        workflowLifecycle.legacyTerminalManagerChanges = Number(row?.legacy_terminal || 0);
       }
     } catch (error) {
       diagnosticsWarnings.push({ table: "manager_change_requests", code: "MANAGER_CHANGE_RETENTION_CHECK_FAILED" });
@@ -612,11 +612,13 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     try {
       const cols = await env.DB.prepare('PRAGMA table_info("territory_approval_sessions")').all();
       const names = new Set((cols.results || []).map(col => col.name));
-      if (names.has("updated_at")) {
+      if (names.has("territory_id")) {
         const row = await env.DB.prepare(`
-          SELECT COUNT(*) AS row_count FROM territory_approval_sessions WHERE updated_at<?
-        `).bind(Date.now() - 24 * 60 * 60 * 1000).first();
-        workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours = Number(row?.row_count || 0);
+          SELECT COUNT(*) AS row_count
+          FROM territory_approval_sessions s
+          WHERE NOT EXISTS (SELECT 1 FROM territories t WHERE t.id=s.territory_id AND t.status='pending')
+        `).first();
+        workflowLifecycle.approvalSessionsWithoutPendingTerritory = Number(row?.row_count || 0);
         workflowLifecycle.available = true;
       }
     } catch (error) {
@@ -641,14 +643,14 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     try {
       const cols = await env.DB.prepare('PRAGMA table_info("visual_discount_operations")').all();
       const names = new Set((cols.results || []).map(col => col.name));
-      if (names.has("status") && names.has("updated_at")) {
+      if (names.has("status") && names.has("created_at")) {
         const row = await env.DB.prepare(`
           SELECT
-            SUM(CASE WHEN status='completed' AND updated_at<? THEN 1 ELSE 0 END) AS old_completed,
+            SUM(CASE WHEN status='completed' AND created_at<? THEN 1 ELSE 0 END) AS old_completed,
             SUM(CASE WHEN status IN ('processing','applying') THEN 1 ELSE 0 END) AS unfinished
           FROM visual_discount_operations
-        `).bind(thirtyDaysAgo).first();
-        workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days = Number(row?.old_completed || 0);
+        `).bind(telegramUpdateCutoff).first();
+        workflowLifecycle.completedVisualDiscountOperationsOlderThan24Hours = Number(row?.old_completed || 0);
         workflowLifecycle.unfinishedVisualDiscountOperations = Number(row?.unfinished || 0);
         workflowLifecycle.available = true;
       }
@@ -656,7 +658,6 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       diagnosticsWarnings.push({ table: "visual_discount_operations", code: "VISUAL_DISCOUNT_RETENTION_CHECK_FAILED" });
     }
   }
-
   const orphanDataVolumes = [];
   const orphanVolumeChecks = [
     { table: "screenshots", column: "image_data", join: "LEFT JOIN territories t ON t.id=s.territory_id", where: "s.territory_id IS NOT NULL AND t.id IS NULL", alias: "s" },
@@ -713,14 +714,14 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       .map(item => `${item.table}: без автора ${item.rowsWithoutAuthor}; без снимка никнейма ${item.rowsMissingNicknameSnapshot ?? "поле отсутствует"}.`).join(" "),
     recommendation: "Перед отделением исторического авторства от Telegram ID определить внутренний идентификатор автора и правила восстановления прав. Диагностика не изменяет данные.",
   });
-  if (workflowLifecycle.pendingInvitesOlderThan30Days || workflowLifecycle.terminalInvitesOlderThan30Days
-    || workflowLifecycle.pendingManagerChangesPastExpiry || workflowLifecycle.terminalManagerChangesOlderThan30Days
-    || workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours || workflowLifecycle.expiredDiscountRows
-    || workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days || workflowLifecycle.unfinishedVisualDiscountOperations) findings.push({
+  if (workflowLifecycle.pendingInvitesOlderThan30Days || workflowLifecycle.legacyTerminalInvites
+    || workflowLifecycle.pendingManagerChangesPastExpiry || workflowLifecycle.legacyTerminalManagerChanges
+    || workflowLifecycle.approvalSessionsWithoutPendingTerritory || workflowLifecycle.expiredDiscountRows
+    || workflowLifecycle.completedVisualDiscountOperationsOlderThan24Hours || workflowLifecycle.unfinishedVisualDiscountOperations) findings.push({
     severity: "info", code: "WORKFLOW_RECORDS_NEED_RETENTION_REVIEW",
     title: "Найдены устаревшие записи рабочих процессов",
-    detail: `Старые ожидающие приглашения: ${workflowLifecycle.pendingInvitesOlderThan30Days}; завершённые приглашения старше 30 дней: ${workflowLifecycle.terminalInvitesOlderThan30Days}; просроченные запросы смены управления: ${workflowLifecycle.pendingManagerChangesPastExpiry}; завершённые запросы старше 30 дней: ${workflowLifecycle.terminalManagerChangesOlderThan30Days}; старые сессии согласования: ${workflowLifecycle.abandonedApprovalSessionsOlderThan24Hours}; истёкшие скидки: ${workflowLifecycle.expiredDiscountRows}; завершённые команды скидок старше 30 дней: ${workflowLifecycle.completedVisualDiscountOperationsOlderThan30Days}; незавершённые команды скидок: ${workflowLifecycle.unfinishedVisualDiscountOperations}.`,
-    recommendation: "Истёкшие скидки и завершённые команды скидок старше 30 дней очищаются планировщиком. Незавершённые команды скидок processing/applying не удалять автоматически: сначала восстановить или вручную завершить операцию.",
+    detail: `Ожидающие приглашения старше 30 дней: ${workflowLifecycle.pendingInvitesOlderThan30Days}; оставшиеся терминальные приглашения: ${workflowLifecycle.legacyTerminalInvites}; просроченные запросы смены управления: ${workflowLifecycle.pendingManagerChangesPastExpiry}; оставшиеся терминальные запросы смены управления: ${workflowLifecycle.legacyTerminalManagerChanges}; сессии без ожидающей заявки территории: ${workflowLifecycle.approvalSessionsWithoutPendingTerritory}; истёкшие скидки: ${workflowLifecycle.expiredDiscountRows}; завершённые команды скидок старше 24 часов: ${workflowLifecycle.completedVisualDiscountOperationsOlderThan24Hours}; незавершённые команды скидок: ${workflowLifecycle.unfinishedVisualDiscountOperations}.`,
+    recommendation: "Завершённые приглашения и заявки менеджеров должны удаляться при переходе в терминальное состояние; оставшиеся строки являются legacy-кандидатами для отдельной проверки. Сессии без ожидающей заявки также можно проверить и удалить отдельно. Истёкшие скидки и завершённые Telegram-команды после 24-часового срока очищаются планировщиком. Незавершённые команды скидок processing/applying не удалять автоматически: сначала восстановить или вручную завершить операцию.",
   });
   if (orphanRelationRows) findings.push({
     severity: "warning", code: "ORPHAN_RELATIONS",
