@@ -40,14 +40,7 @@ async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCitie
   await env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=NULL,target_query='' WHERE target_telegram_id=? AND actor_telegram_id<>?`).bind(tid,tid).run();
   await env.DB.prepare(`DELETE FROM gem_spend_log WHERE telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM visual_discount_operations WHERE actor_telegram_id=?`).bind(tid).run();
-  // Authored material is account-owned data: remove replies authored by this
-  // account and all replies under comments authored by it, then remove the parents.
-  await env.DB.prepare(`DELETE FROM comment_replies WHERE telegram_id=?
-    OR comment_id IN (SELECT id FROM comments WHERE telegram_id=?)`).bind(tid,tid).run();
-  await env.DB.prepare(`DELETE FROM comments WHERE telegram_id=?`).bind(tid).run();
-  await env.DB.prepare(`DELETE FROM screenshots WHERE telegram_id=?`).bind(tid).run();
-  // Keep the remaining screenshots, but detach moderation attribution from the deleted account.
-  await env.DB.prepare(`UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?`).bind(tid).run();
+  await removeAccountUserContent(env,tid);
   // Ratings are derived contributions; deleting them automatically updates score aggregates.
   await env.DB.prepare(`DELETE FROM ratings WHERE telegram_id=?`).bind(tid).run();
   await env.DB.prepare(`DELETE FROM inspector_ratings WHERE telegram_id=?`).bind(tid).run();
@@ -123,7 +116,6 @@ async function removeManagedUserRelations(env, telegramId) {
   const oldUsername=actor?.telegram_username||directoryActor?.telegram_username||'';
   const oldNickname=actor?.mc_nickname||directoryActor?.mc_nickname||null;
   await stage('remove_pre_registration',()=>env.DB.prepare(`DELETE FROM pre_registered_users WHERE (?<>'' AND lower(telegram_username)=lower(?)) OR (?<>'' AND lower(mc_nickname)=lower(?))`).bind(oldUsername,oldUsername,oldNickname||'',oldNickname||'').run());
-  await stage('remove_user_content',()=>removeAccountUserContent(env,tid));
   // Keep the event payload, but detach its creator from the deleted Telegram account.
   // Telegram IDs are positive; 0 is a non-account sentinel and cannot grant creator controls.
   await stage('detach_event_creator',()=>env.DB.prepare(`UPDATE events SET created_by=0 WHERE created_by=?`).bind(tid).run());
