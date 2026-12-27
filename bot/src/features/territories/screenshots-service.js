@@ -167,6 +167,7 @@ async function uploadScreenshot(request, env, ctx) {
       await deleteTelegramScreenshotMessages?.(env,mediaMessages).catch(()=>{});
       throw error;
     }
+  }
   return json({ok:true,screenshot:{id:screenshotId,status,url:`/api/screenshots/${screenshotId}`}});
 }
 async function getScreenshots(request, env, url) {
