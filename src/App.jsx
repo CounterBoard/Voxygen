@@ -1689,7 +1689,7 @@ export default function CityRatingApp() {
         ) : screen === 'customization' ? (
           <CustomizationScreen initData={window.Telegram?.WebApp?.initData || ''} tgUser={tgUser} role={role} territories={territories} profile={profile} onToast={showGlobalToast} ui={{apiErrorMessage,safeCaughtError,useAnimatedClose,IconButton,Field,readImageData,GemHex,MinecraftText}} />
         ) : screen === 'events' ? (
-          <EventsScreen ui={EVENT_UI} initData={window.Telegram?.WebApp?.initData || ''} territories={territories} tgUser={tgUser} isMainInspector={role==='main_inspector'} expandedEventId={expandedEventId} setExpandedEventId={setExpandedEventId} timezoneOffset={timezoneOffset} timezoneReady={timezoneReady} timezoneLoadError={timezoneLoadError} onRetryTimezone={retryUserSettings} onSelectTerritory={id=>{setReturnToEvents(true);setScreen('cities');setMainTab('map');setSelectedId(id)}} />
+          <EventsScreen ui={EVENT_UI} initData={window.Telegram?.WebApp?.initData || ''} territories={territories} tgUser={tgUser} accountCreatedAt={profile?.createdAt} isMainInspector={role==='main_inspector'} expandedEventId={expandedEventId} setExpandedEventId={setExpandedEventId} timezoneOffset={timezoneOffset} timezoneReady={timezoneReady} timezoneLoadError={timezoneLoadError} onRetryTimezone={retryUserSettings} onSelectTerritory={id=>{setReturnToEvents(true);setScreen('cities');setMainTab('map');setSelectedId(id)}} />
         ) : selected ? (
           <TerritoryDetail
             base={selected}
