@@ -236,13 +236,15 @@ test("D1 diagnostics reports event, request and screenshot retention metadata wi
 
 test("D1 diagnostics reports account references, stale locks and terminal workflow retention without mutations", async () => {
   const statements = [];
-  const tables = ["users","user_directory","account_deletion_locks","events","comments","city_invites","manager_change_requests","territory_approval_sessions","customization_discounts","visual_discount_operations","financial_operations","bank_transactions"];
+  const tables = ["users","user_directory","account_deletion_locks","events","comments","comment_replies","screenshots","city_invites","manager_change_requests","territory_approval_sessions","customization_discounts","visual_discount_operations","financial_operations","bank_transactions"];
   const columns = {
     users: ["telegram_id","status"],
     user_directory: ["telegram_id","hidden"],
     account_deletion_locks: ["telegram_id","locked_at"],
     events: ["created_by"],
     comments: ["telegram_id"],
+    comment_replies: ["telegram_id"],
+    screenshots: ["telegram_id"],
     city_invites: ["status","created_at","responded_at","target_telegram_id","invited_by"],
     manager_change_requests: ["status","expires_at","decided_at","created_at","target_telegram_id","initiator_telegram_id"],
     territory_approval_sessions: ["territory_id","updated_at"],
@@ -298,9 +300,8 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
   assert.equal(report.accountLifecycle.deletionLocksWithoutUser, 1);
   assert.deepEqual(report.orphanUserRelations, [
     { table: "events", column: "created_by", missingAccountRows: 4, removedAccountRows: 0 },
+    { table: "comments", column: "telegram_id", missingAccountRows: 4, removedAccountRows: 2 },
   ]);
-  assert.ok(!report.orphanUserRelations.some(item => ["comments", "comment_replies", "screenshots"].includes(item.table)),
-    "retained content author references are reported in authorHistory, not as broken operational relations");
   assert.equal(report.workflowLifecycle.pendingInvitesOlderThan30Days, 2);
   assert.equal(report.workflowLifecycle.legacyTerminalInvites, 3);
   assert.equal(report.workflowLifecycle.pendingManagerChangesPastExpiry, 1);
@@ -315,23 +316,21 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
   assert.equal(report.workflowLifecycle.oldestProcessingBankTransactionAt, 4000);
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DIRECTORY_LIFECYCLE_REVIEW"));
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DELETION_LOCKS_NEED_REVIEW"));
-  assert.ok(report.summary.findings.some(item => item.code === "HISTORICAL_ROWS_REFERENCE_MISSING_USERS"));
+  assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_ROWS_REFERENCE_MISSING_USERS"));
   assert.ok(report.summary.findings.some(item => item.code === "WORKFLOW_RECORDS_NEED_RETENTION_REVIEW"));
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\n"));
   assert.ok(!statements.some(sql => /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(sql)));
 });
 
 
-test("D1 diagnostics inventories historical author ownership and age without exposing identifiers or changing data", async () => {
+test("D1 diagnostics treats authored comments, replies and screenshots as account-owned cleanup candidates", async () => {
   const statements = [];
-  const tables = ["users", "comments", "comment_replies", "ratings", "inspector_ratings", "screenshots"];
+  const tables = ["users", "comments", "comment_replies", "screenshots"];
   const columns = {
     users: ["telegram_id", "status"],
-    comments: ["telegram_id", "created_at", "author_mc_nickname"],
-    comment_replies: ["telegram_id", "created_at"],
-    ratings: ["telegram_id", "created_at"],
-    inspector_ratings: ["telegram_id", "created_at"],
-    screenshots: ["telegram_id", "created_at", "author_mc_nickname"],
+    comments: ["telegram_id"],
+    comment_replies: ["telegram_id"],
+    screenshots: ["telegram_id"],
   };
   const DB = {
     prepare(sql) {
@@ -340,14 +339,10 @@ test("D1 diagnostics inventories historical author ownership and age without exp
       return {
         bind(...values) { this.values = values; return this; },
         async first() {
-          if (statement.includes("COUNT(DISTINCT telegram_id)")) return {
-            total_rows: 8, distinct_authors: 3, rows_without_author: 0,
-            missing_account_rows: 2, removed_account_rows: 1, verified_account_rows: 5,
-            missing_nickname_snapshot: statement.includes("author_mc_nickname") ? 2 : null,
-            older_30_days: 4, older_90_days: 3, older_365_days: 1,
-            oldest_created_at: 1000, newest_created_at: 9000,
-          };
-          return { row_count: 0 };
+          if (statement.includes('FROM "comments" x')) return { row_count: 2, removed_account_rows: 1 };
+          if (statement.includes('FROM "comment_replies" x')) return { row_count: 3, removed_account_rows: 0 };
+          if (statement.includes('FROM "screenshots" x') && statement.includes('x."telegram_id"')) return { row_count: 1, removed_account_rows: 0 };
+          return { row_count: 0, removed_account_rows: 0 };
         },
         async all() {
           if (statement.includes("sqlite_master")) return { results: tables.map(name => ({ name })) };
@@ -366,27 +361,19 @@ test("D1 diagnostics inventories historical author ownership and age without exp
   const report = await response.json();
 
   assert.equal(report.readOnly, true);
-  assert.equal(report.authorHistory.available, true);
-  assert.equal(report.authorHistory.tables.length, 5);
-  const comments = report.authorHistory.tables.find(item => item.table === "comments");
-  assert.deepEqual(comments, {
-    table: "comments", rows: 8, distinctAuthors: 3, rowsWithoutAuthor: 0,
-    missingAccountRows: 2, removedAccountRows: 1, verifiedAccountRows: 5,
-    nicknameSnapshotColumn: "author_mc_nickname", rowsMissingNicknameSnapshot: 2,
-    olderThan30Days: 4, olderThan90Days: 3, olderThan365Days: 1,
-    oldestCreatedAt: 1000, newestCreatedAt: 9000,
-  });
-  const replies = report.authorHistory.tables.find(item => item.table === "comment_replies");
-  assert.equal(replies.nicknameSnapshotColumn, null);
-  assert.equal(replies.rowsMissingNicknameSnapshot, null);
-  assert.ok(report.summary.findings.some(item => item.code === "AUTHOR_HISTORY_NEEDS_REVIEW"));
-  assert.ok(!JSON.stringify(report.authorHistory).includes("telegram_id"));
-  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
+  assert.deepEqual(report.orphanUserRelations, [
+    { table: "comments", column: "telegram_id", missingAccountRows: 2, removedAccountRows: 1 },
+    { table: "comment_replies", column: "telegram_id", missingAccountRows: 3, removedAccountRows: 0 },
+    { table: "screenshots", column: "telegram_id", missingAccountRows: 1, removedAccountRows: 0 },
+  ]);
+  assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_ROWS_REFERENCE_MISSING_USERS"));
+  assert.equal(Object.prototype.hasOwnProperty.call(report, "authorHistory"), false);
+  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\n"));
   assert.ok(!statements.some(sql => /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(sql)));
 });
 
 
-test("D1 diagnostics separates retained authors and ignores detached-account sentinel references", async () => {
+test("D1 diagnostics includes authored content in account-reference checks and ignores detached-account sentinels", async () => {
   const statements = [];
   const tables = [
     "users", "territories", "territory_managers", "events", "screenshots",
@@ -447,8 +434,7 @@ test("D1 diagnostics separates retained authors and ignores detached-account sen
   assert.deepEqual(report.orphanUserRelations, [
     { table: "events", column: "created_by", missingAccountRows: 1, removedAccountRows: 0 },
   ]);
-  assert.equal(report.authorHistory.tables.find(item => item.table === "comments").missingAccountRows, 2);
-  assert.equal(report.authorHistory.tables.find(item => item.table === "comment_replies").missingAccountRows, 2);
+  assert.equal(Object.prototype.hasOwnProperty.call(report, "authorHistory"), false);
 
   const relationQueries = statements.filter(sql => sql.includes("AS removed_account_rows") && sql.includes("WHERE x."));
   for (const [table, column] of [
@@ -467,8 +453,11 @@ test("D1 diagnostics separates retained authors and ignores detached-account sen
     assert.ok(query && query.includes(`x."${column}"<>0`),
       `${table}.${column} must ignore the reserved non-account sentinel`);
   }
-  assert.ok(!relationQueries.some(sql => sql.includes('FROM "comments" x') || sql.includes('FROM "comment_replies" x') || sql.includes('FROM "screenshots" x') && sql.includes('x."telegram_id"')),
-    "retained content authors belong in authorHistory, not the orphan relation list");
+  for (const [table, column] of [["comments", "telegram_id"], ["comment_replies", "telegram_id"], ["screenshots", "telegram_id"]]) {
+    const query = relationQueries.find(sql => sql.includes(`FROM "${table}" x`) && sql.includes(`x."${column}"`));
+    assert.ok(query, `${table}.${column} must be included in account-deletion diagnostics`);
+    assert.ok(!query.includes(`x."${column}"<>0`), `${table}.${column} must not use a retained-author sentinel`);
+  }
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
 });
 
