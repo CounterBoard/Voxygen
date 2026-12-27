@@ -85,7 +85,7 @@ async function transferTerritoryOwnerAfterAccountRemoval(env,territoryId,oldTele
     .bind(territoryId,newOwnerId,territoryId,newOwnerId).run();
 }
 
-async function removeAccountUserContent(env,telegramId) {
+async function removeAccountUserContent(env,telegramId,mediaCleanup=deleteScreenshotMediaMessages) {
   const tid=Number(telegramId);
   if(!Number.isSafeInteger(tid)||tid<=0)throw new Error('Некорректный Telegram ID для удаления пользовательских материалов');
   await env.DB.prepare(`DELETE FROM comment_replies WHERE telegram_id=?
@@ -93,9 +93,9 @@ async function removeAccountUserContent(env,telegramId) {
   await env.DB.prepare(`DELETE FROM comments WHERE telegram_id=?`).bind(tid).run();
   const authoredScreenshots=await env.DB.prepare(`SELECT id FROM screenshots WHERE telegram_id=? ORDER BY created_at,id`).bind(tid).all();
   await env.DB.prepare(`DELETE FROM screenshots WHERE telegram_id=?`).bind(tid).run();
-  if(deleteScreenshotMediaMessages){
+  if(mediaCleanup){
     for(const row of authoredScreenshots.results||[]){
-      await deleteScreenshotMediaMessages(env,row.id);
+      await mediaCleanup(env,row.id);
     }
   }
   await env.DB.prepare(`UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?`).bind(tid).run();
