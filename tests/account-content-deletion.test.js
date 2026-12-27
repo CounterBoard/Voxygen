@@ -42,7 +42,7 @@ test("account content cleanup deletes replies, comments and screenshots, but onl
     assert.ok(DB.calls[i].sql.startsWith(required[i][0]));
     assert.deepEqual(DB.calls[i].values, required[i][1]);
   }
-  assert.match(DB.calls[0].sql, /telegram_id=\\\?\\s+OR comment_id IN/ \(SELECT id FROM comments WHERE telegram_id=\?\)/);
+  assert.match(DB.calls[0].sql, /telegram_id=\?\\s+OR comment_id IN \\(SELECT id FROM comments WHERE telegram_id=\?\\)/);
   assert.match(DB.calls[1].sql, /DELETE FROM comments WHERE telegram_id=\?/);
   assert.match(DB.calls[2].sql, /DELETE FROM screenshots WHERE telegram_id=\?/);
   assert.match(DB.calls[3].sql, /DELETE FROM screenshot_media_messages WHERE screenshot_id=\?/);
