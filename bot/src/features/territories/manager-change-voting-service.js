@@ -107,6 +107,13 @@ export function createManagerChangeVotingService({
     const city=await env.DB.prepare(`SELECT name FROM territories WHERE id=?`).bind(claimedReq.territory_id).first();
     const resultText=status==='approved'?'✅ Решение одобрено':'❌ Решение отклонено';
     try{await telegram(env,'sendMessage',{chat_id:Number(claimedReq.initiator_telegram_id),text:`${resultText}\n\n🏙 ${escapeHtml(city?.name||'Город')}\n👤 ${formatTelegramNickname(target?.mc_nickname||`id${claimedReq.target_telegram_id}`)}`,parse_mode:'HTML'})}catch{}
+
+    // This workflow is no longer operational after its final decision and notification attempt.
+    // Remove its votes and request instead of retaining a terminal-history row.
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM manager_change_votes WHERE request_id=?').bind(requestId),
+      env.DB.prepare('DELETE FROM manager_change_requests WHERE id=? AND status=? AND decided_at=?').bind(requestId,status,now),
+    ]);
     return {status,yes,total};
   }
   
@@ -135,7 +142,7 @@ export function createManagerChangeVotingService({
     const actorId=Number(callbackQuery.from?.id||0); if(!['yes','no'].includes(decision)||!requestId)return json({ok:true}); await ensureManagerChangeTables(env);
     const deletionLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(actorId).first();
     if(deletionLock){await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Ваш аккаунт находится в процессе удаления',show_alert:true});return json({ok:true,ignored:true,reason:'account_deletion_in_progress'});}
-    const req=await env.DB.prepare(`SELECT * FROM manager_change_requests WHERE id=?`).bind(requestId).first(); if(!req){await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Голосование не найдено',show_alert:true});return json({ok:true});}
+    const req=await env.DB.prepare(`SELECT * FROM manager_change_requests WHERE id=?`).bind(requestId).first(); if(!req){await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Голосование завершено или больше недоступно',show_alert:true});return json({ok:true});}
     if(req.status==='finalizing'){
       await finalizeManagerChangeRequest(env,requestId);
       await telegram(env,'answerCallbackQuery',{callback_query_id:callbackQuery.id,text:'Решение уже обрабатывается',show_alert:true});
