@@ -55,6 +55,8 @@ test("territory approval callback passes the Telegram username to main-inspector
   assert.deepEqual(h.calls.roleLookups[0], [h.env, 1001, "chief"]);
   assert.match(h.calls.sql[0].sql, /UPDATE territories SET status = 'rejected'/);
   assert.deepEqual(h.calls.sql[0].values, ["city-1"]);
+  assert.match(h.calls.sql[1].sql, /DELETE FROM territory_approval_sessions WHERE territory_id=\?/);
+  assert.deepEqual(h.calls.sql[1].values, ["city-1"]);
 });
 
 test("territory approval callback does not grant main-inspector access without the configured username", async () => {
