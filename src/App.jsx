@@ -78,7 +78,7 @@ function getFinancialOperationToken(kind, targetId, amount, accountCreatedAt) {
     saved=null;
   }
   const legacy=Boolean(saved && saved.accountCreatedAt===null);
-  if (saved && Number(saved.amount) !== Number(amount)) {
+  if (saved && Number.isFinite(Number(saved.amount)) && Number(saved.amount) !== Number(amount)) {
     return { id:saved.id, amount:saved.amount, storageKey, blocked:true, reason:'amount', legacy };
   }
   if (!saved) {
