@@ -63,15 +63,16 @@ test("territory deletion preserves event payloads with only a territory-name sna
   assert.ok(!handler.includes("DELETE FROM events"),
     "events survive territory deletion with all stored values");
   assert.ok(!handler.includes("DELETE FROM event_create_requests"),
-    "creation request keys remain temporarily for the 30-day idempotency window");
+    "creation request keys remain while the browser may retry with the same account-scoped key; no arbitrary TTL is applied");
   assert.ok(worker.includes("deleteTerritory,"));
   assert.match(worker, /createTerritoryAdministrationService\(\{[\s\S]*?ensureEventsTables,/);
 });
 
 
-test("account deletion keeps authored content and events, deletes ratings and detaches event creator identity", () => {
-  assert.ok(accountCleanup.includes("UPDATE comments SET author_mc_nickname=COALESCE(author_mc_nickname,?)"));
-  assert.ok(accountCleanup.includes("UPDATE screenshots SET author_mc_nickname=COALESCE(author_mc_nickname,?)"));
+test("account deletion removes authored content and ratings but preserves detached event payloads", () => {
+  assert.ok(accountCleanup.includes("DELETE FROM comment_replies WHERE telegram_id=?"));
+  assert.ok(accountCleanup.includes("DELETE FROM comments WHERE telegram_id=?"));
+  assert.ok(accountCleanup.includes("DELETE FROM screenshots WHERE telegram_id=?"));
   assert.ok(accountCleanup.includes("UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?"));
   for (const table of ["financial_operations","bank_transactions","gem_spend_log","visual_discount_operations"]) {
     assert.ok(accountCleanup.includes("DELETE FROM "+table), "account cleanup must remove account-owned rows from "+table);
@@ -79,14 +80,12 @@ test("account deletion keeps authored content and events, deletes ratings and de
   assert.ok(accountCleanup.includes("DELETE FROM ratings WHERE telegram_id=?"));
   assert.ok(accountCleanup.includes("DELETE FROM inspector_ratings WHERE telegram_id=?"));
   assert.ok(accountCleanup.includes("UPDATE events SET created_by=0 WHERE created_by=?"));
-  assert.ok(!accountCleanup.includes("DELETE FROM comments WHERE telegram_id=?"));
-  assert.ok(!accountCleanup.includes("DELETE FROM screenshots WHERE telegram_id=?"));
   assert.ok(!accountCleanup.includes("DELETE FROM events WHERE created_by=?"));
   assert.ok(eventsSchema.includes("DROP TRIGGER IF EXISTS guard_events_deletion_lock_update"));
   assert.ok(eventsSchema.includes("WHERE telegram_id=NEW.created_by"));
 });
 
-test("identity transfer refuses a destination Telegram ID with retained author history", () => {
+test("identity transfer refuses a destination Telegram ID with legacy authored content", () => {
   assert.ok(identityTransfer.includes("has_comments"));
   assert.ok(identityTransfer.includes("has_replies"));
   assert.ok(identityTransfer.includes("has_screenshots"));
