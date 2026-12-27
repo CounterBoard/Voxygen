@@ -95,7 +95,7 @@ The next diagnostics revision reports, without exposing Telegram IDs:
 - historical references to absent users in territory ownership, membership, events, reminders, ratings, comments, replies, screenshots, permissions, awards, inventory, and accounting/workflow tables;
 - pending invitations older than 30 days (review signal only), legacy terminal invitations, pending manager-change requests past expiry, legacy terminal manager-change requests, approval sessions whose territory is no longer pending, expired discounts, and completed Telegram visual-discount commands older than 24 hours.
 
-These are review signals only. The diagnostics endpoint remains read-only; it does not purge rows or release deletion locks. Legacy `deleted_territories` records are not a retention exception under the current policy. Retained author references in comments, replies and screenshots are reported by the author-history section rather than misclassified as orphan operational relations. The reserved `0` sentinel used to detach deleted-account attribution is excluded from missing-account checks. Other shared metadata references are now included in the account-reference audit.
+These are review signals only. The diagnostics endpoint remains read-only; it does not purge rows or release deletion locks. Legacy `deleted_territories` records are not a retention exception under the current policy. Comments, replies, screenshots and ratings that still reference absent or removed accounts are reported as legacy account-content cleanup candidates. Events are the deliberate exception and use the reserved `0` creator sentinel; shared-record attribution sentinels are excluded from missing-user checks.
 
 ## Priority findings for the next audit pass
 
