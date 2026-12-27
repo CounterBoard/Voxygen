@@ -32,6 +32,8 @@ function createHarness({
           const query = { sql: String(sql), values };
           calls.sql.push(query);
           return {
+            sql: query.sql,
+            values: query.values,
             async first() {
               if (query.sql.includes("account_deletion_locks")) return deletionLock ? { locked: 1 } : null;
               if (query.sql.includes("FROM manager_change_requests")
