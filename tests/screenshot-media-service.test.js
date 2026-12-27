@@ -236,3 +236,37 @@ test("media cleanup for an account or territory processes every screenshot witho
   assert.deepEqual(calls.filter(item=>item.delete).map(item=>item.delete),[11,12,12,13]);
   assert.equal(calls.filter(item=>item.sql?.includes("DELETE FROM screenshot_media_messages")).length,0,"failed Telegram deletions retain their D1 pointers");
 });
+
+
+test("ID-batch media cleanup continues after one screenshot reference read fails", async () => {
+  const calls=[];
+  const DB={
+    prepare(sql){
+      const statement=String(sql);
+      return {
+        values:[],
+        bind(...values){this.values=values;return this;},
+        async all(){
+          calls.push({method:"all",sql:statement,values:this.values});
+          if(this.values[0]==="shot-broken")throw new Error("simulated D1 read failure");
+          return {results:[{chat_id:"9002",message_id:22,kind:"moderation"}]};
+        },
+        async run(){
+          calls.push({method:"run",sql:statement,values:this.values});
+          return {meta:{changes:1}};
+        },
+      };
+    },
+  };
+  const telegramCalls=[];
+  const service=createScreenshotMediaService({
+    telegram:async(_env,_method,args)=>{
+      telegramCalls.push(args.message_id);
+      return {response:{ok:true},data:{ok:true}};
+    },
+  });
+  const result=await service.deleteScreenshotMediaForIds({DB},["shot-broken","shot-good"]);
+  assert.deepEqual(result,{attempted:1,deleted:1,failed:1});
+  assert.deepEqual(telegramCalls,[22],"the second screenshot is still cleaned after the first D1 read fails");
+  assert.deepEqual(calls.filter(call=>call.method==="all").map(call=>call.values[0]),["shot-broken","shot-good"]);
+});
