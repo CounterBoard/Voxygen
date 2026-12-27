@@ -93,6 +93,12 @@ function createHarness({
         },
       };
     },
+    async batch(statements) {
+      const queries = statements.map(statement => ({ sql: String(statement.sql || ""), values: statement.values || [] }));
+      calls.batches.push(queries);
+      calls.sql.push(...queries);
+      return statements.map(() => ({ meta: { changes: 1 } }));
+    },
   };
   const service = createManagerChangeVotingService({
     ensureManagerChangeTables: async () => { calls.ensureTables += 1; },
@@ -127,6 +133,9 @@ test("finalization approves a request after the required majority and applies th
     initiatorId: 7,
   });
   assert.equal(h.calls.telegram.length, 1);
+  assert.equal(h.calls.batches.length, 1);
+  assert.ok(h.calls.batches[0].some(query => query.sql.includes("DELETE FROM manager_change_votes")));
+  assert.ok(h.calls.batches[0].some(query => query.sql.includes("DELETE FROM manager_change_requests")));
 });
 
 test("finalization leaves a request pending when the vote is incomplete and unexpired", async () => {
