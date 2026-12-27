@@ -158,10 +158,17 @@ export function createScreenshotMediaService({ telegram } = {}) {
     const ids=[...new Set((Array.isArray(screenshotIds)?screenshotIds:[]).map(value=>String(value||'').trim()).filter(Boolean))];
     const totals={attempted:0,deleted:0,failed:0};
     for(const id of ids){
-      const result=await deleteScreenshotMediaMessages(env,id);
-      totals.attempted+=result.attempted;
-      totals.deleted+=result.deleted;
-      totals.failed+=result.failed;
+      try{
+        const result=await deleteScreenshotMediaMessages(env,id);
+        totals.attempted+=result.attempted;
+        totals.deleted+=result.deleted;
+        totals.failed+=result.failed;
+      }catch(error){
+        totals.failed+=1;
+        console.warn('Screenshot media cleanup failed for screenshot ID batch:',{
+          screenshotId:id,error:String(error?.message||error),
+        });
+      }
     }
     return totals;
   }
