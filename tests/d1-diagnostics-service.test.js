@@ -581,7 +581,7 @@ test("D1 diagnostics recognizes inspector-only and configured main-inspector ide
   const lockQuery = statements.find(sql => sql.includes("missing_user_rows"));
   assert.match(lockQuery, /NOT EXISTS\(SELECT 1 FROM inspectors/);
   assert.match(lockQuery, /telegram_id<>777/);
-  const eventReferenceQuery = statements.find(sql => sql.includes('FROM "events" x'));
+  const eventReferenceQuery = statements.find(sql => sql.includes('FROM "events" x') && sql.includes("AS removed_account_rows"));
   assert.match(eventReferenceQuery, /NOT EXISTS\(SELECT 1 FROM inspectors/);
   assert.match(eventReferenceQuery, /x\."created_by"<>777/);
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
