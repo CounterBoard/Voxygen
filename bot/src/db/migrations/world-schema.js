@@ -331,13 +331,6 @@ export async function initializeWorldTables(env, {
     try { await env.DB.prepare(`ALTER TABLE comment_replies ADD COLUMN author_mc_nickname TEXT`).run(); }
     catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; }
   }
-  // Recover the best available historical display-name snapshot before identities can be detached.
-  await env.DB.prepare(`UPDATE comment_replies
-    SET author_mc_nickname=COALESCE(
-      (SELECT NULLIF(trim(u.mc_nickname),'') FROM users u WHERE u.telegram_id=comment_replies.telegram_id),
-      (SELECT NULLIF(trim(d.mc_nickname),'') FROM user_directory d WHERE d.telegram_id=comment_replies.telegram_id)
-    )
-    WHERE author_mc_nickname IS NULL AND telegram_id>0`).run();
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS city_items (
       territory_id TEXT NOT NULL,
@@ -399,6 +392,13 @@ export async function initializeWorldTables(env, {
 
   // The account directory is also protected: list synchronization and administrative flows must not recreate it during deletion.
   await ensureUserDirectoryTable(env);
+  // Recover the best available historical display-name snapshot before identities can be detached.
+  await env.DB.prepare(`UPDATE comment_replies
+    SET author_mc_nickname=COALESCE(
+      (SELECT NULLIF(trim(u.mc_nickname),'') FROM users u WHERE u.telegram_id=comment_replies.telegram_id),
+      (SELECT NULLIF(trim(d.mc_nickname),'') FROM user_directory d WHERE d.telegram_id=comment_replies.telegram_id)
+    )
+    WHERE author_mc_nickname IS NULL AND telegram_id>0`).run();
 
   // Ensure the role table exists before installing its deletion-lock triggers.
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS inspectors (
