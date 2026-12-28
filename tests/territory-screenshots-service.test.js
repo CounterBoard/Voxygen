@@ -633,7 +633,7 @@ test("Telegram rejection callback retains the screenshot and clears controls on 
   assert.equal(result.body.ok, true);
   assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots")), false);
   assert.equal(h.calls.keyboardRemovals.length, 1);
-  assert.deepEqual(h.calls.keyboardRemovals[0].extraMessages, [{chatId:"9001",messageId:78,kind:"moderation"}]);
+  assert.deepEqual(h.calls.keyboardRemovals[0].extraMessages, [{chatId:"9001",messageId:78}]);
   assert.equal(h.calls.achievements.length, 0);
 });
 
