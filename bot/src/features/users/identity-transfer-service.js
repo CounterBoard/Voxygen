@@ -208,7 +208,6 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
   statements.push(env.DB.prepare(`UPDATE financial_operations SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE bank_transactions SET actor_telegram_id=? WHERE actor_telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=? WHERE target_telegram_id=?`).bind(newTid,oldTid));
-  statements.push(env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=? WHERE target_telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE gem_spend_log SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE visual_discount_operations SET actor_telegram_id=? WHERE actor_telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE user_preferences SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
