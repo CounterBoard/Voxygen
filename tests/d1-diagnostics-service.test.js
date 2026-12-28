@@ -238,7 +238,10 @@ test("D1 diagnostics reports event, request and screenshot retention metadata wi
   });
   assert.ok(report.summary.findings.some(item=>item.code==="SCREENSHOT_MEDIA_REFERENCES_NEED_REVIEW"));
   assert.ok(report.summary.findings.some(item => item.code === "EVENTS_OVERDUE_FOR_PURGE"));
-  assert.ok(report.summary.findings.some(item => item.code === "COMPLETED_EVENT_REQUESTS_WITHOUT_EVENT"));
+  const completedRequestFinding = report.summary.findings.find(item => item.code === "COMPLETED_EVENT_REQUESTS_WITHOUT_EVENT");
+  assert.ok(completedRequestFinding);
+  assert.match(completedRequestFinding.recommendation, /не удалять такие заявки по возрасту/i);
+  assert.doesNotMatch(completedRequestFinding.recommendation, /30-дневн/i);
   assert.ok(report.summary.findings.some(item => item.code === "REJECTED_SCREENSHOT_MEDIA_RETAINED"));
   assert.ok(statements.some(sql => sql.includes("LENGTH(image_data) AS image_characters")));
   assert.ok(!statements.some(sql => /SELECT\s+(?:\w+\.)?image_data\b/i.test(sql) || /,\s*(?:\w+\.)?image_data\s+FROM/i.test(sql)));
