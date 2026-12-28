@@ -18,6 +18,7 @@ export function createTerritoryScreenshotsService({
   telegramFile,
   saveScreenshotWithMediaMessages,
   deleteScreenshotMediaMessages,
+  removeScreenshotModerationButtons,
   deleteTelegramScreenshotMessages,
   evaluateAchievementsForTerritory,
   ensureUserPreferenceTables,
