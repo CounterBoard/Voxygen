@@ -131,4 +131,6 @@ test("Telegram ID rekey detaches source-authored history and does not delete scr
   }
   assert.ok(batchStatements.some(item => item.sql.includes("DELETE FROM ratings WHERE telegram_id=?")));
   assert.ok(batchStatements.some(item => item.sql.includes("DELETE FROM inspector_ratings WHERE telegram_id=?")));
+  assert.ok(!batchStatements.some(item => item.sql.includes("DELETE FROM screenshot_media_messages")));
+  assert.ok(!batchStatements.some(item => item.sql.includes("DELETE FROM screenshots")));
 });
