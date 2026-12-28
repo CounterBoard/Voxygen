@@ -270,3 +270,38 @@ test("ID-batch media cleanup continues after one screenshot reference read fails
   assert.deepEqual(telegramCalls,[22],"the second screenshot is still cleaned after the first D1 read fails");
   assert.deepEqual(calls.filter(call=>call.method==="all").map(call=>call.values[0]),["shot-broken","shot-good"]);
 });
+
+
+test("rejection clears keyboards on every tracked moderation copy but preserves media refs and storage messages", async () => {
+  const calls={telegram:[],sql:[]};
+  const mediaRows=[
+    {chat_id:"9001",message_id:11,kind:"moderation"},
+    {chat_id:"9002",message_id:22,kind:"moderation"},
+    {chat_id:"-100123",message_id:33,kind:"storage"},
+  ];
+  const DB={
+    prepare(sql){
+      const statement=String(sql);
+      return {
+        values:[],
+        bind(...values){this.values=values;return this;},
+        async all(){calls.sql.push({sql:statement,values:this.values});return {results:mediaRows};},
+        async run(){calls.sql.push({sql:statement,values:this.values});return {meta:{changes:1}};},
+      };
+    },
+  };
+  const service=createScreenshotMediaService({telegram:async(_env,method,args)=>{
+    calls.telegram.push({method,args});
+    return {response:{ok:true},data:{ok:true}};
+  }});
+  const result=await service.removeScreenshotModerationButtons({DB},"shot-1",[
+    {chatId:"9001",messageId:11,kind:"moderation"},
+  ]);
+  assert.deepEqual(result,{attempted:2,cleared:2,failed:0});
+  assert.equal(calls.telegram.length,2,"tracked manager copies are deduplicated");
+  assert.ok(calls.telegram.every(item=>item.method==="editMessageReplyMarkup"));
+  assert.deepEqual(calls.telegram.map(item=>[item.args.chat_id,item.args.message_id]),[["9001",11],["9002",22]]);
+  assert.ok(calls.telegram.every(item=>JSON.stringify(item.args.reply_markup)==='{"inline_keyboard":[]}'));
+  assert.equal(calls.sql.length,1,"the helper reads media refs but never deletes them");
+  assert.match(calls.sql[0].sql,/kind='moderation'/);
+});
