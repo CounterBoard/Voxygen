@@ -5,6 +5,47 @@
 -- First inspect counts and last-progress timestamps. If all processing counts are zero,
 -- there is no current financial-operation recovery candidate in these three tables.
 
+-- Confirm which schema revision is currently installed before reviewing v47-only tables.
+SELECT key, value, updated_at
+FROM voxygen_schema_meta
+WHERE key IN ('world_schema_version','recruitment_schema_version','event_creator_deletion_guard_version')
+ORDER BY key;
+
+-- Screenshot storage mode and moderation status are safe to inspect on the pre-v47 schema.
+SELECT
+  status,
+  COUNT(*) AS rows,
+  SUM(CASE WHEN file_id IS NOT NULL AND trim(file_id)<>'' THEN 1 ELSE 0 END) AS telegram_file_id_rows,
+  SUM(CASE WHEN image_data IS NOT NULL AND image_data<>'' THEN length(image_data) ELSE 0 END) AS image_data_characters,
+  MIN(created_at) AS oldest_created_at,
+  MAX(created_at) AS newest_created_at
+FROM screenshots
+GROUP BY status
+ORDER BY status;
+
+SELECT
+  CASE
+    WHEN file_id IS NOT NULL AND trim(file_id)<>'' AND image_data IS NOT NULL AND image_data<>'' THEN 'both'
+    WHEN file_id IS NOT NULL AND trim(file_id)<>'' THEN 'telegram_file_id'
+    WHEN image_data IS NOT NULL AND image_data<>'' THEN 'legacy_image_data'
+    ELSE 'missing_reference'
+  END AS storage_mode,
+  COUNT(*) AS rows
+FROM screenshots
+GROUP BY storage_mode
+ORDER BY storage_mode;
+
+-- v47+ only: first confirm the table exists using sqlite_master. Skip this query on v45/v46.
+SELECT
+  m.kind,
+  COUNT(*) AS rows,
+  SUM(CASE WHEN s.id IS NULL THEN 1 ELSE 0 END) AS orphan_screenshot_rows
+FROM screenshot_media_messages m
+LEFT JOIN screenshots s ON s.id=m.screenshot_id
+GROUP BY m.kind
+ORDER BY m.kind;
+
+
 SELECT
   status,
   COUNT(*) AS rows,
