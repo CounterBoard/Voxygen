@@ -456,9 +456,9 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     }
   }
 
-  // Account-owned rows must not outlive their account. User-authored comments,
-  // replies, screenshots and ratings are included as legacy cleanup candidates;
-  // events are the explicit exception and use creator sentinel 0 after deletion.
+  // Account-owned operational rows must not outlive their account. Authored comments,
+  // replies and screenshots are retained with author snapshots and detached to sentinel 0;
+  // ratings are deleted, and events use the same non-account creator sentinel.
   const orphanUserRelations = [];
   if (existing.has("users")) {
     const userReferenceChecks = [
@@ -471,9 +471,9 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       { table: "events", column: "created_by", sentinel: 0 },
       { table: "event_reminders", column: "telegram_id" },
       { table: "event_create_requests", column: "telegram_id" },
-      { table: "comments", column: "telegram_id" },
-      { table: "comment_replies", column: "telegram_id" },
-      { table: "screenshots", column: "telegram_id" },
+      { table: "comments", column: "telegram_id", sentinel: 0 },
+      { table: "comment_replies", column: "telegram_id", sentinel: 0 },
+      { table: "screenshots", column: "telegram_id", sentinel: 0 },
       { table: "ratings", column: "telegram_id" },
       { table: "inspector_ratings", column: "telegram_id" },
       { table: "inspectors", column: "telegram_id" },
