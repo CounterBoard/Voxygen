@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTerritoryScreenshotsService } from "../bot/src/features/territories/screenshots-service.js";
 
 function harness(overrides = {}) {
-  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], notifications: [], ensured: 0, preferenceEnsured: 0 };
+  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], notifications: [], keyboardRemovals: [], ensured: 0, preferenceEnsured: 0 };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -66,6 +66,10 @@ function harness(overrides = {}) {
       await env.DB.batch(statements);
       return messages;
     },
+    removeScreenshotModerationButtons: async (env,screenshotId,extraMessages=[]) => {
+      calls.keyboardRemovals.push({screenshotId,extraMessages});
+      return {attempted:(overrides.mediaMessageRows||[]).length+extraMessages.length,cleared:(overrides.mediaMessageRows||[]).length+extraMessages.length,failed:0};
+    },
     deleteScreenshotMediaMessages: async (env,screenshotId) => {
       const rows=await env.DB.prepare("SELECT chat_id,message_id,kind FROM screenshot_media_messages WHERE screenshot_id=?").bind(screenshotId).all();
       const deleted=[];
@@ -102,18 +106,24 @@ test("screenshot moderation requires manager or main-inspector access and update
   assert.equal(h.calls.achievements.length, 1);
 });
 
-test("rejected screenshots are deleted completely after HTTP moderation", async () => {
+test("HTTP rejection retains the screenshot and removes moderation controls from tracked copies", async () => {
   const h = harness({ screenshot: {
     id: "shot-1", territory_id: "city-1", telegram_id: 44,
     status: "pending", file_id: "telegram-file-id", image_data: "legacy-base64",
     territory_name: "Test City", owner_telegram_id: 9001,
-  } });
+  }, mediaMessageRows: [
+    {chat_id:"9001",message_id:77,kind:"moderation"},
+    {chat_id:"9002",message_id:78,kind:"moderation"},
+    {chat_id:"-100123",message_id:79,kind:"storage"},
+  ] });
   const result = await h.moderateScreenshot({ json: async () => ({ approve: false }) }, h.env, "shot-1");
   assert.equal(result.body.ok, true);
   assert.equal(result.body.status, "rejected");
-  const removal = h.calls.sql.find(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots"));
-  assert.ok(removal, "the rejected screenshot row and both media references are removed");
-  assert.deepEqual(removal.values, ["shot-1"]);
+  assert.ok(h.calls.sql.some(query => query.method === "run" && query.sql.includes("UPDATE screenshots") && query.values[0] === "rejected"));
+  assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots")), false);
+  assert.equal(h.calls.keyboardRemovals.length, 1);
+  assert.equal(h.calls.keyboardRemovals[0].screenshotId, "shot-1");
+  assert.deepEqual(h.calls.keyboardRemovals[0].extraMessages, []);
   assert.equal(h.calls.achievements.length, 0);
 });
 
@@ -605,19 +615,24 @@ test("main inspector cannot approve their own pending screenshot", async () => {
   assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("UPDATE screenshots")), false);
 });
 
-test("Telegram rejection callback deletes the rejected screenshot row", async () => {
+test("Telegram rejection callback retains the screenshot and clears controls on all tracked copies", async () => {
   const h = harness({ screenshot: {
     id: "shot-1", territory_id: "city-1", telegram_id: 99,
     status: "pending", file_id: "telegram-file-id", image_data: "legacy-base64",
     territory_name: "Test City",
-  } });
+  }, mediaMessageRows: [
+    {chat_id:"9001",message_id:78,kind:"moderation"},
+    {chat_id:"9002",message_id:79,kind:"moderation"},
+  ] });
   const result = await h.handleScreenshotCallback(h.env, {
     id: "callback-rejection", data: "screenshot_no:shot-1",
     from: { id: 44, username: "reviewer" },
     message: { chat: { id: 9001 }, message_id: 78 },
   });
   assert.equal(result.body.ok, true);
-  assert.ok(h.calls.sql.some(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots") && query.values[0] === "shot-1"));
+  assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots")), false);
+  assert.equal(h.calls.keyboardRemovals.length, 1);
+  assert.deepEqual(h.calls.keyboardRemovals[0].extraMessages, [{chatId:"9001",messageId:78,kind:"moderation"}]);
   assert.equal(h.calls.achievements.length, 0);
 });
 
