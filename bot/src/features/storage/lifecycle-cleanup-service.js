@@ -40,11 +40,22 @@ export function createStorageLifecycleCleanupService({
           ORDER BY created_at ASC
           LIMIT ${CLEANUP_BATCH_SIZE}
         )`).bind(telegramUpdateCutoff),
+      // Event-create reservations expire with the verified Telegram initData
+      // retry window; processing rows are not special-cased because no request
+      // can be authenticated after that same initData has expired.
+      env.DB.prepare(`DELETE FROM event_create_requests
+        WHERE (telegram_id,request_key) IN (
+          SELECT telegram_id,request_key FROM event_create_requests
+          WHERE expires_at<=?
+          ORDER BY expires_at ASC
+          LIMIT ${CLEANUP_BATCH_SIZE}
+        )`).bind(now),
     ];
     const results = await env.DB.batch(statements);
     const deleted = {
       expiredDiscounts: Number(results?.[0]?.meta?.changes || 0),
       visualDiscountOperations: Number(results?.[1]?.meta?.changes || 0),
+      eventCreateRequests: Number(results?.[2]?.meta?.changes || 0),
     };
     return {
       deleted,
@@ -52,6 +63,7 @@ export function createStorageLifecycleCleanupService({
       cutoffs: {
         discountsAtOrBefore: now,
         visualDiscountOperationsBefore: telegramUpdateCutoff,
+        eventCreateRequestsAtOrBefore: now,
       },
     };
   }
