@@ -104,6 +104,7 @@ test("screenshot moderation requires manager or main-inspector access and update
   assert.equal(result.body.status, "approved");
   assert.ok(h.calls.sql.some(x => x.method === "run" && x.sql.includes("WHERE id = ? AND status = 'pending'")));
   assert.equal(h.calls.achievements.length, 1);
+  assert.equal(h.calls.keyboardRemovals.length, 1, "all tracked manager copies lose stale moderation controls after approval too");
 });
 
 test("HTTP rejection retains the screenshot and removes moderation controls from tracked copies", async () => {
@@ -656,4 +657,6 @@ test("Telegram approval callback broadcasts an approved screenshot to subscriber
   assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n👤 @author");
   assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "approved-photo-id" });
   assert.deepEqual(h.calls.notifications.map(call => call[2]), [777, 99]);
+  assert.equal(h.calls.keyboardRemovals.length, 1);
+  assert.deepEqual(h.calls.keyboardRemovals[0].extraMessages, [{chatId:"9001",messageId:78,kind:"moderation"}]);
 });
