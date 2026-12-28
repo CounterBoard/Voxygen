@@ -783,7 +783,7 @@ const apiRouter = createApiRouter({
 
 const { cleanupExpiredStorageRows } = createStorageLifecycleCleanupService({
   ensureWorldTables,
-  ensureApprovalSessionsTable,
+  ensureEventsTables,
 });
 
 const scheduledHandler = createScheduledHandler({
