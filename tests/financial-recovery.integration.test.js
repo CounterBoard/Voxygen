@@ -202,7 +202,7 @@ test("the documented Cloudflare recovery query pack contains SELECT statements o
     .split(";")
     .map(statement => statement.trim())
     .filter(Boolean);
-  assert.equal(statements.length, 6);
+  assert.equal(statements.length, 11);
   assert.ok(statements.every(statement => /^SELECT\b/i.test(statement)), statements.join("\n---\n"));
   assert.ok(statements.every(statement => !/\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(statement)));
 });
