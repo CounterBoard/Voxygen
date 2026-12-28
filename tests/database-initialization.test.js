@@ -204,6 +204,8 @@ test("event tables initialize after world schema and share one cached promise", 
   assert.equal(sql.filter(query => query.includes("CREATE TABLE IF NOT EXISTS events")).length, 1);
   assert.equal(sql.filter(query => query.includes("CREATE TABLE IF NOT EXISTS event_reminders")).length, 1);
   assert.equal(sql.filter(query => query.includes("CREATE TABLE IF NOT EXISTS event_create_requests")).length, 1);
+  assert.match(sql.find(query => query.includes("CREATE TABLE IF NOT EXISTS event_create_requests")), /expires_at INTEGER/);
+  assert.ok(sql.some(query => query.includes("idx_event_create_requests_expires")));
   assert.equal(sql.filter(query => query.includes("CREATE TABLE IF NOT EXISTS bank_transactions")).length, 1);
   assert.deepEqual(calls, []);
   assert.ok(db.calls.findIndex(call => call.sql.includes("world_schema_version")) <
