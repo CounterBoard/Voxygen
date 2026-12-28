@@ -431,12 +431,20 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       const cols = await env.DB.prepare('PRAGMA table_info("account_deletion_locks")').all();
       const names = new Set((cols.results || []).map(col => col.name));
       if (names.has("telegram_id") && names.has("locked_at")) {
+        const inspectorIdentityExists = existing.has("inspectors")
+          ? `OR EXISTS(SELECT 1 FROM inspectors i WHERE i.telegram_id=account_deletion_locks.telegram_id)`
+          : "";
+        const mainInspectorId = Number(env.INSPECTOR_CHAT_ID);
+        const mainInspectorLockFilter = Number.isSafeInteger(mainInspectorId) && mainInspectorId > 0
+          ? `AND account_deletion_locks.telegram_id<>${mainInspectorId}`
+          : "";
         const lockRow = await env.DB.prepare(`
           SELECT COUNT(*) AS total_rows,
             SUM(CASE WHEN locked_at<? THEN 1 ELSE 0 END) AS stale_rows,
             SUM(CASE WHEN NOT EXISTS(
               SELECT 1 FROM users u WHERE u.telegram_id=account_deletion_locks.telegram_id
-            ) THEN 1 ELSE 0 END) AS missing_user_rows
+            ) ${inspectorIdentityExists} ${mainInspectorLockFilter}
+            THEN 1 ELSE 0 END) AS missing_user_rows
           FROM account_deletion_locks
         `).bind(Date.now() - 24 * 60 * 60 * 1000).first();
         accountLifecycle.deletionLocks = Number(lockRow?.total_rows || 0);
@@ -498,14 +506,26 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
         const cols = await env.DB.prepare(`PRAGMA table_info(${sqlIdentifier(table)})`).all();
         if (!(cols.results || []).some(col => col.name === column)) continue;
         const sentinelFilter = sentinel === undefined ? "" : `AND x.${sqlIdentifier(column)}<>${Number(sentinel)}`;
+        const accountReferenceColumn = `x.${sqlIdentifier(column)}`;
+        const inspectorReferenceExists = existing.has("inspectors")
+          ? `OR EXISTS(SELECT 1 FROM inspectors i WHERE i.telegram_id=${accountReferenceColumn})`
+          : "";
+        const mainInspectorId = Number(env.INSPECTOR_CHAT_ID);
+        const mainInspectorReferenceFilter = Number.isSafeInteger(mainInspectorId) && mainInspectorId > 0
+          ? `AND ${accountReferenceColumn}<>${mainInspectorId}`
+          : "";
         const row = await env.DB.prepare(`
           SELECT
             SUM(CASE WHEN NOT EXISTS(
-              SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)}
-            ) THEN 1 ELSE 0 END) AS row_count,
+              SELECT 1 FROM users u WHERE u.telegram_id=${accountReferenceColumn}
+            ) ${inspectorReferenceExists} ${mainInspectorReferenceFilter}
+            THEN 1 ELSE 0 END) AS row_count,
             SUM(CASE WHEN EXISTS(
-              SELECT 1 FROM users u WHERE u.telegram_id=x.${sqlIdentifier(column)} AND u.status='removed'
-            ) THEN 1 ELSE 0 END) AS removed_account_rows
+              SELECT 1 FROM users u WHERE u.telegram_id=${accountReferenceColumn} AND u.status='removed'
+            ) AND NOT EXISTS(
+              SELECT 1 FROM inspectors i WHERE i.telegram_id=${accountReferenceColumn}
+            ) ${mainInspectorReferenceFilter}
+            THEN 1 ELSE 0 END) AS removed_account_rows
           FROM ${sqlIdentifier(table)} x
           WHERE x.${sqlIdentifier(column)} IS NOT NULL ${sentinelFilter}
         `).first();
