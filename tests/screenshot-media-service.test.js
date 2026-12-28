@@ -285,7 +285,7 @@ test("rejection clears keyboards on every tracked moderation copy but preserves 
       return {
         values:[],
         bind(...values){this.values=values;return this;},
-        async all(){calls.sql.push({sql:statement,values:this.values});return {results:mediaRows};},
+        async all(){calls.sql.push({sql:statement,values:this.values});return {results:statement.includes("kind='moderation'")?mediaRows.filter(row=>row.kind==="moderation"):mediaRows};},
         async run(){calls.sql.push({sql:statement,values:this.values});return {meta:{changes:1}};},
       };
     },
