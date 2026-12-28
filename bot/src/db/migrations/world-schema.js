@@ -325,6 +325,19 @@ export async function initializeWorldTables(env, {
       created_at INTEGER NOT NULL
     )
   `).run();
+  const replyCols = await env.DB.prepare(`PRAGMA table_info(comment_replies)`).all();
+  const replyNames = new Set((replyCols.results || []).map(r => r.name));
+  if (!replyNames.has('author_mc_nickname')) {
+    try { await env.DB.prepare(`ALTER TABLE comment_replies ADD COLUMN author_mc_nickname TEXT`).run(); }
+    catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; }
+  }
+  // Recover the best available historical display-name snapshot before identities can be detached.
+  await env.DB.prepare(`UPDATE comment_replies
+    SET author_mc_nickname=COALESCE(
+      (SELECT NULLIF(trim(u.mc_nickname),'') FROM users u WHERE u.telegram_id=comment_replies.telegram_id),
+      (SELECT NULLIF(trim(d.mc_nickname),'') FROM user_directory d WHERE d.telegram_id=comment_replies.telegram_id)
+    )
+    WHERE author_mc_nickname IS NULL AND telegram_id>0`).run();
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS city_items (
       territory_id TEXT NOT NULL,
