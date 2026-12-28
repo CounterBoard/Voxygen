@@ -99,6 +99,8 @@
 | [DESIGN.md](design-system/DESIGN.md) | Визуальные принципы и контракт дизайн-системы |
 | [VISUAL_CANON.md](design-system/VISUAL_CANON.md) | Единый визуальный канон: композиция экранов, поверхности, типографика, навигация, состояния и приоритеты улучшений |
 | [OPEN_UI_REFERENCE.md](design-system/OPEN_UI_REFERENCE.md) | Библиотека референсов Open UI и правила адаптации паттернов к Voxygen Mini App |
+| [UNSLOP_REFERENCE.md](design-system/UNSLOP_REFERENCE.md) | Методика Unslop: девять проходов визуального ревью и правила адаптации без потери идентичности Voxygen |
+| [MATERIAL_3_SKILL_REFERENCE.md](design-system/MATERIAL_3_SKILL_REFERENCE.md) | Анализ Material 3 Skill: токены, компоненты, адаптивность и accessibility с границами применимости для React Mini App |
 | [VISUAL_AUDIT.md](design-system/VISUAL_AUDIT.md) | Результаты анализа 21 скриншота и исходного кода: подтверждённые наблюдения, риски, непроверенные состояния и приоритеты |
 | [THEME_ARCHITECTURE.md](design-system/THEME_ARCHITECTURE.md) | Каталог тем, runtime-разрешение и структура token packs |
 | [THEME_AUTHORING_GUIDE.md](design-system/THEME_AUTHORING_GUIDE.md) | Практический процесс создания и публикации темы |
