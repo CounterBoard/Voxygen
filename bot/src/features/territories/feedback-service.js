@@ -156,20 +156,21 @@ async function replyToComment(request, env) {
   if(!(await isTerritoryManager(env,c.territory_id,auth.user.id)))return json({ok:false,error:'Недостаточно прав'},403);
   const now=Date.now();
   const actorId=Number(auth.user.id);
-  const inserted=await env.DB.prepare(`INSERT OR IGNORE INTO comment_replies(comment_id,telegram_id,text,created_at)
-    SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id
+  const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? AND status='verified' LIMIT 1`).bind(actorId).first())?.mc_nickname||'').trim();
+  const inserted=await env.DB.prepare(`INSERT OR IGNORE INTO comment_replies(comment_id,telegram_id,author_mc_nickname,text,created_at)
+    SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id
       JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
       AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id)
       WHERE c.id=? AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
-        SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(commentId,actorId,text,now,actorId,commentId).run();
+        SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(commentId,actorId,authorNickname,text,now,actorId,commentId).run();
   const created=Number(inserted.meta?.changes||0)>0;
   if(!created){
-    const updated=await env.DB.prepare(`UPDATE comment_replies SET telegram_id=?,text=?,created_at=?
+    const updated=await env.DB.prepare(`UPDATE comment_replies SET telegram_id=?,author_mc_nickname=?,text=?,created_at=?
       WHERE comment_id=? AND EXISTS(SELECT 1 FROM comments c JOIN territories t ON t.id=c.territory_id
         JOIN users u ON u.telegram_id=? AND u.status='verified' AND trim(COALESCE(u.mc_nickname,''))<>''
           AND NOT EXISTS(SELECT 1 FROM account_deletion_locks dl WHERE dl.telegram_id=u.telegram_id)
         WHERE c.id=comment_replies.comment_id AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS(
-          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(actorId,text,now,commentId,actorId).run();
+          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))`).bind(actorId,authorNickname,text,now,commentId,actorId).run();
     if(!Number(updated.meta?.changes||0)){
       if(!(await isTerritoryManager(env,c.territory_id,actorId)))return json({ok:false,error:'Недостаточно прав'},403);
       return json({ok:false,error:'Комментарий не найден'},404);
@@ -221,7 +222,7 @@ async function deleteReply(request, env) {
 async function getComments(request, env, url) {
   await ensureWorldTables(env);
   const territoryId=url.searchParams.get('territoryId');if(!territoryId)return json({ok:false,error:'territoryId is required'},400);
-  const rows=await env.DB.prepare(`SELECT c.id,c.telegram_id,c.telegram_username,COALESCE(c.author_mc_nickname,u.mc_nickname) AS mc_nickname,u.skin_texture_id,c.text,c.role,c.created_at,cr.text AS reply_text FROM comments c JOIN territories t ON t.id=c.territory_id AND t.status='approved' LEFT JOIN users u ON u.telegram_id=c.telegram_id LEFT JOIN comment_replies cr ON cr.comment_id=c.id WHERE c.territory_id=? ORDER BY CASE WHEN c.role IN ('inspector','main_inspector') THEN 0 ELSE 1 END,c.created_at DESC`).bind(territoryId).all();
+  const rows=await env.DB.prepare(`SELECT c.id,c.telegram_id,c.telegram_username,COALESCE(c.author_mc_nickname,u.mc_nickname) AS mc_nickname,u.skin_texture_id,c.text,c.role,c.created_at,cr.text AS reply_text,COALESCE(cr.author_mc_nickname,ru.mc_nickname,rd.mc_nickname) AS reply_author_mc_nickname FROM comments c JOIN territories t ON t.id=c.territory_id AND t.status='approved' LEFT JOIN users u ON u.telegram_id=c.telegram_id LEFT JOIN comment_replies cr ON cr.comment_id=c.id LEFT JOIN users ru ON ru.telegram_id=cr.telegram_id LEFT JOIN user_directory rd ON rd.telegram_id=cr.telegram_id WHERE c.territory_id=? ORDER BY CASE WHEN c.role IN ('inspector','main_inspector') THEN 0 ELSE 1 END,c.created_at DESC`).bind(territoryId).all();
   return json({ok:true,comments:(rows.results||[]).map(row=>({...row,skin_url:skinUrlFromTexture?.(row.skin_texture_id,row.mc_nickname)||null,reply:row.reply_text||null}))});
 }
 
