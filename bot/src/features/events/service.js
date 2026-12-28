@@ -96,6 +96,11 @@ export function createEventsService({
     const parsed = validateEventBody(body);
     if (parsed.error) return json({ ok: false, error: parsed.error }, 400);
     const e = parsed.value;
+    const rawInitData=String(body?.initData||request.headers?.get?.('X-Telegram-Init-Data')||'');
+    const authDate=Number(new URLSearchParams(rawInitData).get('auth_date'));
+    if(!Number.isSafeInteger(authDate)||authDate<=0){
+      return json({ok:false,code:'EVENT_RETRY_WINDOW_UNAVAILABLE',error:'Не удалось определить срок действия Telegram-сессии. Обновите приложение и повторите попытку.'},409);
+    }
     const creatorId = Number(auth.user.id);
     const deletionLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(creatorId).first();
     if(deletionLock)return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
@@ -137,6 +142,9 @@ export function createEventsService({
     e.place = selectedCity ? String(selectedCity.name || '') : 'Не указано';
     if (!e.place) e.place = 'Не указано';
     const now = Date.now();
+    // Telegram initData is accepted for at most 24 hours by verifyInitData.
+    // Keep the idempotency reservation only until that same authenticated retry window ends.
+    const requestExpiresAt=authDate*1000+24*60*60*1000+60*1000;
     await ensureEventsTables(env);
     const generationPrefix = `event:${accountGeneration}:`;
     const suppliedRequestKey=String(body?.requestKey||'').trim();
@@ -152,8 +160,12 @@ export function createEventsService({
     ]);
     const payloadDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payloadForHash));
     const payloadHash = [...new Uint8Array(payloadDigest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-    let reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status,created_at FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
+    let reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
     if(reservation){
+      const reservationExpiresAt=Number(reservation.expires_at??(Number(reservation.created_at)+24*60*60*1000+60*1000));
+      if(Number.isFinite(reservationExpiresAt)&&reservationExpiresAt<=now){
+        return json({ok:false,code:'STALE_EVENT_REQUEST_KEY',error:'Срок защиты этой отправки истёк. Проверьте список ивентов; для новой публикации закройте и снова откройте форму.'},409);
+      }
       // Legacy unprefixed requests may be replayed only when they were created
       // during this account incarnation. Account deletion removes these rows;
       // this timestamp also protects against a stale row surviving a partial legacy cleanup.
@@ -168,14 +180,14 @@ export function createEventsService({
         return json({ok:false,code:'ACCOUNT_GENERATION_MISMATCH',error:'Обновите приложение, чтобы безопасно создать ивент в текущей учётной записи.'},409);
       }
       try{
-        await env.DB.prepare(`INSERT OR IGNORE INTO event_create_requests(telegram_id,request_key,event_id,payload_hash,status,created_at,updated_at)
-          SELECT ?,?,?,?,'processing',?,?
+        await env.DB.prepare(`INSERT OR IGNORE INTO event_create_requests(telegram_id,request_key,event_id,payload_hash,expires_at,status,created_at,updated_at)
+          SELECT ?,?,?,?,?,?,'processing',?,?
           WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
             AND (
               EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND created_at=?)
               OR EXISTS(SELECT 1 FROM inspectors WHERE telegram_id=? AND created_at=?)
               OR ?=1
-            )`).bind(creatorId,requestKey,crypto.randomUUID(),payloadHash,now,now,creatorId,creatorId,userCreatedAt,creatorId,inspectorCreatedAt,isMainInspector?1:0).run();
+            )`).bind(creatorId,requestKey,crypto.randomUUID(),payloadHash,requestExpiresAt,now,now,creatorId,creatorId,userCreatedAt,creatorId,inspectorCreatedAt,isMainInspector?1:0).run();
       }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
       reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status,created_at FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
       if(!reservation?.event_id){
