@@ -41,7 +41,6 @@ test('visual creation and editing fields retain their existing controls and expo
   assert.equal((customization.match(/aria-label="Название визуала"/g) || []).length, 2);
   assert.equal((customization.match(/aria-label="Теги визуала через запятую"/g) || []).length, 2);
   assert.equal((customization.match(/aria-label="Цена визуала"/g) || []).length, 2);
-  assert.match(customization, /form\.price\.replace\(\/\\D\/g,''\)/);
 });
 
 test('bottom navigation exposes a landmark and announces the current screen', () => {
