@@ -748,7 +748,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     severity: "info", code: "COMPLETED_EVENT_REQUESTS_WITHOUT_EVENT",
     title: "Есть завершённые заявки на уже очищенные ивенты",
     detail: `Заявок: ${eventCreateRequests.completedWithoutEvent}. Они сохраняют защиту от повторного создания по старому ключу.`,
-    recommendation: "Это может быть штатным результатом очистки. Не удалять такие заявки до истечения их 30-дневного окна.",
+    recommendation: "Это может быть штатным результатом очистки. Не удалять такие заявки по возрасту: срок хранения ключей повторной отправки пока не ограничен и должен быть определён отдельно.",
   });
   if (screenshotMediaLifecycle.orphanScreenshotRows) findings.push({
     severity:"info",
