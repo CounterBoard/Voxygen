@@ -17,11 +17,12 @@ test("scheduled expiry removes only expired discounts and Telegram deduplication
   };
   const cleanup = createStorageLifecycleCleanupService({
     ensureWorldTables: async () => initialized.push("world"),
+    ensureEventsTables: async () => initialized.push("events"),
   });
   const now = Date.parse("2026-12-26T12:00:00Z");
   const result = await cleanup.cleanupExpiredStorageRows({ DB }, now);
 
-  assert.deepEqual(initialized, ["world"]);
+  assert.deepEqual(initialized, ["world", "events"]);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].length, 3);
   assert.deepEqual(result.deleted, { expiredDiscounts: 5, visualDiscountOperations: 6, eventCreateRequests: 7 });
@@ -55,7 +56,7 @@ test("scheduled expiry propagates D1 failure and does not report partial success
     prepare(sql) { return { sql: String(sql), values: [], bind(...values) { this.values = values; return this; } }; },
     async batch(statements) { calls.push(statements); throw error; },
   };
-  const cleanup = createStorageLifecycleCleanupService({ ensureWorldTables: async () => {} });
+  const cleanup = createStorageLifecycleCleanupService({ ensureWorldTables: async () => {}, ensureEventsTables: async () => {} });
   await assert.rejects(cleanup.cleanupExpiredStorageRows({ DB }, 100000000), error);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].length, 3);
@@ -67,10 +68,13 @@ test("scheduled expiry reuses world schema initialization within one Worker isol
     prepare(sql) { return { sql: String(sql), values: [], bind(...values) { this.values = values; return this; } }; },
     async batch() { batches += 1; return Array.from({ length: 3 }, () => ({ meta: { changes: 0 } })); },
   };
-  const cleanup = createStorageLifecycleCleanupService({ ensureWorldTables: async () => { worldCalls += 1; } });
+  const cleanup = createStorageLifecycleCleanupService({
+    ensureWorldTables: async () => { worldCalls += 1; },
+    ensureEventsTables: async () => { worldCalls += 10; },
+  });
   const env = { DB };
   await cleanup.cleanupExpiredStorageRows(env, 100000000);
   await cleanup.cleanupExpiredStorageRows(env, 100000001);
-  assert.equal(worldCalls, 1);
+  assert.equal(worldCalls, 11);
   assert.equal(batches, 2);
 });
