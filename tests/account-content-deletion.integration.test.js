@@ -115,9 +115,6 @@ test("account content deletion integration preserves other authors and detaches 
     assert.deepEqual(db.prepare("SELECT screenshot_id,chat_id,message_id,kind FROM screenshot_media_messages").all().map(row => ({ ...row })), [
       { screenshot_id: "owned-shot", chat_id: "-100123", message_id: 77, kind: "storage" },
     ]);
-    assert.deepEqual(db.prepare("SELECT screenshot_id,chat_id,message_id,kind FROM screenshot_media_messages").all().map(row => ({ ...row })), [
-      { screenshot_id: "owned-shot", chat_id: "-100123", message_id: 77, kind: "storage" },
-    ]);
     assert.deepEqual(deletedMedia, []);
   } finally {
     db.close();
@@ -189,6 +186,9 @@ test("full account cleanup retains every event field and detaches only its creat
     assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname,moderated_by FROM screenshots ORDER BY id").all().map(row => ({ ...row })), [
       { id: "other-shot", telegram_id: 202, author_mc_nickname: "OtherNick", moderated_by: 0 },
       { id: "owned-shot", telegram_id: 0, author_mc_nickname: "DeletedNick", moderated_by: 202 },
+    ]);
+    assert.deepEqual(db.prepare("SELECT screenshot_id,chat_id,message_id,kind FROM screenshot_media_messages").all().map(row => ({ ...row })), [
+      { screenshot_id: "owned-shot", chat_id: "-100123", message_id: 77, kind: "storage" },
     ]);
     assert.deepEqual(deletedMedia, []);
   } finally {
