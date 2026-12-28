@@ -260,10 +260,9 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
     await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot:',error));
     await notifyScreenshotSubscribers(env, screenshot);
   } else {
-    // Rejected media has no ongoing product purpose: remove the complete row,
-    // including both the Telegram file reference and any legacy inline payload.
-    await env.DB.prepare(`DELETE FROM screenshots WHERE id=? AND status='rejected'`).bind(screenshotId).run();
-    await deleteScreenshotMediaMessages?.(env,screenshotId).catch(error=>console.warn('Telegram screenshot media cleanup failed:',String(error?.message||error)));
+    // Rejected screenshots remain available for audit/history. Remove only the
+    // moderation controls from every tracked manager-chat copy.
+    await removeScreenshotModerationButtons?.(env,screenshotId).catch(error=>console.warn('Screenshot moderation keyboard cleanup failed:',String(error?.message||error)));
   }
   return json({ ok: true, status: approve ? "approved" : "rejected" });
 }
@@ -418,10 +417,12 @@ async function handleScreenshotCallback(env, callbackQuery) {
     await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot callback:',error));
     await notifyScreenshotSubscribers(env, screenshot);
   } else {
-    // The moderation callback is the second rejection path; apply the same
-    // immediate-retention rule as the HTTP moderation endpoint.
-    await env.DB.prepare(`DELETE FROM screenshots WHERE id=? AND status='rejected'`).bind(screenshotId).run();
-    await deleteScreenshotMediaMessages?.(env,screenshotId).catch(error=>console.warn('Telegram screenshot media cleanup failed:',String(error?.message||error)));
+    // Preserve the rejected screenshot and all media copies; clear keyboards on
+    // every tracked manager copy, including the callback's source message.
+    await removeScreenshotModerationButtons?.(env,screenshotId,[{
+      chatId:String(callbackQuery.message?.chat?.id||''),
+      messageId:Number(callbackQuery.message?.message_id),
+    }]).catch(error=>console.warn('Screenshot moderation keyboard cleanup failed:',String(error?.message||error)));
   }
 
   return json({ ok: true });
