@@ -1,5 +1,6 @@
 const TELEGRAM_UPDATE_RETENTION_MS = 24 * 60 * 60 * 1000;
 const CLEANUP_BATCH_SIZE = 100;
+const EVENT_REQUEST_IN_FLIGHT_GRACE_MS = 5 * 60 * 1000;
 
 export function createStorageLifecycleCleanupService({
   ensureWorldTables,
@@ -42,16 +43,16 @@ export function createStorageLifecycleCleanupService({
           ORDER BY created_at ASC
           LIMIT ${CLEANUP_BATCH_SIZE}
         )`).bind(telegramUpdateCutoff),
-      // Event-create reservations expire with the verified Telegram initData
-      // retry window; processing rows are not special-cased because no request
-      // can be authenticated after that same initData has expired.
+      // Completed reservations expire with the verified Telegram initData retry window.
+      // Keep processing rows for a short in-flight grace after expiry so cleanup cannot
+      // race a request that passed authentication just before the 24-hour boundary.
       env.DB.prepare(`DELETE FROM event_create_requests
         WHERE (telegram_id,request_key) IN (
           SELECT telegram_id,request_key FROM event_create_requests
-          WHERE expires_at<=?
+          WHERE expires_at<=? AND (status='completed' OR updated_at<?)
           ORDER BY expires_at ASC
           LIMIT ${CLEANUP_BATCH_SIZE}
-        )`).bind(now),
+        )`).bind(now,now-EVENT_REQUEST_IN_FLIGHT_GRACE_MS),
     ];
     const results = await env.DB.batch(statements);
     const deleted = {
@@ -66,6 +67,7 @@ export function createStorageLifecycleCleanupService({
         discountsAtOrBefore: now,
         visualDiscountOperationsBefore: telegramUpdateCutoff,
         eventCreateRequestsAtOrBefore: now,
+        processingEventRequestsBefore: now-EVENT_REQUEST_IN_FLIGHT_GRACE_MS,
       },
     };
   }
