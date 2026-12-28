@@ -2,7 +2,7 @@
 
 **Статус:** проектный визуальный стандарт; правила для новых и изменяемых экранов.  
 **Область:** React Mini App, Telegram WebView, все пользовательские и административные разделы.  
-**Связанные источники:** [DESIGN.md](./DESIGN.md), [INTERFACE_RULES.md](./INTERFACE_RULES.md), [THEME_ARCHITECTURE.md](./THEME_ARCHITECTURE.md), [THEME_TOKEN_REFERENCE.md](./THEME_TOKEN_REFERENCE.md), [QA_CHECKLIST.md](./QA_CHECKLIST.md), [VISUAL_AUDIT.md](./VISUAL_AUDIT.md).
+**Связанные источники:** [DESIGN.md](./DESIGN.md), [INTERFACE_RULES.md](./INTERFACE_RULES.md), [THEME_ARCHITECTURE.md](./THEME_ARCHITECTURE.md), [THEME_TOKEN_REFERENCE.md](./THEME_TOKEN_REFERENCE.md), [QA_CHECKLIST.md](./QA_CHECKLIST.md), [VISUAL_AUDIT.md](./VISUAL_AUDIT.md), [OPEN_UI_REFERENCE.md](./OPEN_UI_REFERENCE.md).
 
 Этот документ задаёт визуальную логику продукта и критерии согласованности экранов. Он не заменяет точные значения токенов, компонентные контракты и функциональные спецификации.
 
