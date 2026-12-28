@@ -71,3 +71,62 @@ test("Telegram ID rekey refuses a destination account that owns historical event
   assert.equal(batchCalls, 0);
   assert.ok(statements.some(sql => sql.includes("EXISTS(SELECT 1 FROM events WHERE created_by=?)")));
 });
+
+
+test("Telegram ID rekey detaches source-authored history and does not delete screenshot media", async () => {
+  const batchStatements = [];
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      return {
+        bind(...values) {
+          return {
+            async all() {
+              if (statement.includes("account_deletion_locks")) return { results: [] };
+              if (statement.includes("SELECT territory_id FROM city_memberships")) return { results: [] };
+              if (statement.includes("SELECT id,name,owner_telegram_username FROM territories")) return { results: [] };
+              return { results: [] };
+            },
+            async first() {
+              if (statement.includes("SELECT telegram_id,telegram_username,mc_nickname,status,created_at")) {
+                return { telegram_id: 100, telegram_username: "source", mc_nickname: "SourcePlayer", status: "verified", created_at: 1000, xuid: null, skin_texture_id: null };
+              }
+              if (statement.includes("SELECT telegram_id,status,telegram_username,mc_nickname")) return null;
+              if (statement.includes("EXISTS(SELECT 1 FROM comments")) return { has_comments: 0, has_replies: 0, has_screenshots: 0, has_events: 0 };
+              if (statement.includes("SELECT id FROM user_directory")) return null;
+              return null;
+            },
+            async run() { return { success: true, meta: { changes: 1 } }; },
+          };
+        },
+      };
+    },
+    async batch(statements) {
+      batchStatements.push(...statements.map(statement => ({ sql: statement.sql, values: statement.values })));
+      return statements.map(() => ({ success: true, meta: { changes: 1 } }));
+    },
+  };
+  const service = createIdentityTransferService({
+    ensureWorldTables: async () => {},
+    ensureRecruitmentTable: async () => {},
+    ensureManagerChangeTables: async () => {},
+    ensureUserPreferenceTables: async () => {},
+    ensureEventsTables: async () => {},
+    ensureApprovalSessionsTable: async () => {},
+    ensureGlobalSettingsTable: async () => {},
+    normalizeUsername: value => String(value || "").replace(/^@+/, "").trim(),
+    reconcileTerritoryVisualEquipment: async () => {},
+  });
+
+  await service.rekeyManagedUserId(
+    { DB },
+    { oldId: 100, newId: 200, username: "source", nickname: "SourcePlayer" },
+  );
+
+  for (const table of ["comment_replies", "comments", "screenshots"]) {
+    assert.ok(batchStatements.some(item => item.sql.includes(`UPDATE ${table} SET telegram_id=0 WHERE telegram_id=?`)), `${table} must be detached from the source ID`);
+    assert.ok(!batchStatements.some(item => item.sql.includes(`DELETE FROM ${table}`)), `${table} must be retained`);
+  }
+  assert.ok(batchStatements.some(item => item.sql.includes("DELETE FROM ratings WHERE telegram_id=?")));
+  assert.ok(batchStatements.some(item => item.sql.includes("DELETE FROM inspector_ratings WHERE telegram_id=?")));
+});
