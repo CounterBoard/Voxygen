@@ -30,7 +30,7 @@ test("Telegram ID rekey refuses a destination account that owns historical event
                 };
               }
               if (statement.includes("SELECT telegram_id,status,telegram_username,mc_nickname")) return null;
-              if (statement.includes("SELECT EXISTS(SELECT 1 FROM comments")) {
+              if (statement.includes("EXISTS(SELECT 1 FROM comments")) {
                 return { has_comments: 0, has_replies: 0, has_screenshots: 0, has_events: 1 };
               }
               return null;
