@@ -35,7 +35,9 @@ FROM screenshots
 GROUP BY storage_mode
 ORDER BY storage_mode;
 
--- v47+ only: first confirm the table exists using sqlite_master. Skip this query on v45/v46.
+-- v47+ only: first confirm the table exists using sqlite_master. Skip the next query on v45/v46.
+SELECT name FROM sqlite_master WHERE type='table' AND name='screenshot_media_messages';
+
 SELECT
   m.kind,
   COUNT(*) AS rows,
