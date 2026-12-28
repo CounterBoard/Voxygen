@@ -256,13 +256,12 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   ).run();
   if (!Number(changed.meta?.changes || 0)) return json({ok:false,error:'Скриншот уже обработан'},409);
 
+  // Once a moderation decision is final, no manager-chat copy should retain
+  // stale approval/rejection buttons. Keep the photo messages and D1 media refs.
+  await removeScreenshotModerationButtons?.(env,screenshotId).catch(error=>console.warn('Screenshot moderation keyboard cleanup failed:',String(error?.message||error)));
   if(approve) {
     await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot:',error));
     await notifyScreenshotSubscribers(env, screenshot);
-  } else {
-    // Rejected screenshots remain available for audit/history. Remove only the
-    // moderation controls from every tracked manager-chat copy.
-    await removeScreenshotModerationButtons?.(env,screenshotId).catch(error=>console.warn('Screenshot moderation keyboard cleanup failed:',String(error?.message||error)));
   }
   return json({ ok: true, status: approve ? "approved" : "rejected" });
 }
@@ -405,24 +404,16 @@ async function handleScreenshotCallback(env, callbackQuery) {
     text: approved ? "Скриншот одобрен" : "Скриншот отклонён",
   });
 
-  try {
-    await telegram(env, "editMessageReplyMarkup", {
-      chat_id: callbackQuery.message.chat.id,
-      message_id: callbackQuery.message.message_id,
-      reply_markup: { inline_keyboard: [] },
-    });
-  } catch {}
+  // Clear controls on every tracked manager copy, including the callback's
+  // source message. The photo itself and all media references remain intact.
+  await removeScreenshotModerationButtons?.(env,screenshotId,[{
+    chatId:String(callbackQuery.message?.chat?.id||''),
+    messageId:Number(callbackQuery.message?.message_id),
+  }]).catch(error=>console.warn('Screenshot moderation keyboard cleanup failed:',String(error?.message||error)));
 
   if (approved) {
     await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot callback:',error));
     await notifyScreenshotSubscribers(env, screenshot);
-  } else {
-    // Preserve the rejected screenshot and all media copies; clear keyboards on
-    // every tracked manager copy, including the callback's source message.
-    await removeScreenshotModerationButtons?.(env,screenshotId,[{
-      chatId:String(callbackQuery.message?.chat?.id||''),
-      messageId:Number(callbackQuery.message?.message_id),
-    }]).catch(error=>console.warn('Screenshot moderation keyboard cleanup failed:',String(error?.message||error)));
   }
 
   return json({ ok: true });
