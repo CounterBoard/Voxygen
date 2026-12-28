@@ -7,7 +7,7 @@ const json = (body, status = 200) => ({ body, status });
 test("event creation scopes new idempotency reservations and atomic event insertion to the current account generation", async () => {
   const accountCreatedAt = 1700000000000;
   const accountGeneration = `user:${accountCreatedAt}`;
-  const body = {
+  const body = { initData: `auth_date=${Math.floor(Date.now()/1000)}`,
     title: "Test event", territoryId: "city-1", eventAt: Date.now() + 60 * 60 * 1000,
     coords: "X 10 / Z 20", description: "Description", eventTimezone: "UTC",
     requestKey: `event:${accountGeneration}:event-request-123`,
@@ -35,10 +35,10 @@ test("event creation scopes new idempotency reservations and atomic event insert
           if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: accountCreatedAt, inspector_created_at: null };
           if (statement.includes("SELECT id,name,coords,is_government FROM territories")) return { id: "city-1", name: "North", coords: "X 10 / Z 20", is_government: 0 };
           if (statement.includes("FROM city_memberships")) return null;
-          if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) {
+          if (statement.includes("SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests")) {
             calls.reservationReads += 1;
             return reservationCreated
-              ? { event_id: "event-1", payload_hash: payloadHash, status: "processing", created_at: accountCreatedAt + 1 }
+              ? { event_id: "event-1", payload_hash: payloadHash, status: "processing", created_at: accountCreatedAt + 1, expires_at: Date.now() + 24 * 60 * 60 * 1000 }
               : null;
           }
           if (statement.includes("SELECT id FROM events WHERE id=? LIMIT 1")) return created ? { id: "event-1" } : null;
@@ -169,7 +169,7 @@ test("event deletion rechecks creator and account lock; physically removes event
 
 
 test("completed event request cannot recreate an event after the event row was purged", async () => {
-  const body = {
+  const body = { initData: `auth_date=${Math.floor(Date.now()/1000)}`,
     title: "Previously published event",
     eventAt: Date.now() + 60 * 60 * 1000,
     coords: "X 10 / Z 20",
@@ -191,8 +191,8 @@ test("completed event request cannot recreate an event after the event row was p
         async first() {
           if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
           if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: 1700000000000, inspector_created_at: null };
-          if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) {
-            return { event_id: "purged-event", payload_hash: payloadHash, status: "completed", created_at: 1700000000001 };
+          if (statement.includes("SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests")) {
+            return { event_id: "purged-event", payload_hash: payloadHash, status: "completed", created_at: 1700000000001, expires_at: Date.now() + 24 * 60 * 60 * 1000 };
           }
           if (statement.includes("SELECT id FROM events WHERE id=? LIMIT 1")) return null;
           throw new Error("Unexpected query: " + statement);
@@ -220,7 +220,7 @@ test("completed event request cannot recreate an event after the event row was p
 
 test("event creation rejects a legacy reservation from a previous incarnation of the same Telegram account", async () => {
   const accountGeneration = 1800000000000;
-  const body = {
+  const body = { initData: `auth_date=${Math.floor(Date.now()/1000)}`,
     title: "Stale event request", eventAt: Date.now() + 60 * 60 * 1000,
     coords: "X 10 / Z 20", description: "Description", eventTimezone: "UTC",
     requestKey: "legacy-event-request-789",
@@ -239,8 +239,8 @@ test("event creation rejects a legacy reservation from a previous incarnation of
         async first() {
           if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
           if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: accountGeneration, inspector_created_at: null };
-          if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) {
-            return { event_id: "old-event", payload_hash: payloadHash, status: "processing", created_at: accountGeneration - 1000 };
+          if (statement.includes("SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests")) {
+            return { event_id: "old-event", payload_hash: payloadHash, status: "processing", created_at: accountGeneration - 1000, expires_at: Date.now() + 24 * 60 * 60 * 1000 };
           }
           throw new Error("Unexpected query: " + statement);
         },
@@ -262,7 +262,7 @@ test("event creation rejects a legacy reservation from a previous incarnation of
 
 test("event creation requires a generation-scoped key for a new reservation", async () => {
   const accountGeneration = 1900000000000;
-  const body = {
+  const body = { initData: `auth_date=${Math.floor(Date.now()/1000)}`,
     title: "New event", eventAt: Date.now() + 60 * 60 * 1000,
     coords: "X 10 / Z 20", description: "Description", eventTimezone: "UTC",
     requestKey: "legacy-event-request-new",
@@ -277,7 +277,7 @@ test("event creation requires a generation-scoped key for a new reservation", as
         async first() {
           if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
           if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: accountGeneration, inspector_created_at: null };
-          if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) return null;
+          if (statement.includes("SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests")) return null;
           throw new Error("Unexpected query: " + statement);
         },
       };
@@ -299,7 +299,7 @@ test("event creation requires a generation-scoped key for a new reservation", as
 test("main inspector can create events when no users or inspectors row exists", async () => {
   const accountGeneration = "main:1001";
   const requestKey = `event:${accountGeneration}:main-inspector-event-key`;
-  const body = {
+  const body = { initData: `auth_date=${Math.floor(Date.now()/1000)}`,
     title: "Main inspector event", eventAt: Date.now() + 60 * 60 * 1000,
     coords: "X 10 / Z 20", description: "Description", eventTimezone: "UTC",
     requestKey, accountGeneration,
@@ -319,8 +319,8 @@ test("main inspector can create events when no users or inspectors row exists", 
         async first() {
           if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
           if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: null, inspector_created_at: null };
-          if (statement.includes("SELECT event_id,payload_hash,status,created_at FROM event_create_requests")) return reservationCreated
-            ? { event_id: "main-event-1", payload_hash: payloadHash, status: "processing", created_at: Date.now() }
+          if (statement.includes("SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests")) return reservationCreated
+            ? { event_id: "main-event-1", payload_hash: payloadHash, status: "processing", created_at: Date.now(), expires_at: Date.now() + 24 * 60 * 60 * 1000 }
             : null;
           if (statement.includes("SELECT id FROM events WHERE id=? LIMIT 1")) return eventCreated ? { id: "main-event-1" } : null;
           throw new Error("Unexpected query: " + statement);
