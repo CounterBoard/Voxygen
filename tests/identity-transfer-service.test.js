@@ -81,6 +81,8 @@ test("Telegram ID rekey detaches source-authored history and does not delete scr
       return {
         bind(...values) {
           return {
+            sql: statement,
+            values,
             async all() {
               if (statement.includes("account_deletion_locks")) return { results: [] };
               if (statement.includes("SELECT territory_id FROM city_memberships")) return { results: [] };
