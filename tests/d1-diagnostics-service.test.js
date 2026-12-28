@@ -393,7 +393,7 @@ test("D1 diagnostics excludes detached authored comments, replies and screenshot
   for (const table of ["comments", "comment_replies", "screenshots"]) {
     assert.ok(statements.some(sql => sql.includes('FROM "' + table + '" x') && sql.includes('x."telegram_id"<>0')));
   }
-  assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_ROWS_REFERENCE_MISSING_USERS"));
+  assert.ok(!report.summary.findings.some(item => item.code === "ACCOUNT_ROWS_REFERENCE_MISSING_USERS"));
   assert.equal(Object.prototype.hasOwnProperty.call(report, "authorHistory"), false);
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\n"));
   assert.ok(!statements.some(sql => /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(sql)));
