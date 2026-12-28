@@ -377,7 +377,7 @@ test("event creation rejects an expired idempotency reservation instead of reusi
               if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
               if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: accountGeneration, inspector_created_at: null };
               if (statement.includes("SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests")) {
-                return { event_id: "expired-event", payload_hash: "unused", status: "completed", created_at: Date.now() - 2 * 24 * 60 * 60 * 1000, expires_at: Date.now() - 1 };
+                return { event_id: "expired-event", payload_hash: "unused", status: "completed", created_at: Date.now() - 2 * 24 * 60 * 60 * 1000, expires_at: 0 };
               }
               throw new Error("Unexpected query: " + statement);
             },
