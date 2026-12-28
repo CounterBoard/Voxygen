@@ -53,6 +53,7 @@ export async function initializeEventsTables(env, ensureWorldTables) {
     request_key TEXT NOT NULL,
     event_id TEXT NOT NULL,
     payload_hash TEXT,
+    expires_at INTEGER,
     status TEXT NOT NULL DEFAULT 'processing',
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -64,7 +65,16 @@ export async function initializeEventsTables(env, ensureWorldTables) {
     try { await env.DB.prepare(`ALTER TABLE event_create_requests ADD COLUMN payload_hash TEXT`).run(); }
     catch (error) { if (!String(error).toLowerCase().includes('duplicate column')) throw error; }
   }
+  if (!requestColumnNames.has('expires_at')) {
+    try { await env.DB.prepare(`ALTER TABLE event_create_requests ADD COLUMN expires_at INTEGER`).run(); }
+    catch (error) { if (!String(error).toLowerCase().includes('duplicate column')) throw error; }
+  }
+  // Older reservations predate the explicit expiry column. Give them a conservative
+  // one-day retry horizon; new rows use the remaining lifetime of verified Telegram initData.
+  await env.DB.prepare(`UPDATE event_create_requests SET expires_at=created_at+? WHERE expires_at IS NULL`)
+    .bind(24 * 60 * 60 * 1000 + 60 * 1000).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_event_create_requests_created ON event_create_requests(created_at)`).run();
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_event_create_requests_expires ON event_create_requests(expires_at)`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_insert BEFORE INSERT ON events WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.created_by) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
   // This guard changed from checking OLD + NEW creator IDs to checking NEW only,
   // so account cleanup can detach a retained event from a deleting creator. Apply
