@@ -396,7 +396,7 @@ test("event creation rejects an expired idempotency reservation instead of reusi
   }), { DB });
 
   assert.equal(result.status, 409);
-  assert.equal(result.body.code, "STALE_EVENT_REQUEST_KEY");
+  assert.equal(result.body.code, "STALE_EVENT_REQUEST_KEY", `Unexpected expired-key response: ${JSON.stringify(result.body)}`);
   assert.match(result.body.error, /Срок защиты/);
   assert.deepEqual(writes, []);
 });
