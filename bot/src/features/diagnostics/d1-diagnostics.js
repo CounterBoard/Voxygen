@@ -510,6 +510,9 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
         const inspectorReferenceExists = existing.has("inspectors")
           ? `OR EXISTS(SELECT 1 FROM inspectors i WHERE i.telegram_id=${accountReferenceColumn})`
           : "";
+        const inspectorReferenceMissing = existing.has("inspectors")
+          ? `AND NOT EXISTS(SELECT 1 FROM inspectors i WHERE i.telegram_id=${accountReferenceColumn})`
+          : "";
         const mainInspectorId = Number(env.INSPECTOR_CHAT_ID);
         const mainInspectorReferenceFilter = Number.isSafeInteger(mainInspectorId) && mainInspectorId > 0
           ? `AND ${accountReferenceColumn}<>${mainInspectorId}`
@@ -522,9 +525,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
             THEN 1 ELSE 0 END) AS row_count,
             SUM(CASE WHEN EXISTS(
               SELECT 1 FROM users u WHERE u.telegram_id=${accountReferenceColumn} AND u.status='removed'
-            ) AND NOT EXISTS(
-              SELECT 1 FROM inspectors i WHERE i.telegram_id=${accountReferenceColumn}
-            ) ${mainInspectorReferenceFilter}
+            ) ${inspectorReferenceMissing} ${mainInspectorReferenceFilter}
             THEN 1 ELSE 0 END) AS removed_account_rows
           FROM ${sqlIdentifier(table)} x
           WHERE x.${sqlIdentifier(column)} IS NOT NULL ${sentinelFilter}
