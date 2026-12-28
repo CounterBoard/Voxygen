@@ -431,8 +431,8 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
       const cols = await env.DB.prepare('PRAGMA table_info("account_deletion_locks")').all();
       const names = new Set((cols.results || []).map(col => col.name));
       if (names.has("telegram_id") && names.has("locked_at")) {
-        const inspectorIdentityExists = existing.has("inspectors")
-          ? `OR EXISTS(SELECT 1 FROM inspectors i WHERE i.telegram_id=account_deletion_locks.telegram_id)`
+        const inspectorIdentityMissing = existing.has("inspectors")
+          ? `AND NOT EXISTS(SELECT 1 FROM inspectors i WHERE i.telegram_id=account_deletion_locks.telegram_id)`
           : "";
         const mainInspectorId = Number(env.INSPECTOR_CHAT_ID);
         const mainInspectorLockFilter = Number.isSafeInteger(mainInspectorId) && mainInspectorId > 0
@@ -443,7 +443,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
             SUM(CASE WHEN locked_at<? THEN 1 ELSE 0 END) AS stale_rows,
             SUM(CASE WHEN NOT EXISTS(
               SELECT 1 FROM users u WHERE u.telegram_id=account_deletion_locks.telegram_id
-            ) ${inspectorIdentityExists} ${mainInspectorLockFilter}
+            ) ${inspectorIdentityMissing} ${mainInspectorLockFilter}
             THEN 1 ELSE 0 END) AS missing_user_rows
           FROM account_deletion_locks
         `).bind(Date.now() - 24 * 60 * 60 * 1000).first();
@@ -507,9 +507,6 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
         if (!(cols.results || []).some(col => col.name === column)) continue;
         const sentinelFilter = sentinel === undefined ? "" : `AND x.${sqlIdentifier(column)}<>${Number(sentinel)}`;
         const accountReferenceColumn = `x.${sqlIdentifier(column)}`;
-        const inspectorReferenceExists = existing.has("inspectors")
-          ? `OR EXISTS(SELECT 1 FROM inspectors i WHERE i.telegram_id=${accountReferenceColumn})`
-          : "";
         const inspectorReferenceMissing = existing.has("inspectors")
           ? `AND NOT EXISTS(SELECT 1 FROM inspectors i WHERE i.telegram_id=${accountReferenceColumn})`
           : "";
@@ -521,7 +518,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
           SELECT
             SUM(CASE WHEN NOT EXISTS(
               SELECT 1 FROM users u WHERE u.telegram_id=${accountReferenceColumn}
-            ) ${inspectorReferenceExists} ${mainInspectorReferenceFilter}
+            ) ${inspectorReferenceMissing} ${mainInspectorReferenceFilter}
             THEN 1 ELSE 0 END) AS row_count,
             SUM(CASE WHEN EXISTS(
               SELECT 1 FROM users u WHERE u.telegram_id=${accountReferenceColumn} AND u.status='removed'
