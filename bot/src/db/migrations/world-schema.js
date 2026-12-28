@@ -392,6 +392,15 @@ export async function initializeWorldTables(env, {
 
   // The account directory is also protected: list synchronization and administrative flows must not recreate it during deletion.
   await ensureUserDirectoryTable(env);
+  // Preserve display-name snapshots for retained community history before detaching account IDs.
+  for (const table of ["comments", "screenshots", "comment_replies"]) {
+    await env.DB.prepare(`UPDATE ${table}
+      SET author_mc_nickname=COALESCE(
+        (SELECT NULLIF(trim(u.mc_nickname),'') FROM users u WHERE u.telegram_id=${table}.telegram_id),
+        (SELECT NULLIF(trim(d.mc_nickname),'') FROM user_directory d WHERE d.telegram_id=${table}.telegram_id)
+      )
+      WHERE author_mc_nickname IS NULL AND telegram_id>0`).run();
+  }
   // Recover the best available historical display-name snapshot before identities can be detached.
   await env.DB.prepare(`UPDATE comment_replies
     SET author_mc_nickname=COALESCE(
