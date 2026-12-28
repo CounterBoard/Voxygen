@@ -658,5 +658,5 @@ test("Telegram approval callback broadcasts an approved screenshot to subscriber
   assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "approved-photo-id" });
   assert.deepEqual(h.calls.notifications.map(call => call[2]), [777, 99]);
   assert.equal(h.calls.keyboardRemovals.length, 1);
-  assert.deepEqual(h.calls.keyboardRemovals[0].extraMessages, [{chatId:"9001",messageId:78,kind:"moderation"}]);
+  assert.deepEqual(h.calls.keyboardRemovals[0].extraMessages, [{chatId:"9001",messageId:78}]);
 });
