@@ -3,12 +3,14 @@ const CLEANUP_BATCH_SIZE = 100;
 
 export function createStorageLifecycleCleanupService({
   ensureWorldTables,
+  ensureEventsTables,
 } = {}) {
   const initializedEnvs = new WeakSet();
 
   async function ensureCleanupTables(env) {
     if (initializedEnvs.has(env)) return;
     if (ensureWorldTables) await ensureWorldTables(env);
+    if (ensureEventsTables) await ensureEventsTables(env);
     initializedEnvs.add(env);
   }
 
