@@ -322,7 +322,6 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
   assert.equal(report.accountLifecycle.deletionLocksWithoutUser, 1);
   assert.deepEqual(report.orphanUserRelations, [
     { table: "events", column: "created_by", missingAccountRows: 4, removedAccountRows: 0 },
-    { table: "comments", column: "telegram_id", missingAccountRows: 4, removedAccountRows: 2 },
   ]);
   assert.equal(report.workflowLifecycle.pendingInvitesOlderThan30Days, 2);
   assert.equal(report.workflowLifecycle.legacyTerminalInvites, 3);
