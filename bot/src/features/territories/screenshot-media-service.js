@@ -217,6 +217,7 @@ export function createScreenshotMediaService({ telegram } = {}) {
     saveScreenshotWithMediaMessages,
     deleteTelegramScreenshotMessages,
     deleteScreenshotMediaMessages,
+    removeScreenshotModerationButtons,
     deleteScreenshotMediaForAuthor,
     deleteScreenshotMediaForTerritory,
     deleteScreenshotMediaForIds,
