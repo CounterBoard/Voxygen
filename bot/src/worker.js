@@ -305,7 +305,6 @@ const {
   ensureGlobalSettingsTable,
   normalizeUsername,
   reconcileTerritoryVisualEquipment,
-  deleteScreenshotMediaForIds,
 });
 
 const {
@@ -520,7 +519,6 @@ const {
   ensureGlobalSettingsTable,
   hideRecruitmentIfContactLost,
   reconcileTerritoryVisualEquipment,
-  deleteScreenshotMediaMessages,
 });
 
 const {
