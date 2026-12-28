@@ -189,7 +189,7 @@ export function createEventsService({
               OR ?=1
             )`).bind(creatorId,requestKey,crypto.randomUUID(),payloadHash,requestExpiresAt,now,now,creatorId,creatorId,userCreatedAt,creatorId,inspectorCreatedAt,isMainInspector?1:0).run();
       }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
-      reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status,created_at FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
+      reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
       if(!reservation?.event_id){
         return json({ok:false,code:'ACCOUNT_GENERATION_MISMATCH',error:'Учётная запись изменилась во время публикации. Обновите ивенты и повторите попытку.'},409);
       }
