@@ -7,7 +7,8 @@ const json = (body, status = 200) => ({ body, status });
 test("event creation scopes new idempotency reservations and atomic event insertion to the current account generation", async () => {
   const accountCreatedAt = 1700000000000;
   const accountGeneration = `user:${accountCreatedAt}`;
-  const body = { initData: `auth_date=${Math.floor(Date.now()/1000)}`,
+  const authDate = Math.floor(Date.now()/1000);
+  const body = { initData: `auth_date=${authDate}`,
     title: "Test event", territoryId: "city-1", eventAt: Date.now() + 60 * 60 * 1000,
     coords: "X 10 / Z 20", description: "Description", eventTimezone: "UTC",
     requestKey: `event:${accountGeneration}:event-request-123`,
@@ -66,6 +67,7 @@ test("event creation scopes new idempotency reservations and atomic event insert
   assert.equal(calls.reservationReads, 2);
   const reservationInsert = calls.runs.find(item => item.sql.includes("INSERT OR IGNORE INTO event_create_requests"));
   assert.ok(reservationInsert);
+  assert.equal(reservationInsert.values[4], authDate * 1000 + 24 * 60 * 60 * 1000 + 60 * 1000);
   assert.match(reservationInsert.sql, /INSERT OR IGNORE INTO event_create_requests[\s\S]*SELECT/);
   assert.match(reservationInsert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(reservationInsert.sql, /users WHERE telegram_id=\? AND created_at=\?/);
@@ -351,4 +353,50 @@ test("main inspector can create events when no users or inspectors row exists", 
   assert.equal(reservationInsert.values.at(-1), 1);
   assert.match(batch[0].sql, /OR \?=1/);
   assert.equal(batch[0].values[18], 1);
+});
+
+
+test("event creation rejects an expired idempotency reservation instead of reusing it", async () => {
+  const accountGeneration = 1700000000000;
+  const body = {
+    initData: `auth_date=${Math.floor(Date.now()/1000)}`,
+    title: "Expired request", eventAt: Date.now() + 60 * 60 * 1000,
+    coords: "X 10 / Z 20", description: "Description", eventTimezone: "UTC",
+    requestKey: `event:user:${accountGeneration}:expired-key`,
+    accountGeneration: `user:${accountGeneration}`,
+  };
+  const writes = [];
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      return {
+        bind(...values) {
+          return {
+            async run() { writes.push(statement); return { meta: { changes: 1 } }; },
+            async first() {
+              if (statement.includes("SELECT 1 AS locked FROM account_deletion_locks")) return null;
+              if (statement.includes("AS user_created_at") && statement.includes("AS inspector_created_at")) return { user_created_at: accountGeneration, inspector_created_at: null };
+              if (statement.includes("SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests")) {
+                return { event_id: "expired-event", payload_hash: "unused", status: "completed", created_at: Date.now() - 2 * 24 * 60 * 60 * 1000, expires_at: Date.now() - 1 };
+              }
+              throw new Error("Unexpected query: " + statement);
+            },
+          };
+        },
+      };
+    },
+  };
+  const service = createEventsService({
+    ensureEventsTables: async () => {}, ensureWorldTables: async () => {},
+    requireUser: async () => ({ user: { id: 1001, username: "player" } }),
+    getRoleByTelegramId: async () => "user", json,
+  });
+  const result = await service.createEvent(new Request("https://voxygen.test/api/events", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  }), { DB });
+
+  assert.equal(result.status, 409);
+  assert.equal(result.body.code, "STALE_EVENT_REQUEST_KEY");
+  assert.match(result.body.error, /Срок защиты/);
+  assert.deepEqual(writes, []);
 });
