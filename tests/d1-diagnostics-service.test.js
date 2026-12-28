@@ -280,7 +280,7 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
           if (statement.includes("FROM user_directory d")) return { row_count: 3 };
           if (statement.includes("FROM account_deletion_locks")) return { total_rows: 2, stale_rows: 1, missing_user_rows: 1 };
           if (statement.includes('FROM "events" x')) return { row_count: 4, removed_account_rows: 0 };
-          if (statement.includes('FROM "comments" x')) return { row_count: 4, removed_account_rows: 2 };
+          if (statement.includes('FROM "comments" x')) return statement.includes('x."telegram_id"<>0') ? { row_count: 0, removed_account_rows: 0 } : { row_count: 4, removed_account_rows: 2 };
           if (statement.includes("removed_account_rows")) return { row_count: 0, removed_account_rows: 0 };
           if (statement.includes("old_pending")) return { old_pending: 2, legacy_terminal: 3 };
           if (statement.includes("pending_past_expiry")) return { pending_past_expiry: 1, legacy_terminal: 2 };
@@ -352,7 +352,7 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
 });
 
 
-test("D1 diagnostics treats authored comments, replies and screenshots as account-owned cleanup candidates", async () => {
+test("D1 diagnostics excludes detached authored comments, replies and screenshots from orphan candidates", async () => {
   const statements = [];
   const tables = ["users", "comments", "comment_replies", "screenshots"];
   const columns = {
@@ -368,9 +368,9 @@ test("D1 diagnostics treats authored comments, replies and screenshots as accoun
       return {
         bind(...values) { this.values = values; return this; },
         async first() {
-          if (statement.includes('FROM "comments" x')) return { row_count: 2, removed_account_rows: 1 };
-          if (statement.includes('FROM "comment_replies" x')) return { row_count: 3, removed_account_rows: 0 };
-          if (statement.includes('FROM "screenshots" x') && statement.includes('x."telegram_id"')) return { row_count: 1, removed_account_rows: 0 };
+          if (statement.includes('FROM "comments" x')) return { row_count: 0, removed_account_rows: 0 };
+          if (statement.includes('FROM "comment_replies" x')) return { row_count: 0, removed_account_rows: 0 };
+          if (statement.includes('FROM "screenshots" x') && statement.includes('x."telegram_id"')) return { row_count: 0, removed_account_rows: 0 };
           return { row_count: 0, removed_account_rows: 0 };
         },
         async all() {
@@ -390,11 +390,10 @@ test("D1 diagnostics treats authored comments, replies and screenshots as accoun
   const report = await response.json();
 
   assert.equal(report.readOnly, true);
-  assert.deepEqual(report.orphanUserRelations, [
-    { table: "comments", column: "telegram_id", missingAccountRows: 2, removedAccountRows: 1 },
-    { table: "comment_replies", column: "telegram_id", missingAccountRows: 3, removedAccountRows: 0 },
-    { table: "screenshots", column: "telegram_id", missingAccountRows: 1, removedAccountRows: 0 },
-  ]);
+  assert.deepEqual(report.orphanUserRelations, []);
+  for (const table of ["comments", "comment_replies", "screenshots"]) {
+    assert.ok(statements.some(sql => sql.includes('FROM "' + table + '" x') && sql.includes('x."telegram_id"<>0')));
+  }
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_ROWS_REFERENCE_MISSING_USERS"));
   assert.equal(Object.prototype.hasOwnProperty.call(report, "authorHistory"), false);
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\n"));
@@ -485,7 +484,7 @@ test("D1 diagnostics includes authored content in account-reference checks and i
   for (const [table, column] of [["comments", "telegram_id"], ["comment_replies", "telegram_id"], ["screenshots", "telegram_id"]]) {
     const query = relationQueries.find(sql => sql.includes(`FROM "${table}" x`) && sql.includes(`x."${column}"`));
     assert.ok(query, `${table}.${column} must be included in account-deletion diagnostics`);
-    assert.ok(!query.includes(`x."${column}"<>0`), `${table}.${column} must not use a retained-author sentinel`);
+    assert.ok(query.includes(`x."${column}"<>0`), `${table}.${column} must exclude the retained-author sentinel`);
   }
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
 });
