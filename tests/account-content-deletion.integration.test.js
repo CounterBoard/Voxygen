@@ -72,12 +72,12 @@ test("account content deletion integration preserves other authors and detaches 
     db.exec(`
       INSERT INTO comments(id,telegram_id,author_mc_nickname,telegram_username) VALUES ('owned-comment',101,'DeletedNick','deleted_user'),('other-comment',202,'OtherNick','other_user');
       INSERT INTO comment_replies(id,comment_id,telegram_id,author_mc_nickname) VALUES
-        ('reply-by-account','other-comment',101),
-        ('reply-under-owned-comment','owned-comment',202),
-        ('other-authors-reply','other-comment',202);
-      INSERT INTO screenshots(id,telegram_id,moderated_by) VALUES
-        ('owned-shot',101,202),
-        ('other-shot',202,101);
+        ('reply-by-account','other-comment',101,'DeletedNick'),
+        ('reply-under-owned-comment','owned-comment',202,'OtherNick'),
+        ('other-authors-reply','other-comment',202,'OtherNick');
+      INSERT INTO screenshots(id,telegram_id,telegram_username,author_mc_nickname,moderated_by) VALUES
+        ('owned-shot',101,'deleted_user','DeletedNick',202),
+        ('other-shot',202,'other_user','OtherNick',101);
       INSERT INTO ratings(id,telegram_id) VALUES ('owned-rating',101),('other-rating',202);
       INSERT INTO inspector_ratings(id,telegram_id) VALUES ('owned-inspector-rating',101),('other-inspector-rating',202);
       INSERT INTO bank_transactions(actor_telegram_id,target_telegram_id,target_query) VALUES
@@ -92,10 +92,18 @@ test("account content deletion integration preserves other authors and detaches 
     });
     await service.completeRequiredAccountCleanup({ DB: createSqliteD1(db) }, 101);
 
-    assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname FROM comments ORDER BY id").all().map(row => ({...row})), [\n      { id: "other-comment", telegram_id: 202, author_mc_nickname: "OtherNick" },\n      { id: "owned-comment", telegram_id: 0, author_mc_nickname: "DeletedNick" },\n    ]);
-    assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname FROM comment_replies ORDER BY id").all().map(row => ({...row})), [\n      { id: "other-authors-reply", telegram_id: 202, author_mc_nickname: "OtherNick" },\n      { id: "reply-by-account", telegram_id: 0, author_mc_nickname: "DeletedNick" },\n      { id: "reply-under-owned-comment", telegram_id: 202, author_mc_nickname: "OtherNick" },\n    ]);
-    assert.deepEqual(db.prepare("SELECT id,telegram_id,moderated_by FROM screenshots").all().map(row => ({ ...row })).map(row => ({ ...row })), [
-      { id: "other-shot", telegram_id: 202, moderated_by: 0 },
+    assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname FROM comments ORDER BY id").all().map(row => ({...row})), [
+      { id: "other-comment", telegram_id: 202, author_mc_nickname: "OtherNick" },
+      { id: "owned-comment", telegram_id: 0, author_mc_nickname: "DeletedNick" },
+    ]);
+    assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname FROM comment_replies ORDER BY id").all().map(row => ({...row})), [
+      { id: "other-authors-reply", telegram_id: 202, author_mc_nickname: "OtherNick" },
+      { id: "reply-by-account", telegram_id: 0, author_mc_nickname: "DeletedNick" },
+      { id: "reply-under-owned-comment", telegram_id: 202, author_mc_nickname: "OtherNick" },
+    ]);
+    assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname,moderated_by FROM screenshots ORDER BY id").all().map(row => ({ ...row })), [
+      { id: "other-shot", telegram_id: 202, author_mc_nickname: "OtherNick", moderated_by: 0 },
+      { id: "owned-shot", telegram_id: 0, author_mc_nickname: "DeletedNick", moderated_by: 202 },
     ]);
     assert.deepEqual(db.prepare("SELECT id FROM ratings").all().map(row => row.id), ["other-rating"]);
     assert.deepEqual(db.prepare("SELECT id FROM inspector_ratings").all().map(row => row.id), ["other-inspector-rating"]);
@@ -122,9 +130,9 @@ test("full account cleanup retains every event field and detaches only its creat
         ('other-event',202,'Other event','Other description','2027-01-04','19:00','Other place','territory-2',NULL,NULL,'{"rounds":1}',123457);
       INSERT INTO comments(id,telegram_id,author_mc_nickname,telegram_username) VALUES ('owned-comment',101,'DeletedNick','deleted_user'),('other-comment',202,'OtherNick','other_user');
       INSERT INTO comment_replies(id,comment_id,telegram_id,author_mc_nickname) VALUES
-        ('reply-by-account','other-comment',101),
-        ('reply-under-owned-comment','owned-comment',202),
-        ('other-authors-reply','other-comment',202);
+        ('reply-by-account','other-comment',101,'DeletedNick'),
+        ('reply-under-owned-comment','owned-comment',202,'OtherNick'),
+        ('other-authors-reply','other-comment',202,'OtherNick');
       INSERT INTO screenshots(id,telegram_id,telegram_username,author_mc_nickname,moderated_by) VALUES ('owned-shot',101,'deleted_user','DeletedNick',202),('other-shot',202,'other_user','OtherNick',101);
       INSERT INTO ratings(id,telegram_id) VALUES ('owned-rating',101),('other-rating',202);
       INSERT INTO inspector_ratings(id,telegram_id) VALUES ('owned-inspector-rating',101),('other-inspector-rating',202);
@@ -160,10 +168,18 @@ test("full account cleanup retains every event field and detaches only its creat
     ]);
     assert.deepEqual(db.prepare("SELECT telegram_id FROM event_create_requests ORDER BY telegram_id").all().map(row => row.telegram_id), [202]);
     assert.deepEqual(db.prepare("SELECT telegram_id FROM event_reminders ORDER BY telegram_id").all().map(row => row.telegram_id), [202]);
-    assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname FROM comments ORDER BY id").all().map(row => ({...row})), [\n      { id: "other-comment", telegram_id: 202, author_mc_nickname: "OtherNick" },\n      { id: "owned-comment", telegram_id: 0, author_mc_nickname: "DeletedNick" },\n    ]);
-    assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname FROM comment_replies ORDER BY id").all().map(row => ({...row})), [\n      { id: "other-authors-reply", telegram_id: 202, author_mc_nickname: "OtherNick" },\n      { id: "reply-by-account", telegram_id: 0, author_mc_nickname: "DeletedNick" },\n      { id: "reply-under-owned-comment", telegram_id: 202, author_mc_nickname: "OtherNick" },\n    ]);
-    assert.deepEqual(db.prepare("SELECT id,telegram_id,moderated_by FROM screenshots").all().map(row => ({ ...row })), [
-      { id: "other-shot", telegram_id: 202, moderated_by: 0 },
+    assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname FROM comments ORDER BY id").all().map(row => ({...row})), [
+      { id: "other-comment", telegram_id: 202, author_mc_nickname: "OtherNick" },
+      { id: "owned-comment", telegram_id: 0, author_mc_nickname: "DeletedNick" },
+    ]);
+    assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname FROM comment_replies ORDER BY id").all().map(row => ({...row})), [
+      { id: "other-authors-reply", telegram_id: 202, author_mc_nickname: "OtherNick" },
+      { id: "reply-by-account", telegram_id: 0, author_mc_nickname: "DeletedNick" },
+      { id: "reply-under-owned-comment", telegram_id: 202, author_mc_nickname: "OtherNick" },
+    ]);
+    assert.deepEqual(db.prepare("SELECT id,telegram_id,author_mc_nickname,moderated_by FROM screenshots ORDER BY id").all().map(row => ({ ...row })), [
+      { id: "other-shot", telegram_id: 202, author_mc_nickname: "OtherNick", moderated_by: 0 },
+      { id: "owned-shot", telegram_id: 0, author_mc_nickname: "DeletedNick", moderated_by: 202 },
     ]);
     assert.deepEqual(deletedMedia, []);
   } finally {
