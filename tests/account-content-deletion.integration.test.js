@@ -115,6 +115,9 @@ test("account content deletion integration preserves other authors and detaches 
     assert.deepEqual(db.prepare("SELECT screenshot_id,chat_id,message_id,kind FROM screenshot_media_messages").all().map(row => ({ ...row })), [
       { screenshot_id: "owned-shot", chat_id: "-100123", message_id: 77, kind: "storage" },
     ]);
+    assert.deepEqual(db.prepare("SELECT screenshot_id,chat_id,message_id,kind FROM screenshot_media_messages").all().map(row => ({ ...row })), [
+      { screenshot_id: "owned-shot", chat_id: "-100123", message_id: 77, kind: "storage" },
+    ]);
     assert.deepEqual(deletedMedia, []);
   } finally {
     db.close();
@@ -139,6 +142,7 @@ test("full account cleanup retains every event field and detaches only its creat
         ('reply-under-owned-comment','owned-comment',202,'OtherNick'),
         ('other-authors-reply','other-comment',202,'OtherNick');
       INSERT INTO screenshots(id,telegram_id,telegram_username,author_mc_nickname,moderated_by) VALUES ('owned-shot',101,'deleted_user','DeletedNick',202),('other-shot',202,'other_user','OtherNick',101);
+      INSERT INTO screenshot_media_messages(screenshot_id,chat_id,message_id,kind,created_at) VALUES ('owned-shot','-100123',77,'storage',1234);
       INSERT INTO ratings(id,telegram_id) VALUES ('owned-rating',101),('other-rating',202);
       INSERT INTO inspector_ratings(id,telegram_id) VALUES ('owned-inspector-rating',101),('other-inspector-rating',202);
       INSERT INTO event_create_requests(telegram_id) VALUES (101),(202);
