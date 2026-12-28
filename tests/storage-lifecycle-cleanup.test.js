@@ -31,6 +31,7 @@ test("scheduled expiry removes only expired discounts and Telegram deduplication
     discountsAtOrBefore: now,
     visualDiscountOperationsBefore: now - 24 * 60 * 60 * 1000,
     eventCreateRequestsAtOrBefore: now,
+    processingEventRequestsBefore: now - 5 * 60 * 1000,
   });
 
   const [discounts, discountOperations, eventRequests] = calls[0];
@@ -40,9 +41,9 @@ test("scheduled expiry removes only expired discounts and Telegram deduplication
   assert.match(discountOperations.sql, /status='completed'/);
   assert.match(discountOperations.sql, /created_at<\?/);
   assert.match(eventRequests.sql, /^DELETE FROM event_create_requests/);
-  assert.match(eventRequests.sql, /expires_at<=\?/);
+  assert.match(eventRequests.sql, /expires_at<=\?/);\n  assert.match(eventRequests.sql, /status='completed' OR updated_at<\?/);
   assert.deepEqual(calls[0].map(statement => statement.values), [
-    [now], [now - 24 * 60 * 60 * 1000], [now],
+    [now], [now - 24 * 60 * 60 * 1000], [now, now - 5 * 60 * 1000],
   ]);
   assert.ok(calls[0].every(statement => /^DELETE FROM /.test(statement.sql)));
   assert.ok(calls[0].every(statement => !/manager_change_requests|manager_change_votes|territory_approval_sessions|financial_operations|bank_transactions|account_deletion_locks/.test(statement.sql)),
