@@ -82,6 +82,46 @@ export function createScreenshotMediaService({ telegram } = {}) {
     return {attempted,deleted,failed};
   }
 
+  async function removeScreenshotModerationButtons(env,screenshotId,extraMessages=[]) {
+    const id=String(screenshotId||'').trim();
+    const rows=id?await env.DB.prepare(`
+      SELECT chat_id,message_id,kind
+      FROM screenshot_media_messages
+      WHERE screenshot_id=? AND kind='moderation'
+      ORDER BY created_at ASC,chat_id ASC,message_id ASC
+    `).bind(id).all():{results:[]};
+    const refs=normalizeScreenshotMediaMessages([
+      ...(rows.results||[]).map(row=>({chatId:row.chat_id,messageId:row.message_id,kind:'moderation'})),
+      ...(Array.isArray(extraMessages)?extraMessages:[]).map(row=>({...row,kind:'moderation'})),
+    ]);
+    let cleared=0,failed=0;
+    for(const ref of refs){
+      try{
+        const result=await telegram(env,'editMessageReplyMarkup',{
+          chat_id:ref.chatId,
+          message_id:ref.messageId,
+          reply_markup:{inline_keyboard:[]},
+        });
+        if(result?.response?.ok && result?.data?.ok) cleared+=1;
+        else {
+          failed+=1;
+          console.warn('Telegram screenshot moderation keyboard removal failed:',{
+            chatId:ref.chatId,messageId:ref.messageId,
+            status:result?.response?.status||null,
+            description:result?.data?.description||'Telegram rejected editMessageReplyMarkup',
+          });
+        }
+      }catch(error){
+        failed+=1;
+        console.warn('Telegram screenshot moderation keyboard removal error:',{
+          chatId:ref.chatId,messageId:ref.messageId,
+          error:String(error?.message||error),
+        });
+      }
+    }
+    return {attempted:refs.length,cleared,failed};
+  }
+
   async function deleteScreenshotMediaMessages(env,screenshotId) {
     const id=String(screenshotId||'').trim();
     if(!id)return {attempted:0,deleted:0,failed:0};
