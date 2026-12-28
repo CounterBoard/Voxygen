@@ -401,14 +401,6 @@ export async function initializeWorldTables(env, {
       )
       WHERE author_mc_nickname IS NULL AND telegram_id>0`).run();
   }
-  // Recover the best available historical display-name snapshot before identities can be detached.
-  await env.DB.prepare(`UPDATE comment_replies
-    SET author_mc_nickname=COALESCE(
-      (SELECT NULLIF(trim(u.mc_nickname),'') FROM users u WHERE u.telegram_id=comment_replies.telegram_id),
-      (SELECT NULLIF(trim(d.mc_nickname),'') FROM user_directory d WHERE d.telegram_id=comment_replies.telegram_id)
-    )
-    WHERE author_mc_nickname IS NULL AND telegram_id>0`).run();
-
   // Ensure the role table exists before installing its deletion-lock triggers.
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS inspectors (
     telegram_id INTEGER PRIMARY KEY,
