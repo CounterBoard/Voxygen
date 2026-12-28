@@ -123,6 +123,7 @@ const {
 const {
   saveScreenshotWithMediaMessages,
   deleteScreenshotMediaMessages,
+  removeScreenshotModerationButtons,
   deleteTelegramScreenshotMessages,
   deleteScreenshotMediaForIds,
 } = createScreenshotMediaService({ telegram });
@@ -410,6 +411,7 @@ const {
   telegramFile,
   saveScreenshotWithMediaMessages,
   deleteScreenshotMediaMessages,
+  removeScreenshotModerationButtons,
   deleteTelegramScreenshotMessages,
   evaluateAchievementsForTerritory,
   ensureUserPreferenceTables,
