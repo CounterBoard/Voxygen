@@ -8,7 +8,6 @@ export function createIdentityTransferService({
   ensureGlobalSettingsTable,
   normalizeUsername,
   reconcileTerritoryVisualEquipment,
-  deleteScreenshotMediaForIds,
 } = {}) {
 function buildStaleDestinationOwnerTransferStatements(env,territoryId,staleOwnerId) {
   const territory=String(territoryId||'').trim();
@@ -71,8 +70,6 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
 
   const oldUser=await env.DB.prepare(`SELECT telegram_id,telegram_username,mc_nickname,status,created_at,xuid,skin_texture_id FROM users WHERE telegram_id=? LIMIT 1`).bind(oldTid).first();
   if(!oldUser) throw new Error('Пользователь с текущим Telegram ID не найден');
-  const sourceScreenshotRows=await env.DB.prepare(`SELECT id FROM screenshots WHERE telegram_id=? ORDER BY created_at,id`).bind(oldTid).all();
-  const sourceScreenshotIds=(sourceScreenshotRows.results||[]).map(row=>row.id);
 
   const targetUser=await env.DB.prepare(`SELECT telegram_id,status,telegram_username,mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(newTid).first();
   if(targetUser && ['verified','pending'].includes(String(targetUser.status||''))) {
@@ -173,13 +170,11 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
     statements.push(env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(newTid));
   }
 
-  // User-authored community materials never move to a different Telegram ID.
-  // Delete this account's replies first (including replies under its own comments),
-  // then remove authored comments/screenshots and rating contributions.
-  statements.push(env.DB.prepare(`DELETE FROM comment_replies WHERE telegram_id=?
-    OR comment_id IN (SELECT id FROM comments WHERE telegram_id=?)`).bind(oldTid,oldTid));
-  statements.push(env.DB.prepare(`DELETE FROM comments WHERE telegram_id=?`).bind(oldTid));
-  statements.push(env.DB.prepare(`DELETE FROM screenshots WHERE telegram_id=?`).bind(oldTid));
+  // Preserve authored community history without assigning it to the replacement ID.
+  // Nickname snapshots stay on each row; 0 is the detached, non-account author sentinel.
+  statements.push(env.DB.prepare(`UPDATE comment_replies SET telegram_id=0 WHERE telegram_id=?`).bind(oldTid));
+  statements.push(env.DB.prepare(`UPDATE comments SET telegram_id=0 WHERE telegram_id=?`).bind(oldTid));
+  statements.push(env.DB.prepare(`UPDATE screenshots SET telegram_id=0 WHERE telegram_id=?`).bind(oldTid));
   statements.push(env.DB.prepare(`DELETE FROM ratings WHERE telegram_id=?`).bind(oldTid));
   statements.push(env.DB.prepare(`DELETE FROM inspector_ratings WHERE telegram_id=?`).bind(oldTid));
 
@@ -241,9 +236,6 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
       throw new Error('Нельзя изменить Telegram ID: один из аккаунтов находится в процессе удаления');
     }
     throw new Error(`Не удалось безопасно перенести Telegram ID: ${detail}`);
-  }
-  if(deleteScreenshotMediaForIds && sourceScreenshotIds.length){
-    await deleteScreenshotMediaForIds(env,sourceScreenshotIds).catch(error=>console.warn('Screenshot Telegram media cleanup after account rekey failed:',String(error?.message||error)));
   }
   for(const row of targetVisualCities.results||[]){
     await reconcileTerritoryVisualEquipment(env,row.territory_id).catch(error=>console.error('Equipment reconciliation after Telegram ID rekey:',error));
