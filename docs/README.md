@@ -98,6 +98,7 @@
 |---|---|
 | [DESIGN.md](design-system/DESIGN.md) | Визуальные принципы и контракт дизайн-системы |
 | [VISUAL_CANON.md](design-system/VISUAL_CANON.md) | Единый визуальный канон: композиция экранов, поверхности, типографика, навигация, состояния и приоритеты улучшений |
+| [VISUAL_AUDIT.md](design-system/VISUAL_AUDIT.md) | Первичный аудит реальных экранов, подтверждённые дефекты, риски и план точечных исправлений |
 | [THEME_ARCHITECTURE.md](design-system/THEME_ARCHITECTURE.md) | Каталог тем, runtime-разрешение и структура token packs |
 | [THEME_AUTHORING_GUIDE.md](design-system/THEME_AUTHORING_GUIDE.md) | Практический процесс создания и публикации темы |
 | [THEME_TOKEN_REFERENCE.md](design-system/THEME_TOKEN_REFERENCE.md) | Индекс CSS theme tokens; фактический источник значений — CSS |
