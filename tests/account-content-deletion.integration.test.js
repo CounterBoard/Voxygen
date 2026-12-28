@@ -60,6 +60,7 @@ function seedSchema(db) {
     CREATE TABLE comments (id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL, author_mc_nickname TEXT, telegram_username TEXT);
     CREATE TABLE comment_replies (id TEXT PRIMARY KEY, comment_id TEXT NOT NULL, telegram_id INTEGER NOT NULL, author_mc_nickname TEXT);
     CREATE TABLE screenshots (id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL, telegram_username TEXT, author_mc_nickname TEXT, moderated_by INTEGER, created_at INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE screenshot_media_messages (screenshot_id TEXT NOT NULL, chat_id TEXT NOT NULL, message_id INTEGER NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(screenshot_id,chat_id,message_id));
     CREATE TABLE ratings (id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL);
     CREATE TABLE inspector_ratings (id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL);
   `);
@@ -78,6 +79,7 @@ test("account content deletion integration preserves other authors and detaches 
       INSERT INTO screenshots(id,telegram_id,telegram_username,author_mc_nickname,moderated_by) VALUES
         ('owned-shot',101,'deleted_user','DeletedNick',202),
         ('other-shot',202,'other_user','OtherNick',101);
+      INSERT INTO screenshot_media_messages(screenshot_id,chat_id,message_id,kind,created_at) VALUES ('owned-shot','-100123',77,'storage',1234);
       INSERT INTO ratings(id,telegram_id) VALUES ('owned-rating',101),('other-rating',202);
       INSERT INTO inspector_ratings(id,telegram_id) VALUES ('owned-inspector-rating',101),('other-inspector-rating',202);
       INSERT INTO bank_transactions(actor_telegram_id,target_telegram_id,target_query) VALUES
@@ -109,6 +111,9 @@ test("account content deletion integration preserves other authors and detaches 
     assert.deepEqual(db.prepare("SELECT id FROM inspector_ratings").all().map(row => row.id), ["other-inspector-rating"]);
     assert.deepEqual(db.prepare("SELECT actor_telegram_id,target_telegram_id,target_query FROM bank_transactions").all().map(row => ({ ...row })), [
       { actor_telegram_id: 202, target_telegram_id: null, target_query: "" },
+    ]);
+    assert.deepEqual(db.prepare("SELECT screenshot_id,chat_id,message_id,kind FROM screenshot_media_messages").all().map(row => ({ ...row })), [
+      { screenshot_id: "owned-shot", chat_id: "-100123", message_id: 77, kind: "storage" },
     ]);
     assert.deepEqual(deletedMedia, []);
   } finally {
