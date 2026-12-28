@@ -536,3 +536,53 @@ test("D1 diagnostics does not excuse orphan territory rows because a legacy dele
     "legacy archive membership must not suppress orphan cleanup findings");
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
 });
+
+test("D1 diagnostics recognizes inspector-only and configured main-inspector identities", async () => {
+  const statements = [];
+  const tables = ["users", "inspectors", "account_deletion_locks", "events"];
+  const columns = {
+    users: ["telegram_id", "status"],
+    inspectors: ["telegram_id", "added_by", "created_at"],
+    account_deletion_locks: ["telegram_id", "locked_at"],
+    events: ["created_by"],
+  };
+  const DB = {
+    prepare(sql) {
+      const statement = String(sql);
+      statements.push(statement);
+      return {
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (statement.includes("missing_user_rows")) {
+            return { total_rows: 1, stale_rows: 0, missing_user_rows: 0 };
+          }
+          if (statement.includes('FROM "events" x')) return { row_count: 0, removed_account_rows: 0 };
+          return { row_count: 0, total_chars: 0, max_chars: 0 };
+        },
+        async all() {
+          if (statement.includes("sqlite_master")) return { results: tables.map(name => ({ name })) };
+          const match = statement.match(/PRAGMA table_info\("([^"]+)"\)/);
+          if (match) return { results: (columns[match[1]] || []).map(name => ({ name })) };
+          return { results: [] };
+        },
+      };
+    },
+  };
+  const response = await getD1Diagnostics(
+    new Request("https://voxygen.test/api/admin/diagnostics/d1"),
+    { DB, INSPECTOR_CHAT_ID: "777" },
+    { requireMainInspector: async () => ({ user: { id: 1 } }), json },
+  );
+  const report = await response.json();
+
+  assert.equal(report.readOnly, true);
+  assert.equal(report.accountLifecycle.deletionLocksWithoutUser, 0);
+  assert.deepEqual(report.orphanUserRelations, []);
+  const lockQuery = statements.find(sql => sql.includes("missing_user_rows"));
+  assert.match(lockQuery, /NOT EXISTS\(SELECT 1 FROM inspectors/);
+  assert.match(lockQuery, /telegram_id<>777/);
+  const eventReferenceQuery = statements.find(sql => sql.includes('FROM "events" x'));
+  assert.match(eventReferenceQuery, /NOT EXISTS\(SELECT 1 FROM inspectors/);
+  assert.match(eventReferenceQuery, /x\."created_by"<>777/);
+  assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\\n"));
+});
