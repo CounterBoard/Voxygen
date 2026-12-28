@@ -41,7 +41,8 @@ test("scheduled expiry removes only expired discounts and Telegram deduplication
   assert.match(discountOperations.sql, /status='completed'/);
   assert.match(discountOperations.sql, /created_at<\?/);
   assert.match(eventRequests.sql, /^DELETE FROM event_create_requests/);
-  assert.match(eventRequests.sql, /expires_at<=\?/);\n  assert.match(eventRequests.sql, /status='completed' OR updated_at<\?/);
+  assert.match(eventRequests.sql, /expires_at<=\?/);
+  assert.match(eventRequests.sql, /status='completed' OR updated_at<\?/);
   assert.deepEqual(calls[0].map(statement => statement.values), [
     [now], [now - 24 * 60 * 60 * 1000], [now, now - 5 * 60 * 1000],
   ]);
