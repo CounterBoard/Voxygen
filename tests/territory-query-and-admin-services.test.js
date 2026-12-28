@@ -69,10 +69,10 @@ test("territory deletion preserves event payloads with only a territory-name sna
 });
 
 
-test("account deletion removes authored content and ratings but preserves detached event payloads", () => {
-  assert.match(accountCleanup, /DELETE FROM comment_replies WHERE telegram_id=\?\s+OR comment_id IN/);
-  assert.ok(accountCleanup.includes("DELETE FROM comments WHERE telegram_id=?"));
-  assert.ok(accountCleanup.includes("DELETE FROM screenshots WHERE telegram_id=?"));
+test("account deletion preserves authored content and ratings policy while detaching event payloads", () => {
+  assert.ok(accountCleanup.includes("UPDATE comment_replies SET telegram_id=0 WHERE telegram_id=?"));
+  assert.ok(accountCleanup.includes("UPDATE comments SET telegram_id=0 WHERE telegram_id=?"));
+  assert.ok(accountCleanup.includes("UPDATE screenshots SET telegram_id=0 WHERE telegram_id=?"));
   assert.ok(accountCleanup.includes("UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?"));
   for (const table of ["financial_operations","bank_transactions","gem_spend_log","visual_discount_operations"]) {
     assert.ok(accountCleanup.includes("DELETE FROM "+table), "account cleanup must remove account-owned rows from "+table);
