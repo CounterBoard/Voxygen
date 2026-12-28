@@ -7,7 +7,6 @@ export function createAccountCleanupService({
   ensureGlobalSettingsTable,
   hideRecruitmentIfContactLost,
   reconcileTerritoryVisualEquipment,
-  deleteScreenshotMediaMessages,
 } = {}) {
 async function completeRequiredAccountCleanup(env,telegramId,affectedVisualCities=[]) {
   const tid=Number(telegramId);
@@ -85,20 +84,14 @@ async function transferTerritoryOwnerAfterAccountRemoval(env,territoryId,oldTele
     .bind(territoryId,newOwnerId,territoryId,newOwnerId).run();
 }
 
-async function removeAccountUserContent(env,telegramId,mediaCleanup=deleteScreenshotMediaMessages) {
+async function removeAccountUserContent(env,telegramId) {
   const tid=Number(telegramId);
   if(!Number.isSafeInteger(tid)||tid<=0)throw new Error('Некорректный Telegram ID для удаления пользовательских материалов');
-  await env.DB.prepare(`DELETE FROM comment_replies WHERE telegram_id=?
-    OR comment_id IN (SELECT id FROM comments WHERE telegram_id=?)`).bind(tid,tid).run();
-  await env.DB.prepare(`DELETE FROM comments WHERE telegram_id=?`).bind(tid).run();
-  const authoredScreenshots=await env.DB.prepare(`SELECT id FROM screenshots WHERE telegram_id=? ORDER BY created_at,id`).bind(tid).all();
-  await env.DB.prepare(`DELETE FROM screenshots WHERE telegram_id=?`).bind(tid).run();
-  if(mediaCleanup){
-    for(const row of authoredScreenshots.results||[]){
-      try{await mediaCleanup(env,row.id);}
-      catch(error){console.warn('Screenshot Telegram media cleanup during account deletion failed:',String(error?.message||error));}
-    }
-  }
+  // Preserve authored history and its nickname snapshots; 0 detaches it from the deleted identity.
+  await env.DB.prepare(`UPDATE comment_replies SET telegram_id=0 WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE comments SET telegram_id=0 WHERE telegram_id=?`).bind(tid).run();
+  await env.DB.prepare(`UPDATE screenshots SET telegram_id=0 WHERE telegram_id=?`).bind(tid).run();
+  // Moderator attribution is also detached without changing the screenshot itself.
   await env.DB.prepare(`UPDATE screenshots SET moderated_by=0 WHERE moderated_by=?`).bind(tid).run();
 }
 
