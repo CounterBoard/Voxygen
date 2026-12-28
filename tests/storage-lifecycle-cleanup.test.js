@@ -28,7 +28,8 @@ test("scheduled expiry removes only expired discounts and Telegram deduplication
   assert.equal(result.total, 18);
   assert.deepEqual(result.cutoffs, {
     discountsAtOrBefore: now,
-    visualDiscountOperationsBefore: now - 24 * 60 * 60 * 1000,\n    eventCreateRequestsAtOrBefore: now,
+    visualDiscountOperationsBefore: now - 24 * 60 * 60 * 1000,
+    eventCreateRequestsAtOrBefore: now,
   });
 
   const [discounts, discountOperations, eventRequests] = calls[0];
@@ -36,7 +37,9 @@ test("scheduled expiry removes only expired discounts and Telegram deduplication
   assert.match(discounts.sql, /expires_at<=\?/);
   assert.match(discountOperations.sql, /^DELETE FROM visual_discount_operations/);
   assert.match(discountOperations.sql, /status='completed'/);
-  assert.match(discountOperations.sql, /created_at<\?/);\n  assert.match(eventRequests.sql, /^DELETE FROM event_create_requests/);\n  assert.match(eventRequests.sql, /expires_at<=\?/);
+  assert.match(discountOperations.sql, /created_at<\?/);
+  assert.match(eventRequests.sql, /^DELETE FROM event_create_requests/);
+  assert.match(eventRequests.sql, /expires_at<=\?/);
   assert.deepEqual(calls[0].map(statement => statement.values), [
     [now], [now - 24 * 60 * 60 * 1000], [now],
   ]);
