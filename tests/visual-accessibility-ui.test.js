@@ -31,6 +31,7 @@ test('reply field and send action are named and the send target meets the 44px m
   assert.match(reply, /aria-label="Ответить как основатель или мэр"/);
   assert.match(reply, /aria-label="Отправить ответ"/);
   assert.match(reply, /width: 44, height: 44, minWidth: 44, minHeight: 44/);
+  assert.match(reply, /<span aria-hidden="true" style=\{\{ width: 32, height: 32/);
   assert.match(reply, /onSend\(val\.trim\(\)\)/);
 });
 
