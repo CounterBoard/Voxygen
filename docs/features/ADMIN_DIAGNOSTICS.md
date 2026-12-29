@@ -93,3 +93,13 @@ The Worker also exposes `GET /api/health` for deployment/runtime monitoring. Thi
 The health service receives only the existing `telegram` and `json` helpers from Worker. It does not initialize tables, run migrations, or write to D1. `bot/src/http/router.js` retains the `GET /api/health` route declaration; Worker composes and injects the health handler.
 
 `tests/health-service.test.js` covers the successful response, missing Telegram configuration, independent D1/Telegram failures and the read-only boundary.
+
+## Account-deletion lock recovery
+
+The diagnostics panel reports aggregate `deletionLocks`, `staleDeletionLocks` (older than 24 hours), and `deletionLocksWithoutUser`. These values are triage signals only: the 24-hour threshold is not a lock expiry, and a missing `users` row does not exclude inspector-only or configured main-inspector identities.
+
+Use the SELECT-only lock query in `docs/operations/READ_ONLY_RECOVERY_QUERIES.sql` to inspect individual lock metadata in a restricted environment. Correlate failures with the Worker log event `managed_account_deletion_failed`, its `cleanup_stage`, and the request's `cf-ray`/request ID. The lock table stores no cleanup stage or request ID.
+
+The operator procedure is documented in `docs/operations/ACCOUNT_DELETION_LOCK_RECOVERY.md`. It distinguishes an existing account, inspector-only identity, residual directory row, and a candidate orphan. It explicitly prohibits age-based unlocking and generic lock deletion. The supported retry is the existing authorized managed-user deletion flow, only after confirming that the previous attempt ended and no concurrent operation is active. Note that opening the managed-user listing can invoke `purgeLegacyRemovedUsers` for legacy `status='removed'` rows; do not use that page as a deliberate recovery trigger.
+
+There is no automatic expiry, scheduled unlock, dedicated recovery endpoint, or manual mutation procedure in this documentation. Exceptional recovery requires a verified backup, row-level dependency reconciliation, separate approval and an audited narrowly scoped change.
