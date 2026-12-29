@@ -52,7 +52,7 @@ function harness(overrides = {}) {
     getTerritoryManagerRows: async () => overrides.managers ?? [{ telegram_id: 9001 }],
     normalizeUsername: value => value ? `@${String(value).replace(/^@+/, "")}` : "",
     isTerritoryManager: async () => typeof overrides.isManager === "function" ? overrides.isManager() : overrides.isManager ?? true,
-    telegram: async (...args) => { calls.telegram.push(args); return { response: { ok: true }, data: { ok: true, result: { file_path: "photos/screenshot.jpg" } } }; },
+    telegram: async (...args) => { calls.telegram.push(args); if (overrides.telegram) return overrides.telegram(...args); return { response: { ok: true }, data: { ok: true, result: { file_path: "photos/screenshot.jpg" } } }; },
     telegramMultipart: async (...args) => { calls.multipart.push(args); if (overrides.telegramMultipart) return overrides.telegramMultipart(...args); return { response: { ok: true }, data: { ok: true, result: { message_id: 555, photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
     evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
@@ -198,6 +198,36 @@ test("uncached approved screenshot delivery uses the centralized Telegram file h
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.equal(h.calls.telegram[0][1], "getFile");
   assert.equal(h.calls.files[0][1], "photos/screenshot.jpg");
+});
+
+test("invalid legacy screenshot payload falls back to Telegram file delivery", async () => {
+  const h = harness({ screenshot: {
+    id: "shot-invalid-cache", status: "approved", file_id: "file-valid",
+    image_data: "%%%not-valid-base64%%%",
+  } });
+  const response = await h.serveScreenshot({}, h.env, "shot-invalid-cache");
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "telegram-image");
+  assert.equal(h.calls.telegram[0][1], "getFile");
+  assert.equal(h.calls.telegram[0][2].file_id, "file-valid");
+  assert.equal(h.calls.files.length, 1);
+});
+
+test("approved screenshot delivery returns 404 when Telegram cannot resolve its file_id", async () => {
+  const h = harness({
+    screenshot: {
+      id: "shot-unavailable", status: "approved", file_id: "expired-file-id",
+      image_data: null,
+    },
+    telegram: async () => ({
+      response: { ok: false, status: 400 },
+      data: { ok: false, description: "Bad Request: wrong file identifier" },
+    }),
+  });
+  const response = await h.serveScreenshot({}, h.env, "shot-unavailable");
+  assert.equal(response.status, 404);
+  assert.equal(await response.text(), "Telegram file not found");
+  assert.equal(h.calls.files.length, 0);
 });
 
 test("screenshot feature does not construct token-bearing Telegram URLs", async () => {
