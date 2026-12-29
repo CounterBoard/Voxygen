@@ -133,4 +133,12 @@ test("Telegram ID rekey detaches source-authored history and does not delete scr
   assert.ok(batchStatements.some(item => item.sql.includes("DELETE FROM inspector_ratings WHERE telegram_id=?")));
   assert.ok(!batchStatements.some(item => item.sql.includes("DELETE FROM screenshot_media_messages")));
   assert.ok(!batchStatements.some(item => item.sql.includes("DELETE FROM screenshots")));
+
+  const recipientDetach = batchStatements.find(item => item.sql.includes("UPDATE bank_transactions SET target_telegram_id=NULL,target_query='' WHERE target_telegram_id=? AND actor_telegram_id<>?"));
+  assert.deepEqual(recipientDetach?.values, [100, 100], "transactions owned by other actors must anonymize the source recipient");
+  const actorTransfer = batchStatements.find(item => item.sql.includes("UPDATE bank_transactions SET actor_telegram_id=? WHERE actor_telegram_id=?"));
+  assert.deepEqual(actorTransfer?.values, [200, 100], "source-owned bank history must follow the replacement account");
+  const selfTargetTransfer = batchStatements.find(item => item.sql.includes("UPDATE bank_transactions SET target_telegram_id=? WHERE target_telegram_id=? AND actor_telegram_id=?"));
+  assert.deepEqual(selfTargetTransfer?.values, [200, 100, 200], "only source-owned self-target references may follow the new ID");
+  assert.ok(!batchStatements.some(item => item.sql === "UPDATE bank_transactions SET target_telegram_id=? WHERE target_telegram_id=?"), "do not reassign another actor recipient history");
 });
