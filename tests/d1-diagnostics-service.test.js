@@ -344,7 +344,11 @@ test("D1 diagnostics reports account references, stale locks and terminal workfl
   assert.ok(statements.some(sql => sql.includes('MIN(CASE WHEN status IN (\'processing\',\'applying\') THEN "updated_at" END)')));
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DIRECTORY_LIFECYCLE_REVIEW"));
   assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_DELETION_LOCKS_NEED_REVIEW"));
-  assert.ok(report.summary.findings.some(item => item.code === "ACCOUNT_ROWS_REFERENCE_MISSING_USERS"));
+  const accountReferenceFinding = report.summary.findings.find(item => item.code === "ACCOUNT_ROWS_REFERENCE_MISSING_USERS");
+  assert.ok(accountReferenceFinding);
+  assert.match(accountReferenceFinding.recommendation, /сохраняемой историей/i);
+  assert.match(accountReferenceFinding.recommendation, /target_telegram_id и target_query/i);
+  assert.doesNotMatch(accountReferenceFinding.recommendation, /Комментарии, ответы, рейтинги и скриншоты не должны переживать удаление автора/i);
   assert.ok(report.summary.findings.some(item => item.code === "WORKFLOW_RECORDS_NEED_RETENTION_REVIEW"));
   assert.ok(statements.every(sql => /^(SELECT|PRAGMA)\b/i.test(sql.trimStart())), statements.join("\n"));
   assert.ok(!statements.some(sql => /\b(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.test(sql)));
