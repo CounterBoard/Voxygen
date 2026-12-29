@@ -726,7 +726,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     severity: "warning", code: "ACCOUNT_ROWS_REFERENCE_MISSING_USERS",
     title: "Аккаунтные записи ссылаются на отсутствующих пользователей",
     detail: `Таблиц с такими ссылками: ${orphanUserRelations.length}; строк без аккаунта: ${orphanUserRelations.reduce((sum, item) => sum + item.missingAccountRows, 0)}; строк со статусом removed: ${orphanUserRelations.reduce((sum, item) => sum + item.removedAccountRows, 0)}.`,
-    recommendation: "Комментарии, ответы, рейтинги и скриншоты не должны переживать удаление автора: их legacy-остатки удалить после резервного копирования и проверки зависимостей. События сохранить с created_by=0; банковские записи и финансовые ключи проверять отдельно по правилам финансовой истории, не удалять автоматически.",
+    recommendation: "Не удалять найденные строки массово. Комментарии, ответы и скриншоты являются сохраняемой историей: если их авторский Telegram ID отсутствует, проверить nickname snapshot и отвязать автора значением 0, сохранив содержимое и медиа. Рейтинги удаляются вместе с аккаунтом; события сохраняются с created_by=0. Остальные операционные ссылки проверять по типу владения и согласованной политике. Банковские записи, где отсутствующий аккаунт был только получателем, обезличивать в target_telegram_id и target_query, сохраняя запись у отправителя; финансовые операции проверять отдельно и не удалять автоматически.",
   });
   if (workflowLifecycle.pendingInvitesOlderThan30Days || workflowLifecycle.legacyTerminalInvites
     || workflowLifecycle.pendingManagerChangesPastExpiry || workflowLifecycle.legacyTerminalManagerChanges
