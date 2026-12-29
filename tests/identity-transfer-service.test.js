@@ -134,7 +134,7 @@ test("Telegram ID rekey detaches source-authored history and does not delete scr
   assert.ok(!batchStatements.some(item => item.sql.includes("DELETE FROM screenshot_media_messages")));
   assert.ok(!batchStatements.some(item => item.sql.includes("DELETE FROM screenshots")));
 
-  const recipientDetach = batchStatements.find(item => item.sql.includes("UPDATE bank_transactions SET target_telegram_id=NULL,target_query='' WHERE target_telegram_id=? AND actor_telegram_id<>?"));
+  const recipientDetach = batchStatements.find(item => item.sql.includes("UPDATE bank_transactions SET target_telegram_id=NULL,target_query='' WHERE target_telegram_id=? AND actor_telegram_id<>?") && item.values[0] === 100);
   assert.deepEqual(recipientDetach?.values, [100, 100], "transactions owned by other actors must anonymize the source recipient");
   const actorTransfer = batchStatements.find(item => item.sql.includes("UPDATE bank_transactions SET actor_telegram_id=? WHERE actor_telegram_id=?"));
   assert.deepEqual(actorTransfer?.values, [200, 100], "source-owned bank history must follow the replacement account");
