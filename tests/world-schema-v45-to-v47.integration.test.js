@@ -5,11 +5,16 @@ import { initializeWorldTables } from "../bot/src/db/migrations/world-schema.js"
 const nodeMajor = Number(process.versions.node.split(".")[0]);
 const sqliteModule = nodeMajor >= 22 ? await import("node:sqlite") : null;
 
-function createSqliteD1(db) {
+function createSqliteD1(db, { failOnce } = {}) {
+  let failurePending = typeof failOnce === "function";
   function statement(sql, values = []) {
     const prepared = db.prepare(sql);
     return {
       async run() {
+        if (failurePending && failOnce(sql)) {
+          failurePending = false;
+          throw new Error("Injected one-time migration interruption");
+        }
         const result = prepared.run(...values);
         return { success: true, meta: { changes: Number(result.changes || 0) } };
       },
@@ -115,6 +120,18 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
         ('inspector-rating-to-migrate','territory-b',202,'inspector',5,5,5,5,601);
     `);
 
+    const interruptedEnv = {
+      DB: createSqliteD1(db, {
+        failOnce: sql => sql.includes("CREATE TRIGGER IF NOT EXISTS guard_territory_requests_deletion_lock_update"),
+      }),
+    };
+    await assert.rejects(
+      initializeWorldTables(interruptedEnv, dependencies),
+      /Injected one-time migration interruption/,
+    );
+
+    // The trigger was dropped before the injected failure. A retry must
+    // recreate it and finish the migration without losing retained content.
     await initializeWorldTables(env, dependencies);
 
     // v47 must allow detaching an old locked ID while still preventing writes
@@ -122,6 +139,14 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
     db.prepare("INSERT INTO account_deletion_locks(telegram_id,locked_at) VALUES (?,?)").run(101, 700);
     db.prepare("UPDATE territories SET requested_by_id=NULL WHERE id='territory-a'").run();
     db.prepare("UPDATE territory_managers SET granted_by=0 WHERE territory_id='territory-a' AND telegram_id=202").run();
+    assert.throws(
+      () => db.prepare("UPDATE territories SET requested_by_id=101 WHERE id='territory-a'").run(),
+      /account deletion in progress/,
+    );
+    assert.throws(
+      () => db.prepare("UPDATE territory_managers SET granted_by=101 WHERE territory_id='territory-a' AND telegram_id=202").run(),
+      /account deletion in progress/,
+    );
 
     assert.equal(
       db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
