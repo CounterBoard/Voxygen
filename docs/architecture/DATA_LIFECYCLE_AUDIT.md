@@ -116,7 +116,7 @@ These are review signals only. The diagnostics endpoint remains read-only; it do
 - No production database schema has been rebuilt.
 - No legacy column or table has been dropped.
 - No claim is made that the Worker changes are deployed to Cloudflare.
-- The cleanup PR is still awaiting review. Latest CI run #2378 passed 995 of 997 tests. Four new SQLite integration tests cover financial transfer atomicity, insufficient-funds rejection, safe handling of pre-existing `processing` keys, and bank transaction replay without duplicate balance movement. A further regression test confirms unfinished visual-discount operations are not automatically replayed. The account-content, territory-deletion and explicit event-deletion SQLite integration tests passed. The only failures are the two known profile-settings UI assertions. The app build, Worker syntax check and bundle dry-run were skipped because the test step failed, so those checks remain unvalidated for this revision.
+- PR #283 remains open as Draft and has not been merged or deployed. Latest CI run [#2489](https://github.com/CounterBoard/Voxygen/actions/runs/52560121520) passed on commit `1a697cb4194814c1be868e5741fa357536504218`: all 1005 tests passed (0 failed, 0 skipped), frontend build passed, Worker syntax check passed, and Wrangler dry-run bundle passed. This supersedes the historical run #2378 status described in earlier audit notes. The run includes account deletion/rekey, lifecycle migration, diagnostics guidance and financial recipient-reference regression coverage.
 
 ## Next steps
 
