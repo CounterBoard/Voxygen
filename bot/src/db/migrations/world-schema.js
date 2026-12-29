@@ -67,7 +67,7 @@ export async function initializeWorldTables(env, {
        AND newer.telegram_id=old.telegram_id
        AND (newer.created_at>old.created_at OR (newer.created_at=old.created_at AND newer.id>old.id))
     )
-  `).run().catch(error=>console.error('Inspector rating dedupe error:',error));
+  `).run();
   await env.DB.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_inspector_ratings_territory_user ON inspector_ratings(territory_id,telegram_id)`).run();
   try { await env.DB.prepare(`ALTER TABLE comments ADD COLUMN author_mc_nickname TEXT`).run(); } catch(e) { if(!String(e).toLowerCase().includes('duplicate column') && !String(e).toLowerCase().includes('no such table')) throw e; }
   try { await env.DB.prepare(`ALTER TABLE screenshots ADD COLUMN author_mc_nickname TEXT`).run(); } catch(e) { if(!String(e).toLowerCase().includes('duplicate column') && !String(e).toLowerCase().includes('no such table')) throw e; }
@@ -383,12 +383,12 @@ export async function initializeWorldTables(env, {
   // created by the main inspector, so no default item is injected by the backend.
   const legacyMarkerIds=['default-marker-black','default-marker-brown','default-marker-white'];
   const legacyPh=legacyMarkerIds.map(()=>'?').join(',');
-  await env.DB.prepare(`DELETE FROM city_items WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run().catch(()=>{});
-  await env.DB.prepare(`DELETE FROM user_items WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run().catch(()=>{});
-  await env.DB.prepare(`DELETE FROM achievement_awards WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run().catch(()=>{});
-  await env.DB.prepare(`UPDATE city_customization SET marker_item_id=NULL WHERE marker_item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run().catch(()=>{});
-  await env.DB.prepare(`DELETE FROM customization_items WHERE id IN (${legacyPh})`).bind(...legacyMarkerIds).run().catch(()=>{});
-  await cleanupCustomizationCategories(env).catch(error => console.error('Customization tag cleanup error:',error));
+  await env.DB.prepare(`DELETE FROM city_items WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run();
+  await env.DB.prepare(`DELETE FROM user_items WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run();
+  await env.DB.prepare(`DELETE FROM achievement_awards WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run();
+  await env.DB.prepare(`UPDATE city_customization SET marker_item_id=NULL WHERE marker_item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run();
+  await env.DB.prepare(`DELETE FROM customization_items WHERE id IN (${legacyPh})`).bind(...legacyMarkerIds).run();
+  await cleanupCustomizationCategories(env);
 
   // The account directory is also protected: list synchronization and administrative flows must not recreate it during deletion.
   await ensureUserDirectoryTable(env);
