@@ -30,7 +30,21 @@ function createSqliteD1(db, { failOnce } = {}) {
       },
     };
   }
-  return { prepare: sql => statement(sql) };
+  return {
+    prepare: sql => statement(sql),
+    async batch(statements) {
+      db.exec("BEGIN");
+      try {
+        const results = [];
+        for (const item of statements) results.push(await item.run());
+        db.exec("COMMIT");
+        return results;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  };
 }
 
 function migrationDependencies() {
@@ -130,8 +144,10 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
       /Injected one-time migration interruption/,
     );
 
-    // The trigger was dropped before the injected failure. A retry must
-    // recreate it and finish the migration without losing retained content.
+    // D1 batch rollback must preserve the previous trigger if CREATE fails;
+    // no isolate should observe a gap in deletion-lock protection.
+    const requestTriggerSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='guard_territory_requests_deletion_lock_update'").get()?.sql || "";
+    assert.match(requestTriggerSql, /OLD\.requested_by_id/);
     await initializeWorldTables(env, dependencies);
 
     // v47 must allow detaching an old locked ID while still preventing writes
@@ -220,9 +236,8 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
     const mediaColumns = db.prepare("PRAGMA table_info(screenshot_media_messages)").all().map(row => row.name);
     assert.deepEqual(mediaColumns, ["screenshot_id", "chat_id", "message_id", "kind", "created_at"]);
 
-    // Exercise the second replacement trigger independently: reset the marker to
-    // v45 and restore its old predicate, then interrupt after the old trigger is
-    // dropped. A retry must recreate the manager-granter trigger as well.
+    // Exercise the second replacement trigger independently. If CREATE fails
+    // inside its D1 batch, the old predicate must remain installed until retry.
     db.exec(`
       UPDATE voxygen_schema_meta SET value='2026-12-v45' WHERE key='world_schema_version';
       DROP TRIGGER guard_territory_manager_granter_deletion_lock_update;
@@ -240,6 +255,8 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
       initializeWorldTables(secondTriggerInterruptedEnv, dependencies),
       /Injected one-time migration interruption/,
     );
+    const granterTriggerSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='guard_territory_manager_granter_deletion_lock_update'").get()?.sql || "";
+    assert.match(granterTriggerSql, /OLD\.granted_by/);
     await initializeWorldTables(env, dependencies);
     assert.equal(
       db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
