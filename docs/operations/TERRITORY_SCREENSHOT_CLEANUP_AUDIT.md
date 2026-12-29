@@ -57,7 +57,9 @@ Existing tests cover these layers:
 - `tests/screenshot-media-service.test.js`: verifies all known messages are attempted; failed Telegram deletions retain pointers; confirmed deletion and the explicit already-absent response clear pointers; pointer cleanup failures are counted; one failed screenshot does not stop later IDs.
 - `tests/d1-diagnostics-service.test.js`: covers aggregate screenshot-media lifecycle diagnostics and read-only behavior.
 
-**Coverage gap:** the territory integration test stubs `deleteScreenshotMediaForIds`; it does not yet compose the real media service with the SQLite fixture to prove end-to-end that a failed Telegram deletion after territory deletion leaves the orphan reference visible to the diagnostics query. The media-service unit tests prove pointer retention separately, and the diagnostics tests prove orphan detection separately, but the complete combined path is not a single integration test.
+**Coverage status: closed on the current PR head.** The added test `composed territory deletion retains failed Telegram media references for read-only diagnostics` now composes the actual territory deletion service, the real screenshot media service, an isolated SQLite D1 adapter, a simulated Telegram `deleteMessage` failure, and the real read-only D1 diagnostics service. It verifies that the territory and screenshot rows are deleted, the failed Telegram source reference remains, and diagnostics reports one orphan storage reference without deleting it. This closes the previously identified end-to-end coverage gap for the simulated 48-hour deletion rejection path.
+
+The test does not exercise a live Telegram chat or Cloudflare D1; those remain outside the approved test boundary.
 
 ## Risk assessment
 
