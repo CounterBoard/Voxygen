@@ -236,7 +236,10 @@ test("D1 diagnostics reports event, request and screenshot retention metadata wi
     available:true,totalRows:8,orphanScreenshotRows:3,
     byKind:{storage:{rows:3,orphanScreenshotRows:1},moderation:{rows:5,orphanScreenshotRows:2}},
   });
-  assert.ok(report.summary.findings.some(item=>item.code==="SCREENSHOT_MEDIA_REFERENCES_NEED_REVIEW"));
+  const screenshotMediaFinding=report.summary.findings.find(item=>item.code==="SCREENSHOT_MEDIA_REFERENCES_NEED_REVIEW");
+  assert.ok(screenshotMediaFinding);
+  assert.match(screenshotMediaFinding.recommendation,/отдельного операторского retry-действия сейчас нет/i);
+  assert.match(screenshotMediaFinding.recommendation,/не удалять их/i);
   assert.ok(report.summary.findings.some(item => item.code === "EVENTS_OVERDUE_FOR_PURGE"));
   const completedRequestFinding = report.summary.findings.find(item => item.code === "COMPLETED_EVENT_REQUESTS_WITHOUT_EVENT");
   assert.ok(completedRequestFinding);
