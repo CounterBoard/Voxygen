@@ -84,6 +84,18 @@ In the isolated database only, test controlled failure points with a disposable 
 
 Never inject failures into production. Do not simulate recovery by manually advancing the schema marker.
 
+### 6.1 What the current automated SQLite fixture does and does not prove
+
+The current `tests/world-schema-v45-to-v47.integration.test.js` exercises the real migration function against an in-memory SQLite adapter. It currently verifies:
+
+- rollback and retry for the `territories.requested_by_id` deletion-lock trigger replacement;
+- rollback and retry for the `territory_managers.granted_by` deletion-lock trigger replacement;
+- a checked legacy-cleanup interruption leaves the schema marker at v45, followed by a successful retry;
+- nickname backfills and preservation of existing comments, screenshots, replies and city-membership rows;
+- player-rating preservation, inspector-rating migration, and creation/columns of `screenshot_media_messages`.
+
+It does **not** currently inject failures into `city_memberships_multi` staging/recovery states, and it does **not** explicitly run/assert a second initialization as an idempotency test. Those remain staging-validation requirements; do not describe them as covered by the current automated fixture. The fixture is also current-schema-derived rather than an exact historical v45 dump, as noted above.
+
 ## 7. Post-migration functional smoke tests
 
 Using only synthetic accounts, verify:
