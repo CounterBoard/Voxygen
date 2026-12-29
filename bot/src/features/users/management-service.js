@@ -244,9 +244,11 @@ async function purgeLegacyRemovedUsers(env) {
     try{
       await env.DB.prepare(`INSERT OR IGNORE INTO account_deletion_locks(telegram_id,locked_at,reason) VALUES(?,?,'legacy_purge')`).bind(tid,Date.now()).run();
       await removeManagedUserRelations(env,tid);
-      await env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(tid).run();
-      await env.DB.prepare(`DELETE FROM user_directory WHERE telegram_id=?`).bind(tid).run();
-      await env.DB.prepare(`DELETE FROM account_deletion_locks WHERE telegram_id=?`).bind(tid).run();
+      await env.DB.batch([
+        env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(tid),
+        env.DB.prepare(`DELETE FROM user_directory WHERE telegram_id=?`).bind(tid),
+        env.DB.prepare(`DELETE FROM account_deletion_locks WHERE telegram_id=?`).bind(tid),
+      ]);
     }catch(error){console.error('Legacy removed user cleanup error:',tid,error)}
   }
 }
@@ -269,12 +271,12 @@ async function deleteManagedUser(request, env, userDirectoryId) {
     let deletionStage='relation_cleanup';
     try {
       await removeManagedUserRelations(env,tid);
-      deletionStage='delete_user_profile';
-      await env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(tid).run();
-      deletionStage='delete_user_directory';
-      await env.DB.prepare(`DELETE FROM user_directory WHERE id=?`).bind(userDirectoryId).run();
-      deletionStage='release_deletion_lock';
-      await env.DB.prepare(`DELETE FROM account_deletion_locks WHERE telegram_id=?`).bind(tid).run();
+      deletionStage='finalize_account_deletion';
+      await env.DB.batch([
+        env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(tid),
+        env.DB.prepare(`DELETE FROM user_directory WHERE id=?`).bind(userDirectoryId),
+        env.DB.prepare(`DELETE FROM account_deletion_locks WHERE telegram_id=?`).bind(tid),
+      ]);
       return json({ok:true,telegram_id:tid});
     } catch(error) {
       const errorMessage=String(error?.message||error);
