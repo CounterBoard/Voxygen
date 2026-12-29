@@ -3,7 +3,7 @@
 **Status:** operator procedure prepared; no automated recovery is implemented  
 **Scope:** `account_deletion_locks` in Cloudflare D1  
 **Related code:** `bot/src/features/users/management-service.js`, `bot/src/features/diagnostics/d1-diagnostics.js`, `bot/src/db/migrations/world-schema.js`  
-**Related diagnostics:** `docs/features/ADMIN_DIAGNOSTICS.md` and `docs/operations/READ_ONLY_RECOVERY_QUERIES.sql`
+**Related diagnostics:** `docs/features/ADMIN_DIAGNOSTICS.md` and `docs/operations/ACCOUNT_DELETION_LOCK_TRIAGE.sql`
 
 ## 1. Purpose and safety boundary
 
