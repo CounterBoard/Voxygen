@@ -148,6 +148,33 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
       /account deletion in progress/,
     );
 
+    // A failed legacy cleanup must also leave the old version marker in place.
+    // The operation is safe to retry after earlier DDL and data updates succeeded.
+    db.prepare("UPDATE voxygen_schema_meta SET value='2026-12-v45' WHERE key='world_schema_version'").run();
+    let cleanupFailurePending = true;
+    const cleanupInterruptedDependencies = {
+      ...dependencies,
+      cleanupCustomizationCategories: async () => {
+        if (cleanupFailurePending) {
+          cleanupFailurePending = false;
+          throw new Error("Injected one-time category cleanup interruption");
+        }
+      },
+    };
+    await assert.rejects(
+      initializeWorldTables(env, cleanupInterruptedDependencies),
+      /Injected one-time category cleanup interruption/,
+    );
+    assert.equal(
+      db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
+      "2026-12-v45",
+    );
+    await initializeWorldTables(env, dependencies);
+    assert.equal(
+      db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
+      "2026-12-v47",
+    );
+
     assert.equal(
       db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
       "2026-12-v47",
