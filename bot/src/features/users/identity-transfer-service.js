@@ -201,8 +201,12 @@ async function rekeyManagedUserId(env,{oldId,newId,username,nickname,xuid,skinTe
   statements.push(env.DB.prepare(`UPDATE user_items SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE user_currency SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE financial_operations SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
+  // A transaction initiated by another account must not keep identifying the source
+  // account as its recipient after rekey. Anonymize that target reference; only
+  // source-actor transactions follow the new ID (including a self-target reference).
+  statements.push(env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=NULL,target_query='' WHERE target_telegram_id=? AND actor_telegram_id<>?`).bind(oldTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE bank_transactions SET actor_telegram_id=? WHERE actor_telegram_id=?`).bind(newTid,oldTid));
-  statements.push(env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=? WHERE target_telegram_id=?`).bind(newTid,oldTid));
+  statements.push(env.DB.prepare(`UPDATE bank_transactions SET target_telegram_id=? WHERE target_telegram_id=? AND actor_telegram_id=?`).bind(newTid,oldTid,newTid));
   statements.push(env.DB.prepare(`UPDATE gem_spend_log SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE visual_discount_operations SET actor_telegram_id=? WHERE actor_telegram_id=?`).bind(newTid,oldTid));
   statements.push(env.DB.prepare(`UPDATE user_preferences SET telegram_id=? WHERE telegram_id=?`).bind(newTid,oldTid));
