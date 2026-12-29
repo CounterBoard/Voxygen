@@ -192,6 +192,37 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
     assert.ok(mediaTable, "v47 must create screenshot_media_messages");
     const mediaColumns = db.prepare("PRAGMA table_info(screenshot_media_messages)").all().map(row => row.name);
     assert.deepEqual(mediaColumns, ["screenshot_id", "chat_id", "message_id", "kind", "created_at"]);
+
+    // Exercise the second replacement trigger independently: reset the marker to
+    // v45 and restore its old predicate, then interrupt after the old trigger is
+    // dropped. A retry must recreate the manager-granter trigger as well.
+    db.exec(`
+      UPDATE voxygen_schema_meta SET value='2026-12-v45' WHERE key='world_schema_version';
+      DROP TRIGGER guard_territory_manager_granter_deletion_lock_update;
+      CREATE TRIGGER guard_territory_manager_granter_deletion_lock_update
+        BEFORE UPDATE OF granted_by ON territory_managers
+        WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.granted_by OR telegram_id=NEW.granted_by)
+        BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END;
+    `);
+    const secondTriggerInterruptedEnv = {
+      DB: createSqliteD1(db, {
+        failOnce: sql => sql.includes("CREATE TRIGGER IF NOT EXISTS guard_territory_manager_granter_deletion_lock_update"),
+      }),
+    };
+    await assert.rejects(
+      initializeWorldTables(secondTriggerInterruptedEnv, dependencies),
+      /Injected one-time migration interruption/,
+    );
+    await initializeWorldTables(env, dependencies);
+    assert.equal(
+      db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
+      "2026-12-v47",
+    );
+    db.prepare("UPDATE territory_managers SET granted_by=0 WHERE territory_id='territory-a' AND telegram_id=202").run();
+    assert.throws(
+      () => db.prepare("UPDATE territory_managers SET granted_by=101 WHERE territory_id='territory-a' AND telegram_id=202").run(),
+      /account deletion in progress/,
+    );
   } finally {
     db.close();
   }
