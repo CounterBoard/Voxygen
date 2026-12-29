@@ -502,10 +502,12 @@ export async function initializeWorldTables(env, {
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_requests_deletion_lock_insert
     BEFORE INSERT ON territories WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.requested_by_id)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
-  await env.DB.prepare(`DROP TRIGGER IF EXISTS guard_territory_requests_deletion_lock_update`).run();
-  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_requests_deletion_lock_update
-    BEFORE UPDATE OF requested_by_id ON territories WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.requested_by_id)
-    BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
+  await env.DB.batch([
+    env.DB.prepare(`DROP TRIGGER IF EXISTS guard_territory_requests_deletion_lock_update`),
+    env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_requests_deletion_lock_update
+      BEFORE UPDATE OF requested_by_id ON territories WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.requested_by_id)
+      BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`),
+  ]);
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_ratings_deletion_lock_insert
     BEFORE INSERT ON ratings WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.telegram_id)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
@@ -536,10 +538,12 @@ export async function initializeWorldTables(env, {
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_manager_granter_deletion_lock_insert
     BEFORE INSERT ON territory_managers WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.granted_by)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
-  await env.DB.prepare(`DROP TRIGGER IF EXISTS guard_territory_manager_granter_deletion_lock_update`).run();
-  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_manager_granter_deletion_lock_update
-    BEFORE UPDATE OF granted_by ON territory_managers WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.granted_by)
-    BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
+  await env.DB.batch([
+    env.DB.prepare(`DROP TRIGGER IF EXISTS guard_territory_manager_granter_deletion_lock_update`),
+    env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_manager_granter_deletion_lock_update
+      BEFORE UPDATE OF granted_by ON territory_managers WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.granted_by)
+      BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`),
+  ]);
 
   // Indexes used by the most common initial-screen and detail queries.
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_territories_status_created_at ON territories(status,created_at DESC)`).run();
