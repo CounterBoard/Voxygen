@@ -48,7 +48,7 @@ The manager copies are retained after approval/rejection; final moderation remov
 - A Telegram-confirmed deletion, or Telegram's specific `message to delete not found` response, allows the corresponding D1 pointer to be removed.
 - A failed Telegram deletion retains its pointer. This includes Telegram's age-limit rejection and other API/network failures.
 - A D1 pointer-cleanup failure is counted as a failure and leaves the pointer available for later review.
-- The current service has retry-capable functions, but there is no scheduled retry job. A future/manual retry can re-attempt deletion using retained coordinates; it cannot guarantee deletion when Telegram's API no longer permits it.
+- The service contains internal deletion routines that are called by the existing screenshot/territory cleanup workflows. Retained coordinates make another attempt technically possible, but there is no dedicated operator/admin retry endpoint, protected UI action, or scheduled retry job. Diagnostics are read-only and do not initiate Telegram calls. Therefore, the current product has no supported manual retry procedure; any such action requires a separately designed and approved workflow. Even a future retry cannot guarantee deletion when Telegram's API no longer permits it.
 - Rejected screenshots remain stored and inaccessible through the public image route. Their media and references are intentionally retained as moderation history.
 - Account deletion and Telegram-ID rekey preserve screenshot rows, Telegram media, and tracked references; they detach author identity instead of cleaning up media.
 
@@ -75,7 +75,7 @@ These tests use synthetic fixtures. They do not prove that production Telegram m
 
 1. Keep all current screenshot references and `file_id` values unchanged.
 2. If operationally needed, perform a separately approved read-only aggregate assessment of screenshot rows and media-reference coverage. Do not expose Telegram IDs or Base64 payloads in chat or logs.
-3. If manual cleanup/retry is later approved, use retained references only for the specific Telegram delete/edit operations they support; preserve references on unconfirmed outcomes.
+3. Do not treat the diagnostic finding as an instruction to retry: no supported operator retry action currently exists. If manual cleanup/retry is later approved, add a separately authorized workflow that uses retained references only for the Telegram delete/edit operations they support; preserve references on unconfirmed outcomes.
 4. Before any bot-token or bot-identity replacement, prepare a separate continuity plan and test it with synthetic/non-production data.
 5. Keep the existing no-scheduled-retry limitation explicit until a safe, rate-limited retry policy, observability and age/permission handling are designed and tested.
 
