@@ -102,6 +102,7 @@
 | [UNSLOP_REFERENCE.md](design-system/UNSLOP_REFERENCE.md) | Методика Unslop: девять проходов визуального ревью и правила адаптации без потери идентичности Voxygen |
 | [MATERIAL_3_SKILL_REFERENCE.md](design-system/MATERIAL_3_SKILL_REFERENCE.md) | Анализ Material 3 Skill: токены, компоненты, адаптивность и accessibility с границами применимости для React Mini App |
 | [VISUAL_AUDIT.md](design-system/VISUAL_AUDIT.md) | Результаты анализа 21 скриншота и исходного кода: подтверждённые наблюдения, риски, непроверенные состояния и приоритеты |
+| [VISUAL_UPGRADE_BLUEPRINT.md](design-system/VISUAL_UPGRADE_BLUEPRINT.md) | Поэтапный план большого визуального обновления: этапы, экранные направления, критерии готовности и границы scope |
 | [THEME_ARCHITECTURE.md](design-system/THEME_ARCHITECTURE.md) | Каталог тем, runtime-разрешение и структура token packs |
 | [THEME_AUTHORING_GUIDE.md](design-system/THEME_AUTHORING_GUIDE.md) | Практический процесс создания и публикации темы |
 | [THEME_TOKEN_REFERENCE.md](design-system/THEME_TOKEN_REFERENCE.md) | Индекс CSS theme tokens; фактический источник значений — CSS |
