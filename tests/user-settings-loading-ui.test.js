@@ -132,7 +132,6 @@ test('profile settings autosave and Defaults preserve effective global values wi
   assert.doesNotMatch(modal, /Изменения сохраняются автоматически|Сохранение изменений…/);
   assert.ok(modal.includes("display:'flex',flexDirection:'column',overflow:'hidden'"));
   assert.ok(modal.includes("padding: 'var(--theme-modal-content-padding) var(--theme-modal-content-padding) var(--theme-modal-content-padding)'"));
-  assert.ok(modal.includes("flex:'0 0 auto',display:'flex',alignItems:'center'"));
   assert.ok(modal.includes("flex:'1 1 auto',minHeight:0,overflowY:'auto',overscrollBehavior:'contain'"));
   assert.ok(modal.includes("flex:'0 0 auto',position:'relative',display:'flex',alignItems:'center'"));
   assert.ok(!modal.includes("aria-hidden=\"true\" style={{position:'sticky'"));

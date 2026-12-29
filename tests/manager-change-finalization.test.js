@@ -93,12 +93,13 @@ test("manager vote insertion rejects invalid Telegram IDs before touching D1", a
 
 
 function createFinalizationHarness({ request, yes, total }) {
-  const state = { request: { ...request }, yes, total, applyCalls: 0, telegramCalls: [] };
+  const state = { request: { ...request }, yes, total, applyCalls: 0, telegramCalls: [], workflowDeleted: false };
   const DB = {
     prepare(sql) {
       return {
         bind(...values) {
           return {
+            sql: String(sql),
             async first() {
               if (sql.includes("FROM manager_change_requests") && sql.includes("status='finalizing'") && sql.includes("finalizing_at=?")) {
                 return state.request.status === "finalizing" && state.request.finalizing_at === values[1]
@@ -133,6 +134,11 @@ function createFinalizationHarness({ request, yes, total }) {
           };
         },
       };
+    },
+    async batch(statements) {
+      state.workflowDeleted = statements.some(item => item.sql?.includes("DELETE FROM manager_change_votes"))
+        && statements.some(item => item.sql?.includes("DELETE FROM manager_change_requests"));
+      return statements.map(() => ({ meta: { changes: 1 } }));
     },
   };
   const service = createManagerChangeVotingService({
@@ -183,4 +189,5 @@ test("stored manager majority threshold approves when all required additional vo
   assert.equal(result.status, "approved");
   assert.equal(h.state.request.status, "approved");
   assert.equal(h.state.applyCalls, 1);
+  assert.equal(h.state.workflowDeleted, true);
 });

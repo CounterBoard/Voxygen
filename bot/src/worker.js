@@ -39,6 +39,7 @@ import { cleanupCustomizationCategories } from './features/customization/categor
 import { createManagerChangeService } from './features/territories/manager-change-service.js';
 import { createTerritoryFeedbackService } from './features/territories/feedback-service.js';
 import { createTerritoryScreenshotsService } from './features/territories/screenshots-service.js';
+import { createScreenshotMediaService } from './features/territories/screenshot-media-service.js';
 import { createTerritoryMembershipService } from './features/territories/membership-service.js';
 import { createTerritoryRecruitmentService } from './features/territories/recruitment-service.js';
 import { createTerritoryReadService } from './features/territories/read-service.js';
@@ -59,6 +60,7 @@ import { getD1Diagnostics } from './features/diagnostics/d1-diagnostics.js';
 import { createHealthService } from './features/diagnostics/health-service.js';
 import { createApiRouter } from './http/router.js';
 import { createScheduledHandler } from './scheduler.js';
+import { createStorageLifecycleCleanupService } from './features/storage/lifecycle-cleanup-service.js';
 import { createWorldMapReadService } from './features/world-map/read-service.js';
 import { createWorldMapPublishService } from './features/world-map/publish-service.js';
 import { getAdminGlobalSettings, saveAdminGlobalSetting } from './features/admin-tools/global-settings.js';
@@ -117,6 +119,14 @@ const {
   requireMainInspector,
   isTerritoryManager,
 } = createPermissions({ getCurrentUser, json, ensureWorldTables });
+
+const {
+  saveScreenshotWithMediaMessages,
+  deleteScreenshotMediaMessages,
+  removeScreenshotModerationButtons,
+  deleteTelegramScreenshotMessages,
+  deleteScreenshotMediaForIds,
+} = createScreenshotMediaService({ telegram });
 
 const { listInspectors, addInspector, removeInspector } = createInspectorManagementService({
   requireMainInspector,
@@ -286,10 +296,13 @@ const {
   rekeyManagedUserId,
   buildStaleDestinationOwnerTransferStatements,
 } = createIdentityTransferService({
+  ensureWorldTables,
   ensureRecruitmentTable,
   ensureManagerChangeTables,
+  ensureApprovalSessionsTable,
   ensureUserPreferenceTables,
   ensureEventsTables,
+  ensureGlobalSettingsTable,
   normalizeUsername,
   reconcileTerritoryVisualEquipment,
 });
@@ -395,6 +408,10 @@ const {
   telegram,
   telegramMultipart,
   telegramFile,
+  saveScreenshotWithMediaMessages,
+  deleteScreenshotMediaMessages,
+  removeScreenshotModerationButtons,
+  deleteTelegramScreenshotMessages,
   evaluateAchievementsForTerritory,
   ensureUserPreferenceTables,
   sendTerritoryNotificationToUser,
@@ -491,13 +508,15 @@ const {
 const {
   completeRequiredAccountCleanup,
   transferTerritoryOwnerAfterAccountRemoval,
-  preserveAccountHistoryAuthor,
+  removeAccountUserContent,
   removeManagedUserRelations,
 } = createAccountCleanupService({
   ensureWorldTables,
   ensureManagerChangeTables,
+  ensureApprovalSessionsTable,
   ensureUserPreferenceTables,
   ensureEventsTables,
+  ensureGlobalSettingsTable,
   hideRecruitmentIfContactLost,
   reconcileTerritoryVisualEquipment,
 });
@@ -617,6 +636,7 @@ const {
   requireUser,
   requireMainInspector,
   ensureWorldTables,
+  ensureEventsTables,
   ensureManagerChangeTables,
   ensureApprovalSessionsTable,
   isTerritoryManager,
@@ -628,6 +648,7 @@ const {
   formatTelegramNickname,
   normalizeUsername,
   json,
+  deleteScreenshotMediaForIds,
   hideRecruitmentIfContactLost,
   ensureFirstCityMarker,
   evaluateAchievementsForTerritory,
@@ -760,7 +781,13 @@ const apiRouter = createApiRouter({
   webhook,
 });
 
+const { cleanupExpiredStorageRows } = createStorageLifecycleCleanupService({
+  ensureWorldTables,
+  ensureEventsTables,
+});
+
 const scheduledHandler = createScheduledHandler({
+  cleanupExpiredStorageRows,
   deliverEventReminders,
   purgeExpiredEvents,
   expireManagerChangeRequests,
@@ -840,4 +867,4 @@ export default {
   },
 };
 
-export { formatGemWithdrawalBankerNotification, applyManagerChange, verifyInitData, parseGemWithdrawalCommand, parseBankCommand, parseVisualDiscountCommand,  eventDateExceedsTwoMonths, addUtcCalendarMonths, calculateDiscountedPrice, parseVisualInventoryCandidates, isPrivateBankerMessage, applyBankBalanceChange, executeIdempotentFinancialTransfer, isTerritoryManager, isEligibleManagerChangeVoter, territoryCanUseVisual, completeRequiredAccountCleanup, claimManagerChangeFinalization, recordManagerChangeVote, transferTerritoryOwnerAfterAccountRemoval, buildStaleDestinationOwnerTransferStatements, preserveAccountHistoryAuthor, buildOrphanedOwnerRepairStatement, buildUnclaimedOwnerRepairStatement };
+export { formatGemWithdrawalBankerNotification, applyManagerChange, verifyInitData, parseGemWithdrawalCommand, parseBankCommand, parseVisualDiscountCommand,  eventDateExceedsTwoMonths, addUtcCalendarMonths, calculateDiscountedPrice, parseVisualInventoryCandidates, isPrivateBankerMessage, applyBankBalanceChange, executeIdempotentFinancialTransfer, isTerritoryManager, isEligibleManagerChangeVoter, territoryCanUseVisual, completeRequiredAccountCleanup, claimManagerChangeFinalization, recordManagerChangeVote, transferTerritoryOwnerAfterAccountRemoval, removeAccountUserContent, buildStaleDestinationOwnerTransferStatements, buildOrphanedOwnerRepairStatement, buildUnclaimedOwnerRepairStatement };

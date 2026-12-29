@@ -143,7 +143,7 @@ async function updateManagedUser(request, env, userDirectoryId) {
     if(existingUser)statements.push(env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(requestedTelegramId));
     statements.push(env.DB.prepare(`INSERT INTO users (telegram_id,telegram_username,mc_nickname,status,created_at,xuid,skin_texture_id) VALUES (?,?,?,?,?,?,?)`).bind(requestedTelegramId,username,nickname,'verified',now,xuid,textureId));
     statements.push(env.DB.prepare(`INSERT INTO user_directory (id,telegram_id,telegram_username,mc_nickname,auto_linked,hidden,created_at,updated_at) VALUES (?,?,?,?,0,0,?,?)`).bind(directoryId,requestedTelegramId,username,nickname,now,now));
-    statements.push(env.DB.prepare(`UPDATE pre_registered_users SET hidden=1,updated_at=? WHERE id=?`).bind(now,userDirectoryId));
+    statements.push(env.DB.prepare(`DELETE FROM pre_registered_users WHERE id=?`).bind(userDirectoryId));
     try{await env.DB.batch(statements)}catch(error){
       if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
       if(/mc_nickname already claimed|UNIQUE constraint failed: users\.mc_nickname/i.test(String(error?.message||error)))return json({ok:false,error:'Этот Minecraft никнейм уже привязан к другому аккаунту'},409);
@@ -244,9 +244,11 @@ async function purgeLegacyRemovedUsers(env) {
     try{
       await env.DB.prepare(`INSERT OR IGNORE INTO account_deletion_locks(telegram_id,locked_at,reason) VALUES(?,?,'legacy_purge')`).bind(tid,Date.now()).run();
       await removeManagedUserRelations(env,tid);
-      await env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(tid).run();
-      await env.DB.prepare(`DELETE FROM user_directory WHERE telegram_id=?`).bind(tid).run();
-      await env.DB.prepare(`DELETE FROM account_deletion_locks WHERE telegram_id=?`).bind(tid).run();
+      await env.DB.batch([
+        env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(tid),
+        env.DB.prepare(`DELETE FROM user_directory WHERE telegram_id=?`).bind(tid),
+        env.DB.prepare(`DELETE FROM account_deletion_locks WHERE telegram_id=?`).bind(tid),
+      ]);
     }catch(error){console.error('Legacy removed user cleanup error:',tid,error)}
   }
 }
@@ -269,12 +271,12 @@ async function deleteManagedUser(request, env, userDirectoryId) {
     let deletionStage='relation_cleanup';
     try {
       await removeManagedUserRelations(env,tid);
-      deletionStage='delete_user_profile';
-      await env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(tid).run();
-      deletionStage='delete_user_directory';
-      await env.DB.prepare(`DELETE FROM user_directory WHERE id=?`).bind(userDirectoryId).run();
-      deletionStage='release_deletion_lock';
-      await env.DB.prepare(`DELETE FROM account_deletion_locks WHERE telegram_id=?`).bind(tid).run();
+      deletionStage='finalize_account_deletion';
+      await env.DB.batch([
+        env.DB.prepare(`DELETE FROM users WHERE telegram_id=?`).bind(tid),
+        env.DB.prepare(`DELETE FROM user_directory WHERE id=?`).bind(userDirectoryId),
+        env.DB.prepare(`DELETE FROM account_deletion_locks WHERE telegram_id=?`).bind(tid),
+      ]);
       return json({ok:true,telegram_id:tid});
     } catch(error) {
       const errorMessage=String(error?.message||error);
@@ -285,7 +287,7 @@ async function deleteManagedUser(request, env, userDirectoryId) {
     }
   }
   const pre=await env.DB.prepare(`SELECT id FROM pre_registered_users WHERE id=? AND hidden=0 LIMIT 1`).bind(userDirectoryId).first();
-  if(pre){await env.DB.prepare(`UPDATE pre_registered_users SET hidden=1,updated_at=? WHERE id=?`).bind(Date.now(),userDirectoryId).run();return json({ok:true})}
+  if(pre){await env.DB.prepare(`DELETE FROM pre_registered_users WHERE id=?`).bind(userDirectoryId).run();return json({ok:true})}
   return json({ok:false,error:'Пользователь не найден'},404);
 }
 

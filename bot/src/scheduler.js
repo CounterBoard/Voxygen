@@ -2,6 +2,7 @@ export function createScheduledHandler({
   deliverEventReminders,
   purgeExpiredEvents,
   expireManagerChangeRequests,
+  cleanupExpiredStorageRows,
   deliverPendingInviteNotifications,
 } = {}) {
   return async function scheduled(controller, env, ctx) {
@@ -27,6 +28,15 @@ export function createScheduledHandler({
           if(finalized)console.log(JSON.stringify({event:'manager_change_requests_expired',count:finalized}));
         } catch (error) {
           console.error(JSON.stringify({event:'manager_change_expiry_failed',code:'MANAGER_CHANGE_EXPIRY_FAILED',message:String(error?.message||error).slice(0,180)}));
+          scheduledError=scheduledError||error;
+        }
+        try {
+          if(cleanupExpiredStorageRows){
+            const result=await cleanupExpiredStorageRows(env,now);
+            if(result?.total)console.log(JSON.stringify({event:'storage_lifecycle_cleanup_completed',...result.deleted}));
+          }
+        } catch (error) {
+          console.error(JSON.stringify({event:'storage_lifecycle_cleanup_failed',code:'STORAGE_LIFECYCLE_CLEANUP_FAILED',message:String(error?.message||error).slice(0,180)}));
           scheduledError=scheduledError||error;
         }
         try {

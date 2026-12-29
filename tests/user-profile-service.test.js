@@ -26,6 +26,23 @@ test("profile loading keeps external skin and owner-repair work off the response
   assert.ok(profileService.includes("skinCheckDue"));
 });
 
+test("profile API includes account creation timestamp for browser operation generation", () => {
+  assert.match(profileService, /SELECT telegram_id, telegram_username, mc_nickname, status, xuid, skin_texture_id, skin_checked_at, created_at FROM users/);
+  assert.match(profileService, /profile:profile\|\|null/);
+});
+
+test("frontend profile state keeps account creation generation for regular and inspector accounts", async () => {
+  const frontend = await readFile(new URL("../src/features/profile/useTelegramProfile.js", import.meta.url), "utf8");
+  assert.match(frontend, /createdAt: Number\(data\.accountCreatedAt \?\? data\.profile\.created_at\)/);
+  assert.match(frontend, /createdAt: Number\(data\.accountCreatedAt\) \|\| null/);
+  assert.match(frontend, /accountGeneration: data.accountGeneration/);
+});
+
+test("profile API exposes a creation timestamp for inspector-only accounts", () => {
+  assert.match(profileService, /SELECT created_at FROM inspectors WHERE telegram_id=\? LIMIT 1/);
+  assert.match(profileService, /accountCreatedAt,accountGeneration,profile:profile\|\|null/);
+});
+
 test("Worker composes profile and Telegram username synchronization through the feature boundary", () => {
   assert.ok(worker.includes("createUserProfileService"));
   assert.ok(worker.includes("syncTelegramUsernameEverywhere,"));

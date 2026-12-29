@@ -29,6 +29,20 @@ test('event create, inline edit and management date-limit toasts all use event r
   assert.doesNotMatch(events, /<FixedToast key=\{/);
 });
 
+test('event creation keys are scoped to the current account incarnation and sent to the server', () => {
+  const screenStart = events.indexOf('export function EventsScreen(');
+  const createStart = events.indexOf('function ProfileEventCreateForm(', screenStart);
+  const screen = events.slice(screenStart, createStart);
+  const formEnd = events.indexOf('function EventInlineEditor(', createStart);
+  const form = events.slice(createStart, formEnd);
+  assert.match(screen, /accountGeneration = null/);
+  assert.match(screen, /accountGeneration=\{accountGeneration\}/);
+  assert.match(form, /requestAccountGeneration/);
+  assert.match(form, /event:\$\{generation\}:/);
+  assert.match(form, /String\(form\.requestAccountGeneration\)!==accountGenerationValue/);
+  assert.match(form, /accountGeneration:accountGenerationValue/);
+});
+
 test('event creation success can repeat with the same text and still restarts its toast', () => {
   const start = events.indexOf('function ProfileEventCreateForm(');
   const end = events.indexOf('function EventInlineEditor(', start);

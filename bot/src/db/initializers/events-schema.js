@@ -53,6 +53,7 @@ export async function initializeEventsTables(env, ensureWorldTables) {
     request_key TEXT NOT NULL,
     event_id TEXT NOT NULL,
     payload_hash TEXT,
+    expires_at INTEGER,
     status TEXT NOT NULL DEFAULT 'processing',
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -64,9 +65,37 @@ export async function initializeEventsTables(env, ensureWorldTables) {
     try { await env.DB.prepare(`ALTER TABLE event_create_requests ADD COLUMN payload_hash TEXT`).run(); }
     catch (error) { if (!String(error).toLowerCase().includes('duplicate column')) throw error; }
   }
+  if (!requestColumnNames.has('expires_at')) {
+    try { await env.DB.prepare(`ALTER TABLE event_create_requests ADD COLUMN expires_at INTEGER`).run(); }
+    catch (error) { if (!String(error).toLowerCase().includes('duplicate column')) throw error; }
+  }
+  // Older reservations predate the explicit expiry column. Give them a conservative
+  // one-day retry horizon; new rows use the remaining lifetime of verified Telegram initData.
+  await env.DB.prepare(`UPDATE event_create_requests SET expires_at=created_at+? WHERE expires_at IS NULL`)
+    .bind(24 * 60 * 60 * 1000 + 60 * 1000).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_event_create_requests_created ON event_create_requests(created_at)`).run();
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_event_create_requests_expires ON event_create_requests(expires_at)`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_insert BEFORE INSERT ON events WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.created_by) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
-  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_update BEFORE UPDATE ON events WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.created_by OR telegram_id=NEW.created_by) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
+  // This guard changed from checking OLD + NEW creator IDs to checking NEW only,
+  // so account cleanup can detach a retained event from a deleting creator. Apply
+  // this DDL migration once per database, not on every cold Worker isolate.
+  const eventCreatorGuardVersion = await env.DB.prepare(`
+    SELECT value FROM voxygen_schema_meta
+    WHERE key='event_creator_deletion_guard_version' LIMIT 1
+  `).first();
+  if (String(eventCreatorGuardVersion?.value || '') !== '1') {
+    await env.DB.batch([
+      env.DB.prepare(`DROP TRIGGER IF EXISTS guard_events_deletion_lock_update`),
+      env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_events_deletion_lock_update
+        BEFORE UPDATE ON events
+        WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.created_by)
+        BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`),
+    ]);
+    await env.DB.prepare(`INSERT INTO voxygen_schema_meta(key,value,updated_at)
+      VALUES('event_creator_deletion_guard_version','1',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`)
+      .bind(Date.now()).run();
+  }
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_event_reminders_deletion_lock_insert BEFORE INSERT ON event_reminders WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.telegram_id) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_event_reminders_deletion_lock_update BEFORE UPDATE ON event_reminders WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.telegram_id OR telegram_id=NEW.telegram_id) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_event_create_requests_deletion_lock_insert BEFORE INSERT ON event_create_requests WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.telegram_id) BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();

@@ -141,6 +141,8 @@ test("review listing keeps the reply field normalized for the frontend", async (
   const h = harness({ comments: [{ id: "comment-1", reply_text: "Thanks" }, { id: "comment-2", reply_text: null }] });
   const result = await h.getComments(request({}), h.env, new URL("https://example.test/api/comments?territoryId=city-1"));
   assert.deepEqual(result.body.comments.map(x => x.reply), ["Thanks", null]);
+  assert.match(h.calls.sql.find(query => query.method === "all").sql, /reply_author_mc_nickname/);
+  assert.match(h.calls.sql.find(query => query.method === "all").sql, /LEFT JOIN user_directory rd/);
   assert.equal(h.calls.ensured, 1);
 });
 
@@ -157,6 +159,8 @@ test("manager reply insertion rechecks verified manager rights in the write stat
   assert.match(insert.sql, /u.status='verified'/);
   assert.match(insert.sql, /t.status='approved'/);
   assert.match(insert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
+  assert.match(insert.sql, /author_mc_nickname/);
+  assert.deepEqual(insert.values.slice(0, 5), ["comment-1", 44, "Steve", "Thanks", insert.values[4]]);
   assert.deepEqual(insert.values.slice(-2), [44, "comment-1"]);
 });
 

@@ -20,6 +20,7 @@ function makeTreasuryHarness({ userId = 1001, nickname = "DonorMC", replay = fal
         values: [],
         bind(...values) { this.values = values; return this; },
         async first() {
+          if (this.sql.includes("SELECT created_at FROM users WHERE telegram_id=? AND status='verified'")) return { created_at: 1700000000000 };
           if (this.sql.includes("SELECT operation_id,telegram_id,operation_type,target_id,amount,status FROM financial_operations")) {
             financialReads += 1;
             return replay ? savedOperation : financialReads === 1 ? null : savedOperation;
@@ -54,7 +55,7 @@ function makeTreasuryHarness({ userId = 1001, nickname = "DonorMC", replay = fal
     }[char])),
   });
   const env = { DB };
-  const request = { json: async () => ({ territoryId: "city-1", amount: 50, operationId: "treasury-op-0001" }) };
+  const request = { json: async () => ({ territoryId: "city-1", amount: 50, operationId: "treasury-op-0001", accountCreatedAt: 1700000000000, legacyOperationKey: false }) };
   return { service, env, request, calls };
 }
 

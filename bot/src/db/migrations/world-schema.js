@@ -1,4 +1,4 @@
-const WORLD_SCHEMA_VERSION = '2026-12-v45';
+const WORLD_SCHEMA_VERSION = '2026-12-v47';
 
 export async function initializeWorldTables(env, {
   ensureManagerChangeTables,
@@ -43,6 +43,14 @@ export async function initializeWorldTables(env, {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS ratings (id TEXT PRIMARY KEY, territory_id TEXT NOT NULL, telegram_id INTEGER NOT NULL, role TEXT NOT NULL DEFAULT 'user', integrity REAL NOT NULL, comfort REAL NOT NULL, atmosphere REAL NOT NULL, detail REAL NOT NULL, created_at INTEGER NOT NULL, UNIQUE (territory_id, telegram_id))`).run();
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, territory_id TEXT NOT NULL, telegram_id INTEGER NOT NULL, telegram_username TEXT, text TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at INTEGER NOT NULL)`).run();
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS screenshots (id TEXT PRIMARY KEY, territory_id TEXT NOT NULL, telegram_id INTEGER NOT NULL, telegram_username TEXT, file_id TEXT NOT NULL, file_unique_id TEXT, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, moderated_by INTEGER, moderated_at INTEGER)`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS screenshot_media_messages (
+    screenshot_id TEXT NOT NULL,
+    chat_id TEXT NOT NULL,
+    message_id INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('storage','moderation')),
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY(screenshot_id,chat_id,message_id)
+  )`).run();
   const reviewCols = await env.DB.prepare(`PRAGMA table_info(ratings)`).all();
   const reviewNames = new Set((reviewCols.results || []).map(r => r.name));
   if (!reviewNames.has('role')) { try { await env.DB.prepare(`ALTER TABLE ratings ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`).run(); } catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; } }
@@ -59,12 +67,10 @@ export async function initializeWorldTables(env, {
        AND newer.telegram_id=old.telegram_id
        AND (newer.created_at>old.created_at OR (newer.created_at=old.created_at AND newer.id>old.id))
     )
-  `).run().catch(error=>console.error('Inspector rating dedupe error:',error));
+  `).run();
   await env.DB.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_inspector_ratings_territory_user ON inspector_ratings(territory_id,telegram_id)`).run();
   try { await env.DB.prepare(`ALTER TABLE comments ADD COLUMN author_mc_nickname TEXT`).run(); } catch(e) { if(!String(e).toLowerCase().includes('duplicate column') && !String(e).toLowerCase().includes('no such table')) throw e; }
   try { await env.DB.prepare(`ALTER TABLE screenshots ADD COLUMN author_mc_nickname TEXT`).run(); } catch(e) { if(!String(e).toLowerCase().includes('duplicate column') && !String(e).toLowerCase().includes('no such table')) throw e; }
-  try { await env.DB.prepare(`UPDATE comments SET author_mc_nickname=(SELECT mc_nickname FROM users u WHERE u.telegram_id=comments.telegram_id) WHERE author_mc_nickname IS NULL AND telegram_id IS NOT NULL`).run(); } catch(e) { console.error('Backfill comment author nickname error:',e); }
-  try { await env.DB.prepare(`UPDATE screenshots SET author_mc_nickname=(SELECT mc_nickname FROM users u WHERE u.telegram_id=screenshots.telegram_id) WHERE author_mc_nickname IS NULL AND telegram_id IS NOT NULL`).run(); } catch(e) { console.error('Backfill screenshot author nickname error:',e); }
   const commentCols = await env.DB.prepare(`PRAGMA table_info(comments)`).all();
   const commentNames = new Set((commentCols.results || []).map(r => r.name));
   if (!commentNames.has('role')) { try { await env.DB.prepare(`ALTER TABLE comments ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`).run(); } catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; } }
@@ -317,6 +323,12 @@ export async function initializeWorldTables(env, {
       created_at INTEGER NOT NULL
     )
   `).run();
+  const replyCols = await env.DB.prepare(`PRAGMA table_info(comment_replies)`).all();
+  const replyNames = new Set((replyCols.results || []).map(r => r.name));
+  if (!replyNames.has('author_mc_nickname')) {
+    try { await env.DB.prepare(`ALTER TABLE comment_replies ADD COLUMN author_mc_nickname TEXT`).run(); }
+    catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; }
+  }
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS city_items (
       territory_id TEXT NOT NULL,
@@ -369,16 +381,24 @@ export async function initializeWorldTables(env, {
   // created by the main inspector, so no default item is injected by the backend.
   const legacyMarkerIds=['default-marker-black','default-marker-brown','default-marker-white'];
   const legacyPh=legacyMarkerIds.map(()=>'?').join(',');
-  await env.DB.prepare(`DELETE FROM city_items WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run().catch(()=>{});
-  await env.DB.prepare(`DELETE FROM user_items WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run().catch(()=>{});
-  await env.DB.prepare(`DELETE FROM achievement_awards WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run().catch(()=>{});
-  await env.DB.prepare(`UPDATE city_customization SET marker_item_id=NULL WHERE marker_item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run().catch(()=>{});
-  await env.DB.prepare(`DELETE FROM customization_items WHERE id IN (${legacyPh})`).bind(...legacyMarkerIds).run().catch(()=>{});
-  await cleanupCustomizationCategories(env).catch(error => console.error('Customization tag cleanup error:',error));
+  await env.DB.prepare(`DELETE FROM city_items WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run();
+  await env.DB.prepare(`DELETE FROM user_items WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run();
+  await env.DB.prepare(`DELETE FROM achievement_awards WHERE item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run();
+  await env.DB.prepare(`UPDATE city_customization SET marker_item_id=NULL WHERE marker_item_id IN (${legacyPh})`).bind(...legacyMarkerIds).run();
+  await env.DB.prepare(`DELETE FROM customization_items WHERE id IN (${legacyPh})`).bind(...legacyMarkerIds).run();
+  await cleanupCustomizationCategories(env);
 
   // The account directory is also protected: list synchronization and administrative flows must not recreate it during deletion.
   await ensureUserDirectoryTable(env);
-
+  // Preserve display-name snapshots for retained community history before detaching account IDs.
+  for (const table of ["comments", "screenshots", "comment_replies"]) {
+    await env.DB.prepare(`UPDATE ${table}
+      SET author_mc_nickname=COALESCE(
+        (SELECT NULLIF(trim(u.mc_nickname),'') FROM users u WHERE u.telegram_id=${table}.telegram_id),
+        (SELECT NULLIF(trim(d.mc_nickname),'') FROM user_directory d WHERE d.telegram_id=${table}.telegram_id)
+      )
+      WHERE author_mc_nickname IS NULL AND telegram_id>0`).run();
+  }
   // Ensure the role table exists before installing its deletion-lock triggers.
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS inspectors (
     telegram_id INTEGER PRIMARY KEY,
@@ -482,9 +502,12 @@ export async function initializeWorldTables(env, {
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_requests_deletion_lock_insert
     BEFORE INSERT ON territories WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.requested_by_id)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
-  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_requests_deletion_lock_update
-    BEFORE UPDATE OF requested_by_id ON territories WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.requested_by_id OR telegram_id=NEW.requested_by_id)
-    BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
+  await env.DB.batch([
+    env.DB.prepare(`DROP TRIGGER IF EXISTS guard_territory_requests_deletion_lock_update`),
+    env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_requests_deletion_lock_update
+      BEFORE UPDATE OF requested_by_id ON territories WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.requested_by_id)
+      BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`),
+  ]);
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_ratings_deletion_lock_insert
     BEFORE INSERT ON ratings WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.telegram_id)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
@@ -515,14 +538,18 @@ export async function initializeWorldTables(env, {
   await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_manager_granter_deletion_lock_insert
     BEFORE INSERT ON territory_managers WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.granted_by)
     BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
-  await env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_manager_granter_deletion_lock_update
-    BEFORE UPDATE OF granted_by ON territory_managers WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.granted_by OR telegram_id=NEW.granted_by)
-    BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`).run();
+  await env.DB.batch([
+    env.DB.prepare(`DROP TRIGGER IF EXISTS guard_territory_manager_granter_deletion_lock_update`),
+    env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS guard_territory_manager_granter_deletion_lock_update
+      BEFORE UPDATE OF granted_by ON territory_managers WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=NEW.granted_by)
+      BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END`),
+  ]);
 
   // Indexes used by the most common initial-screen and detail queries.
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_territories_status_created_at ON territories(status,created_at DESC)`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_comments_territory_created_at ON comments(territory_id,created_at DESC)`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_screenshots_territory_status_created_at ON screenshots(territory_id,status,created_at DESC)`).run();
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_screenshot_media_messages_screenshot ON screenshot_media_messages(screenshot_id,created_at)`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_ratings_territory_created_at ON ratings(territory_id,created_at DESC)`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_inspector_ratings_territory_created_at ON inspector_ratings(territory_id,created_at DESC)`).run();
   await env.DB.prepare(`INSERT INTO voxygen_schema_meta(key,value,updated_at) VALUES('world_schema_version',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`).bind(WORLD_SCHEMA_VERSION,Date.now()).run();

@@ -43,32 +43,55 @@ const EVENT_UI = { MinecraftText, FixedToast, Field, TextAreaField, apiErrorMess
 // "https://voxygen-bot.your-subdomain.workers.dev"
 
 const financialOperationMemory = new Map();
-function getFinancialOperationToken(kind, targetId, amount) {
-  const userId = String(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || 'current-user');
-  // One unresolved operation per action/target. A changed amount must not create a new charge
-  // while the previous request may already have committed but its response was lost.
-  const signature = `${userId}:${kind}:${String(targetId)}`;
+function getFinancialOperationToken(kind, targetId, amount, accountCreatedAt) {
+  const generation=Number(accountCreatedAt);
+  const storageUserId=String(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || 'current-user');
+  const signature = `${storageUserId}:${kind}:${String(targetId)}`;
   const storageKey = `voxygen:financial-operation:${encodeURIComponent(signature)}`;
+  if(!Number.isSafeInteger(generation)||generation<=0)return {storageKey,blocked:true,reason:'account'};
+
   const readStored = storage => {
     try {
       const raw = storage?.getItem(storageKey);
       if (!raw) return null;
-      try { const parsed = JSON.parse(raw); return parsed?.id ? { id:String(parsed.id), amount:Number(parsed.amount) } : null; }
-      catch { return { id:String(raw), amount:NaN }; }
+      try {
+        const parsed=JSON.parse(raw);
+        return parsed?.id ? {
+          id:String(parsed.id),
+          amount:Number(parsed.amount),
+          accountCreatedAt:Number.isSafeInteger(Number(parsed.accountCreatedAt))?Number(parsed.accountCreatedAt):null,
+        } : null;
+      } catch { return { id:String(raw), amount:NaN, accountCreatedAt:null }; }
     } catch { return null; }
   };
   let saved = null;
   try { saved = readStored(window.localStorage); } catch {}
   if (!saved) { try { saved = readStored(window.sessionStorage); } catch {} }
   if (!saved) saved = financialOperationMemory.get(storageKey) || null;
-  if (saved && Number(saved.amount) !== Number(amount)) return { id:saved.id, amount:saved.amount, storageKey, blocked:true };
+
+  // A token scoped to a previous incarnation of the same Telegram account is stale.
+  // Account cleanup removes its server-side operation row, so a fresh key is safe.
+  if(saved && saved.accountCreatedAt!==null && saved.accountCreatedAt!==generation){
+    financialOperationMemory.delete(storageKey);
+    try { window.localStorage?.removeItem(storageKey); } catch {}
+    try { window.sessionStorage?.removeItem(storageKey); } catch {}
+    saved=null;
+  }
+  const legacy=Boolean(saved && saved.accountCreatedAt===null);
+  if (saved && Number.isFinite(Number(saved.amount)) && Number(saved.amount) !== Number(amount)) {
+    return { id:saved.id, amount:saved.amount, storageKey, blocked:true, reason:'amount', legacy };
+  }
   if (!saved) {
-    saved = { id:(window.crypto?.randomUUID?.() || `vox-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`).slice(0,120), amount:Number(amount) };
+    saved = {
+      id:(window.crypto?.randomUUID?.() || `vox-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`).slice(0,120),
+      amount:Number(amount),
+      accountCreatedAt:generation,
+    };
     financialOperationMemory.set(storageKey,saved);
     const serialized = JSON.stringify(saved);
     try { window.localStorage?.setItem(storageKey,serialized); } catch { try { window.sessionStorage?.setItem(storageKey,serialized); } catch {} }
   }
-  return { ...saved, storageKey, blocked:false };
+  return { ...saved, storageKey, blocked:false, legacy };
 }
 function clearFinancialOperationToken(token) {
   if (!token?.storageKey) return;
@@ -878,11 +901,11 @@ function ProfileInventory({initData,role,tgUser,territory,embedded=false}={}){
   </div>;
 }
 
-function TreasuryCard({city,initData,tgUser,onToast,embedded=false}={}){
+function TreasuryCard({city,initData,tgUser,onToast,accountCreatedAt,embedded=false}={}){
   const [data,setData]=useState(null),[amount,setAmount]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[noticeRevision,setNoticeRevision]=useState(0);
   async function load(){if(!city)return;try{setError('');const r=await fetch(`${API_BASE}/api/treasury?territoryId=${encodeURIComponent(city.id)}`,{headers:{'X-Telegram-Init-Data':initData},cache:'no-store'}),d=await r.json().catch(() => null);if(!r.ok||!d.ok)throw new Error(apiErrorMessage(r, d, "Операция не выполнена."));setData(d)}catch(e){setError(safeCaughtError(e, 'Не удалось загрузить казну'))}}
   useEffect(()=>{load()},[city?.id,initData]);
-  async function deposit(){const n=Math.floor(Number(amount));if(!Number.isSafeInteger(n)||n<=0){setError('');return}const operation=getFinancialOperationToken('treasury-deposit',city.id,n);if(operation.blocked){setError(`Предыдущая операция на ${operation.amount} сц ещё не подтверждена. Верните прежнюю сумму и повторите попытку.`);return}try{setBusy(true);setError('');setNotice('');const r=await fetch(`${API_BASE}/api/treasury/deposit`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({initData,territoryId:city.id,amount:n,operationId:operation.id})}),d=await r.json().catch(()=>null);if(!r.ok||!d?.ok){if([400,401,403,404,422].includes(r.status))clearFinancialOperationToken(operation);throw new Error(apiErrorMessage(r,d,"Операция не выполнена."));}clearFinancialOperationToken(operation);setData(d);setAmount('');setNotice('Казна пополнена');setNoticeRevision(value=>value+1);window.dispatchEvent(new Event('voxygen:currency-changed'))}catch(e){const message=safeCaughtError(e, 'Не удалось пополнить казну');if(/недостаточно самоцветов/i.test(message)){setError('');onToast?.('Недостаточно самоцветов','error');}else setError(message)}finally{setBusy(false)}}
+  async function deposit(){const n=Math.floor(Number(amount));if(!Number.isSafeInteger(n)||n<=0){setError('');return}const operation=getFinancialOperationToken('treasury-deposit',city.id,n,accountCreatedAt);if(operation.blocked){setError(operation.reason==='account'?'Не удалось подтвердить текущую учётную запись. Обновите профиль и повторите попытку.':`Предыдущая операция на ${operation.amount} сц ещё не подтверждена. Верните прежнюю сумму и повторите попытку.`);return}try{setBusy(true);setError('');setNotice('');const r=await fetch(`${API_BASE}/api/treasury/deposit`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({initData,territoryId:city.id,amount:n,operationId:operation.id,accountCreatedAt,legacyOperationKey:operation.legacy})}),d=await r.json().catch(()=>null);if(!r.ok||!d?.ok){if(d?.code==='STALE_IDEMPOTENCY_KEY'||[400,401,403,404,422].includes(r.status))clearFinancialOperationToken(operation);throw new Error(apiErrorMessage(r,d,"Операция не выполнена."));}clearFinancialOperationToken(operation);setData(d);setAmount('');setNotice('Казна пополнена');setNoticeRevision(value=>value+1);window.dispatchEvent(new Event('voxygen:currency-changed'))}catch(e){const message=safeCaughtError(e, 'Не удалось пополнить казну');if(/недостаточно самоцветов/i.test(message)){setError('');onToast?.('Недостаточно самоцветов','error');}else setError(message)}finally{setBusy(false)}}
   if(!city)return null;
   return <div className="atlas-page-panel" style={embedded?{background:'transparent',border:0,borderRadius:0,padding:0,marginBottom:0}:{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding:10,marginBottom:8}}>
     {!embedded&&<div className="atlas-display" style={{fontSize:18,fontWeight:800,marginBottom:4}}>Казна: <MinecraftText text={city.name}/></div>}
@@ -1173,14 +1196,14 @@ function ProfileScreen({ profile, profileLoadState, profileLoadError, claimNickn
             <CityManagementProfile territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} readOnly={!isManager} embedded onChanged={onTerritoriesChanged} ui={cityUi}/>
           </ProfileDisclosure>
           {!isInspector&&<ProfileDisclosure title={<>Казна: <MinecraftText text={city.name}/></>} variant="primary" divider={false}>
-            <TreasuryCard city={city} initData={initData} tgUser={tgUser} onToast={onToast} embedded/>
+            <TreasuryCard city={city} initData={initData} tgUser={tgUser} onToast={onToast} accountCreatedAt={profile?.createdAt} embedded/>
           </ProfileDisclosure>}
         </React.Fragment>;
       })}
     </>:<>
       {isMainInspector?<MainInspectorAwardManager initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError}}/>:<ProfileInventory initData={initData} role={role} tgUser={tgUser}/>}
       {isMainInspector&&<MainInspectorGovernmentAppearancePanel initData={initData} territories={territories} onTerritoriesChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,MinecraftText}}/>}
-      {!isInspector&&userCitiesForTreasury.map(city=><TreasuryCard key={`treasury-${city.id}`} city={city} initData={initData} tgUser={tgUser} onToast={onToast}/>)}
+      {!isInspector&&userCitiesForTreasury.map(city=><TreasuryCard key={`treasury-${city.id}`} city={city} initData={initData} tgUser={tgUser} onToast={onToast} accountCreatedAt={profile?.createdAt}/>)}
       {managerCities.map(city=><CityManagementProfile key={`manage-${city.id}`} territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} onChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn}}/>)}
       {residentCities.map(city=><CityManagementProfile key={`view-${city.id}`} territory={city} managerTerritories={managerCities} initData={initData} tgUser={tgUser} readOnly onChanged={onTerritoriesChanged} ui={{apiErrorMessage,safeCaughtError,SurfaceCard,MinecraftText,TelegramMinecraftText,TextAreaField,Field,AvatarHead,InventoryGrid,TerritoryAwardIcon,FixedToast,iconBtn}}/>)}
     </>}
@@ -1244,10 +1267,10 @@ function HomeScreen({ territories, onSelect, onAddTerritory, mode='map', mapImag
     }
   </div>;
 }
-function DonationModal({territory,initData,onClose,onSuccess,onToast}){
+function DonationModal({territory,initData,onClose,onSuccess,onToast,accountCreatedAt}){
   const [amount,setAmount]=useState(''),[balance,setBalance]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   useEffect(()=>{(async()=>{try{const r=await fetch(`${API_BASE}/api/customization?lite=1`,{headers:{'X-Telegram-Init-Data':initData},cache:'no-store'});const d=await r.json().catch(() => null);if(r.ok&&d.ok)setBalance(Number(d.personalBalance??0));}catch{}})()},[initData]);
-  async function donate(){const n=Math.floor(Number(amount));if(!Number.isSafeInteger(n)||n<=0)return;const operation=getFinancialOperationToken('treasury-donate',territory.id,n);if(operation.blocked){setError(`Предыдущая операция на ${operation.amount} сц ещё не подтверждена. Верните прежнюю сумму и повторите попытку.`);return}try{setBusy(true);setError('');const r=await fetch(`${API_BASE}/api/treasury/donate`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({initData,territoryId:territory.id,amount:n,operationId:operation.id})});const d=await r.json().catch(()=>null);if(!r.ok||!d?.ok){if([400,401,403,404,422].includes(r.status))clearFinancialOperationToken(operation);throw new Error(apiErrorMessage(r,d,"Операция не выполнена."));}clearFinancialOperationToken(operation);setBalance(Number(d.personal_balance??Math.max(0,(balance??0)-n)));window.dispatchEvent(new Event('voxygen:currency-changed'));onSuccess?.()}catch(e){const message=safeCaughtError(e, 'Не удалось отправить донат');if(/недостаточно самоцветов/i.test(message)){setError('');onToast?.('Недостаточно самоцветов','error');}else setError(message)}finally{setBusy(false)}}
+  async function donate(){const n=Math.floor(Number(amount));if(!Number.isSafeInteger(n)||n<=0)return;const operation=getFinancialOperationToken('treasury-donate',territory.id,n,accountCreatedAt);if(operation.blocked){setError(operation.reason==='account'?'Не удалось подтвердить текущую учётную запись. Обновите профиль и повторите попытку.':`Предыдущая операция на ${operation.amount} сц ещё не подтверждена. Верните прежнюю сумму и повторите попытку.`);return}try{setBusy(true);setError('');const r=await fetch(`${API_BASE}/api/treasury/donate`,{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':initData},body:JSON.stringify({initData,territoryId:territory.id,amount:n,operationId:operation.id,accountCreatedAt,legacyOperationKey:operation.legacy})});const d=await r.json().catch(()=>null);if(!r.ok||!d?.ok){if(d?.code==='STALE_IDEMPOTENCY_KEY'||[400,401,403,404,422].includes(r.status))clearFinancialOperationToken(operation);throw new Error(apiErrorMessage(r,d,"Операция не выполнена."));}clearFinancialOperationToken(operation);setBalance(Number(d.personal_balance??Math.max(0,(balance??0)-n)));window.dispatchEvent(new Event('voxygen:currency-changed'));onSuccess?.()}catch(e){const message=safeCaughtError(e, 'Не удалось отправить донат');if(/недостаточно самоцветов/i.test(message)){setError('');onToast?.('Недостаточно самоцветов','error');}else setError(message)}finally{setBusy(false)}}
   return <SimpleModal title="Донат в казну" titleGap={6} onClose={onClose}>
     <div style={{fontSize:13,color:'var(--theme-color-text-muted)',lineHeight:1.5,marginBottom: 12}}>Поддержать <b style={{color:'var(--theme-color-text-primary)'}}><MinecraftText text={territory.name}/></b> донатом</div>
     <div style={{background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:14,padding: 10,marginBottom: 12}}><div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:700,marginBottom: 4}}>Ваш баланс</div><div className="atlas-display" style={{fontSize:22,fontWeight:800,color:'var(--content-color-gem)',display:'flex',alignItems:'center',gap: 6}}>{balance??'…'}<GemHex/></div></div>
@@ -1666,7 +1689,7 @@ export default function CityRatingApp() {
         ) : screen === 'customization' ? (
           <CustomizationScreen initData={window.Telegram?.WebApp?.initData || ''} tgUser={tgUser} role={role} territories={territories} profile={profile} onToast={showGlobalToast} ui={{apiErrorMessage,safeCaughtError,useAnimatedClose,IconButton,Field,readImageData,GemHex,MinecraftText}} />
         ) : screen === 'events' ? (
-          <EventsScreen ui={EVENT_UI} initData={window.Telegram?.WebApp?.initData || ''} territories={territories} tgUser={tgUser} isMainInspector={role==='main_inspector'} expandedEventId={expandedEventId} setExpandedEventId={setExpandedEventId} timezoneOffset={timezoneOffset} timezoneReady={timezoneReady} timezoneLoadError={timezoneLoadError} onRetryTimezone={retryUserSettings} onSelectTerritory={id=>{setReturnToEvents(true);setScreen('cities');setMainTab('map');setSelectedId(id)}} />
+          <EventsScreen ui={EVENT_UI} initData={window.Telegram?.WebApp?.initData || ''} territories={territories} tgUser={tgUser} accountGeneration={profile?.accountGeneration} isMainInspector={role==='main_inspector'} expandedEventId={expandedEventId} setExpandedEventId={setExpandedEventId} timezoneOffset={timezoneOffset} timezoneReady={timezoneReady} timezoneLoadError={timezoneLoadError} onRetryTimezone={retryUserSettings} onSelectTerritory={id=>{setReturnToEvents(true);setScreen('cities');setMainTab('map');setSelectedId(id)}} />
         ) : selected ? (
           <TerritoryDetail
             base={selected}

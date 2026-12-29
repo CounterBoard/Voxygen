@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTerritoryScreenshotsService } from "../bot/src/features/territories/screenshots-service.js";
 
 function harness(overrides = {}) {
-  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], notifications: [], ensured: 0, preferenceEnsured: 0 };
+  const calls = { sql: [], telegram: [], multipart: [], files: [], achievements: [], roleLookups: [], notifications: [], keyboardRemovals: [], ensured: 0, preferenceEnsured: 0 };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -24,6 +24,7 @@ function harness(overrides = {}) {
         },
         async all() {
           calls.sql.push({ method: "all", sql: this.sql, values: this.values });
+          if (this.sql.includes("screenshot_media_messages")) return { results: overrides.mediaMessageRows ?? [] };
           if (this.sql.includes("territory_notification_preferences")) return { results: overrides.notificationRows ?? [{ telegram_id: 777 }] };
           return { results: overrides.rows ?? [{
             id: "shot-1", territory_id: "city-1", telegram_id: 44,
@@ -38,6 +39,10 @@ function harness(overrides = {}) {
       };
       return statement;
     },
+    async batch(statements) {
+      calls.sql.push({ method: "batch", statements: statements.map(item=>({sql:item.sql,values:item.values})) });
+      return Promise.all(statements.map(statement=>statement.run()));
+    },
   };
   const service = createTerritoryScreenshotsService({
     requireUser: async () => overrides.auth ?? { user: { id: 44, username: "reviewer" } },
@@ -47,12 +52,35 @@ function harness(overrides = {}) {
     getTerritoryManagerRows: async () => overrides.managers ?? [{ telegram_id: 9001 }],
     normalizeUsername: value => value ? `@${String(value).replace(/^@+/, "")}` : "",
     isTerritoryManager: async () => typeof overrides.isManager === "function" ? overrides.isManager() : overrides.isManager ?? true,
-    telegram: async (...args) => { calls.telegram.push(args); return { response: { ok: true }, data: { ok: true, result: { file_path: "photos/screenshot.jpg" } } }; },
-    telegramMultipart: async (...args) => { calls.multipart.push(args); if (overrides.telegramMultipart) return overrides.telegramMultipart(...args); return { response: { ok: true }, data: { ok: true, result: { photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
+    telegram: async (...args) => { calls.telegram.push(args); if (overrides.telegram) return overrides.telegram(...args); return { response: { ok: true }, data: { ok: true, result: { file_path: "photos/screenshot.jpg" } } }; },
+    telegramMultipart: async (...args) => { calls.multipart.push(args); if (overrides.telegramMultipart) return overrides.telegramMultipart(...args); return { response: { ok: true }, data: { ok: true, result: { message_id: 555, photo: [{ file_id: "photo-file-id", file_unique_id: "photo-unique-id" }] } } }; },
     telegramFile: async (...args) => { calls.files.push(args); return new Response("telegram-image", { status: 200, headers: { "Content-Type": "image/jpeg" } }); },
     evaluateAchievementsForTerritory: async (...args) => { calls.achievements.push(args); },
     ensureUserPreferenceTables: async () => { calls.preferenceEnsured += 1; },
     sendTerritoryNotificationToUser: overrides.sendTerritoryNotificationToUser ?? (async (...args) => { calls.notifications.push(args); return true; }),
+    saveScreenshotWithMediaMessages: async (env, screenshotStatement, screenshotId, messages) => {
+      const statements=[screenshotStatement,...messages.map(message=>env.DB.prepare(`
+        INSERT OR IGNORE INTO screenshot_media_messages(screenshot_id,chat_id,message_id,kind,created_at)
+        VALUES(?,?,?,?,?)
+      `).bind(screenshotId,message.chatId,message.messageId,message.kind,Date.now()))];
+      await env.DB.batch(statements);
+      return messages;
+    },
+    removeScreenshotModerationButtons: async (env,screenshotId,extraMessages=[]) => {
+      calls.keyboardRemovals.push({screenshotId,extraMessages});
+      return {attempted:(overrides.mediaMessageRows||[]).length+extraMessages.length,cleared:(overrides.mediaMessageRows||[]).length+extraMessages.length,failed:0};
+    },
+    deleteScreenshotMediaMessages: async (env,screenshotId) => {
+      const rows=await env.DB.prepare("SELECT chat_id,message_id,kind FROM screenshot_media_messages WHERE screenshot_id=?").bind(screenshotId).all();
+      const deleted=[];
+      for(const row of rows.results||[]){
+        const result=await env.DB.prepare("DELETE FROM screenshot_media_messages WHERE screenshot_id=? AND chat_id=? AND message_id=?").bind(screenshotId,row.chat_id,row.message_id).run();
+        deleted.push(result);
+      }
+      await env.DB.prepare("DELETE FROM screenshot_media_messages WHERE screenshot_id=?").bind(screenshotId).run();
+      return deleted;
+    },
+    deleteTelegramScreenshotMessages: async (env,messages) => { calls.mediaDeletes=(calls.mediaDeletes||[]).concat(messages); return {attempted:messages.length,deleted:messages.length,failed:0}; },
     json: (body, status = 200) => ({ body, status }),
     withCors: response => response,
   });
@@ -76,6 +104,28 @@ test("screenshot moderation requires manager or main-inspector access and update
   assert.equal(result.body.status, "approved");
   assert.ok(h.calls.sql.some(x => x.method === "run" && x.sql.includes("WHERE id = ? AND status = 'pending'")));
   assert.equal(h.calls.achievements.length, 1);
+  assert.equal(h.calls.keyboardRemovals.length, 1, "all tracked manager copies lose stale moderation controls after approval too");
+});
+
+test("HTTP rejection retains the screenshot and removes moderation controls from tracked copies", async () => {
+  const h = harness({ screenshot: {
+    id: "shot-1", territory_id: "city-1", telegram_id: 44,
+    status: "pending", file_id: "telegram-file-id", image_data: "legacy-base64",
+    territory_name: "Test City", owner_telegram_id: 9001,
+  }, mediaMessageRows: [
+    {chat_id:"9001",message_id:77,kind:"moderation"},
+    {chat_id:"9002",message_id:78,kind:"moderation"},
+    {chat_id:"-100123",message_id:79,kind:"storage"},
+  ] });
+  const result = await h.moderateScreenshot({ json: async () => ({ approve: false }) }, h.env, "shot-1");
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.status, "rejected");
+  assert.ok(h.calls.sql.some(query => query.method === "run" && query.sql.includes("UPDATE screenshots") && query.values[0] === "rejected"));
+  assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots")), false);
+  assert.equal(h.calls.keyboardRemovals.length, 1);
+  assert.equal(h.calls.keyboardRemovals[0].screenshotId, "shot-1");
+  assert.deepEqual(h.calls.keyboardRemovals[0].extraMessages, []);
+  assert.equal(h.calls.achievements.length, 0);
 });
 
 test("screenshot moderation rejects unrelated users without writing", async () => {
@@ -148,6 +198,36 @@ test("uncached approved screenshot delivery uses the centralized Telegram file h
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.equal(h.calls.telegram[0][1], "getFile");
   assert.equal(h.calls.files[0][1], "photos/screenshot.jpg");
+});
+
+test("invalid legacy screenshot payload falls back to Telegram file delivery", async () => {
+  const h = harness({ screenshot: {
+    id: "shot-invalid-cache", status: "approved", file_id: "file-valid",
+    image_data: "%%%not-valid-base64%%%",
+  } });
+  const response = await h.serveScreenshot({}, h.env, "shot-invalid-cache");
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "telegram-image");
+  assert.equal(h.calls.telegram[0][1], "getFile");
+  assert.equal(h.calls.telegram[0][2].file_id, "file-valid");
+  assert.equal(h.calls.files.length, 1);
+});
+
+test("approved screenshot delivery returns 404 when Telegram cannot resolve its file_id", async () => {
+  const h = harness({
+    screenshot: {
+      id: "shot-unavailable", status: "approved", file_id: "expired-file-id",
+      image_data: null,
+    },
+    telegram: async () => ({
+      response: { ok: false, status: 400 },
+      data: { ok: false, description: "Bad Request: wrong file identifier" },
+    }),
+  });
+  const response = await h.serveScreenshot({}, h.env, "shot-unavailable");
+  assert.equal(response.status, 404);
+  assert.equal(await response.text(), "Telegram file not found");
+  assert.equal(h.calls.files.length, 0);
 });
 
 test("screenshot feature does not construct token-bearing Telegram URLs", async () => {
@@ -390,6 +470,10 @@ test("verified territory founders and mayors publish directly using the private 
   assert.equal(storedScreenshot.values[6], "photo-unique-id");
   assert.equal(storedScreenshot.values[7], "approved");
   assert.equal(storedScreenshot.values[8], null, "new direct uploads must not consume D1 image storage");
+  const storageMediaRef=h.calls.sql.find(query=>query.method==="run"&&query.sql.includes("INSERT OR IGNORE INTO screenshot_media_messages"));
+  assert.ok(storageMediaRef,"the storage-channel source message must be tracked");
+  assert.equal(storageMediaRef.values[0],result.body.screenshot.id);
+  assert.deepEqual(storageMediaRef.values.slice(1,4),["-1001234567890",555,"storage"]);
   const preferenceQuery = h.calls.sql.find(query => query.method === "all" && query.sql.includes("territory_notification_preferences"));
   assert.deepEqual(preferenceQuery.values, ["city-1", 44]);
   assert.ok(preferenceQuery.sql.includes("EXISTS(SELECT 1 FROM city_memberships cm"));
@@ -497,10 +581,32 @@ test("inspector and main-inspector uploads to ordinary territories require found
     assert.equal(result.body.screenshot.status, "pending");
     const insert = h.calls.sql.find(query => query.method === "run" && query.sql.includes("INSERT INTO screenshots"));
     assert.equal(insert.values[7], "pending");
+    assert.equal(insert.values[8], null, "pending screenshots must also store only Telegram file references, never Base64 in D1");
+    const mediaRef=h.calls.sql.find(query=>query.method==="run"&&query.sql.includes("INSERT OR IGNORE INTO screenshot_media_messages"));
+    assert.ok(mediaRef,"pending moderation photo source must be tracked");
+    assert.deepEqual(mediaRef.values.slice(1,4),["9001",555,"moderation"]);
     assert.ok(h.calls.multipart.some(call => call[1] === "sendPhoto"));
     assert.equal(h.calls.notifications.length, 0);
     assert.equal(h.calls.telegram.some(call => call[1] === "getFile"), false);
   }
+});
+
+
+test("pending screenshot upload records every manager-chat media copy", async () => {
+  const managers=[{telegram_id:9001},{telegram_id:9002}];
+  const h=harness({role:"inspector",isManager:false,managers});
+  const form=new FormData();
+  form.set("territoryId","city-1");
+  form.set("photo",new File([new Uint8Array([1,2,3])],"shot.jpg",{type:"image/jpeg"}));
+  const result=await h.uploadScreenshot({formData:async()=>form},h.env);
+  assert.equal(result.body.ok,true);
+  assert.equal(result.body.screenshot.status,"pending");
+  assert.equal(h.calls.multipart.length,2);
+  const refs=h.calls.sql.filter(query=>query.method==="run"&&query.sql.includes("INSERT OR IGNORE INTO screenshot_media_messages"));
+  assert.equal(refs.length,2);
+  assert.deepEqual(refs.map(ref=>ref.values.slice(1,4)).sort((a,b)=>a[0].localeCompare(b[0])),[
+    ["9001",555,"moderation"],["9002",555,"moderation"],
+  ]);
 });
 
 test("approved screenshot notifications include an ordinary resident author who subscribed", async () => {
@@ -540,6 +646,27 @@ test("main inspector cannot approve their own pending screenshot", async () => {
   assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("UPDATE screenshots")), false);
 });
 
+test("Telegram rejection callback retains the screenshot and clears controls on all tracked copies", async () => {
+  const h = harness({ screenshot: {
+    id: "shot-1", territory_id: "city-1", telegram_id: 99,
+    status: "pending", file_id: "telegram-file-id", image_data: "legacy-base64",
+    territory_name: "Test City",
+  }, mediaMessageRows: [
+    {chat_id:"9001",message_id:78,kind:"moderation"},
+    {chat_id:"9002",message_id:79,kind:"moderation"},
+  ] });
+  const result = await h.handleScreenshotCallback(h.env, {
+    id: "callback-rejection", data: "screenshot_no:shot-1",
+    from: { id: 44, username: "reviewer" },
+    message: { chat: { id: 9001 }, message_id: 78 },
+  });
+  assert.equal(result.body.ok, true);
+  assert.equal(h.calls.sql.some(query => query.method === "run" && query.sql.includes("DELETE FROM screenshots")), false);
+  assert.equal(h.calls.keyboardRemovals.length, 1);
+  assert.deepEqual(h.calls.keyboardRemovals[0].extraMessages, [{chatId:"9001",messageId:78}]);
+  assert.equal(h.calls.achievements.length, 0);
+});
+
 test("Telegram approval callback broadcasts an approved screenshot to subscribers", async () => {
   const h = harness({
     role: "user",
@@ -560,4 +687,6 @@ test("Telegram approval callback broadcasts an approved screenshot to subscriber
   assert.equal(h.calls.notifications[0][3], "📷 Новый скрин территории Test City\n👤 @author");
   assert.deepEqual(h.calls.notifications[0][4], { parse_mode: "HTML", photo: "approved-photo-id" });
   assert.deepEqual(h.calls.notifications.map(call => call[2]), [777, 99]);
+  assert.equal(h.calls.keyboardRemovals.length, 1);
+  assert.deepEqual(h.calls.keyboardRemovals[0].extraMessages, [{chatId:"9001",messageId:78}]);
 });

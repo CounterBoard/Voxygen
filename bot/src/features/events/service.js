@@ -57,11 +57,11 @@ export function createEventsService({
     // The frontend separates them into upcoming/past sections; older events are permanently purged above.
     const activeWhere = 'e.active=1 AND e.event_at>?';
     const rows = viewer?.id
-      ? await env.DB.prepare(`SELECT e.*,t.name AS territory_name,r.id AS reminder_id,r.lead_value AS reminder_value,r.lead_unit AS reminder_unit,r.remind_at AS reminder_at,r.status AS reminder_status
+      ? await env.DB.prepare(`SELECT e.*,COALESCE(t.name,NULLIF(e.place,'Не указано')) AS territory_name,r.id AS reminder_id,r.lead_value AS reminder_value,r.lead_unit AS reminder_unit,r.remind_at AS reminder_at,r.status AS reminder_status
           FROM events e LEFT JOIN territories t ON t.id=e.territory_id
           LEFT JOIN event_reminders r ON r.event_id=e.id AND r.telegram_id=?
           WHERE ${activeWhere} ORDER BY e.event_at ASC LIMIT 100`).bind(Number(viewer.id), cutoff).all()
-      : await env.DB.prepare(`SELECT e.*,t.name AS territory_name,NULL AS reminder_id,NULL AS reminder_value,NULL AS reminder_unit,NULL AS reminder_at,NULL AS reminder_status
+      : await env.DB.prepare(`SELECT e.*,COALESCE(t.name,NULLIF(e.place,'Не указано')) AS territory_name,NULL AS reminder_id,NULL AS reminder_value,NULL AS reminder_unit,NULL AS reminder_at,NULL AS reminder_status
           FROM events e LEFT JOIN territories t ON t.id=e.territory_id
           WHERE ${activeWhere} ORDER BY e.event_at ASC LIMIT 100`).bind(cutoff).all();
     return json({ ok: true, events: (rows.results || []).map(row => ({
@@ -96,11 +96,35 @@ export function createEventsService({
     const parsed = validateEventBody(body);
     if (parsed.error) return json({ ok: false, error: parsed.error }, 400);
     const e = parsed.value;
+    const rawInitData=String(body?.initData||request.headers?.get?.('X-Telegram-Init-Data')||'');
+    const authDate=Number(new URLSearchParams(rawInitData).get('auth_date'));
+    if(!Number.isSafeInteger(authDate)||authDate<=0){
+      return json({ok:false,code:'EVENT_RETRY_WINDOW_UNAVAILABLE',error:'Не удалось определить срок действия Telegram-сессии. Обновите приложение и повторите попытку.'},409);
+    }
     const creatorId = Number(auth.user.id);
     const deletionLock=await env.DB.prepare(`SELECT 1 AS locked FROM account_deletion_locks WHERE telegram_id=? LIMIT 1`).bind(creatorId).first();
     if(deletionLock)return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);
     const creatorRole = await getRoleByTelegramId(env, creatorId, auth.user.username || '');
     const isMainInspector = creatorRole === 'main_inspector';
+    const creatorIdentity=await env.DB.prepare(`
+      SELECT
+        (SELECT created_at FROM users WHERE telegram_id=? LIMIT 1) AS user_created_at,
+        (SELECT created_at FROM inspectors WHERE telegram_id=? LIMIT 1) AS inspector_created_at
+    `).bind(creatorId,creatorId).first();
+    const userCreatedAt=creatorIdentity?.user_created_at==null?null:Number(creatorIdentity.user_created_at);
+    const inspectorCreatedAt=creatorIdentity?.inspector_created_at==null?null:Number(creatorIdentity.inspector_created_at);
+    const accountGeneration=Number.isSafeInteger(userCreatedAt)&&userCreatedAt>0
+      ? `user:${userCreatedAt}`
+      : Number.isSafeInteger(inspectorCreatedAt)&&inspectorCreatedAt>0
+        ? `inspector:${inspectorCreatedAt}`
+        : isMainInspector ? `main:${creatorId}` : null;
+    if(!accountGeneration){
+      return json({ok:false,code:'ACCOUNT_GENERATION_UNAVAILABLE',error:'Не удалось подтвердить текущую учётную запись. Обновите профиль и повторите попытку.'},409);
+    }
+    const submittedGeneration=body?.accountGeneration==null?null:String(body.accountGeneration).trim();
+    if(submittedGeneration!==null&&submittedGeneration!==accountGeneration){
+      return json({ok:false,code:'ACCOUNT_GENERATION_MISMATCH',error:'Учётная запись изменилась. Обновите приложение и повторите создание ивента.'},409);
+    }
     let selectedCity = null;
   
     if (e.territoryId) {
@@ -118,22 +142,58 @@ export function createEventsService({
     e.place = selectedCity ? String(selectedCity.name || '') : 'Не указано';
     if (!e.place) e.place = 'Не указано';
     const now = Date.now();
+    // Telegram initData is accepted for at most 24 hours by verifyInitData.
+    // Keep the idempotency reservation only until that same authenticated retry window ends.
+    const requestExpiresAt=authDate*1000+24*60*60*1000+60*1000;
     await ensureEventsTables(env);
-    const requestKey = String(body?.requestKey || '').trim() || crypto.randomUUID();
+    const generationPrefix = `event:${accountGeneration}:`;
+    const suppliedRequestKey=String(body?.requestKey||'').trim();
+    const requestKey = suppliedRequestKey || (submittedGeneration===accountGeneration ? `${generationPrefix}${crypto.randomUUID()}` : crypto.randomUUID());
     if (requestKey.length < 8 || requestKey.length > 120) return json({ ok: false, error: 'Некорректный ключ отправки ивента' }, 400);
+    const hasGenerationPrefix = requestKey.startsWith('event:');
+    if(hasGenerationPrefix&&!requestKey.startsWith(generationPrefix)){
+      return json({ok:false,code:'STALE_EVENT_REQUEST_KEY',error:'Ключ публикации относится к предыдущей учётной записи. Обновите ивенты и отправьте публикацию заново.'},409);
+    }
     const payloadForHash = JSON.stringify([
       e.title, e.territoryId, e.place, e.eventAt, e.coords, e.description,
       e.imageData, e.pageUrl, e.eventTimezone,
     ]);
     const payloadDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payloadForHash));
     const payloadHash = [...new Uint8Array(payloadDigest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-    const candidateId = crypto.randomUUID();
-    try{
-      await env.DB.prepare(`INSERT OR IGNORE INTO event_create_requests(telegram_id,request_key,event_id,payload_hash,status,created_at,updated_at)
-        VALUES(?,?,?,?, 'processing',?,?)`).bind(creatorId,requestKey,candidateId,payloadHash,now,now).run();
-    }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
-    let reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
-    if (!reservation?.event_id) return json({ ok: false, error: 'Не удалось зарезервировать публикацию ивента' }, 500);
+    let reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
+    if(reservation){
+      const reservationExpiresAt=Number(reservation.expires_at??(Number(reservation.created_at)+24*60*60*1000+60*1000));
+      if(Number.isFinite(reservationExpiresAt)&&reservationExpiresAt<=now){
+        return json({ok:false,code:'STALE_EVENT_REQUEST_KEY',error:'Срок защиты этой отправки истёк. Проверьте список ивентов; для новой публикации закройте и снова откройте форму.'},409);
+      }
+      // Legacy unprefixed requests may be replayed only when they were created
+      // during this account incarnation. Account deletion removes these rows;
+      // this timestamp also protects against a stale row surviving a partial legacy cleanup.
+      if(!hasGenerationPrefix&&Number.isSafeInteger(userCreatedAt??inspectorCreatedAt)&&(userCreatedAt??inspectorCreatedAt)!==null&&Number(reservation.created_at)<Number(userCreatedAt??inspectorCreatedAt)){
+        return json({ok:false,code:'STALE_EVENT_REQUEST_KEY',error:'Ключ публикации относится к предыдущей учётной записи. Обновите ивенты и отправьте публикацию заново.'},409);
+      }
+    }else{
+      // New reservations require an explicit account generation and a key that
+      // embeds it. Old open clients can still replay an existing legacy request,
+      // but cannot create a fresh reservation under a different account incarnation.
+      if(submittedGeneration!==accountGeneration||!requestKey.startsWith(generationPrefix)){
+        return json({ok:false,code:'ACCOUNT_GENERATION_MISMATCH',error:'Обновите приложение, чтобы безопасно создать ивент в текущей учётной записи.'},409);
+      }
+      try{
+        await env.DB.prepare(`INSERT OR IGNORE INTO event_create_requests(telegram_id,request_key,event_id,payload_hash,expires_at,status,created_at,updated_at)
+          SELECT ?,?,?,?,?,?,'processing',?,?
+          WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+            AND (
+              EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND created_at=?)
+              OR EXISTS(SELECT 1 FROM inspectors WHERE telegram_id=? AND created_at=?)
+              OR ?=1
+            )`).bind(creatorId,requestKey,crypto.randomUUID(),payloadHash,requestExpiresAt,now,now,creatorId,creatorId,userCreatedAt,creatorId,inspectorCreatedAt,isMainInspector?1:0).run();
+      }catch(error){if(/account deletion in progress|account_deletion_locks|deletion.?lock/i.test(String(error?.message||error)))return json({ok:false,error:'Аккаунт находится в процессе удаления'},409);throw error;}
+      reservation = await env.DB.prepare(`SELECT event_id,payload_hash,status,created_at,expires_at FROM event_create_requests WHERE telegram_id=? AND request_key=? LIMIT 1`).bind(creatorId,requestKey).first();
+      if(!reservation?.event_id){
+        return json({ok:false,code:'ACCOUNT_GENERATION_MISMATCH',error:'Учётная запись изменилась во время публикации. Обновите ивенты и повторите попытку.'},409);
+      }
+    }
     // Backfill keys created by older versions without a payload fingerprint. The
     // conditional update makes competing retries agree on the first accepted body.
     if (!reservation.payload_hash) {
@@ -165,6 +225,11 @@ export function createEventsService({
         env.DB.prepare(`INSERT OR IGNORE INTO events(id,title,territory_id,place,event_at,coords,description,image_data,page_url,event_timezone,created_by,created_at,updated_at,active)
           SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,1
           WHERE NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+            AND (
+              EXISTS(SELECT 1 FROM users WHERE telegram_id=? AND created_at=?)
+              OR EXISTS(SELECT 1 FROM inspectors WHERE telegram_id=? AND created_at=?)
+              OR ?=1
+            )
             AND (? IS NULL OR EXISTS(
               SELECT 1 FROM territories t WHERE t.id=? AND t.status='approved'
                 AND (?=1 OR (
@@ -175,7 +240,7 @@ export function createEventsService({
                     SELECT 1 FROM city_memberships cm WHERE cm.territory_id=t.id AND cm.telegram_id=?
                   ))
                 ))
-            ))`).bind(id,e.title,e.territoryId,e.place,e.eventAt,e.coords,e.description,e.imageData,e.pageUrl,e.eventTimezone,creatorId,now,now,creatorId,e.territoryId,e.territoryId,isMainInspector?1:0,creatorId,creatorId,creatorId),
+            ))`).bind(id,e.title,e.territoryId,e.place,e.eventAt,e.coords,e.description,e.imageData,e.pageUrl,e.eventTimezone,creatorId,now,now,creatorId,creatorId,userCreatedAt,creatorId,inspectorCreatedAt,isMainInspector?1:0,e.territoryId,e.territoryId,isMainInspector?1:0,creatorId,creatorId,creatorId),
         env.DB.prepare(`UPDATE event_create_requests SET status='completed',updated_at=? WHERE telegram_id=? AND request_key=?
           AND EXISTS(SELECT 1 FROM events WHERE id=? AND created_by=?)`).bind(now,creatorId,requestKey,id,creatorId)
       ]);
@@ -278,13 +343,22 @@ export function createEventsService({
     if (role !== 'main_inspector' && Number(event.created_by) !== Number(auth.user.id)) {
       return json({ ok:false, error:'Удалить ивент может только его создатель или главный инспектор' },403);
     }
-    const now=Date.now();
+    const accountId=Number(auth.user.id),isMainInspector=role==='main_inspector'?1:0;
+    // Explicit deletion means physical removal, not a 24-hour inactive tombstone.
+    // Keep the event_create_requests key while the originating form can still retry.
+    // New keys are scoped to users.created_at; do not attach an old key to a new account.
     const batch = await env.DB.batch([
-      env.DB.prepare(`UPDATE events SET active=0,image_data=NULL,updated_at=? WHERE id=? AND active=1
-        AND (?=1 OR created_by=?) AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`).bind(now,id,role==='main_inspector'?1:0,Number(auth.user.id),Number(auth.user.id)),
-      env.DB.prepare(`UPDATE event_reminders SET status='cancelled',claim_token=NULL,updated_at=? WHERE event_id=? AND status IN ('pending','sending') AND changes()=1`).bind(now,id),
+      env.DB.prepare(`DELETE FROM event_reminders WHERE event_id=?
+        AND EXISTS(SELECT 1 FROM events WHERE id=? AND active=1
+          AND (?=1 OR created_by=?)
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?))`)
+        .bind(id,id,isMainInspector,accountId,accountId),
+      env.DB.prepare(`DELETE FROM events WHERE id=? AND active=1
+        AND (?=1 OR created_by=?)
+        AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)`)
+        .bind(id,isMainInspector,accountId,accountId),
     ]);
-    if (!Number(batch?.[0]?.meta?.changes || 0)) return json({ ok: false, error: 'Событие не найдено' }, 404);
+    if (!Number(batch?.[1]?.meta?.changes || 0)) return json({ ok: false, error: 'Событие не найдено' }, 404);
     return json({ ok: true, id, status: 'deleted' });
   }
   

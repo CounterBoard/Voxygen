@@ -94,6 +94,10 @@ test('review authors are displayed by Minecraft nickname, never Telegram usernam
   assert.doesNotMatch(panel, /r\.author \|\| r\.telegram_username/);
 });
 
+test('retained manager replies display their own author nickname snapshot', () => {
+  assert.match(panel, /r\.reply_author_mc_nickname \|\| t\.owner/);
+});
+
 test("review text and edit field leave only the card bottom inset", () => {
   assert.match(panel, /padding: 'var\(--theme-space-3\)'/);
   assert.match(panel, /marginBottom: editingCommentId===r\.id \? 'var\(--theme-space-3\)' : 4/);

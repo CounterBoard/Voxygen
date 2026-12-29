@@ -144,10 +144,12 @@ export function MainInspectorD1DiagnosticsPanel({ initData, ui }) {
                 <div>{Object.entries(statuses).map(([status, count]) => `${status}: ${formatCount(count)}`).join(' · ')}</div>
               </div>
             ))}
-            {Object.keys(d1Diagnostics.retainedArchivedHistory || {}).length > 0 && <div style={{ marginTop: 8, fontWeight: 700 }}>История архивных территорий</div>}
-            {Object.entries(d1Diagnostics.retainedArchivedHistory || {}).map(([table, count]) => (
-              <div key={table}>{table}: {formatCount(count)}</div>
-            ))}
+            {d1Diagnostics.legacyDeletedTerritoryArchive?.available && (
+              <div style={{ marginTop: 8 }}>
+                <div style={{ fontWeight: 700 }}>Устаревший архив удалённых территорий</div>
+                <div>{formatCount(d1Diagnostics.legacyDeletedTerritoryArchive.rows)} строк — проверить и удалить после резервного копирования.</div>
+              </div>
+            )}
             <div style={{ marginTop: 8, fontWeight: 700 }}>Ссылки на отсутствующие территории</div>
             {(d1Diagnostics.orphanTerritories || []).length ? d1Diagnostics.orphanTerritories.map(item => (
               <div key={item.table} style={{ padding: '4px 0' }}>{item.table}: {formatCount(item.rows)} · ID: {(item.sampleIds || []).join(', ') || 'не получены'}</div>

@@ -16,6 +16,10 @@ export function createTerritoryScreenshotsService({
   telegram,
   telegramMultipart,
   telegramFile,
+  saveScreenshotWithMediaMessages,
+  deleteScreenshotMediaMessages,
+  removeScreenshotModerationButtons,
+  deleteTelegramScreenshotMessages,
   evaluateAchievementsForTerritory,
   ensureUserPreferenceTables,
   sendTerritoryNotificationToUser,
@@ -81,12 +85,21 @@ async function uploadScreenshot(request, env, ctx) {
       storageForm.append('photo',file,'screenshot.jpg');
       const stored=await telegramMultipart(env,'sendPhoto',storageForm);
       const storedPhoto=Array.isArray(stored.data?.result?.photo)?stored.data.result.photo[stored.data.result.photo.length-1]:null;
-      if(!stored.response?.ok || !stored.data?.ok || !storedPhoto?.file_id){
-        console.error('Screenshot storage channel upload failed:',stored.data?.error_code||stored.response?.status,stored.data?.description||'Telegram did not return file_id');
+      const storageMessageId=Number(stored.data?.result?.message_id);
+      if(!stored.response?.ok || !stored.data?.ok || !storedPhoto?.file_id || !Number.isSafeInteger(storageMessageId) || storageMessageId<=0){
+        console.error('Screenshot storage channel upload failed:',stored.data?.error_code||stored.response?.status,stored.data?.description||'Telegram did not return reusable photo/message identifiers');
         return json({ok:false,error:'Не удалось сохранить скриншот в Telegram'},502);
       }
       const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
-      await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at,moderated_by,moderated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,storedPhoto.file_id,storedPhoto.file_unique_id||null,'approved',null,Date.now(),Number(user.id),Date.now()).run();
+      const screenshotStatement=env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at,moderated_by,moderated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,storedPhoto.file_id,storedPhoto.file_unique_id||null,'approved',null,Date.now(),Number(user.id),Date.now());
+      const storageMessage={chatId:storageChatId,messageId:storageMessageId,kind:'storage'};
+      try{
+        await saveScreenshotWithMediaMessages(env,screenshotStatement,screenshotId,[storageMessage]);
+      }catch(error){
+        const cleanup=await deleteScreenshotMediaMessages?.(env,screenshotId).catch(()=>null);
+        if(!cleanup?.attempted) await deleteTelegramScreenshotMessages?.(env,[storageMessage]).catch(()=>{});
+        throw error;
+      }
       if(!isGovernment){
         await evaluateAchievementsForTerritory(env,territoryId).catch(error=>console.error('Achievement evaluation after direct screenshot approval:',error));
         const notificationTask=notifyScreenshotSubscribers(env, { territory_id: territoryId, telegram_id: Number(user.id), telegram_username: username, territory_name: territory.name, file_id: storedPhoto.file_id });
@@ -111,29 +124,53 @@ async function uploadScreenshot(request, env, ctx) {
         tgForm.append('caption', '📷 Новый скриншот\n\n👤 ' + username + '\n🏙 ' + territory.name + '\n\nВыберите действие:');
         const { response, data } = await telegramMultipart(env,'sendPhoto',tgForm);
         if (!response.ok || !data?.ok) return null;
+        const messageId=Number(data.result?.message_id);
+        if(!Number.isSafeInteger(messageId)||messageId<=0){
+          console.error('Screenshot moderation photo did not return message_id for manager:',targetId);
+          return { data, chatId:String(targetId), messageId:null };
+        }
         try {
           await telegram(env, 'editMessageReplyMarkup', {
-            chat_id: targetId, message_id: data.result.message_id,
+            chat_id: targetId, message_id: messageId,
             reply_markup: { inline_keyboard: [[
               { text: '✅ Одобрить', callback_data: 'screenshot_ok:' + screenshotId },
               { text: '❌ Отклонить', callback_data: 'screenshot_no:' + screenshotId },
             ]] },
           });
         } catch (error) { console.error('Screenshot moderation buttons error:', error); }
-        return data;
+        return { data, chatId:String(targetId), messageId };
       } catch (error) {
         console.error('Screenshot manager notification error:', targetId, error);
         return null;
       }
     }));
-    tgData = sentMessages.find(Boolean) || null;
-    if(!tgData) return json({ok:false,error:'Не удалось отправить скриншот основателям/мэрам'},502);
+    const sentCopies=sentMessages.filter(Boolean);
+    const validCopies=sentCopies.filter(message=>Number.isSafeInteger(message.messageId)&&message.messageId>0);
+    const mediaMessages=validCopies.map(message=>({chatId:message.chatId,messageId:message.messageId,kind:'moderation'}));
+    if(!sentCopies.length) return json({ok:false,error:'Не удалось отправить скриншот основателям/мэрам'},502);
+    if(mediaMessages.length!==sentCopies.length){
+      await deleteTelegramScreenshotMessages?.(env,mediaMessages).catch(()=>{});
+      return json({ok:false,error:'Telegram не вернул идентификаторы всех сообщений модерации'},502);
+    }
+    tgData = sentCopies[0].data;
+    // Keep the first successful message's bot-scoped file_id for lazy gallery retrieval.
+    const photo=Array.isArray(tgData.result?.photo)?tgData.result.photo[tgData.result.photo.length-1]:null;
+    if(!photo?.file_id){
+      await deleteTelegramScreenshotMessages?.(env,mediaMessages).catch(()=>{});
+      return json({ok:false,error:'Telegram did not return file_id'},502);
+    }
+    // Telegram stores the uploaded photos already; avoid a second synchronous download.
+    const imageData=null;
+    const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
+    const screenshotStatement=env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,photo.file_id,photo.file_unique_id||null,status,imageData,Date.now());
+    try{
+      await saveScreenshotWithMediaMessages(env,screenshotStatement,screenshotId,mediaMessages);
+    }catch(error){
+      const cleanup=await deleteScreenshotMediaMessages?.(env,screenshotId).catch(()=>null);
+      if(!cleanup?.attempted) await deleteTelegramScreenshotMessages?.(env,mediaMessages).catch(()=>{});
+      throw error;
+    }
   }
-  const photo=Array.isArray(tgData.result?.photo)?tgData.result.photo[tgData.result.photo.length-1]:null;if(!photo?.file_id)return json({ok:false,error:'Telegram did not return file_id'},502);
-  // Telegram stores the uploaded photo already; avoid a second synchronous download.
-  const imageData=null;
-  const authorNickname=String((await env.DB.prepare(`SELECT mc_nickname FROM users WHERE telegram_id=? LIMIT 1`).bind(Number(user.id)).first())?.mc_nickname||'').trim()||null;
-  await env.DB.prepare(`INSERT INTO screenshots(id,territory_id,telegram_id,telegram_username,author_mc_nickname,file_id,file_unique_id,status,image_data,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`).bind(screenshotId,territoryId,Number(user.id),username,authorNickname,photo.file_id,photo.file_unique_id||null,status,imageData,Date.now()).run();
   return json({ok:true,screenshot:{id:screenshotId,status,url:`/api/screenshots/${screenshotId}`}});
 }
 async function getScreenshots(request, env, url) {
@@ -169,6 +206,7 @@ async function getScreenshots(request, env, url) {
 async function moderateScreenshot(request, env, screenshotId, approve) {
   const auth = await requireUser(request, env);
   if (auth.error) return auth.error;
+  await ensureWorldTables(env);
   if (typeof approve !== 'boolean') {
     let body; try { body = await request.json(); } catch { return json({ok:false,error:'Invalid JSON'},400); }
     if (typeof body?.approve === 'boolean') approve = body.approve;
@@ -219,6 +257,9 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
   ).run();
   if (!Number(changed.meta?.changes || 0)) return json({ok:false,error:'Скриншот уже обработан'},409);
 
+  // Once a moderation decision is final, no manager-chat copy should retain
+  // stale approval/rejection buttons. Keep the photo messages and D1 media refs.
+  await removeScreenshotModerationButtons?.(env,screenshotId).catch(error=>console.warn('Screenshot moderation keyboard cleanup failed:',String(error?.message||error)));
   if(approve) {
     await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot:',error));
     await notifyScreenshotSubscribers(env, screenshot);
@@ -227,7 +268,7 @@ async function moderateScreenshot(request, env, screenshotId, approve) {
 }
 
 async function deleteScreenshot(request, env, screenshotId) {
-  const auth=await requireUser(request,env);if(auth.error)return auth.error;
+  const auth=await requireUser(request,env);if(auth.error)return auth.error;await ensureWorldTables(env);
   const row=await env.DB.prepare(`SELECT s.id,s.territory_id,s.telegram_id,t.owner_telegram_id,t.is_government FROM screenshots s JOIN territories t ON t.id=s.territory_id WHERE s.id=? AND s.status='approved'`).bind(screenshotId).first();
   if(!row)return json({ok:false,error:'Screenshot not found'},404);
   const role=await getRoleByTelegramId(env,auth.user.id,auth.user.username);
@@ -247,6 +288,7 @@ async function deleteScreenshot(request, env, screenshotId) {
         SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id)))
   )`).bind(screenshotId,Number(auth.user.id),role==='main_inspector'?1:0,Number(auth.user.id),Number(auth.user.id)).run();
   if(!deleted.meta?.changes)return json({ok:false,error:'Права доступа изменились или скриншот уже удалён'},409);
+  await deleteScreenshotMediaMessages?.(env,screenshotId).catch(error=>console.warn('Telegram screenshot media cleanup failed:',String(error?.message||error)));
   return json({ok:true});
 }
 
@@ -290,6 +332,7 @@ async function handleScreenshotCallback(env, callbackQuery) {
   if (!["screenshot_ok", "screenshot_no"].includes(action) || !screenshotId) {
     return json({ ok: true });
   }
+  await ensureWorldTables(env);
 
   const screenshot = await env.DB.prepare(`
     SELECT s.*, t.owner_telegram_id, t.requested_by_id, t.name AS territory_name
@@ -362,13 +405,12 @@ async function handleScreenshotCallback(env, callbackQuery) {
     text: approved ? "Скриншот одобрен" : "Скриншот отклонён",
   });
 
-  try {
-    await telegram(env, "editMessageReplyMarkup", {
-      chat_id: callbackQuery.message.chat.id,
-      message_id: callbackQuery.message.message_id,
-      reply_markup: { inline_keyboard: [] },
-    });
-  } catch {}
+  // Clear controls on every tracked manager copy, including the callback's
+  // source message. The photo itself and all media references remain intact.
+  await removeScreenshotModerationButtons?.(env,screenshotId,[{
+    chatId:String(callbackQuery.message?.chat?.id||''),
+    messageId:Number(callbackQuery.message?.message_id),
+  }]).catch(error=>console.warn('Screenshot moderation keyboard cleanup failed:',String(error?.message||error)));
 
   if (approved) {
     await evaluateAchievementsForTerritory(env, screenshot.territory_id).catch(error=>console.error('Achievement evaluation after screenshot callback:',error));
