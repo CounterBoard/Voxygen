@@ -144,3 +144,81 @@ test("territory deletion integration preserves event values and removes only ter
     db.close();
   }
 });
+
+test("composed territory deletion retains failed Telegram media references for read-only diagnostics", { skip: !sqliteModule }, async () => {
+  const { createScreenshotMediaService } = await import("../bot/src/features/territories/screenshot-media-service.js");
+  const { getD1Diagnostics } = await import("../bot/src/features/diagnostics/d1-diagnostics.js");
+  const db = new sqliteModule.DatabaseSync(":memory:");
+  try {
+    seedSchema(db);
+    db.exec(`
+      ALTER TABLE screenshots ADD COLUMN status TEXT;
+      ALTER TABLE screenshots ADD COLUMN file_id TEXT;
+      ALTER TABLE screenshots ADD COLUMN image_data TEXT;
+      CREATE TABLE screenshot_media_messages (
+        screenshot_id TEXT NOT NULL, chat_id TEXT NOT NULL, message_id INTEGER NOT NULL,
+        kind TEXT NOT NULL, created_at INTEGER NOT NULL,
+        PRIMARY KEY (screenshot_id, chat_id, message_id)
+      );
+      INSERT INTO territories(id,name) VALUES ('city-media','Media City');
+      INSERT INTO screenshots(id,territory_id,created_at,status,file_id,image_data)
+        VALUES ('shot-retained-ref','city-media',10,'approved','telegram-file',NULL);
+      INSERT INTO screenshot_media_messages(screenshot_id,chat_id,message_id,kind,created_at)
+        VALUES ('shot-retained-ref','-100123',701,'storage',10);
+    `);
+
+    const DB = createSqliteD1(db);
+    const mediaService = createScreenshotMediaService({
+      telegram: async (_env, method, args) => {
+        assert.equal(method, "deleteMessage");
+        assert.deepEqual(args, { chat_id: "-100123", message_id: 701 });
+        return {
+          response: { ok: false, status: 400 },
+          data: { ok: false, error_code: 400, description: "message can't be deleted after 48 hours" },
+        };
+      },
+    });
+    const territoryService = createTerritoryAdministrationService({
+      requireMainInspector: async () => ({ user: { id: 999 } }),
+      ensureWorldTables: async () => {},
+      ensureEventsTables: async () => {},
+      ensureApprovalSessionsTable: async () => {},
+      json: (body, status = 200) => ({ body, status }),
+      deleteScreenshotMediaForIds: mediaService.deleteScreenshotMediaForIds,
+    });
+
+    const response = await territoryService.deleteTerritory(
+      { json: async () => ({ territoryId: "city-media" }) },
+      { DB },
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, { ok: true });
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM territories WHERE id='city-media'").get().count, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM screenshots WHERE id='shot-retained-ref'").get().count, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM screenshot_media_messages WHERE screenshot_id='shot-retained-ref'").get().count, 1);
+
+    const diagnostics = await getD1Diagnostics(
+      new Request("https://voxygen.test/api/admin/diagnostics/d1"),
+      { DB },
+      {
+        requireMainInspector: async () => ({ user: { id: 999 } }),
+        json: (body, status = 200) => new Response(JSON.stringify(body), {
+          status,
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+        }),
+      },
+    );
+    const report = await diagnostics.json();
+    assert.equal(diagnostics.status, 200);
+    assert.equal(report.readOnly, true);
+    assert.equal(report.screenshotMediaLifecycle.available, true);
+    assert.equal(report.screenshotMediaLifecycle.totalRows, 1);
+    assert.equal(report.screenshotMediaLifecycle.orphanScreenshotRows, 1);
+    assert.equal(report.screenshotMediaLifecycle.byKind.storage.orphanScreenshotRows, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM screenshot_media_messages").get().count, 1,
+      "read-only diagnostics must not remove the failed Telegram reference");
+  } finally {
+    db.close();
+  }
+});
+\n
