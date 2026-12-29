@@ -71,8 +71,6 @@ export async function initializeWorldTables(env, {
   await env.DB.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_inspector_ratings_territory_user ON inspector_ratings(territory_id,telegram_id)`).run();
   try { await env.DB.prepare(`ALTER TABLE comments ADD COLUMN author_mc_nickname TEXT`).run(); } catch(e) { if(!String(e).toLowerCase().includes('duplicate column') && !String(e).toLowerCase().includes('no such table')) throw e; }
   try { await env.DB.prepare(`ALTER TABLE screenshots ADD COLUMN author_mc_nickname TEXT`).run(); } catch(e) { if(!String(e).toLowerCase().includes('duplicate column') && !String(e).toLowerCase().includes('no such table')) throw e; }
-  try { await env.DB.prepare(`UPDATE comments SET author_mc_nickname=(SELECT mc_nickname FROM users u WHERE u.telegram_id=comments.telegram_id) WHERE author_mc_nickname IS NULL AND telegram_id IS NOT NULL`).run(); } catch(e) { console.error('Backfill comment author nickname error:',e); }
-  try { await env.DB.prepare(`UPDATE screenshots SET author_mc_nickname=(SELECT mc_nickname FROM users u WHERE u.telegram_id=screenshots.telegram_id) WHERE author_mc_nickname IS NULL AND telegram_id IS NOT NULL`).run(); } catch(e) { console.error('Backfill screenshot author nickname error:',e); }
   const commentCols = await env.DB.prepare(`PRAGMA table_info(comments)`).all();
   const commentNames = new Set((commentCols.results || []).map(r => r.name));
   if (!commentNames.has('role')) { try { await env.DB.prepare(`ALTER TABLE comments ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`).run(); } catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; } }
