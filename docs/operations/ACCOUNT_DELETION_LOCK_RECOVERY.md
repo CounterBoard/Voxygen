@@ -42,7 +42,7 @@ Do not run migrations, deploy a Worker, or modify any row as part of evidence co
 
 ## 4. Read-only classification
 
-Use the SELECT-only query in `READ_ONLY_RECOVERY_QUERIES.sql`. For each lock, compare the lock with all applicable identity sources:
+Use the SELECT-only queries in `docs/operations/ACCOUNT_DELETION_LOCK_TRIAGE.sql`. The existing `READ_ONLY_RECOVERY_QUERIES.sql` is a separate fixed query pack. For each lock, compare the lock with all applicable identity sources:
 
 - `users`: account row and status (`verified`, `pending`, `removed`, or absent);
 - `user_directory`: matching directory row and whether it is visible;
