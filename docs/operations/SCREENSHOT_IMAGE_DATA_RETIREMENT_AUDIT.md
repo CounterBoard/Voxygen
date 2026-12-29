@@ -38,7 +38,9 @@ Other tables also use an `image_data` field for unrelated product/customization 
 `tests/territory-screenshots-service.test.js` contains coverage for:
 - serving an approved screenshot from a legacy Base64 `image_data` value;
 - serving an approved screenshot via Telegram when `image_data` is NULL;
-- keeping both response paths non-cacheable;
+- falling back to Telegram when a non-empty legacy payload contains invalid Base64;
+- returning 404 when Telegram rejects the stored `file_id` lookup;
+- keeping both successful response paths non-cacheable;
 - new direct and pending uploads writing NULL.
 
 This confirms both branches are intentional and exercised. The tests do not establish whether production still contains legacy Base64 rows, nor whether every retained row has a valid Telegram file reference.
