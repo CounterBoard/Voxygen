@@ -80,9 +80,21 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
       DROP TABLE screenshot_media_messages;
       ALTER TABLE comment_replies DROP COLUMN author_mc_nickname;
       UPDATE voxygen_schema_meta SET value='2026-12-v45' WHERE key='world_schema_version';
-      INSERT INTO territories(id,name,status,created_at) VALUES
-        ('territory-a','Territory A','approved',100),
-        ('territory-b','Territory B','approved',200);
+      DROP TRIGGER guard_territory_requests_deletion_lock_update;
+      CREATE TRIGGER guard_territory_requests_deletion_lock_update
+        BEFORE UPDATE OF requested_by_id ON territories
+        WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.requested_by_id OR telegram_id=NEW.requested_by_id)
+        BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END;
+      DROP TRIGGER guard_territory_manager_granter_deletion_lock_update;
+      CREATE TRIGGER guard_territory_manager_granter_deletion_lock_update
+        BEFORE UPDATE OF granted_by ON territory_managers
+        WHEN EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=OLD.granted_by OR telegram_id=NEW.granted_by)
+        BEGIN SELECT RAISE(ABORT,'account deletion in progress'); END;
+      INSERT INTO territories(id,name,status,requested_by_id,created_at) VALUES
+        ('territory-a','Territory A','approved',101,100),
+        ('territory-b','Territory B','approved',NULL,200);
+      INSERT INTO territory_managers(territory_id,telegram_id,granted_by,granted_at)
+        VALUES ('territory-a',202,101,250);
       INSERT INTO users(telegram_id,mc_nickname,status) VALUES
         (101,'CurrentNick','verified');
       INSERT INTO user_directory(telegram_id,telegram_username,mc_nickname) VALUES
@@ -104,6 +116,12 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
     `);
 
     await initializeWorldTables(env, dependencies);
+
+    // v47 must allow detaching an old locked ID while still preventing writes
+    // that assign a locked ID to either attribution field.
+    db.prepare("INSERT INTO account_deletion_locks(telegram_id,locked_at) VALUES (?,?)").run(101, 700);
+    db.prepare("UPDATE territories SET requested_by_id=NULL WHERE id='territory-a'").run();
+    db.prepare("UPDATE territory_managers SET granted_by=0 WHERE territory_id='territory-a' AND telegram_id=202").run();
 
     assert.equal(
       db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
