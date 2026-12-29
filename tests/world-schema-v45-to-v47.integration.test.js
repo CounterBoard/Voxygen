@@ -58,6 +58,16 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
         telegram_username TEXT,
         mc_nickname TEXT
       );
+      CREATE TABLE customization_items (
+        id TEXT PRIMARY KEY,
+        category_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        price INTEGER NOT NULL DEFAULT 0,
+        image_data TEXT,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_by INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      );
     `);
 
     const env = { DB: createSqliteD1(db) };
