@@ -9,7 +9,7 @@ function createSqliteD1(db) {
   function statement(sql, values = []) {
     const prepared = db.prepare(sql);
     return {
-      run() {
+      async run() {
         const result = prepared.run(...values);
         return { success: true, meta: { changes: Number(result.changes || 0) } };
       },
