@@ -773,7 +773,7 @@ export async function getD1Diagnostics(request, env, { requireMainInspector, jso
     code:"SCREENSHOT_MEDIA_REFERENCES_NEED_REVIEW",
     title:"Остались Telegram-ссылки на удалённые скриншоты",
     detail:`Ссылок на сообщения без родительской строки скриншота: ${screenshotMediaLifecycle.orphanScreenshotRows} из ${screenshotMediaLifecycle.totalRows}. Разбивка по типам: ${Object.entries(screenshotMediaLifecycle.byKind).map(([kind,value])=>`${kind}: ${value.rows}, без скриншота: ${value.orphanScreenshotRows}`).join("; ")}.`,
-    recommendation:"Такие ссылки остаются после неудачной попытки deleteMessage, например если сообщение старше 48 часов или Telegram отклонил удаление. Повторно проверить права бота и возможность удаления; не удалять указатели, пока внешнее сообщение не удалено или не принято отдельное решение о его остаточном хранении.",
+    recommendation:"Такие ссылки остаются после неудачной попытки deleteMessage, например если сообщение старше 48 часов или Telegram отклонил удаление. Диагностика не запускает повторное удаление, а отдельного операторского retry-действия сейчас нет. Сохранить указатели для отдельного разбора; не удалять их, пока внешнее сообщение не удалено или не принято отдельное решение о его остаточном хранении.",
   });
   const rejectedScreenshot = screenshotLifecycle.byStatus?.rejected;
   if (rejectedScreenshot?.rows && rejectedScreenshot.imageCharacters) findings.push({
