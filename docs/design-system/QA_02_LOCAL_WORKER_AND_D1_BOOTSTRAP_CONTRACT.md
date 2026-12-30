@@ -106,6 +106,22 @@ A thin wrapper around the production HTTP handler is **not an acceptable isolate
 
 A test must inspect the QA entrypoint/config and verify that the scheduled handler is absent, rather than relying only on a developer remembering not to run cron.
 
+## 4.1 Handler-level initialization and request mutation findings
+
+QA-3 §7.4.1 records the current handler audit for Core Screens 01–05. Bootstrap must account for these exact behaviors:
+
+- `GET /api/territories` invokes both world and recruitment initializers. The handler itself is a SELECT-oriented read after initialization; the initializers can run DDL and migration/reconciliation DML.
+- `GET /api/comments` and `GET /api/screenshots` invoke world initialization before metadata reads.
+- `GET /api/user-settings` invokes world/preferences/global-settings initialization, inserts a default preference row, and may normalize a now-unavailable theme by updating the preference.
+- `GET /api/me` invokes world initialization and may update Telegram username snapshots, repair orphaned ownership, and schedule an external Minecraft skin refresh.
+- `GET /api/customization` invokes world initialization, inserts missing user currency/city treasury rows, runs category cleanup, and may initialize a missing city marker.
+- `GET /api/events` purges expired events/reminders before returning data.
+- `GET /api/screenshots/:id` can fetch Telegram media when the cached image is absent.
+
+Therefore, the QA bootstrap sequence is mandatory: create disposable D1 → run current initializers/migrations explicitly → verify exact schema version and required tables/columns/indexes/triggers → seed fixtures → snapshot row counts → start QA Worker with request-time initialization counters/guards enabled. A baseline screenshot route must not be the first operation to initialize schema or repair fixture state.
+
+The initializer cache is keyed by the `env` object in WeakMaps. Tests that need a fresh initialization lifecycle must use a genuinely fresh disposable DB and a deliberate env object; do not assume wrapping the same DB binding creates isolation. After bootstrap, unexpected DDL/DML on designated read-only route tests must fail.
+
 ## 5. Disposable local D1 lifecycle
 
 The QA database must be disposable and independent from all shared/production data.
