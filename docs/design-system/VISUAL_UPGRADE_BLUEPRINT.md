@@ -668,3 +668,10 @@ Blueprint содержит только проектную документац�
 - результат подтверждён спецификациями, кодом и ручным QA.
 
 **Итоговое правило:** сначала доказательство и спецификация, затем минимальное изменение, после него — функциональная и визуальная проверка. Если экран уже решает свою задачу и соответствует канону, его не нужно менять ради самого факта редизайна.
+
+
+## Baseline Capture Runbook
+
+Добавлен `docs/design-system/BASELINE_CAPTURE_RUNBOOK.md` — практическая процедура подготовки E3/E4/E5 baseline. В ней зафиксированы подтверждённые команды Node 22/Vite/Node test runner, точные шаги build/test/Worker dry-run, метаданные capture, viewport matrix, geometry measurement и ручной Telegram WebView/TalkBack QA.
+
+Важное ограничение: `npm run dev` обращается к production Worker/D1 и production map-assets; изолированный local stack и API override не обнаружены. Runbook запрещает тестовые записи через такую среду. Также зафиксировано, что workflow `.github/workflows/validate.yml` фильтрует pull_request по base `main`, поэтому stacked PR #285 → `docs/voxygen-visual-canon` не попадает под текущий PR trigger. E3/E4/E5 остаются pending; runtime capture не заявляется как выполненный.
