@@ -1,0 +1,89 @@
+# Accessibility Findings & Priority Register
+
+**Дата:** 30 декабря 2026 года  
+**Статус:** source-level triage; runtime accessibility verification pending.  
+**Источники:** QA-6 §§21–22; QA-7 §§8.26–8.27; Core Screen 01–05 contracts and source audits.
+
+> This register prioritizes verified source-level risks for the next QA pass. It is not a WCAG conformance statement, does not claim that every risk reproduces in Telegram Android WebView, and does not authorize implementation. Priorities are provisional until E3/E4/E5 evidence exists.
+
+## 1. Priority model
+
+| Priority | Meaning | Gate |
+|---|---|---|
+| P0 — release blocker | An essential task is demonstrably impossible or a serious access barrier is confirmed in runtime and has no reasonable workaround. | Requires reproducible E4/E5 evidence; none is currently confirmed by this source audit. |
+| P1 — high | A core navigation, financial, administrative, rating, review or territory-management task may be difficult or unavailable to a screen-reader/keyboard user; a control has materially undersized hit geometry; or the accessible name/state is uncertain for a consequential action. | Must be tested and resolved or explicitly accepted with evidence before visual implementation is considered ready. |
+| P2 — medium | Meaningful content, state feedback, motion preference, image alternatives or secondary interactions may be inconsistently exposed. | Verify during E4/E5; document a bounded remediation if the gap is confirmed. |
+| P3 — follow-up | Lower-impact consistency or discoverability issue without a currently evidenced core-task barrier. | Track after P1/P2 triage; do not silently bundle into visual styling. |
+
+P0 is intentionally empty: source inspection alone cannot establish that an essential task is impossible in the actual accessibility tree or target WebView.
+
+## 2. P1 — first verification wave
+
+| ID | Area | Source-backed risk | Required evidence |
+|---|---|---|---|
+| A11Y-01 | World map | Marker button is 12 × 14 CSS px; effective hit area may be too small, especially with dense markers. | E4 computed target bounds/overlap at all viewport profiles; E5 TalkBack focus and touch acquisition. Preserve visible pin geometry. |
+| A11Y-02 | Date/time wheel | Custom listbox exposes listbox/option semantics and active descendant, but reviewed source has no keyboard handler for moving the active option. | E4 accessibility tree; E5 arrows, Home/End, focus retention, selected-value announcement and TalkBack exploration. |
+| A11Y-03 | Dialogs and overlays | Reviewed modal shells are generic containers; dialog role, modal state, heading relationship and focus lifecycle are not established by source. | E4 tree and E5 announcement, initial focus, focus containment/return, Escape/Android Back and close behavior. |
+| A11Y-04 | Finance | Deposit/donation amount fields rely on placeholders; relevant error containers are not consistently live regions. | E4 accessible names/relationships; E5 invalid, insufficient-balance, network failure and success announcements. Preserve idempotency/retry behavior. |
+| A11Y-05 | User/inspector administration | Some fields rely on placeholders; icon-only edit/delete/remove actions lack explicit contextual names in inspected markup. | E4 names and relationships; E5 identify target user/inspector, pending/disabled state, confirmation and focus after list refresh. |
+| A11Y-06 | Reviews/replies | Review composer relies on placeholder; send action and several edit/delete controls rely on title or lack explicit names; some controls are 28 × 28 px. | E4 names and target bounds; E5 create/edit/delete review and reply, including target context and feedback. |
+| A11Y-07 | Territory management | Resident field uses placeholder; repeated remove buttons have generic names; territory-name edit icon and additional-info field need name verification. | E4 tree; E5 add/promote/demote/remove a named resident or manager, edit name/info and verify focus. |
+| A11Y-08 | Color selection | ColorDot has accessible name but selected state is not exposed with aria-pressed in the reviewed component; visible control is 26 × 26 px. | E4 selected-state tree and effective hit area; E5 selected color announcement. Preserve visible dot size/placement. |
+| A11Y-09 | Award/inventory management | Award-pack delete/expand controls are 32 × 32 px; issued-award delete is 34 × 34 px; sticker grid is nine columns and may produce small targets. | E4 target measurements at 320/360/390 CSS px; E5 discoverability, selection/expanded state and focus after catalog updates. |
+| A11Y-10 | Event reminders | Numeric amount field has placeholder without explicit label; minutes/hours selector does not expose selected state in reviewed markup. | E4 accessible name/state; E5 announce amount and selected unit, keyboard operation and validation feedback. |
+
+P1 does not mean every item is already a confirmed user-facing defect. It means the potential impact is high enough that the evidence must be collected before the implementation gate can pass.
+
+## 3. P2 — second verification wave
+
+| ID | Area | Source-backed risk | Required evidence |
+|---|---|---|---|
+| A11Y-11 | Screenshot gallery/lightbox | Repeated delete labels may not identify the target; enlarged image has generic alternative text and zoom state is not exposed as a named control/state. | E4 accessibility tree; E5 identify screenshot target and discover/announce zoom state. |
+| A11Y-12 | Dynamic feedback | Several async mutations change button text or render plain error containers; announcement behavior is not uniform across components. | E5 verify loading/success/error announcements and avoid duplicate/noisy live regions. |
+| A11Y-13 | Images and inventory content | Decorative versus meaningful image treatment varies; read-only inventory cards must remain content rather than being made artificially focusable. | E4 tree and E5 confirm useful names/alternatives without false action semantics. |
+| A11Y-14 | Reduced motion | A narrow CSS reduced-motion rule exists for award inventory cards and badges; it does not establish app-wide motion reduction. | E4 computed animation styles with reduced motion on/off; record remaining motion. |
+| A11Y-15 | Upload controls | Hidden file inputs and visible triggers need keyboard/TalkBack activation and status/error announcement verification. | E5 keyboard and TalkBack activation, picker return, upload progress/failure announcement. |
+
+## 4. Positive patterns to preserve
+
+- Native buttons are used for many actions; shared IconButton provides explicit aria-label and hides decorative icons from the tree.
+- Main navigation has a labelled nav and aria-current for the active page.
+- Disclosures and several selectors expose aria-expanded or aria-pressed; custom toggle exposes switch semantics and checked state.
+- Shared fields support explicit labels, aria-invalid and aria-describedby when callers provide labels.
+- Native range inputs are used for ratings and treasury values.
+- Screenshot delete/close actions and the main-inspector add-resident action have 44 px source dimensions.
+- Sticker selection and award-placement controls expose names and pressed state in inspected components.
+- Several asynchronous states use role=status or role=alert.
+
+Preserve these patterns. Do not add ARIA mechanically where native semantics already provide the correct behavior.
+
+## 5. Evidence and closure protocol
+
+For every register item, store:
+1. exact source path and blob SHA;
+2. source-level observation, clearly separated from runtime result;
+3. browser accessibility-tree role/name/value/state and relationships;
+4. computed geometry and effective hit area, including overlap/clipping;
+5. E5 device, Android, Telegram, WebView and TalkBack versions;
+6. exact reproduction steps, expected and actual announcement/interaction;
+7. proposed minimal remediation and its effect on visible geometry, DOM order, focus, behavior and roles;
+8. explicit disposition: fixed in a separately approved PR, accepted with evidence, or still blocked.
+
+A source attribute or a passing desktop Chromium check is not sufficient to close an E5 item. No item is closed until its required evidence is attached.
+
+## 6. Non-negotiable project constraints
+
+- Preserve screen structure, element order, positions, visible geometry, existing modes, navigation, functionality, roles, permissions and business behavior.
+- Do not move controls into new menus, add accordions, or redesign the screen to work around an accessibility test.
+- Consider a transparent hit-area expansion only as a separately reviewed option; measure collisions and preserve visible pin/dot geometry.
+- Any change to keyboard behavior, modal lifecycle, focus handling, ARIA semantics, hit areas or status announcements requires a bounded implementation proposal and explicit approval.
+- Keep production code, CSS, API, Worker, database, dependencies and workflows unchanged during this documentation audit.
+
+## 7. Current status
+
+- Source audit: recorded in QA-6 §§21–22.
+- Priority triage: this register.
+- E3 runtime screenshots and E4 accessibility-tree/geometry evidence: pending.
+- E5 Telegram Android WebView/TalkBack: pending.
+- P0: none confirmed.
+- Visual implementation gate: remains BLOCKED until isolation and baseline gates pass and accessibility risks are verified or explicitly dispositioned.
