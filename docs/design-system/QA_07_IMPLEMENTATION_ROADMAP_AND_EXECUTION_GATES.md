@@ -62,7 +62,7 @@ Work:
 - review exact Wrangler local D1 capabilities and current migration/initializer behavior;
 - keep the preliminary touched-file boundary, threat model and rollback plan in §14 of the QA-1 preflight current, then reconcile them against the final QA-2/QA-5 ports and command path during implementation review before coding.
 
-**Gate 0:** source snapshot and PR dependency are current; scope and ownership are explicit; no production resource is in the proposed command path. PR #285 remains stacked on PR #284 while #284 is open; preserve that dependency and do not rewrite #285 base or history as a shortcut.
+**Gate 0:** source snapshot and PR dependency are current; scope and ownership are explicit; no production resource is in the proposed command path. PR #285 remains stacked on the open PR #284; preserve that dependency and do not rewrite #285 base or history as a shortcut.
 
 ### Stage 1 — QA-1 frontend endpoint boundary
 
