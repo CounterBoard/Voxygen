@@ -163,6 +163,114 @@ A focused source sweep was performed against the current `main` code snapshot (t
 | Frontend map upload | `src/features/world-map/MapUploadPanel.jsx` — reads `MAP_ASSETS_BASE/world-map/manifest.json` | Must resolve to local map fixture server; admin publish action remains excluded from QA. |
 | Frontend image/media | `src/features/territory-awards/TelegramSticker.jsx` — fetches sticker source; territory screenshots load via `API_BASE` | Validate response redirects, final URL and bytes; only fixture-backed local media may be loaded in QA. |
 
+### 7.5 Complete router dispatch inventory and conservative QA policy
+
+**Inventory source:** `bot/src/http/router.js`, blob `cd1823d38a8edc22e99f365c78283330a5654797`, re-fetched from `main` on 30 December 2026. This table enumerates the dispatch branches present in that snapshot. It is not a claim that every handler's internals have been fully audited. Any unclassified handler remains denied by default in QA.
+
+Policy terms:
+- **LOCAL READ (after review):** may be enabled only after handler-level D1/auth review, local fixture coverage, and a route test.
+- **LOCAL WRITE (synthetic only):** only disposable D1 + synthetic actor + fake side-effect adapters; never invoked automatically during screenshot capture.
+- **ADAPTER / EXCLUDE:** requires an explicit local adapter or must be absent from QA router.
+- **DENY BY DEFAULT:** do not expose until reviewed and explicitly added to a narrow allowlist.
+
+| Method + route | Handler | Initial behavior class | QA policy |
+|---|---|---|---|
+| `OPTIONS *` | `withCors` | CORS preflight | LOCAL READ; local origin allowlist only |
+| `GET /` | inline root response | Static Worker status/endpoint metadata | LOCAL READ; no production URL or secret in response |
+| `GET /api/health` | `health` | D1 diagnostics + conditional Telegram `getMe` | ADAPTER / EXCLUDE |
+| `GET /api/admin/awards` | `getAdminAwards` | Main-inspector read; world-table ensure | LOCAL READ after bootstrap + role fixture |
+| `POST /api/admin/awards` | `grantTerritoryAward` | D1 write + manager notification | LOCAL WRITE; fake notification sink |
+| `DELETE /api/admin/awards/:id` | `deleteTerritoryAwardById` | D1 delete | LOCAL WRITE; synthetic award only |
+| `POST /api/admin/award-packs` | `addTelegramAwardPack` | D1 + Telegram emoji-set/sticker lookup | ADAPTER / EXCLUDE until Telegram methods are faked |
+| `DELETE /api/admin/award-packs/:id` | `deleteTelegramAwardPack` | D1 delete | LOCAL WRITE; synthetic pack only |
+| `GET /api/admin/diagnostics/d1` | `getD1Diagnostics` | Privileged D1 diagnostics | LOCAL READ only against disposable D1 |
+| `GET /api/telegram-sticker` | `serveTelegramAwardSticker` | Telegram getFile + file download | ADAPTER / EXCLUDE |
+| `GET /api/territories` | `getTerritories` | Territory/world data read | LOCAL READ after bootstrap + synthetic fixtures |
+| `POST /api/territories` | `createTerritory` | Territory creation D1 write | LOCAL WRITE; synthetic actor/data only |
+| `GET /api/events` | `getEvents` | Purges expired events/reminders, then reads | LOCAL WRITE semantics; disposable D1 + frozen clock |
+| `POST /api/events` | `createEvent` | Event D1 write; may notify | LOCAL WRITE; fake notification sink |
+| `PATCH /api/events` | `updateEvent` | Event D1 write; may notify | LOCAL WRITE; fake notification sink |
+| `DELETE /api/events` | `deleteEvent` | Event/reminder D1 delete | LOCAL WRITE; synthetic event only |
+| `POST /api/events/reminder` | `saveEventReminder(false)` | Reminder D1 write | LOCAL WRITE; synthetic actor/event only |
+| `DELETE /api/events/reminder` | `saveEventReminder(true)` | Reminder D1 delete | LOCAL WRITE; synthetic actor/event only |
+| `POST /api/city/additional-info` | `saveCityAdditionalInfo` | Territory metadata D1 write | LOCAL WRITE; synthetic territory only |
+| `POST /api/me` | `getMe` | Auth/profile initialization; may touch user/account rows | LOCAL WRITE semantics; synthetic signed initData only |
+| `POST /api/profile/claim` | `claimNickname` | Profile claim D1 write | LOCAL WRITE; synthetic actor only |
+| `GET /api/admin/users` | `listManagedUsers` | Privileged account-directory read | LOCAL READ after role fixture; synthetic rows only |
+| `POST /api/admin/users` | `addManagedUser` | Account-management D1 write | LOCAL WRITE; synthetic identities only |
+| `POST /api/admin/users/update/:id` | `updateManagedUser` | Account-management D1 write | LOCAL WRITE; synthetic identities only |
+| `POST /api/admin/users/delete/:id` | `deleteManagedUser` | Account-management/deletion workflow | DENY BY DEFAULT; account lifecycle is out of visual-QA scope |
+| `POST /api/inspectors/list` | `listInspectors` | Privileged inspector read despite POST | LOCAL READ after role fixture; synthetic rows only |
+| `POST /api/inspectors` | `addInspector` | Inspector D1 write | LOCAL WRITE; synthetic identities only |
+| `DELETE /api/inspectors/:id` | `removeInspector` | Inspector D1 delete | LOCAL WRITE; synthetic identities only |
+| `POST /api/ratings` | `saveRating` | Rating D1 write | LOCAL WRITE; synthetic territory/user only |
+| `POST /api/comments` | `addComment` | Comment D1 write + possible notifications | LOCAL WRITE; fake notification sink |
+| `GET /api/comments` | `getComments` | Comment/reply read | LOCAL READ after handler review |
+| `POST /api/comments/update` | `updateComment` | Comment D1 write | LOCAL WRITE; synthetic authored comment only |
+| `POST /api/comments/delete` | `deleteComment` | Comment D1 delete | LOCAL WRITE; synthetic authored comment only |
+| `POST /api/comments/reply` | `replyToComment` | Reply D1 write + possible notifications | LOCAL WRITE; fake notification sink |
+| `PATCH /api/comments/reply` | `updateReply` | Reply D1 write | LOCAL WRITE; synthetic reply only |
+| `DELETE /api/comments/reply` | `deleteReply` | Reply D1 delete | LOCAL WRITE; synthetic reply only |
+| `POST /api/screenshots` | `uploadScreenshot` | Telegram upload/moderation + D1 refs + notifications | ADAPTER / EXCLUDE until full fake transport/outbox exists |
+| `GET /api/screenshots` | `getScreenshots` | Screenshot metadata read | LOCAL READ after handler review; synthetic records only |
+| `GET /api/screenshots/:id` | `serveScreenshot` | Cached bytes or Telegram cache-miss download | ADAPTER / EXCLUDE; fixture bytes only |
+| `DELETE /api/screenshots/:id` | `deleteScreenshot` | D1 + Telegram media cleanup | ADAPTER / EXCLUDE until fake delete/edit operations exist |
+| `POST /api/screenshots/:id` | `moderateScreenshot` | D1 moderation + Telegram keyboard edits + notifications | ADAPTER / EXCLUDE until fake transport/outbox exists |
+| `POST /api/admin/territories/rename` | `renameTerritory` | Territory D1 write | LOCAL WRITE; synthetic territory only |
+| `POST /api/admin/territories/delete` | `deleteTerritory` | Territory cascade/delete workflow | DENY BY DEFAULT; destructive domain operation |
+| `POST /api/admin/territories/coords` | `updateTerritoryCoords` | Map coordinate D1 write | LOCAL WRITE; synthetic territory only |
+| `POST /api/admin/territories/owner` | `updateTerritoryOwner` | Ownership D1 write | LOCAL WRITE; synthetic identities only |
+| `POST /api/admin/territories/manager` | `updateTerritoryManager` | Manager D1 write + possible notification | LOCAL WRITE; synthetic identities + fake sink |
+| `GET /api/user-settings` | `getUserSettings` | User settings read; initialization may occur | LOCAL READ after bootstrap + signed synthetic actor |
+| `POST /api/user-settings` | `saveUserSettings` | User settings D1 write | LOCAL WRITE; synthetic actor only |
+| `GET /api/admin/global-settings` | `getAdminGlobalSettings` | Privileged settings read + table ensure | LOCAL READ after bootstrap + main-inspector fixture |
+| `POST /api/admin/global-settings` | `saveAdminGlobalSetting` | Privileged settings D1 write | LOCAL WRITE; synthetic main inspector |
+| `GET/HEAD /api/map` | `getMapSettings` | Legacy map read may fetch GitHub asset URL from D1 | ADAPTER / EXCLUDE; local manifest/tiles only |
+| `POST /api/map` | `saveMapSettings` | D1 cleanup + GitHub release/asset/workflow calls | DENY BY DEFAULT |
+| `GET /api/faq` | `getFaq` | FAQ read + map-settings table ensure | LOCAL READ after bootstrap |
+| `POST /api/faq` | `saveFaq` | FAQ D1 write | LOCAL WRITE; synthetic settings only |
+| `GET /api/home-feature-button` | `getHomeFeatureButton` | Auth/role derivation + table ensures + read | LOCAL READ after bootstrap + signed actor |
+| `POST /api/home-feature-button` | `saveHomeFeatureButton` | Privileged feature-setting D1 write | LOCAL WRITE; synthetic main inspector |
+| `POST /api/request-inspector-rating` | `requestInspectorRating` | Rating request D1 write + possible notification | LOCAL WRITE; fake notification sink |
+| `GET /api/treasury` | `getTreasury` | Read plus zero-balance row initialization | LOCAL WRITE semantics; disposable D1 only |
+| `POST /api/treasury/deposit` | `treasuryDeposit` | Treasury ledger/balance write | LOCAL WRITE; synthetic actor and ledger |
+| `POST /api/treasury/donate` | `treasuryDonate` | Treasury transfer write | LOCAL WRITE; synthetic actor and ledger |
+| `POST /api/treasury/withdraw` | `treasuryWithdraw` | Treasury withdrawal write + possible notification | DENY BY DEFAULT for visual QA; financial mutation |
+| `GET /api/customization` | `getCustomization` | Catalogue/profile read; possible initialization | LOCAL READ after bootstrap + synthetic catalogue |
+| `GET /api/customization/items/:id/image` | `serveCustomizationItemImage` | Worker-owned image response | LOCAL READ; local fixture registry only |
+| `POST /api/achievements/recheck` | `recheckAchievements` | Achievement state recalculation/write | LOCAL WRITE; synthetic actor only |
+| `POST /api/customization/items` | `createCustomizationItem` | Catalogue D1 write | LOCAL WRITE; synthetic catalogue only |
+| `POST /api/customization/items/visibility` | `setCustomizationItemVisibility` | Catalogue D1 write | LOCAL WRITE; synthetic item only |
+| `PATCH /api/customization/items/:id` | `updateCustomizationItem` | Catalogue D1 write | LOCAL WRITE; synthetic item only |
+| `DELETE /api/customization/items/:id` | `deleteCustomizationItem` | Catalogue D1 delete | LOCAL WRITE; synthetic item only |
+| `POST /api/customization/items/reorder` | `reorderCustomizationItems` | Catalogue ordering D1 write | LOCAL WRITE; synthetic catalogue only |
+| `POST /api/customization/tags/reorder` | `reorderCustomizationTags` | Catalogue ordering D1 write | LOCAL WRITE; synthetic catalogue only |
+| `POST /api/customization/purchase` | `purchaseCustomizationItem` | Purchase/balance/inventory D1 writes | DENY BY DEFAULT until isolated purchase fixture and ledger assertions exist |
+| `POST /api/customization/city/award` | `toggleTerritoryAwardPlacement` | City award placement D1 write | LOCAL WRITE; synthetic territory/inventory only |
+| `POST /api/customization/city` | `updateCityCustomization` | City appearance D1 write | LOCAL WRITE; synthetic territory only |
+| `GET /api/customization/city` | `getCityCustomizationData` | City appearance read | LOCAL READ after role fixture |
+| `POST /api/city/invite` | `inviteResident` | Membership/invite D1 write + notification | LOCAL WRITE; fake notification sink |
+| `POST /api/city/invite/cancel` | `cancelResidentInvite` | Invite D1 write/delete + possible notification | LOCAL WRITE; fake notification sink |
+| `POST /api/city/remove-resident` | `removeResident` | Membership D1 write + possible notification | LOCAL WRITE; fake notification sink |
+| `POST /api/city/leave` | `leaveTerritory` | Membership D1 write | LOCAL WRITE; synthetic membership only |
+| `POST /api/city/promote-resident` | `promoteResident` | Membership/manager D1 write + possible notification | LOCAL WRITE; fake notification sink |
+| `POST /api/city/demote-manager` | `demoteManager` | Manager D1 write + possible notification | LOCAL WRITE; fake notification sink |
+| `GET /api/admin/territories/management` | `getMainInspectorCityManagement` | Privileged territory-management read | LOCAL READ after main-inspector fixture |
+| `POST /api/admin/territories/roster` | `manageMainInspectorCityRoster` | Privileged roster D1 write | LOCAL WRITE; synthetic roster only |
+| `GET /api/city/management` | `getCityManagement` | Territory management read | LOCAL READ after founder/manager/resident fixtures |
+| `POST /api/recruitment` | `saveRecruitment` | Recruitment D1 write | LOCAL WRITE; synthetic territory only |
+| `POST /api/recruitment/contact` | `setRecruitmentContact` | Recruitment contact D1 write + possible notification | LOCAL WRITE; fake notification sink |
+| `POST /api/webhook` | `webhook` | Telegram update processing; arbitrary domain writes and outbound calls | DENY BY DEFAULT; not registered in QA router |
+| `GET unknown route` | inline 404 | No intended domain operation | LOCAL READ; verify no initializer or external call before 404 |
+
+**Interpretation constraints**
+1. This is a conservative route policy, not a production authorization redesign. Existing authentication, permission checks, response contracts and business behavior remain unchanged.
+2. LOCAL READ is a candidate class only. Before enabling a route, inspect its complete handler and every called initializer/service for D1 writes, Telegram/GitHub/Minecraft calls, cache mutation and hidden cleanup.
+3. LOCAL WRITE is permitted only in disposable D1 with synthetic signed init data, deterministic clock, explicit fake side-effect adapters and assertions. Never auto-run these routes during baseline screenshot capture.
+4. Financial, purchase, account deletion, destructive territory deletion, map publishing, public webhook, and any route with unadapted external side effects stay denied unless a separate scoped test contract explicitly authorizes them.
+5. The QA router must be an explicit allowlist. It must not be the production router with a few deny conditions layered on top. Unknown routes, methods and handler dependencies fail closed.
+6. This inventory covers the route branches in the cited router blob. Re-fetch and diff the router before implementation; update this matrix if any branch changes.
+
 ### 7.4 Route-to-side-effect trace (current main source snapshot)
 
 The router is a dispatch table, not a safety boundary. Several read-shaped routes invoke external services or mutate D1; visual QA must use explicit route policy, not HTTP method assumptions.
