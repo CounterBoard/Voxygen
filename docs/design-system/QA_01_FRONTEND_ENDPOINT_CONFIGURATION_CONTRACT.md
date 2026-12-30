@@ -226,4 +226,4 @@ This contract does not:
 
 ## Implementation preflight
 
-Before implementation, consult [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md). It records the current endpoint consumer inventory and the Stage 0 blocker: PR #284's head is 464 commits behind and diverged from current main, so its source must be reconciled and re-audited before QA-1 code is started.
+Before implementation, consult [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md). PR #284 is now reconciled with `main`, its CI passed, and the endpoint consumer inventory was revalidated on the reconciled source. The remaining Stage 0 blocker is the unimplemented local-only Worker/D1 command path, disposable-D1 proof, and final touched-file threat/rollback review. QA-1 implementation still requires separate explicit approval.
