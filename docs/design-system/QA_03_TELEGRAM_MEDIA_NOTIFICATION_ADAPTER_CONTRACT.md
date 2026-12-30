@@ -586,6 +586,24 @@ The root `package.json` has no browser automation, request interception, CSP val
 
 Implementation consequence: add separate QA-boundary tests that fail on every unapproved browser and Worker destination, test redirect rejection, validate dynamic URL sinks, and assert no production origin is present in the local QA bundle/runtime. Preserve current production unit tests and API semantics.
 
+### 7.8 Frontend media sinks: remote, API-backed and local data
+
+A complete media policy must distinguish remote URL sinks from data already held by the app. A targeted pass across all 29 tracked frontend JS/JSX/CSS files found the following classes:
+
+| Media class | Current source | Network meaning | QA treatment |
+|---|---|---|---|
+| Map preview and Deep Zoom tiles | Manifest fields consumed by `useWorldMap.js` and `VoxMap.jsx` | Can be arbitrary absolute HTTP(S) URLs under current source logic. | Validate exact local origin and allowed path; reject unknown origins before preload/tile requests. |
+| Territory marker image | API-provided `marker_url`, assigned to `img.src` | Dynamic remote image sink. | Fixture registry only; reject arbitrary external URL. |
+| Profile avatar | API-provided `skin_url`, assigned to `img.src` | Current production URL points to mc-heads.net. | Local avatar fixture; no mc-heads egress. |
+| Award sticker / animation | `/api/telegram-sticker` and preview query on `API_BASE`; rendered as `img` or `video`. | Browser contacts API Worker; Worker may call Telegram getFile and file download. | Local sticker bytes and local adapter response; no Telegram fallback. |
+| Territory screenshots | `API_BASE` screenshot endpoints. | Browser contacts API Worker; Worker may fetch Telegram media on cache miss. | Local screenshot fixtures; cache miss must fail closed. |
+| Customization catalogue images | `image_data` returned by API or locally selected file preview. | Current UI uses image data strings; local selection uses `FileReader` data URL. | Seed data URLs in fixtures; do not convert into external URL requests. |
+| Local selected image | `src/shared/image-utils.js` uses `FileReader` and sets a temporary `Image.src` to the resulting data URL. | Browser-local data; no remote host. | Keep data URL path local; validate size/type separately in fixture tests. |
+| Bundled gem icon | Imported PNG asset. | Build-served local static asset. | Keep bundled/local. |
+| Event `page_url` and Telegram username links | Explicit user-initiated `openLink` / `window.open`. | Navigation only, not an automatic image/font/API request. | Inert during baseline; validate separately as navigation behavior. |
+
+The source scan did not find `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, `navigator.serviceWorker` or `createObjectURL` in the checked frontend runtime files. This is a source-scan observation, not runtime proof and not a transitive-dependency audit.
+
 ## 14. Current status
 
 - external-call inventory: **targeted runtime source sweep completed** across frontend source, HTML/CSS and the principal Worker/service modules; fixed origins, provider families and dynamic URL sinks are recorded in §7.6. A repository-wide audit of all 453 tracked files, generated bundles, transitive dependencies and live browser/Worker traces remains outstanding;
