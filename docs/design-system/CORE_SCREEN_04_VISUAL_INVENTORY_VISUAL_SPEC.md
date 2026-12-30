@@ -51,7 +51,7 @@ Important token observation: `--theme-color-status-warning` currently aliases `-
 - Color selector stays compact and centered; selected mint outline and focus outline must be independently visible.
 - Image picker remains native and image preview remains centered, contain, max 160 × 170 px.
 - Keep one full-width create action at the current position.
-- **Color proposal:** primary violet is the semantically appropriate action for creating a visual. Current `status-warning` token renders mint because of its alias; compare the current mint treatment against primary violet in all supported themes before approving a local change. Do not modify the global warning token.
+- **Color proposal:** primary violet is the semantically appropriate action for creating a visual. Current `status-warning` token renders mint because of its alias. Follow the central [primary color contrast decision](./THEME_COLOR_CONTRAST_AND_ACTION_RECIPE_DECISION.md); do not change this call site until the split primary recipe is approved and rendered Vox contrast is validated. Vox is the only currently registered theme. Do not modify the global warning token.
 
 ### 3.3 Achievement thresholds
 
@@ -112,7 +112,7 @@ Important token observation: `--theme-color-status-warning` currently aliases `-
 - Keep current modal shell, scroll, title, close button and exact field order.
 - Preserve conditional achievement fields, color dots, file input and image preview.
 - Keep error visible near form actions.
-- Save should use a consistent action recipe; local primary is the preferred semantic direction, but compare contrast and all theme variants before implementation.
+- Save should use a consistent primary action recipe; follow the central primary color contrast decision and validate the rendered Vox recipe before implementation.
 - Do not use warning/success as a generic action state merely because the token is already present in source.
 - Save busy label remains; no size shift.
 
@@ -158,7 +158,7 @@ Important token observation: `--theme-color-status-warning` currently aliases `-
 
 ## 6. Open decisions
 
-1. **Create/save action color:** primary violet is recommended. Current source uses warning token that aliases success/mint; local visual change should be approved after all theme variants are checked.
+1. **Create/save action color:** primary violet is recommended. Current source uses warning token that aliases success/mint; use the central contrast decision and validate the active Vox theme before implementation.
 2. **Admin overlay hit targets:** confirm whether outer hit areas can be improved without moving/resizing visible controls.
 3. **Hidden item state:** confirm whether icon + accessible label is sufficiently discoverable without adding a new badge or text row.
 4. **Discount emphasis:** keep current strikethrough/current price/countdown; any extra badge is out of scope unless actual screenshots prove a usability issue.
