@@ -557,7 +557,7 @@ QA-5 §3.15 classifies dynamic media and navigation by their actual construction
 
 ## 8.19 Frontend import graph and bundled-resource acceptance
 
-QA-5 §3.16 records the focused import/CSS/resource review against PR #285 head `575928da39b5b5f35a1d5155f31b1bdcce20f30b`. The source-level inventory confirms two CSS files with no external `url()` / `@import` / `@font-face` references, one bundled raster asset, a Telegram HTML bootstrap, Google Fonts preconnect/stylesheet, statically imported `lucide-react`, and a dynamic `lottie-web` import for TGS rendering.
+QA-5 §3.16 records the focused import/CSS/resource review against commit `575928da39b5b5f35a1d5155f31b1bdcce20f30b`. The source-level inventory confirms two CSS files with no external `url()` / `@import` / `@font-face` references, one bundled raster asset, a Telegram HTML bootstrap, Google Fonts preconnect/stylesheet, statically imported `lucide-react`, and a dynamic `lottie-web` import for TGS rendering.
 
 Before Gate 3 can pass, the pinned isolated build must:
 - verify the emitted Telegram bootstrap is replaced by the local shim and no request reaches `telegram.org`;
@@ -569,3 +569,18 @@ Before Gate 3 can pass, the pinned isolated build must:
 - capture browser request logs for initial load and TGS sticker rendering, including redirects and final URLs.
 
 A source-level static import or dynamic import is not proof of how Vite emits or loads a module. A successful build is not proof of local-only runtime. **Gate 3 remains BLOCKED** until retained generated output and runtime request evidence are reviewed. This is a documentation-only acceptance update; it does not change application source, CSS, dependencies, lockfiles, HTML, Vite configuration or CI workflow.
+
+## 8.20 Source import graph and URL classification acceptance
+
+QA-5 §3.17 records the second file-by-file pass against commit `d66e37a7604c9538a5dc691fe326452c61b59203`: all 27 frontend JS/JSX modules, five shared modules, two build scripts, Vite config, root manifest and HTML entrypoint were inspected. The only literal dynamic package import found is `lottie-web`; direct frontend package imports are React, React DOM and Lucide React. URL strings were classified separately as active API/font/bootstrap loads, user-initiated Telegram navigation, an inert input placeholder, an SVG namespace and a commented configuration example.
+
+Acceptance requirements:
+- review generated output to prove actual static/dynamic chunk boundaries and all emitted resource URLs;
+- prove local handling of the Telegram bootstrap and Google Fonts stylesheet/font requests;
+- exercise TGS rendering to observe whether and when the `lottie-web` chunk is requested;
+- verify user-initiated Telegram link behavior separately from passive resource requests;
+- verify that placeholder text, SVG namespace identifiers and comments do not generate network requests;
+- record exact dependency resolution separately; the repository currently has no tracked npm lockfile;
+- retain request logs and build output as evidence. Source scanning alone cannot prove zero external runtime requests.
+
+**Gate 3 remains BLOCKED** pending the pinned isolated build and runtime evidence. This section changes documentation only; it does not authorize or perform source, dependency, configuration or CI changes.
