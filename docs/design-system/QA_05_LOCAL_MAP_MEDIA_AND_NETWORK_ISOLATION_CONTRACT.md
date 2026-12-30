@@ -180,6 +180,16 @@ Worker-side policy:
 - omit managed-user maintenance, deletion, financial transfer, purchase, territory deletion and achievement-recheck routes from baseline capture allowlist;
 - never allow production GitHub, Telegram, Minecraft or any third-party origin from QA Worker, including redirects.
 
+## 3.4 Health and map-publishing egress restrictions
+
+QA-3 §7.4.3 confirms:
+- `GET /api/health` calls Telegram `getMe` whenever BOT_TOKEN is configured, despite its database checks being read-only. QA must use no production token and must inject a local fake or omit the route.
+- `POST /api/map` uploads a map to GitHub Releases and dispatches a workflow in the separate `CounterBoard/Voxygen-map-assets` repository. It is DENY BY DEFAULT in QA; no GitHub credentials or publish path are present.
+- `GET /api/admin/diagnostics/d1` is intentionally read-only and performs no schema initialization; preserve that behavior in any wrapper.
+- Catalogue administration can trigger cross-territory achievement evaluation and owner notifications; no real outbound provider is permitted.
+
+The Worker egress policy must block Telegram, GitHub and all non-local origins at the actual Worker fetch boundary. Browser interception alone cannot enforce this.
+
 ## 4. Local serving model
 
 Preferred model:
