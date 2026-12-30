@@ -293,3 +293,7 @@ Re-fetch source, PR metadata and current branch head before every implementation
 - No application, Worker, DB, configuration, dependency or workflow code is changed by this document.
 
 **Next step after QA-7:** separate implementation planning review, then QA-1 implementation PR only after explicit approval. Do not start QA-2—QA-6 runtime work in parallel with or ahead of its prerequisites.
+
+## Stage 0 preflight result
+
+The current QA-1 preflight is recorded in [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md). Gate 0 is BLOCKED: PR #284 remains open and its head diverges from current main (33 ahead / 464 behind); its current head check is failed. Do not start QA-1 implementation, rebase, merge or retarget PR #284/#285 until the source branch is reconciled through an explicitly approved repository operation and the inventory is repeated.
