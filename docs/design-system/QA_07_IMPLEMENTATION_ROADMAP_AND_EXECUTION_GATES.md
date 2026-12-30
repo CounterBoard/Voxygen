@@ -937,6 +937,7 @@ Before E4/E5 can pass:
 - verify achievement gem progress semantics and personal-purchase territory attribution, including the no-affiliation case;
 - simulate account cleanup and explicitly decide whether deleting `gem_spend_log` should reduce historical territory achievement progress;
 - verify item removal/deactivation has no implicit refund and test the separately approved refund policy if one is ever introduced;
+- verify whether personal `user_items` rows intentionally remain after a customization item is deactivated, and define the expected reactivation/retirement behavior;
 - reconcile inventory source labels, achievement award history and all purpose-specific journals without inventing a unified ledger;
 - repeat critical paths in Telegram Android WebView with TalkBack and lost-response/relaunch scenarios.
 
