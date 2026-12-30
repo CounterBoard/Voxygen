@@ -27,7 +27,7 @@ function RecruitmentManagement({territory,initData,onSaved,readOnly=false,embedd
         <button onClick={()=>save(false)} disabled={saving||!description.trim()} className="press" style={{flex:1,border:'1px solid var(--theme-color-border)',borderRadius:10,padding: '10px 8px',background:'var(--theme-color-surface-raised)',color:'var(--theme-color-text-primary)',fontWeight:700}}>Скрыть</button>
       </div>
       {error&&<div style={{fontSize:11.5,color:'var(--theme-color-status-danger)',marginTop: 6}}>{error}</div>}
-      {notice&&<FixedToast revision={noticeRevision} message={notice}/>}
+      {notice&&<FixedToast revision={noticeRevision} message={notice} type="success"/>}
     </>}
   </div>;
 }
