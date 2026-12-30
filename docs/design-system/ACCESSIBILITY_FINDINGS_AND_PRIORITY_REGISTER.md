@@ -119,3 +119,19 @@ The bounded audit in [ACCESSIBILITY_RESPONSIVE_LAYOUT_AND_OVERFLOW_AUDIT.md](./A
 Priority verification includes fixed 120px treasury action on narrow widths, truncated territory contact, long profile/event/member metadata, fixed two-column customization cards with absolute admin action controls, intentional horizontal tag scroller, and modal reachability when Android keyboard/system scaling changes the visual viewport.
 
 All findings require E4 rendered measurements and E5 device evidence. Intentional clipping/scrollers must not be conflated with page overflow. Do not alter the current layout or component geometry based on source-only evidence.
+
+
+## Additional candidate findings — forms, validation and draft retention
+
+The bounded source review in [ACCESSIBILITY_FORMS_VALIDATION_SUBMISSION_AND_DRAFT_RETENTION_AUDIT.md](./ACCESSIBILITY_FORMS_VALIDATION_SUBMISSION_AND_DRAFT_RETENTION_AUDIT.md) adds A11Y-FORM-01…10.
+
+Priority verification:
+- optional shared labels leave multiple placeholder-only controls without a persistent programmatic name;
+- required state is often enforced in handlers/disabled buttons rather than exposed through native required semantics;
+- form-level errors are not consistently associated with the invalid field;
+- resident invite/add clears its draft after a helper that catches request errors internally;
+- reply composer clears its local draft before parent async completion;
+- event creation's account-generation-scoped idempotency key and replay behavior must survive lost-response retry;
+- input max-length/normalization, numeric overflow, file picker recovery and focus/status announcements need boundary testing.
+
+These remain source-level candidates. Confirm with accessibility-tree inspection and deterministic network-failure tests before classifying as defects. Do not change validation rules, accepted formats, draft semantics, payloads, idempotency, field order, layout or business behavior without separate approval.
