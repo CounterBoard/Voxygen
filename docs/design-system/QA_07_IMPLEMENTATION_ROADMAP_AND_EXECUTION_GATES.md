@@ -554,3 +554,18 @@ QA-5 §3.15 classifies dynamic media and navigation by their actual construction
 **Gate 5 evidence:** per-class fixture matrix, browser request log with resource type and initiator, Worker adapter-call log, navigation log separate from passive requests, and negative-test output proving no unapproved external request attempt.
 
 **Stop condition:** any Telegram/provider call from QA Worker, any browser media request to a production/third-party host, event page navigation unexpectedly triggered during passive baseline, or unapproved redirect blocks the gate. These are isolated QA requirements only; production behavior and existing production contracts remain unchanged.
+
+## 8.19 Frontend import graph and bundled-resource acceptance
+
+QA-5 §3.16 records the focused import/CSS/resource review against PR #285 head `575928da39b5b5f35a1d5155f31b1bdcce20f30b`. The source-level inventory confirms two CSS files with no external `url()` / `@import` / `@font-face` references, one bundled raster asset, a Telegram HTML bootstrap, Google Fonts preconnect/stylesheet, statically imported `lucide-react`, and a dynamic `lottie-web` import for TGS rendering.
+
+Before Gate 3 can pass, the pinned isolated build must:
+- verify the emitted Telegram bootstrap is replaced by the local shim and no request reaches `telegram.org`;
+- verify Manrope/Inter are served from local pinned font assets and no request reaches `fonts.googleapis.com` or `fonts.gstatic.com`;
+- enumerate every emitted JS/CSS chunk, including the dynamic `lottie-web` chunk, and record its initiator and load timing;
+- inspect all emitted CSS URL references, font declarations, asset paths, module preloads and runtime-generated imports;
+- confirm the bundled gem icon and all application assets resolve to the local build origin;
+- record dependency resolution/install separately from browser runtime requests because the repository has no tracked npm lockfile;
+- capture browser request logs for initial load and TGS sticker rendering, including redirects and final URLs.
+
+A source-level static import or dynamic import is not proof of how Vite emits or loads a module. A successful build is not proof of local-only runtime. **Gate 3 remains BLOCKED** until retained generated output and runtime request evidence are reviewed. This is a documentation-only acceptance update; it does not change application source, CSS, dependencies, lockfiles, HTML, Vite configuration or CI workflow.
