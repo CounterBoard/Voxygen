@@ -900,3 +900,24 @@ Before E4/E5 can pass:
 - repeat critical races in Telegram Android WebView with TalkBack and background/foreground transitions.
 
 **Gate status:** BLOCKED pending isolated E4 interleaving evidence and E5 Telegram Android WebView/TalkBack transcripts. This audit authorizes no concurrency, cache, loading/error, optimistic update, queue, API or business-logic change.
+
+
+## 8.41 Financial write, idempotency and balance-recovery acceptance
+
+See [ACCESSIBILITY_FINANCIAL_WRITES_IDEMPOTENCY_AND_BALANCE_RECOVERY_AUDIT.md](./ACCESSIBILITY_FINANCIAL_WRITES_IDEMPOTENCY_AND_BALANCE_RECOVERY_AUDIT.md).
+
+Before E4/E5 can pass:
+- prove treasury debit/credit and operation status commit atomically; same-key replay never moves balance twice;
+- prove same key with changed account/type/target/amount is rejected;
+- simulate committed request with lost response and retry using the same browser token;
+- test localStorage/sessionStorage denial and memory-only token loss on WebView restart;
+- prove simultaneous purchases grant one inventory row and debit once; verify spend journal matches;
+- simulate successful purchase followed by failed catalog refresh and verify recovery;
+- test banker Telegram update replay and crash boundaries before/after balance+ledger batch;
+- test personal/treasury Telegram withdrawal replay and deletion-lock behavior;
+- test discount operation replay and preserve the no-blind-replay rule for decrease operations;
+- reconcile balances, financial_operations, bank_transactions, visual_discount_operations, inventory and gem_spend_log;
+- keep recovery SQL SELECT-only and execute only against the confirmed disposable environment;
+- repeat key journeys in Telegram Android WebView with TalkBack.
+
+**Gate status:** BLOCKED pending Cloudflare-compatible disposable-D1 failure/concurrency evidence and E5 Telegram Android WebView/TalkBack transcripts. This audit authorizes no accounting, schema, API, retry, storage, notification or business-logic change.
