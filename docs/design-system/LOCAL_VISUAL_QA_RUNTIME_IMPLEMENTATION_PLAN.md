@@ -383,3 +383,12 @@ See [QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md](./QA_07_IMPLEMENTATION
 ## QA-1 implementation preflight
 
 See [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md) for the refreshed source inventory and Stage 0 readiness result. PR #284 is now reconciled with current main, CI passed, and the endpoint inventory was repeated against the reconciled source. QA-1 implementation remains blocked until the local-only Worker/D1 command path and disposable-D1 proof exist, the preliminary threat model and rollback plan are reconciled against the final QA-2/QA-5 topology, and the implementation PR is explicitly approved.
+
+### 4.7.1 HTML, CSS, static resources and dependency review
+
+QA-5 §3.11 records the 30 December 2026 pass over the tracked repository tree. The local browser must not load the production Telegram bootstrap (telegram.org) or Google Fonts stylesheet/font hosts (fonts.googleapis.com and fonts.gstatic.com); use local Telegram WebApp and font fixtures. The reviewed frontend CSS contains no additional external CSS imports or URL resources. Preserve expected bundled assets and local data:/blob: preview flows.
+
+No tracked service-worker script or web manifest was found in the repository snapshot, but the browser runner must still block service workers and start with a clean cache/storage context. Verify the generated dist output and actual local CSP at runtime. Production HTTP CSP headers remain unknown until the deployed response is inspected.
+
+Root package.json has no tracked npm lockfile and CI currently uses npm install. Treat package installation as build-time network activity, separate from browser/Worker runtime egress. Do not modify the production dependency manifest or introduce a lockfile within this documentation-only audit. The bot/wrangler.toml production D1 binding and cron remain prohibited in QA; create a separate local config.
+
