@@ -648,3 +648,15 @@ E4 must prove commit/response-loss retry with the same operation key; key reuse 
 The existing SQLite recovery integration harness is useful but does not reproduce Cloudflare D1 runtime or live concurrency. The recovery SQL is read-only triage; never replay or rewrite a processing row from age alone. E5 must verify storage availability, WebView relaunch, balance recovery and TalkBack outcomes.
 
 Source candidates are not runtime-confirmed defects. Preserve accounting, IDs, retries, storage policy, purchase semantics, notifications, recovery procedures and UI geometry until separately approved remediation. Gate remains BLOCKED pending E4/E5 evidence.
+
+## 37. Gem economy, inventory and ledger consistency
+
+See [ACCESSIBILITY_GEM_ECONOMY_AND_INVENTORY_LEDGER_AUDIT.md](./ACCESSIBILITY_GEM_ECONOMY_AND_INVENTORY_LEDGER_AUDIT.md) for the source movement map, journal boundaries, account-deletion interaction and E4/E5 matrix.
+
+E4 must reconcile personal and territory balances against \`financial_operations\`, \`bank_transactions\`, purchase \`gem_spend_log\`, and the corresponding \`user_items\` / \`city_items\` rows. Cover banker credit/debit, deposit, donation, treasury withdrawal, personal/treasury Telegram withdrawal, personal/treasury purchase, achievement reward and main-inspector inventory grant/removal. Verify that zero-balance row initialization does not mint gems; achievement rewards grant visuals, not currency; discounts change price, not balance; and no refund is implied by inventory removal.
+
+Specifically test territory spend attribution (treasury scope, one affiliation, multiple affiliations, no affiliation), account cleanup's deletion of spend rows, and the resulting achievement-progress value. Verify external payout failure separately from the already-committed Telegram withdrawal debit. Banker debit and credit are separate single-target operations, not an atomic paired transfer.
+
+E5 repeats purchase, banker, transfer and withdrawal recovery in Telegram Android WebView with TalkBack, network interruption, background/foreground and relaunch. Keep internal balance state, journal state, notification delivery and external payout settlement as separate evidence.
+
+Source findings and policy questions are not runtime-confirmed defects. Preserve current economy, inventory, account-deletion policy, operation IDs, journal semantics, roles, UI geometry and user-visible behavior pending explicit decisions and separately approved implementation. Gate remains BLOCKED until E4/E5 evidence is recorded.
