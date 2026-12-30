@@ -224,6 +224,8 @@ The following API/manifest fields are dynamic URL sinks and must not be trusted 
 
 The current frontend accepts absolute HTTP(S) preview/tile URLs and assigns marker/profile URLs to image sources. QA fixtures must validate exact scheme, origin and permitted path. A wildcard host allowlist or arbitrary HTTP(S) acceptance is not acceptable. Baseline capture must not follow event links.
 
+The checked `index.html` contains the Telegram bootstrap script but no Content-Security-Policy meta element. Deployment response headers were not available in this source-only pass, so do not claim that production currently lacks an HTTP CSP; verify actual served headers before implementation. The local QA host must nevertheless define an explicit restrictive CSP (including `script-src`, `connect-src`, `img-src`, `media-src`, `font-src` and `frame-src`) compatible only with its local fixtures and required local runtime. CSP is defense in depth, not a substitute for browser request interception or Worker egress denial.
+
 Worker-side providers are Telegram Bot API/file hosts, GeyserMC, Minecraft Services/Mojang/session server, PlayerDB, Ashcon, MCProfiles and GitHub API/release assets. The legacy map reader fetches a D1-stored URL with redirects followed; QA must never call this production reader, and any future local adapter must validate both the initial origin and redirect chain. Worker egress requires its own default-deny control; browser interception is insufficient.
 
 ## 4. Local serving model
