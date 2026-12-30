@@ -204,7 +204,7 @@ Compare only captures with matching environment metadata. Do not use screenshot 
 | QA-1 | Frontend endpoint config boundary + tests | production defaults unchanged; local/production mixing rejected |
 | QA-2 | Separate local Worker config/entrypoint + local D1 bootstrap | no remote D1, no cron, deterministic reset |
 | QA-3 | Telegram/media/notification adapter boundary | no external egress; production entrypoint cannot select fake adapters |
-| QA-4 | Synthetic signed auth and fixture packs | existing verifier used; role derived server-side; all fixtures synthetic |
+| QA-4 | Synthetic signed auth and fixture packs ([contract](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md)) | existing verifier used; role derived server-side; all fixtures synthetic |
 | QA-5 | Local map/media assets and network deny checks | no production map or Telegram request |
 | QA-6 | Playwright runner and E3/E4 artifacts | repeatable captures for one pinned commit |
 | QA-7 | Telegram Android WebView/TalkBack manual report | E5 evidence attached |
@@ -239,3 +239,8 @@ Stop before any runtime capture if:
 | E3/E4/E5 | pending |
 
 **Conclusion:** continue with documentation and design review only. Runtime implementation requires a separate explicit decision. Existing screen geometry, order, modes, controls and behavior remain protected.
+
+
+## QA-4 — Local auth and role fixtures
+
+See [QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md) for the source-verified Telegram WebApp HMAC flow, synthetic signed-init-data requirements, server-derived application roles and territory relationships, negative authorization matrix, and acceptance gates. This is a contract only: no signer, fixtures, auth bypass, code, secrets or runtime were added.
