@@ -5,6 +5,7 @@
 **Статус:** аудит текущего экрана; визуальное предложение ещё не утверждено.  
 **Последовательность:** следующий экран после Core Screen 02 — Territory Page.  
 **Расширенный аудит административных панелей:** [CORE_SCREEN_03_PROFILE_ADMIN_AUDIT.md](./CORE_SCREEN_03_PROFILE_ADMIN_AUDIT.md).  
+**Визуальная спецификация:** [CORE_SCREEN_03_VISUAL_SPEC.md](./CORE_SCREEN_03_VISUAL_SPEC.md).  
 **Источники:** `src/App.jsx`, `src/features/profile/useTelegramProfile.js`, `src/features/settings/useUserSettings.js`, `src/features/territory-management/CityManagementProfile.jsx`, `src/features/territory-management/MainInspectorGovernmentAppearancePanel.jsx`, screenshots archive #13, #20, #21, общий [Screenshot Evidence Audit](./SCREENSHOT_EVIDENCE_AUDIT_2026-12-29.md).
 
 > **Предварительное ограничение компоновки:** до отдельного согласования сохранять текущий порядок, расположение и состав элементов профиля. Наличие двух уже существующих режимов отображения (обычный и accordion) — часть текущего функционального контракта, а не повод создавать третий режим или менять настройки.
