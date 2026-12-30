@@ -187,3 +187,7 @@ This refinement does not change the readiness verdict: local Worker/D1 and all e
 ## 11. Auth, Telegram and scheduler boundary
 
 See [AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md](./AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md) for the verified Telegram init-data auth path, synthetic signed-init-data proposal, server-derived role rules, direct Telegram API calls and cron/scheduled handler requirements. No test-auth header or production-selectable adapter should be introduced.
+
+## 12. Runtime implementation plan
+
+See [LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md](./LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md) for the proposed two-process topology, local Worker/D1 boundary, frontend endpoint profile, Telegram/media adapter contract, Playwright evaluation, capture orchestration and small implementation PR sequence. This is a plan only; no dependencies, code or configuration were changed.
