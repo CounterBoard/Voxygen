@@ -206,6 +206,8 @@ Automated source-text tests are not proof of rendering, focus, gesture or touch 
 
 The detailed source-level review of shared primitives and their screen-specific exceptions is documented in [SHARED_COMPONENT_VISUAL_REVIEW.md](./SHARED_COMPONENT_VISUAL_REVIEW.md). It should be used alongside this cross-screen audit; it does not authorize bulk replacement or geometry normalization.
 
+The family-level contracts and Core Screen 01–05 consumer mapping are consolidated in [UNIFIED_COMPONENT_SCREEN_MAPPING.md](./UNIFIED_COMPONENT_SCREEN_MAPPING.md), with detailed specifications for each primitive family. The mapping separates reusable primitives from specialized controls and records open semantic decisions; it does not authorize code migration.
+
 ## 13. Implementation sequence
 
 1. **Audit and approve visual specs** for the five core screens. Existing specs are drafts until reviewed.
