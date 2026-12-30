@@ -675,3 +675,11 @@ Blueprint содержит только проектную документац�
 Добавлен `docs/design-system/BASELINE_CAPTURE_RUNBOOK.md` — практическая процедура подготовки E3/E4/E5 baseline. В ней зафиксированы подтверждённые команды Node 22/Vite/Node test runner, точные шаги build/test/Worker dry-run, метаданные capture, viewport matrix, geometry measurement и ручной Telegram WebView/TalkBack QA.
 
 Важное ограничение: `npm run dev` обращается к production Worker/D1 и production map-assets; изолированный local stack и API override не обнаружены. Runbook запрещает тестовые записи через такую среду. Также зафиксировано, что workflow `.github/workflows/validate.yml` фильтрует pull_request по base `main`, поэтому stacked PR #285 → `docs/voxygen-visual-canon` не попадает под текущий PR trigger. E3/E4/E5 остаются pending; runtime capture не заявляется как выполненный.
+
+## Isolated Visual QA Environment
+
+Добавлен `docs/design-system/ISOLATED_VISUAL_QA_ENVIRONMENT.md` — readiness audit и архитектурное предложение изолированного runtime-контура для будущих E3/E4/E5 captures.
+
+Подтверждено по исходникам: frontend содержит фиксированные production API/map URLs; Vite proxy/env override отсутствует; `bot/schema.sql` не является полной текущей схемой; Worker/D1 bootstrap проходит через актуальные migrations и initializers; browser automation dependency не объявлена.
+
+Документ предлагает отдельный local Worker + local D1 + deterministic test-auth + synthetic fixtures + local map assets + network blocking. Отдельно установлены fail-closed критерии: ни одного обращения к production Worker, D1, map-assets или Telegram Bot API; отсутствие production secrets; проверяемый local DB reset. Это только архитектурное предложение — код и конфигурация не изменялись. Runtime baseline остаётся заблокирован до доказанной изоляции.
