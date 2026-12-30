@@ -604,6 +604,30 @@ A complete media policy must distinguish remote URL sinks from data already held
 
 The source scan did not find `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, `navigator.serviceWorker` or `createObjectURL` in the checked frontend runtime files. This is a source-scan observation, not runtime proof and not a transitive-dependency audit.
 
+### 7.9 Handler audit: administrative user-list GET is stateful
+
+**Route:** `GET /api/admin/users` in `bot/src/http/router.js` dispatches to `listManagedUsers(request, env)`. The route requires main-inspector authorization, but it is not read-only.
+
+The handler performs these operations before returning the list:
+
+1. Selects verified users and calls `repairOrphanedTerritoryOwnersForUser` for each one.
+2. Owner repair may reassign an orphaned approved territory to a uniquely verified identity; it can delete stale/current `territory_managers` and `city_memberships` rows, reconcile `city_customization.marker_item_id`, and, for delayed unclaimed-owner binding, call `evaluateAchievementsForTerritory`.
+3. Achievement evaluation can insert `city_items` and `achievement_awards`, initialize a city marker and send an achievement notification to the territory owner through the injected Telegram notification service.
+4. `syncUserDirectory` ensures world/directory tables, inserts missing auto-linked directory rows and updates existing directory metadata/timestamps.
+5. `purgeLegacyRemovedUsers` scans `users.status='removed'`, creates a temporary account-deletion lock, calls the relation-cleanup service and then deletes the legacy user, directory row and lock.
+
+Therefore opening the managed-user list can cause identity/ownership repair, membership/manager cleanup, visual/achievement mutations, Telegram notification delivery, directory synchronization and legacy account deletion. The route is an **ADMIN READ WITH REPAIR / WRITE / TELEGRAM SIDE EFFECTS**, not a safe baseline read.
+
+QA disposition:
+- Do not use the production handler for baseline capture.
+- Seed already-consistent synthetic user, directory and ownership fixtures before capture.
+- For explicit repair tests, use a dedicated synthetic-only route/service harness with fake notification outbox, fake clock and D1 write assertions.
+- Keep `purgeLegacyRemovedUsers` out of baseline execution; test it as a separate destructive cleanup scenario with synthetic rows.
+- Browser request interception alone is insufficient because the Telegram notification originates from Worker code.
+- The current `tests/user-management-service.test.js` covers managed-user add/delete guards but does not test `listManagedUsers` or assert that the GET route has side effects. `tests/orphaned-owner-repair.test.js` tests SQL builder predicates, not the complete list-handler side-effect chain.
+
+This finding does not propose changing production GET semantics. It records the current contract so the local QA harness can avoid invoking it during baseline capture.
+
 ## 14. Current status
 
 - external-call inventory: **targeted runtime source sweep completed** across frontend source, HTML/CSS and the principal Worker/service modules; fixed origins, provider families and dynamic URL sinks are recorded in §7.6. A repository-wide audit of all 453 tracked files, generated bundles, transitive dependencies and live browser/Worker traces remains outstanding;
