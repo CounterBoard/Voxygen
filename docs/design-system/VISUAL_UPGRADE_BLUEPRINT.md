@@ -661,7 +661,7 @@ Blueprint создаётся поверх ветки `docs/voxygen-visual-canon`
 **Проверенное состояние на 30.12.2026:**
 - PR #284 открыт, не Draft, base `main`; head `1dcbdcced352003388ba60586bf01d7ee077267e`, 34 commits ahead / 0 behind.
 - PR #284 workflow [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) завершился success: unit tests, frontend build, Worker syntax и Worker dry-run bundle прошли.
-- PR #285 открыт и остаётся Draft; base сохранён как `docs/voxygen-visual-canon`; head `98a934f52418ea8f9e11b4825e3d8e96150fcb0e`; актуальный compare подтверждает 294 commits ahead / 0 behind stacked base, совпадающий с head PR #284.
+- PR #285 открыт и остаётся Draft; base сохранён как `docs/voxygen-visual-canon`; head `f49e42eb93936b16387694b7401f19dd0f2c5475`; актуальный compare подтверждает 300 commits ahead / 0 behind stacked base. GitHub после повторной проверки сообщает `mergeable=true`.
 - PR #285 содержит 36 изменённых путей, все только в `docs/`; application/runtime code не добавлялся. Текущая серия уточнений расширила QA-3/QA-5/QA-6/QA-7 и local runtime plan findings по async, polling, XHR, test coverage и фактической wiring-схеме Worker outbound transport: Telegram/skin/GitHub publisher используют global fetch; map reader имеет fetchImpl seam, но production composition его не передаёт и следует redirect из URL в D1.
 - Синхронизация обеих веток выполнена обычными двухродительскими merge-коммитами. Rebase, force-push и retargeting не выполнялись.
 - В полном source tree учтены все 106 tracked production JS/TS files (71 Worker/backend, 27 frontend, 7 shared/scripts и Vite config; tests excluded) для async-pattern review. Worker-specific findings дополнительно закреплены по 71 файлу bot/src.
