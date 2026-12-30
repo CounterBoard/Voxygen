@@ -398,7 +398,7 @@ The QA runner must classify media sources rather than blanket-blocking all image
 - bundled assets remain local static resources;
 - event and Telegram links remain explicit navigation and are disabled during baseline capture.
 
-The frontend source scan found no direct XHR, WebSocket, EventSource, sendBeacon, service-worker or object-URL APIs in the 29 tracked frontend JS/JSX/CSS files checked. This does not certify third-party dependency behavior or browser runtime egress; browser interception remains mandatory.
+The frontend source scan found one direct XMLHttpRequest and URL.createObjectURL path in src/features/world-map/MapUploadPanel.jsx. It uploads to API_BASE + /api/map, reports upload progress, supports a 10-minute timeout/abort, then polls the map-assets manifest every five seconds for up to 25 minutes and persists a pending publication version for later resume. Browser containment must intercept XMLHttpRequest as well as fetch; map upload/publication must be synthetic and use local fixtures. No direct WebSocket, EventSource, sendBeacon or navigator.serviceWorker usage was found in the checked frontend source. This does not certify third-party dependency behavior or browser runtime egress; browser interception remains mandatory.
 
 ## 8.10 Administrative GET mutation and notification exit criteria
 
@@ -418,6 +418,27 @@ The scan confirms the three router-context deferred request paths already listed
 No additional timer API, queueMicrotask or Promise constructor was found in the scanned bot/src files. Initialization-cache promise chains and failure-tolerant service follow-ups are not automatically detached: preserve their awaited/returned lifecycle and capture their side effects even when errors are caught. The map reader's cached legacy-storage cleanup is a D1-mutating operation before map reads and remains excluded from baseline.
 
 This source scan is not a dynamic call-graph proof and does not cover transitive dependencies or runtime platform behavior. Gate acceptance still requires explicit task draining for the three waitUntil paths, request completion for awaited work, scheduled-entrypoint exclusion, and Worker-side egress denial.
+
+## 8.12 Frontend timers, polling and mutation queues
+
+The source-pattern scan across the 27 tracked src JavaScript/JSX files found lifecycle work that must be controlled independently of the Worker scheduler:
+- App shell: toast/notice timers, settings-save debounce/serialization, viewport listeners, and periodic territory refresh while the city list is visible.
+- Events: event-list refresh every 60 seconds and countdown refresh every 15 seconds, with visibility handling and cleanup.
+- Profile and settings: profile refresh every 60 seconds; user-settings refresh every 15 seconds plus request timeout and expiry timers.
+- Customization and territory feedback: discount refresh every 15 seconds and rating/countdown refresh every second.
+- Global settings: expiry-driven timeout and visibility refresh.
+- World-map upload: XHR upload, five-second manifest polling with a 25-minute deadline, persisted resume marker and progress-reset timers.
+- Territory management: serialized marker and award mutation queues; preserve ordering and await/capture each synthetic mutation.
+
+QA browser requirements:
+- use a deterministic fake clock for intervals, debounce, expiry and map-publication polling;
+- intercept fetch and XMLHttpRequest, including the upload endpoint;
+- freeze or explicitly advance periodic refreshes during baseline capture so they cannot generate uncontrolled repeated requests;
+- assert event listeners, intervals and timeouts are cleaned up on unmount/navigation;
+- preserve user-visible countdown/progress behavior while routing all requests to local fixtures;
+- test serialized mutation queues for order, failure recovery and no duplicate writes.
+
+This is a source-level inventory, not proof of browser runtime behavior or third-party dependency behavior. It does not change production timer semantics and does not authorize implementation.
 
 ## 9. Acceptance criteria for QA-7
 
