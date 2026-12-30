@@ -705,6 +705,10 @@ QA-3 §7.4.3 extends the handler audit to diagnostics, health, global settings, 
 
 The handler audit now includes city management reads, invite cancellation, resident removal/leave, Telegram invite callbacks, city appearance reads/writes and award placement. It also confirms that `GET /api/customization` can repair or initialize a missing city marker through `ensureFirstCityMarker`. Baseline fixtures must therefore include stable marker/equipment state; membership and marker-repair workflows remain explicit synthetic tests only.
 
+## Events, feedback and scheduler audit update (30 December 2026)
+
+QA-3 §7.4.4 extends the handler trace to calendar reads and mutations, reminders, ratings, comments/replies, inspector-rating requests, recruitment, territory approval callbacks, Telegram webhook and scheduler tasks. It records the mutating calendar GET purge, notification/achievement side effects, historical author nickname requirements, multi-update Telegram workflows and scheduler cleanup/retry tasks. QA-4/5/7 and the runtime plan now include the corresponding actor, outbox, egress, route-allowlist and scheduled-entrypoint exclusions. No gate has passed and no runtime or UI implementation has begun.
+
 ## Baseline Capture Runbook
 
 Добавлен `docs/design-system/BASELINE_CAPTURE_RUNBOOK.md` — практическая процедура подготовки E3/E4/E5 baseline. В ней зафиксированы подтверждённые команды Node 22/Vite/Node test runner, точные шаги build/test/Worker dry-run, метаданные capture, viewport matrix, geometry measurement и ручной Telegram WebView/TalkBack QA.
