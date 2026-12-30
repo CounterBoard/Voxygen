@@ -378,6 +378,17 @@ The QA implementation must add independent tests proving:
 
 Until these tests and runtime evidence exist, the network-isolation gate remains blocked. Passing current Node unit tests and Vite build does not satisfy this gate.
 
+## 8.9 Frontend media policy and false-positive prevention
+
+The QA runner must classify media sources rather than blanket-blocking all image/video loads:
+- remote manifest/marker/profile URLs require exact-origin and path validation;
+- screenshot and sticker image/video paths must resolve through local fixture-backed endpoints;
+- customization image data and FileReader previews remain local data URLs;
+- bundled assets remain local static resources;
+- event and Telegram links remain explicit navigation and are disabled during baseline capture.
+
+The frontend source scan found no direct XHR, WebSocket, EventSource, sendBeacon, service-worker or object-URL APIs in the 29 tracked frontend JS/JSX/CSS files checked. This does not certify third-party dependency behavior or browser runtime egress; browser interception remains mandatory.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
