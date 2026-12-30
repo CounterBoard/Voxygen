@@ -21,6 +21,31 @@ However, the implementation base is not currently safe to treat as up to date:
 
 **Gate 0 is therefore BLOCKED.** Before QA-1 implementation, the owner must decide how PR #284's branch will be reconciled with current main and review any overlapping source changes. This preflight does not choose or perform that operation.
 
+## 1.1. Revalidation against the latest repository state (30 Dec 2026, 15:38 UTC+3)
+
+A fresh GitHub read confirms that no branch synchronization has occurred since the previous preflight:
+
+- Current main head: c30e7fcc17a1179e1c5b9c8bc6319f06ded3105f.
+- PR #284 head remains: 86c9a08432a89aed1398287ece5d12c30367796a.
+- Compare remains diverged: PR branch is 33 commits ahead and 464 behind; merge base is 7c82671d7ad3be99586068294179c7a7d4a101fc.
+- PR #284 remains open and non-draft. GitHub currently reports mergeable=true / mergeable_state=unstable; this metadata is not evidence that CI passes or that source-level changes are reconciled.
+- PR #285 remains open Draft, based on docs/voxygen-visual-canon; its current head is e151cbacedcd655623ae3fa33a18934f2871ebdd. Its stacked relationship is unchanged.
+
+### Confirmed overlapping source files
+
+The following four files were fetched independently from current main and the PR #284 head. All four have different blob SHAs and different contents:
+
+| File | Current main blob | PR #284 blob |
+|---|---|---|
+| src/App.jsx | f92deec09c14ed274e9ee5a40a0e9fe1151bc32d | 52fae1653ae18d82d7261db540a038d81ce8d4c9 |
+| src/features/customization/CustomizationScreen.jsx | 4b3b37c6f603090e5f86dc4ed9cebe08da2755bf | 03c0b266cf890da2dbfab605e8ea5e94f855c579 |
+| src/features/territory-details/TerritoryFeedbackPanel.jsx | 44af7e01cd6c2c34614c5dcb49a6e363f67ff032 | 02cbd8dbe0a1a2ed1a905de6861b056b18ec5010 |
+| src/features/territory-details/TerritoryScreenshotsPanel.jsx | 065fa4886750f018fd4591555f9c5800303e1acc | 4a9aea61e4c172ab8c2a0c1ca7df860871193ccc |
+
+These are confirmed content overlaps, not necessarily textual merge conflicts. They require a three-way review against the merge base. Do not resolve them by wholesale choosing either side. Preserve PR accessibility additions while retaining unrelated newer main-branch behavior.
+
+The latest branch comparison and file reads do not provide a safe way to perform the merge in this session. No refs were moved and no merge commit was fabricated.
+
 ## 2. Verified endpoint baseline at PR #284 head
 
 ### `src/config/api.js`
@@ -155,9 +180,9 @@ Do not start or continue QA-1 implementation if:
 | Browser automation dependency | None in package.json |
 | Endpoint consumers identified | Targeted inventory recorded |
 | Production origins | Recorded and protected |
-| PR #284 current with main | **No — 464 commits behind, diverged** |
+| PR #284 current with main | **No — main at c30e7fcc; 33 ahead / 464 behind; four source overlaps confirmed** |
 | PR #284 head check | **Failure** |
 | Stage 0 Gate 0 | **BLOCKED** |
 | QA-1 implementation authorized | **No** |
 
-**Next action:** reconcile PR #284's source branch with current main through an explicitly approved repository operation, then repeat the endpoint inventory and preflight against the resulting head. Preserve PR #285's stacked relationship unless the owner explicitly decides otherwise.
+**Next action:** perform an ordinary merge of current main into PR #284's head using a supported Git operation, manually review the four overlapping source files against the merge base, then repeat the endpoint inventory and preflight against the resulting head. The GitHub connector currently exposes no branch-update or merge-into-head action; do not use merge_pull_request because that merges PR #284 into main, the opposite direction. Preserve PR #285's stacked relationship. Preserve PR #285's stacked relationship unless the owner explicitly decides otherwise.
