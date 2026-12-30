@@ -661,8 +661,8 @@ Blueprint создаётся поверх ветки `docs/voxygen-visual-canon`
 **Проверенное состояние на 30.12.2026:**
 - PR #284 открыт, не Draft, base `main`; ветка clean, 34 commits ahead / 0 behind.
 - PR #284 workflow [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) завершился success: unit tests, frontend build, Worker syntax и Worker dry-run bundle прошли.
-- PR #285 открыт и остаётся Draft; base сохранён как `docs/voxygen-visual-canon`; ветка clean и не отстаёт от base.
-- PR #285 содержит 36 изменённых путей, все только в `docs/`; application/runtime code не добавлялся.
+- PR #285 открыт и остаётся Draft; base сохранён как `docs/voxygen-visual-canon`; проверка compare на 30.12.2026 показывает 156 commits ahead / 0 behind, `merge_base` совпадает с текущим head PR #284 (`1dcbdcc...`).
+- PR #285 содержит 36 изменённых путей, все только в `docs/`; application/runtime code не добавлялся. Последний documentation-only commit этой сверки: `b55ad8639d5b651fba493911aeb2a23183f1aff3`.
 - Синхронизация обеих веток выполнена обычными двухродительскими merge-коммитами. Rebase, force-push и retargeting не выполнялись.
 
 PR #284 ещё не слит в `main`; решение о его merge остаётся отдельным review action. PR #285 сохраняет stacked dependency. Его Draft-статус не снимается: E3/E4 runtime baseline и E5 ручной Telegram WebView/TalkBack QA остаются pending, как и изолированный local Worker/D1 runtime.
