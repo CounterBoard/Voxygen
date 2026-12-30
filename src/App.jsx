@@ -1223,7 +1223,7 @@ function HomeScreen({ territories, onSelect, onAddTerritory, mode='map', mapImag
   return <div className="atlas-page atlas-page--home" style={{paddingBottom: 90}}>
     {mode==='map'
       ? <div style={{padding: '0 15px'}}>
-          <div style={{position:'relative',width:'100%',aspectRatio:'1 / 1',borderRadius:6,border:'1px solid var(--theme-color-border)',overflow:'hidden',background:'var(--theme-color-canvas)'}}>
+          <div style={{position:'relative',width:'100%',aspectRatio:'1 / 1',borderRadius:'var(--theme-radius-control)',border:'1px solid var(--theme-color-border)',overflow:'hidden',background:'var(--theme-color-canvas)'}}>
             {mapImage && mapZoomReady ? (
               <VoxMap
                 image={mapImage}
@@ -1245,7 +1245,7 @@ function HomeScreen({ territories, onSelect, onAddTerritory, mode='map', mapImag
             )}
           </div>
           <div style={{display:'flex',justifyContent:'center',paddingTop: 12}}>
-            <button onClick={resetWorldMapView} className="press" style={{width:'100%',maxWidth:520,margin: '0 auto',display:'flex',alignItems:'center',justifyContent:'center',gap: 6,border:'1px solid var(--theme-color-action-primary-border)',borderRadius:11,padding: '11px',minHeight:44,background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)',fontWeight:800}}>Сбросить</button>
+            <button onClick={resetWorldMapView} className="press" style={{width:'100%',maxWidth:520,margin: '0 auto',display:'flex',alignItems:'center',justifyContent:'center',gap: 6,border:'1px solid var(--theme-recipe-button-neutral-border)',borderRadius:'var(--theme-radius-control)',padding: '11px',minHeight:44,background:'var(--theme-recipe-button-neutral-bg)',color:'var(--theme-recipe-button-neutral-fg)',fontWeight:800}}>Сбросить</button>
           </div>
         </div>
       : <div style={{padding: '0 15px'}}>
