@@ -448,6 +448,18 @@ Event reminder retry is persisted in D1: stale claims are recovered after a five
 
 The other discovered loops are bounded request algorithms (TGS stream decompression with a 1 MiB output cap, achievement re-evaluation bounded by item count, and JPEG header parsing bounded by input bytes). They are not independent scheduled work. This classification supplements §8.11 and does not change the Gate 0/QA-1 implementation block.
 
+## 8.13 Existing asynchronous test coverage and required additions
+
+Current evidence:
+- Screenshot and purchase service tests capture their deferred notification promises via waitUntil collectors and explicitly await the tasks.
+- Profile-service coverage currently uses source-text assertions for ctx.waitUntil; it does not execute both context and no-context branches.
+- API-router tests cover dispatch but do not assert execution-context forwarding to exactly the three intended handlers.
+- Scheduler tests verify sequential task order and failure propagation.
+- Map-upload UI tests are source-token checks; they do not execute XHR, fake timers, upload progress, timeout/abort, polling or resume behavior.
+- User-settings loading tests assert polling intervals and cleanup by source inspection, not browser-level clock control.
+
+Future QA acceptance must add route-level context-forwarding tests, both deferred and inline-await branch tests, deterministic task draining before D1/outbox assertions, and browser tests with fake XMLHttpRequest and clock for map upload/publication and timer cleanup. Existing production tests must not be rewritten or weakened to satisfy the QA harness.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
