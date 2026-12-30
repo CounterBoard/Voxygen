@@ -355,6 +355,28 @@ This pass follows the relevant router branches into the service implementations 
 
 **QA policy:** every route classified LOCAL WRITE must be a named synthetic test, never a page-load or baseline prerequisite. ADAPTER / EXCLUDE routes remain absent from the QA allowlist until every injected dependency is local and the relevant side-effect assertions exist. DENY BY DEFAULT routes must be rejected before reaching production handlers. These constraints apply only to the future QA composition; they do not alter production behavior.
 
+### 7.4.3 Handler-level audit: diagnostics, global content, map publishing and catalogue administration
+
+| Route | Handler source (blob) | Observed persistence / outbound effects | QA disposition |
+|---|---|---|---|
+| `GET /api/health` | `features/diagnostics/health-service.js` `2d6001b405d78bbc7d8f0f5202f6072784f4d600` | Performs D1 SELECT health checks and calls Telegram `getMe` whenever BOT_TOKEN is configured. | ADAPTER / EXCLUDE from no-egress baseline unless Telegram health check is replaced with a local fake; database-only health can be separately tested. Never pass a real BOT_TOKEN to QA. |
+| `GET /api/admin/diagnostics/d1` | `features/diagnostics/d1-diagnostics.js` `0b7856d4e65da4b704a59e2431a2e1cd68dd12d0` | Deliberately avoids schema initializers; inventories `sqlite_master`, counts rows and performs read-only PRAGMA/SELECT checks. Does not return raw large image values or setting values. | Candidate LOCAL READ after synthetic main-inspector auth. Assert no DDL/DML and ensure diagnostics do not leak real identifiers or sensitive values. |
+| `GET /api/admin/global-settings` | `features/admin-tools/global-settings.js` `f0f381bf8c6fb28df32eea4aacd5d3de06ceec18` | Ensures global settings tables, then SELECTs overrides and theme access. | LOCAL READ only after explicit bootstrap; assert initializer does not run during baseline request. |
+| `POST /api/admin/global-settings` | Same global-settings module | Upserts/deletes global setting overrides or theme access records, then re-reads current settings. | Synthetic LOCAL WRITE only with main-inspector actor and deterministic clock; no baseline invocation. |
+| `GET /api/faq` | `features/admin-tools/site-content.js` `c4a130934e696f50b6b7140c8cdf1ed68b37e3a7` | Calls map-settings initializer, then reads `app_settings`; initializer may create/alter schema. | LOCAL READ after explicit bootstrap only. |
+| `POST /api/faq` and `POST /api/home-feature-button` | Same site-content module | Ensure map settings table, then write `app_settings` values. | Synthetic LOCAL WRITE only. |
+| `GET /api/home-feature-button` | Same site-content module | Authenticates user, runs world and map-settings initializers, reads home feature configuration and resolves role. | LOCAL READ after explicit bootstrap and signed actor fixture; no request-time initialization. |
+| `POST /api/map` | `features/world-map/publish-service.js` `879171be4e63c7ea8877a63073ed46de479823d7` | Performs legacy D1 cleanup, uploads map to GitHub Release, dispatches GitHub Actions workflow in `CounterBoard/Voxygen-map-assets`, and updates map settings/cache. | DENY BY DEFAULT. No GitHub token in QA. Local map fixtures only; publishing is not a visual-QA scenario. |
+| `POST /api/customization/items`, item PATCH/DELETE, visibility and reorder routes | `features/customization/admin-service.js` `e3de947754e06d051233da895937ed0c6c7fa7df` | Writes catalogue items/categories, image data and ordering; cleans categories; synchronizes government markers; reconciles equipped visuals; may evaluate achievements across every approved territory and emit owner notifications. | ADAPTER / EXCLUDE until achievement and notification dependencies are local and bounded. Synthetic catalogue writes only; no broad territory scan in baseline. |
+| `POST /api/customization/city/award` | `features/awards/placement-service.js` `3f7e67e86eb31541aa708f1267f2220af8e4430b` | Changes award slot placement and compacts slots; no direct Telegram call. | Synthetic LOCAL WRITE only with role/relationship fixture and slot invariants. |
+| `POST /api/customization/city` | Worker-composed city appearance service | Updates city visual equipment; may reconcile marker/equipment state. | Synthetic LOCAL WRITE only after full handler and nested-service trace; not baseline. |
+
+**Additional distinctions:**
+- `/api/admin/diagnostics/d1` is intentionally read-only and does not initialize schema. Do not accidentally wrap it in a helper that adds migrations.
+- `/api/health` is not offline-safe merely because its database probes are SELECTs; the health handler calls Telegram `getMe` when a token exists.
+- `/api/map` GET and POST have different boundaries: GET has the legacy cleanup + upstream asset read documented in §7.4.1; POST is a GitHub publishing pipeline with credentials, upload and workflow dispatch.
+- Catalogue administration can trigger cross-territory achievement evaluation. A single item edit is therefore not necessarily a narrowly scoped D1 write.
+
 ### 7.5 Remaining trace work
 
 The sweep confirms that Telegram is not the only outbound boundary. Before implementation, finish a repository-wide search across all production source, styles, HTML, configuration and build assets for:
