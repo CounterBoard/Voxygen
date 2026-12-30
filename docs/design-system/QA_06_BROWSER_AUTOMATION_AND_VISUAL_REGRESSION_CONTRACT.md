@@ -427,3 +427,67 @@ Attach redacted accessibility-tree snapshots or structured notes, short recordin
 ### 21.5 Non-goals and disposition
 
 This audit does not declare the application WCAG-conformant or non-conformant. It identifies source-backed risks and verification requirements. No app source, JSX, CSS, layout, component semantics, touch target, keyboard behavior, API, Worker, DB, dependency or workflow was changed. Every remediation remains a separately reviewed implementation item; preserve current screen structure, element order, placement and behavior unless the user explicitly approves a change.
+## 22. Admin, inventory, finance, rating, review and territory-management accessibility audit (30 December 2026)
+
+Bounded source review of the following files at the current PR #285 source snapshot:
+- src/App.jsx — 0417b1d465794cc9ec1b126957660513216919b1;
+- src/features/admin-tools/ManagedUsersPanel.jsx — 365611b370b76140b1ba99dddbfd2a22bd3755d2;
+- src/features/admin-tools/ManagedInspectorsPanel.jsx — e22023b547fc416bba7d75dd41e962634dc882ca;
+- src/features/territory-awards/IssuedAwardsPanel.jsx — 63c5f9004ef30a95ef79733474481dec94050511;
+- src/features/territory-awards/MainInspectorAwardManager.jsx — 86666c0bebf2f056f35e8b4f57264baed0b0e137;
+- src/features/territory-details/TerritoryFeedbackPanel.jsx — 9ce8d47eb71ef31474fe6921a5f5cf2b544a39db;
+- src/features/territory-management/CityManagementProfile.jsx — ce2443809a7b65c9d2cfda93d5d54ca7818ccd74;
+- src/features/territory-management/MainInspectorGovernmentAppearancePanel.jsx — 1a24868a55a6546f4e0254c8782b3e4972b3361e;
+- src/features/customization/CustomizationScreen.jsx — 03c0b266cf890da2dbfab605e8ea5e94f855c579;
+- src/features/customization/VisualColorPicker.jsx — dca3d87c50071a36bc4a88798fd8d3db8cc28555.
+
+Source review only. These findings do not establish the final computed accessibility tree, device behavior, or WCAG conformance. E4 geometry and E5 TalkBack execution remain required.
+
+### 22.1 Positive patterns
+
+- Shared Field supports a visible label when supplied, generated control IDs, aria-invalid and aria-describedby. Slider supplies an accessible name from its label.
+- Treasury/profile disclosures use native buttons with aria-expanded and aria-controls. ToggleField uses a native button with role=switch, aria-checked and aria-labelledby.
+- Treasury and rating sliders are native range inputs; rating criteria pass a criterion-specific accessible label.
+- Main Inspector emoji pack expand/collapse buttons expose a contextual accessible name and aria-expanded; sticker choices expose aria-pressed and a name; territory, award-name and date inputs have explicit accessible names.
+- Issued-award deletion exposes the award name in aria-label; loading, error and success states in several admin/award components use status or alert roles.
+- Territory award-placement controls and government appearance award controls expose aria-pressed and a contextual name.
+- The add-resident action in the main-inspector management view has an explicit accessible name and a 44 px square target.
+
+### 22.2 Confirmed source-level risks
+
+1. **Managed users form:** the add/edit Minecraft nickname and Telegram ID controls use Field with placeholders but no label or aria-label. The shared Field does not derive an accessible name from placeholder. Edit and delete icon-only buttons rely on title and have no explicit aria-label in this component. Verify accessible names and whether the row context is announced; propose explicit names if needed.
+2. **Managed inspectors:** the username/Telegram ID Field uses only a placeholder. The icon-only remove button has neither aria-label nor title in the inspected markup. Verify screen-reader discoverability and confirm its target identity is announced.
+3. **Financial deposit and donation:** the treasury deposit Field and DonationModal numeric input use placeholders without explicit labels. TreasuryCard renders its error as a plain div; DonationModal error is also a plain div, not a live alert/status region. Verify label and error announcement after failed or blocked operations. Do not change the idempotency/retry flow.
+4. **Review composer:** the new-review Field has a placeholder but no explicit label/aria-label; the icon-only send button has no explicit accessible name. Comment/reply edit and delete controls use title-only names; several are 28 × 28 CSS px. Verify accessible names, action context and practical hit targets.
+5. **Reply composer:** inspect ReplyBox runtime output for its field label, send action name, keyboard submit behavior and focus after sending. Do not infer correctness from the parent component alone.
+6. **Territory management:** resident-add Field uses a placeholder only. The 44 px add button is named, but repeated remove-resident buttons all announce “Удалить из города” without the resident/manager identity. In the editable territory-name row, the adjacent pencil button has no explicit accessible name. Additional-information uses TextAreaField without a label. Verify the input names and destructive-action context.
+7. **Admin user and inspector controls:** confirm saving/deleting states are announced; several mutation buttons change their visible text while pending, but source markup does not consistently associate a status region with the operation. Do not assume a changed button caption is announced in every TalkBack configuration.
+8. **Award manager target sizes:** issued-award delete is 34 × 34 CSS px; emoji-pack delete and expand buttons are 32 × 32 CSS px. The sticker picker uses a nine-column grid with square buttons; compute their actual dimensions at narrow widths. Names and pressed/expanded states are present for sticker and pack selection, but hit acquisition needs E4/E5 verification.
+9. **Inventory item semantics:** equipped/selectable inventory items are native buttons with an accessible name. Read-only inventory cards render as non-interactive divs; verify that this is intentional content and that their image/text alternative conveys the item name without implying an action. Do not make read-only cards focusable merely for visual consistency.
+10. **Color choices:** the shared ColorDot is a 26 × 26 CSS px native button with an accessible name, but it does not expose selected state through aria-pressed or another explicit state attribute. This affects visual editor and territory banner color selection. Verify selected-state announcement; assess a larger invisible hit region separately from visible geometry.
+11. **Rating controls:** each native range slider has a criterion-specific name and adjacent numeric text. Verify current value, min/max and value changes are announced, and that saving/error feedback is announced. Avoid replacing native range controls with custom widgets.
+12. **Government appearance:** award selection exposes name and aria-pressed; color dots inherit the ColorDot state gap. Loading, error and success messages use status/alert. Confirm the status region is announced after asynchronous mutations.
+
+### 22.3 Source dimensions requiring E4 measurement
+
+- Comment edit/delete controls: 28 × 28 CSS px.
+- Issued-award delete: 34 × 34 CSS px.
+- Emoji pack delete/expand: 32 × 32 CSS px.
+- Resident/manager remove controls: 34 × 34 CSS px.
+- Main-inspector add-resident button: 44 × 44 CSS px.
+- Review send and save actions: 44 × 44 CSS px.
+- ColorDot: 26 × 26 CSS px.
+
+These are explicit source dimensions, not measured effective hit areas. E4 must record computed bounding boxes, parent clipping, adjacent-control spacing, overlap and touch acquisition at each target viewport. No visible sizes or layout positions are changed by this audit.
+
+### 22.4 Focused E5 scenarios
+
+- Managed users/inspectors: navigate to each input and icon-only action; verify names, row context, disabled/pending states, add/edit/delete confirmation or feedback and focus after list refresh.
+- Treasury: announce personal/city balances, label amount input, submit valid/invalid values, test duplicate pending idempotency token state, and verify error/success announcement without exposing token internals.
+- Donation: label amount, announce balance, test insufficient balance and network/server error announcements, verify modal close and focus return.
+- Reviews: adjust each rating slider with TalkBack and keyboard, announce criterion and value; create/edit/delete review; send/edit/delete reply; verify action names include the relevant review/reply context.
+- Territory management: add resident, promote/demote, remove a named resident/manager, edit territory name and additional info, change recruitment contact; verify that destructive actions identify their target and that role-specific controls are discoverable.
+- Inventory/awards: navigate purchase/equip controls, pack expansion, sticker selection, award issuance and deletion; verify selected/pressed state, disabled state, contextual names and focus retention after catalog updates.
+- Government appearance: select color and awards; verify color selected state and award pressed state; test loading/error/success announcements.
+
+Do not alter the screen structure, order, placement, roles, permissions, financial behavior, mutation semantics or existing visual geometry to address these findings. Any remediation requires a separately reviewed, explicitly approved code scope. This section adds no code changes.
