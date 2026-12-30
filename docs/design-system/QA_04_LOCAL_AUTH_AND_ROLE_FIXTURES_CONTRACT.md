@@ -153,6 +153,12 @@ For every mutation include authorized/unauthorized actor pairs, wrong-territory 
 
 The public webhook remains excluded from the QA router. Internal callback harness tests must not use a production Telegram secret or token.
 
+## 6.6 Administrative user-list route is not an identity-free read
+
+`GET /api/admin/users` requires the main-inspector actor but also repairs orphaned/unclaimed owners, synchronizes the directory and purges legacy removed accounts. Delayed owner binding can evaluate achievements and send a Telegram notification. Role fixtures must not use this route to enumerate or initialize actors during baseline capture.
+
+Seed synthetic users, directory rows, ownership relations and city visual state directly through the approved disposable-D1 fixture bootstrap. Keep owner repair and legacy cleanup in explicit synthetic-only tests. This is a main-inspector route; it does not imply the existence of actual managers/inspectors in the current production dataset.
+
 ## 7.1 Profile-route fixture and background-work isolation
 
 The handler audit in QA-3 §7.4.1 identifies `POST /api/me` as more than a profile SELECT: it may synchronize a changed Telegram username across history/ownership tables, repair orphaned territory ownership for verified users, and schedule skin refresh through external Minecraft providers.
