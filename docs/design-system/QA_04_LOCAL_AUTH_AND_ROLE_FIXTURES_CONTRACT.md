@@ -109,6 +109,20 @@ Use the complete dispatch inventory and conservative QA route policy in QA-3 §7
 
 Do not infer role coverage from UI visibility. In particular, cover the profile/territory read routes separately from admin writes, membership actions, inspector management, screenshots, ratings/comments and treasury. Routes classified DENY BY DEFAULT or ADAPTER / EXCLUDE in QA-3 §7.3 remain unavailable until their own adapter/scope is approved. No test fixture may turn an excluded route into a public QA route.
 
+## 7.1 Profile-route fixture and background-work isolation
+
+The handler audit in QA-3 §7.4.1 identifies `GET /api/me` as more than a profile SELECT: it may synchronize a changed Telegram username across history/ownership tables, repair orphaned territory ownership for verified users, and schedule skin refresh through external Minecraft providers.
+
+For QA:
+- seed the complete synthetic user/profile/role/territory fixture before the route is enabled;
+- keep the signed synthetic Telegram username identical to the stored fixture username so the sync branch is not entered during baseline capture;
+- do not use production-like Telegram IDs or real BOT_TOKEN values;
+- replace skin resolution with a deterministic local fixture/no-network adapter;
+- disable or intercept owner-repair/background tasks in the separate QA composition, and assert they cannot mutate unrelated fixture rows;
+- test username-change and owner-repair behavior only as explicit isolated synthetic write scenarios, never as passive page-load setup.
+
+This is a QA composition constraint, not a change to the production profile lifecycle.
+
 ## 7. Negative and tamper test matrix
 
 At minimum, test the existing verifier and authorization boundaries against:
