@@ -133,7 +133,7 @@ export function GlobalSettingsPanel({ initData, onSettingsChanged, onClose, time
             </div>
             {expanded&&<div style={{padding: '0 10px 10px'}}>
               <div style={{fontSize:10.5,color:'var(--theme-color-text-muted)',marginBottom: 6}}>{isPrivate?'Только главный инспектор и перечисленные пользователи':'Все пользователи, кроме перечисленных ниже'}</div>
-              <TextAreaField value={draft} onChange={e=>setThemeNamesDraft(value=>({...value,[item.id]:e.target.value}))} placeholder="@username1, @username2" rows={3} style={{width:'100%',marginBottom: 6}}/>
+              <TextAreaField aria-label="Список пользователей с доступом к теме" value={draft} onChange={e=>setThemeNamesDraft(value=>({...value,[item.id]:e.target.value}))} placeholder="@username1, @username2" rows={3} style={{width:'100%',marginBottom: 6}}/>
               <button type="button" disabled={busy} onClick={()=>saveThemeAccess(item.id,rule.visibility||'public',draft)} className="press" style={{...actionStyle,width:'100%'}}>Сохранить список пользователей</button>
             </div>}
           </div>;
