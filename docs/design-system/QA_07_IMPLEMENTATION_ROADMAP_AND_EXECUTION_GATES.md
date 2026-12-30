@@ -719,3 +719,18 @@ See [ACCESSIBILITY_STATE_TRANSITION_AND_RETURN_PATH_AUDIT.md](./ACCESSIBILITY_ST
 **Acceptance:** attach before/after focus targets, accessibility-tree snapshots, TalkBack announcements, scroll offsets, expanded/selected state and retry behavior for every journey and relevant role fixture. Source code does not prove runtime focus restoration or screen-reader announcement.
 
 **Gate status:** BLOCKED until E4/E5 execution. No new navigation model, focus management, dialog semantics, Escape handling, scroll restoration or business-flow change is authorized by this documentation.
+
+
+## 8.30 Loading, empty, error and retry-state acceptance
+
+See [ACCESSIBILITY_LOADING_EMPTY_ERROR_STATE_AUDIT.md](./ACCESSIBILITY_LOADING_EMPTY_ERROR_STATE_AUDIT.md) for the source inventory and test matrix.
+
+Before Gate E4/E5 can pass:
+- prove initial loading is distinguishable from a successful empty result on every core screen;
+- capture role/name/value/state and live-region mutations for delayed success, empty success, network failure, validation/authorization failure and retry;
+- verify each error is announced once with appropriate urgency; do not blanket-convert status to alert;
+- verify retry focus, stale-data wording, async result replacement and visibility refresh with synthetic fixtures;
+- verify financial failure/success announcements without changing idempotency/retry semantics;
+- complete the matching Telegram Android WebView/TalkBack matrix.
+
+**Gate status:** BLOCKED. The document records source-backed risks and test requirements only. No UI, copy, timing, polling, retry, business logic or production behavior changes are authorized.
