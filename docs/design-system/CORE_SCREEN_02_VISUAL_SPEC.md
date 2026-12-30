@@ -1,10 +1,11 @@
 # Core Screen 02 — Visual Specification
 
-**Версия:** 0.1 — detailed visual direction.  
+**Версия:** 0.2 — detailed visual direction; component recipes вынесены отдельно.  
 **Дата:** 30 декабря 2026 года.  
 **Статус:** проектная спецификация; визуальное направление подготовлено поверх утверждённой существующей компоновки. Не является разрешением на реализацию кода.  
 **Основа:** [Visual Canon](./VISUAL_CANON.md), [Interface Rules](./INTERFACE_RULES.md), [Core Screen 02 source audit](./CORE_SCREEN_02_TERRITORY_PAGE.md), [Layout Proposal](./CORE_SCREEN_02_LAYOUT_PROPOSAL.md), [Screenshot Evidence Audit](./SCREENSHOT_EVIDENCE_AUDIT_2026-12-29.md).  
-**Источник фактических токенов:** `src/theme/theme-tokens.css` на ветке `main` (сверено 30.12.2026).
+**Источник фактических токенов:** `src/theme/theme-tokens.css` на ветке `main` (сверено 30.12.2026).  
+**Покомпонентные рецепты и state board:** [CORE_SCREEN_02_COMPONENT_RECIPES.md](./CORE_SCREEN_02_COMPONENT_RECIPES.md).
 
 > **Неприкосновенное ограничение:** не менять структуру, порядок, взаимное расположение и геометрию существующих элементов. Не перемещать действия, не добавлять новые секции, не менять навигацию, не превращать блоки в accordion или dashboard. Документ описывает только визуальный слой существующих элементов и состояний.
 
