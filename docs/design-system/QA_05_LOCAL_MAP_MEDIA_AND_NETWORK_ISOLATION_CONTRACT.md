@@ -241,6 +241,18 @@ Current tests verify feature-level request contracts, not safe QA networking:
 
 These are coverage gaps for the future QA harness, not reasons to weaken or rewrite production tests. Add distinct QA-only boundary tests for browser exact-origin allowlisting, Worker default-deny egress, redirect rejection, dynamic media URL validation and absence of production origins in the QA build.
 
+## 3.9 Frontend media classification and local-data exceptions
+
+The frontend media audit distinguishes:
+- remote/dynamic sinks: map preview, tile template, territory `marker_url`, profile `skin_url`;
+- API-backed media: screenshots and Telegram stickers/animations, whose Worker path may itself call Telegram;
+- local data: customization `image_data` and `FileReader` image previews (data URLs), plus the bundled gem PNG;
+- explicit navigation: event `page_url` and Telegram username links, which are user-triggered and must be inert during baseline capture.
+
+Do not treat every `img.src` as an external host. Keep local data URLs and bundled assets working while applying exact-origin checks to remote URL sinks. Sticker `video` and preview image sources must both resolve only to the local fixture/API origin in QA.
+
+The source scan of all 29 tracked frontend JS/JSX/CSS files found no use of `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, `navigator.serviceWorker` or `createObjectURL`; this does not cover transitive dependencies or runtime-generated requests.
+
 ## 4. Local serving model
 
 Preferred model:
