@@ -389,6 +389,15 @@ The QA runner must classify media sources rather than blanket-blocking all image
 
 The frontend source scan found no direct XHR, WebSocket, EventSource, sendBeacon, service-worker or object-URL APIs in the 29 tracked frontend JS/JSX/CSS files checked. This does not certify third-party dependency behavior or browser runtime egress; browser interception remains mandatory.
 
+## 8.10 Administrative GET mutation and notification exit criteria
+
+The baseline route policy must explicitly mark `GET /api/admin/users` as a stateful admin operation. It must not be used for fixture discovery or baseline capture. The QA runtime must prove:
+- baseline user-list fixtures are pre-seeded and internally consistent;
+- owner repair, membership/manager cleanup, visual reconciliation, achievement awards and legacy account purge do not execute during baseline;
+- explicit synthetic repair tests capture D1 mutations and route all possible achievement notifications to the fake outbox;
+- no Telegram message can leave the Worker;
+- the route's main-inspector authorization is preserved without introducing role overrides.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
