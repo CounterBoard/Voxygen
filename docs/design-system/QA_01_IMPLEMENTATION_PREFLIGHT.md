@@ -228,3 +228,29 @@ The `build` job stopped in `Run unit tests`; build, Worker syntax and Worker dry
 - Reconcile PR #284 with current `main` through an ordinary merge, preserving the narrow accessibility changes and all newer main behavior.
 - Re-run the complete test suite and build on the reconciled head. The current-main green run is a baseline reference, not a substitute for validating the merged branch.
 - If any failures remain after reconciliation, inspect the actual source/test contract and fix the underlying issue rather than changing the interface to satisfy a brittle string assertion.
+
+
+## 9. Three-way source overlap review — 2026-12-30
+
+A line-level comparison was performed for each of the four source files whose blobs differ between the PR #284 head, its merge base and current `main`. The comparison used the common merge base `7c82671d7ad3be99586068294179c7a7d4a101fc`, current `main` `c30e7fcc17a1179e1c5b9c8bc6319f06ded3105f`, and PR head `86c9a08432a89aed1398287ece5d12c30367796a`.
+
+**Result: no overlapping changed line ranges were detected in any of the four files.** This is evidence that the two branches' edits are separable at the text-hunk level; it is not a substitute for creating and validating the actual Git merge result.
+
+| File | Current-main changes relative to merge base | PR #284 changes relative to merge base | Review |
+|---|---|---|---|
+| `src/App.jsx` | Account-generation-scoped financial-operation idempotency, TreasuryCard/DonationModal propagation and event account-generation prop | Screenshot accessible name; shared switch label association; bottom navigation landmark and current-page state | Disjoint hunks |
+| `src/features/customization/CustomizationScreen.jsx` | No changes detected | Accessible names for name, tags and price fields in edit/create forms | PR-only hunks |
+| `src/features/territory-details/TerritoryFeedbackPanel.jsx` | Reply author nickname snapshot display (`reply_author_mc_nickname`) | Reply field/send accessible names and 44px send target with 32px visible icon; row alignment | Disjoint hunks |
+| `src/features/territory-details/TerritoryScreenshotsPanel.jsx` | No changes detected | Delete screenshot accessible name and 44px hit target with 24px visible icon | PR-only hunks |
+
+### 9.1 Merge preservation requirements
+
+- In `App.jsx`, retain all current-main financial idempotency/account-generation changes exactly; add the PR accessibility changes at their independent locations.
+- In `TerritoryFeedbackPanel.jsx`, retain the current-main reply-author nickname snapshot rendering; separately apply the PR reply-form accessibility and hit-target changes.
+- In `CustomizationScreen.jsx` and `TerritoryScreenshotsPanel.jsx`, retain the current-main file content and apply only the PR accessibility hunks.
+- Retain the PR's `tests/visual-accessibility-ui.test.js` and the documentation changes. The test files that failed in the old PR run are not among PR #284's changed paths; current `main` has the updated expectations.
+- After the actual merge, inspect the complete resulting diff against both parents, verify that all PR accessibility contracts remain, and verify that no current-main financial, author-snapshot, or other behavior was lost.
+
+### 9.2 Operational conclusion
+
+The four-file review no longer indicates a semantic overlap that requires choosing one branch's version wholesale. The safe next operation is still a normal merge of current `main` into `docs/voxygen-visual-canon` (for example, GitHub's **Update branch** action on PR #284, if offered). Do not use the PR merge action, which merges the feature branch into `main`. Do not force-push or rewrite history. The available GitHub connector actions do not expose the base-into-head update operation, and the local runtime cannot reach GitHub to run ordinary Git; therefore no merge has been performed from this session.
