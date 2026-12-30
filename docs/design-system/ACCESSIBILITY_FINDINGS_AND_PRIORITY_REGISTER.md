@@ -193,5 +193,6 @@ The source-level movement map and policy questions are documented in [ACCESSIBIL
 - **A11Y-ECON-05 — P2:** banker credit/debit changes one target balance per update; a separately issued debit and credit are not an atomic two-account transfer.
 - **A11Y-ECON-06 — P2:** main-inspector inventory grants/removals and item deactivation do not move gems; the reviewed removal handlers do not issue refunds.
 - **A11Y-ECON-07 — P2:** achievement inventory and award-history writes are separate statements; recheck repairs inventory, while notification delivery is best-effort.
+- **A11Y-ECON-08 — P2:** customization-item deactivation removes territory inventory rows but leaves personal `user_items` ownership rows; confirm whether these are intentionally dormant for possible reactivation.
 
 Verify with disposable D1 and synthetic actors. These are source-confirmed behaviors or policy questions, not runtime-confirmed defects. Do not alter the economy, retention rules, inventory, account deletion, UI or business behavior without explicit approval.
