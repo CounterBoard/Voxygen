@@ -701,6 +701,10 @@ QA-4, QA-5, QA-7 and the local runtime plan now require role-specific synthetic 
 
 QA-3 §7.4.3 extends the handler audit to diagnostics, health, global settings, FAQ/home-feature content, map publishing, catalogue administration and award placement. It confirms the D1 diagnostics endpoint is designed as a read-only no-initializer operation, while health calls Telegram `getMe`, map publishing uploads to GitHub and dispatches a workflow, and catalogue edits can trigger cross-territory achievement and notification work. QA-4/5/7 and the runtime plan now include the corresponding actor, bootstrap, egress and deny-by-default requirements. The audit remains partial and does not pass any gate.
 
+## City membership and appearance audit update (30 December 2026)
+
+The handler audit now includes city management reads, invite cancellation, resident removal/leave, Telegram invite callbacks, city appearance reads/writes and award placement. It also confirms that `GET /api/customization` can repair or initialize a missing city marker through `ensureFirstCityMarker`. Baseline fixtures must therefore include stable marker/equipment state; membership and marker-repair workflows remain explicit synthetic tests only.
+
 ## Baseline Capture Runbook
 
 Добавлен `docs/design-system/BASELINE_CAPTURE_RUNBOOK.md` — практическая процедура подготовки E3/E4/E5 baseline. В ней зафиксированы подтверждённые команды Node 22/Vite/Node test runner, точные шаги build/test/Worker dry-run, метаданные capture, viewport matrix, geometry measurement и ручной Telegram WebView/TalkBack QA.
