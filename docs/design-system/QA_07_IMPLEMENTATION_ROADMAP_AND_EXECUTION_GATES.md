@@ -703,3 +703,19 @@ Before visual implementation readiness:
 - keep all changes to ARIA, focus, keyboard, hit areas and live regions separately reviewed and explicitly approved.
 
 **Gate status:** BLOCKED. This is a source-level prioritization document, not runtime verification or authorization to change production code, CSS, layout, behavior, roles or permissions.
+
+
+## 8.29 Navigation and state-transition accessibility acceptance
+
+See [ACCESSIBILITY_STATE_TRANSITION_AND_RETURN_PATH_AUDIT.md](./ACCESSIBILITY_STATE_TRANSITION_AND_RETURN_PATH_AUDIT.md) for the source trace and E4/E5 matrix covering:
+- bottom navigation and keyed screen remounts;
+- territory list/map → detail → Back;
+- Events → territory → Events return path;
+- detail/profile/global-settings overlays and nested modal exit;
+- Add Territory submit outcome after modal closure;
+- event/profile/settings async mutations and list replacement;
+- Telegram visibility return and polling refresh.
+
+**Acceptance:** attach before/after focus targets, accessibility-tree snapshots, TalkBack announcements, scroll offsets, expanded/selected state and retry behavior for every journey and relevant role fixture. Source code does not prove runtime focus restoration or screen-reader announcement.
+
+**Gate status:** BLOCKED until E4/E5 execution. No new navigation model, focus management, dialog semantics, Escape handling, scroll restoration or business-flow change is authorized by this documentation.
