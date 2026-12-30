@@ -662,3 +662,18 @@ Before Gate 5 can pass, the browser runner must include deterministic pointer/to
 **Source correction:** CSS contains a narrow `prefers-reduced-motion: reduce` rule for award inventory cards and award badges; there is no corresponding JavaScript `matchMedia` listener in the reviewed files. Tests must emulate both reduced-motion values and verify actual computed animation behavior. Earlier QA wording that implied no reduced-motion support should be read as corrected by QA-6 §20.1.
 
 No production behavior changes are authorized by this acceptance list. No focus trap, Escape shortcut, scroll restoration, gesture change, or CSS modification is proposed as an implicit fix. Findings that require such changes must be separately reviewed and approved. Runtime automation and E5 manual QA are still pending.
+
+## 8.26 Semantic accessibility and touch-target acceptance (30 December 2026)
+
+QA-6 §21 records the source-level accessibility inventory and the exact reviewed source snapshots. This gate adds the following acceptance requirements before any visual implementation can be considered ready:
+
+1. Produce an accessibility-tree inventory for Core Screens 01–05, all supported role fixtures, disclosures, selectors, overlays, error/loading states and image-bearing content. Record accessible role, name, value, state, relationships and focusability.
+2. Run the E5 matrix in a real Android Telegram WebView with TalkBack. Desktop browser accessibility inspection is supplementary, not a substitute.
+3. Resolve or explicitly accept, with evidence, the custom date/time listbox keyboard risk; map marker 12 × 14 CSS px hit area; generic map viewport discoverability; dialog naming/role/focus behavior; event reminder input label and selected unit state; repeated screenshot-delete names; lightbox zoom discoverability/state; and color-picker selected-state announcement.
+4. Measure computed effective hit areas and overlaps at every viewport. Prioritize map markers and color dots. Any hit-area adjustment must preserve the visible marker/dot geometry and surrounding layout unless a separate design change is explicitly approved.
+5. Verify native control semantics, keyboard activation, disabled state, aria-expanded, aria-pressed, aria-checked, aria-current, aria-activedescendant, aria-selected, aria-describedby, and live-region announcements where each applies. Do not add ARIA mechanically; native semantics take precedence.
+6. Record focus entry, Tab order, focus visibility, modal announcement, focus containment/return, Escape/Android Back behavior and cleanup. Any change to modal lifecycle or keyboard behavior requires its own approved implementation scope.
+7. Validate decorative versus meaningful images, upload triggers, dynamic event/screenshot updates, errors and success announcements with TalkBack.
+8. Keep source audit, browser accessibility snapshots, E4 geometry and E5 manual results distinct. A source-level presence of ARIA attributes is not a PASS.
+
+**Gate status:** BLOCKED. The source review is complete for the listed files, but no runtime accessibility tree, computed hit-area capture or Android Telegram WebView/TalkBack test has been executed. This section authorizes no code changes. Existing screen structure, element placement/order, visible geometry, modes and behavior remain locked; any proposed accessibility remediation must be separately reviewed and explicitly approved.
