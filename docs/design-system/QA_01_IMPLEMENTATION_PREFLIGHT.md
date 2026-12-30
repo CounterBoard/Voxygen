@@ -245,7 +245,7 @@ The four-file review no longer indicates a semantic overlap that requires choosi
 | PR #284 base | `main` |
 | PR #284 state | Open, non-draft; `mergeable=true`, `mergeable_state=clean` |
 | PR #284 vs `main` | 34 ahead / 0 behind |
-| PR #285 / `docs/voxygen-visual-upgrade-blueprint` current head | `12630675c8678235fca6d5046aa8c8a2ad605297` |
+| PR #285 / `docs/voxygen-visual-upgrade-blueprint` head at this preflight verification | `d6c2159eb3c656260a2402fbb30e90cbef330825` |
 | PR #285 code-bearing source baseline | `e84c700f96be71b495021f10e9f9ebd9c147c420` |
 | PR #285 base | `docs/voxygen-visual-canon` |
 | PR #285 state | Open, Draft; `mergeable=true`, `mergeable_state=clean` |
