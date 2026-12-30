@@ -108,8 +108,8 @@ The table is a family map, not a claim that every listed consumer already uses t
 
 | Decision | Current direction | Status |
 |---|---|---|
-| Territory Page donation action recipe | Primary is semantically preferable to danger for a non-destructive donation action | Requires explicit review in screen spec |
-| Visual create/save action recipe | Primary is preferable to warning/success as a generic action | Requires explicit review in screen spec |
+| Territory Page donation action recipe | Source already uses the primary action token for the donate CTA | Direction confirmed; preserve current treatment and geometry |
+| Visual create/save action recipe | Source uses warning token (rendered mint in Vox); Core Screen 04 recommends primary violet | Direction resolved; all-theme contrast validation remains before implementation approval |
 | Compact admin hit areas | Preserve visible geometry; assess accessible hit target without moving neighboring elements | Runtime/device evidence required |
 | Shared modal primitive | Align modal surface/scrim/scroll/focus rules; do not create/replace a shared implementation without a separate contract | Not part of current primitive family |
 | Local card migration | Only where meaning and surface hierarchy match | Consumer-by-consumer review |
