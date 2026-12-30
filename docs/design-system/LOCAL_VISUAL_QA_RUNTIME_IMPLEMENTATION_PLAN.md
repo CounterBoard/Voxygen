@@ -93,6 +93,8 @@ Do not run schema bootstrap against an existing non-empty database. Do not seed 
 
 ### 3.4 Telegram and other external integrations
 
+The QA-3 source sweep has identified outbound boundaries beyond Telegram: Minecraft profile/skin providers (PlayerDB, Ashcon, MCProfiles, Minecraft Services, Mojang, Session Server, GeyserMC and mc-heads), GitHub Releases/map-pipeline API operations, Google Fonts, and frontend map/screenshot/sticker asset requests. See the evidence register and source SHAs in `QA_03_TELEGRAM_MEDIA_NOTIFICATION_ADAPTER_CONTRACT.md` §7. This register is explicitly partial; do not treat it as a complete allowlist. Finish the repository-wide trace across production source, styles, HTML, configuration and build assets before Gate 3 can pass.
+
 Local adapter contract:
 - message sends are recorded to a local test outbox;
 - callback query answers and markup updates return deterministic fake success/failure;
