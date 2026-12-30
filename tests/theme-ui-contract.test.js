@@ -494,7 +494,7 @@ test('repeated list, review and recruitment cards use theme geometry roles', () 
   }
   assert.match(app, /className="press atlas-recruitment-card" style=\{\{[^}]*borderRadius:'var\(--theme-recipe-surface-radius\)',padding: 10/);
   assert.match(app, /className="atlas-review-card" style=\{\{[^}]*borderRadius: 'var\(--theme-radius-control\)', padding: 'var\(--theme-space-3\)'/);
-  assert.match(app, /className="press atlas-list-card" style=\{\{[^}]*borderRadius:'var\(--theme-radius-card\)',padding: 10/);
+  assert.match(app, /className="press atlas-list-card" style=\{\{[^}]*borderRadius:'var\(--theme-recipe-surface-radius\)',padding: 10/);
 });
 
 
