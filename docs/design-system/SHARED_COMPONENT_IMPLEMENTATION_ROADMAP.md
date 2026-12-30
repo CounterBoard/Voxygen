@@ -31,7 +31,7 @@ Roadmap превращает Visual Board в проверяемую послед
 ### Gate 0 — PR dependency and baseline
 
 1. PR #284 / Visual Canon is synchronized with current `main`, reports clean and its latest workflow run passed all four validation stages. It remains open and non-draft; the merge-to-main decision is still a separate review action.
-2. PR #285 is synchronized with its stacked base `docs/voxygen-visual-canon`; current compare is 300 commits ahead / 0 behind, GitHub reports mergeable, and its current diff is 36 documentation-only paths. Latest head: `f49e42eb93936b16387694b7401f19dd0f2c5475`.
+2. PR #285 is synchronized with its stacked base `docs/voxygen-visual-canon`; current compare is 307 commits ahead / 0 behind, and its current diff is 36 documentation-only paths. Latest head: `227af386e3cd12f98617148c5f49f093c450382e`. The latest PR fetch returned `mergeable=false`; re-check before any future branch operation.
 3. Both branch updates used normal two-parent merge commits. No rebase, force-push or base retargeting occurred.
 4. The stacked PR #285 remains Draft. The repository workflow targets pushes and pull requests to `main`; it does not produce a workflow run for PR #285 while its base is the feature branch.
 5. E3/E4 runtime screenshots/geometry and E5 manual Telegram WebView/TalkBack QA remain pending. The isolated local Worker/D1 runtime is not implemented.
@@ -225,7 +225,7 @@ PR #284 содержит ограниченный accessibility-срез: access
 - Component Visual Review: source audit documented and source hashes refreshed where current-main changes affected dependencies.
 - Core Screens 01–05: screen audits/specifications documented in PR #285.
 - PR #284: open, non-draft, synchronized with `main`, clean; current Validate Voxygen workflow passed.
-- PR #285: open Draft, cleanly stacked on PR #284 with 0 commits behind; 36 documentation-only paths. No independent workflow run is expected under the current `main`-only branch filter.
+- PR #285: open Draft, cleanly stacked on PR #284 with 0 commits behind; 36 documentation-only paths. No independent workflow run exists for the current PR #285 head. The repository-wide Actions artifact endpoint currently reports zero artifacts, so no retained `dist/` output is available. Gate 3 remains blocked pending a pinned-commit isolated build, generated-output scan and runtime egress evidence.
 - Application implementation under this roadmap: **not started**.
 - E3/E4 runtime baseline and E5 manual Telegram WebView/TalkBack QA: **pending**.
 
