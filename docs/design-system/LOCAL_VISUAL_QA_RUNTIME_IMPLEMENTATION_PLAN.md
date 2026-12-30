@@ -118,6 +118,16 @@ Local adapter contract:
 
 Use synthetic signed init data and a local-only fake BOT_TOKEN with the existing verifier. No unsigned test identity or client role override.
 
+### 3.5.1 Production transport wiring and QA exclusions
+
+The focused composition trace found four distinct Worker outbound families:
+- Telegram JSON/multipart/file helpers call global fetch directly; the production Worker imports them and passes them into service factories. QA can bind local semantic fakes only through a separate composition root.
+- Skin/profile provider lookup calls global fetch directly in the production skin service; profile-related factories receive the skin-sync function as a dependency. QA must inject a deterministic local skin adapter and must not import the production provider module.
+- GitHub map publication calls global fetch directly and its current service factory has no injected transport. The QA router must exclude or replace POST /api/map; a wrapper around production Worker fetch is not an adequate boundary.
+- The map-read factory accepts fetchImpl but production composition omits it, leaving the global fetch default active. It follows redirects from the D1-stored URL and performs legacy-key cleanup DML. Baseline capture must use a separate local map fixture reader.
+
+Existing unit tests that replace globalThis.fetch or inject map-reader fetchImpl are contract tests, not network security proof. The QA runtime still requires process/container-level default-deny egress, redirect containment and explicit local adapters.
+
 ### 3.6 Map and media fixtures
 
 Map fixtures should include a small deterministic Deep Zoom set:
