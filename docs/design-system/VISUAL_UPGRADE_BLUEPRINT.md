@@ -704,3 +704,5 @@ Added [QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md](./QA_05_LOCAL_MA
 ## QA-6 — Browser automation and visual regression
 
 The browser automation and visual regression contract is documented in [QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md](./QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md). QA-6 is documentation-only and depends on QA-1—QA-5. It does not add browser dependencies, modify the UI or claim E3/E4 runtime evidence.
+
+**QA-7 Implementation Roadmap & Execution Gates:** [QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md](./QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md) — ordered QA-1—QA-6 implementation sequence, PR slicing, security and evidence gates, rollback and visual implementation readiness criteria. Documentation only; not an implementation approval.
