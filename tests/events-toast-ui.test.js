@@ -86,3 +86,8 @@ test("both event edit interfaces use the same 8px cover-removal spacing as event
 test("collapsing an expanded event clears its edit mode before it can be reopened", () => {
   assert.ok(events.includes("onClick={()=>{setEditingEventId(null);setExpandedEventId(open?null:event.id);}}"));
 });
+
+test('event operation toasts use explicit success or warning types when the outcome is known', () => {
+  assert.match(events, /type=\{notice==='Это время напоминания уже прошло'\?'warning':'success'\}/);
+  assert.match(events, /<FixedToast revision=\{noticeRevision\} message=\{notice\} type="success"\/>/);
+});
