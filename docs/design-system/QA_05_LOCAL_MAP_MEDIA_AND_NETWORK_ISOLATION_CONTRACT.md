@@ -253,6 +253,10 @@ Do not treat every `img.src` as an external host. Keep local data URLs and bundl
 
 The source scan of all 29 tracked frontend JS/JSX/CSS files found no use of `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, `navigator.serviceWorker` or `createObjectURL`; this does not cover transitive dependencies or runtime-generated requests.
 
+## 3.10 Administrative user-list path and Telegram side effects
+
+The source audit found that `GET /api/admin/users` can reach owner repair, directory synchronization and legacy removed-account cleanup. Delayed owner binding can award achievements and send a Telegram notification. The route must be excluded from baseline capture and tested only with synthetic D1 rows plus a fake Telegram outbox. Worker egress denial remains necessary even for routes whose HTTP method is GET.
+
 ## 4. Local serving model
 
 Preferred model:
