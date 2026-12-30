@@ -119,7 +119,7 @@ Required lifecycle:
 5. Verify schema structure, indexes, triggers and version rows against the current source definitions.
 6. Seed synthetic fixture packs only after successful initialization and schema verification.
 7. After QA-3 provides the explicit local composition, start the QA Worker with the QA-only entrypoint/config and verify its D1 binding again before any browser route is used.
-8. Run the capture or test.
+8. Run only the bootstrap/integration checks authorized by the completed gates; browser visual capture remains blocked until QA-1 through QA-6 have passed.
 9. Stop the local Worker.
 10. Destroy/reset the disposable local database state; do not reuse an unknown or partially initialized database.
 
