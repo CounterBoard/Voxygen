@@ -781,3 +781,20 @@ Before Gate E4/E5 can pass:
 - verify icon-only resident and invite actions have unique contextual names.
 
 **Gate status:** BLOCKED pending E4 browser evidence and E5 Telegram Android WebView/TalkBack transcripts. No modal redesign, layout, timing, navigation or interaction change is authorized by this audit.
+
+
+## 8.34 Keyboard navigation and focus-indicator acceptance
+
+See [ACCESSIBILITY_KEYBOARD_NAVIGATION_AND_FOCUS_INDICATOR_AUDIT.md](./ACCESSIBILITY_KEYBOARD_NAVIGATION_AND_FOCUS_INDICATOR_AUDIT.md) for the bounded source inventory and test matrix.
+
+Before Gate E4/E5 can pass:
+- complete Tab/Shift+Tab traversal on each core screen and modal, recording DOM/focus order;
+- verify Enter/Space activation parity for native and custom controls;
+- verify date listbox keyboard model, selected option, active descendant and scroll synchronization;
+- verify map markers are keyboard reachable and the territory list offers a complete accessible alternative;
+- verify theme selector group and nested buttons do not double-handle keys;
+- capture computed focus indicators for every focusable control across supported themes and overlay contexts;
+- verify read-only content remains discoverable while excluded from tab order;
+- complete TalkBack swipe navigation and external-keyboard checks in Telegram Android WebView.
+
+**Gate status:** BLOCKED pending isolated E4 keyboard evidence and E5 device transcripts. No tab-order, layout, role, permission or interaction change is authorized by this audit.
