@@ -750,3 +750,18 @@ Before Gate E4/E5 can pass:
 - confirm every denied operation remains rejected by the Worker, independently of client visibility.
 
 **Gate status:** BLOCKED until synthetic E4 and Telegram Android WebView/TalkBack E5 evidence is attached. No role, permission, account or production behavior changes are authorized.
+
+
+## 8.32 Dynamic collections and complex-control acceptance
+
+See [ACCESSIBILITY_DYNAMIC_COLLECTIONS_AND_COMPLEX_CONTROLS_AUDIT.md](./ACCESSIBILITY_DYNAMIC_COLLECTIONS_AND_COMPLEX_CONTROLS_AUDIT.md) for the source snapshot and fixture matrix.
+
+Before Gate E4/E5 can pass:
+- verify keyboard access and active-descendant behavior for each date/time listbox, including month/year day clamping;
+- verify map markers have reliable accessible names and Enter/Space activation, and map use has an equivalent accessible territory route;
+- verify screenshot delete controls identify their target and gallery/lightbox navigation returns focus predictably;
+- verify sticker pack disclosure, sticker `aria-pressed`, large-grid navigation and no-emoji fallback labels;
+- verify issued-award loading/empty/error/delete/retry and focus after list mutation;
+- complete the same journeys in Telegram Android WebView with TalkBack.
+
+**Gate status:** BLOCKED pending isolated E4 evidence and E5 device transcripts. Do not change map geometry, date wheel behavior, gallery order, sticker grid layout, permissions or award semantics as part of this acceptance audit.
