@@ -109,7 +109,7 @@ The table is a family map, not a claim that every listed consumer already uses t
 | Decision | Current direction | Status |
 |---|---|---|
 | Territory Page donation action recipe | Source already uses the primary action token for the donate CTA | Direction confirmed; preserve current treatment and geometry |
-| Visual create/save action recipe | Source uses warning token (rendered mint in Vox); Core Screen 04 recommends primary violet | Direction resolved; all-theme contrast validation remains before implementation approval |
+| Visual create/save action recipe | Source uses warning token (rendered mint in Vox); Core Screen 04 recommends primary violet | Semantic direction = primary; local switch blocked until the primary foreground contrast (currently 4.23:1 white/violet) is resolved centrally |
 | Compact admin hit areas | Preserve visible geometry; assess accessible hit target without moving neighboring elements | Runtime/device evidence required |
 | Shared modal primitive | Align modal surface/scrim/scroll/focus rules; do not create/replace a shared implementation without a separate contract | Not part of current primitive family |
 | Local card migration | Only where meaning and surface hierarchy match | Consumer-by-consumer review |
