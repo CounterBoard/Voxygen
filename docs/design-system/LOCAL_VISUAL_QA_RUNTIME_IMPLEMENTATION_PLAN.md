@@ -196,6 +196,14 @@ Do not allow baseline capture to trigger implicit marker repair through `GET /ap
 
 Membership changes must be opt-in synthetic scenarios. Their dependency boundary includes Telegram notifications/callback edits, recruitment cleanup, visual-equipment reconciliation and achievement evaluation. The local composition must fake or omit each dependency and record every attempted notification.
 
+## 4.6 Event, feedback and webhook isolation
+
+The baseline route set must not call the production `GET /api/events` handler because it purges expired events/reminders before reading. Use pre-seeded non-expired event fixtures and a QA read composition with no purge capability.
+
+Event creation, rating/comment writes, replies, inspector-rating requests and approval callbacks require the local Telegram outbox and explicit synthetic actor fixtures. Preserve role checks, one-comment quota, rating quota, account-generation/idempotency and nickname snapshots.
+
+Do not expose `POST /api/webhook` publicly in QA and do not export/bind `scheduled`. Test callback and scheduler task functions through internal fixture harnesses with fake transports and deterministic clock only.
+
 ## 5. Capture orchestration
 
 A future runner should expose one explicit command that:
