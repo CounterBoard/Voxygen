@@ -281,3 +281,36 @@ This document does not:
 - approve visual implementation.
 
 **Next dependency:** after QA-6, implement the isolated runtime only through separately reviewed implementation work based on QA-1—QA-6. First successful E3/E4 run must be recorded as a new evidence result; it must not be retroactively claimed from E1/E2.
+
+
+## 17. Deterministic browser environment and viewport contract
+
+The 30 December 2026 source pass confirms that viewport and rendering inputs are not interchangeable and must be captured separately:
+- CSS viewport width/height and orientation are explicit test inputs; record physical screenshot dimensions separately.
+- `window.devicePixelRatio` directly affects Deep Zoom tile-level selection in `src/features/world-map/VoxMap.jsx` (clamped to 1–3). Pin DPR for map screenshots and geometry comparisons; a DPR change can legitimately change requested tile levels without changing map state.
+- `ResizeObserver` drives map tile refresh after its viewport element changes size. The browser harness must await observer delivery and the resulting animation frame/tile refresh before capture; do not capture between resize and settled layout.
+- `window.visualViewport` height and `offsetTop` drive the Add Territory modal bounds. Test the stable viewport and keyboard-open/keyboard-closed states separately, recording visual viewport values as well as layout viewport values.
+- `src/main.jsx` calls Telegram WebApp `ready()` and `expand()`; App shell setup also interacts with Telegram WebApp controls. A deterministic browser fixture must provide an explicit Telegram WebApp shim and record which methods/events are exercised. Do not silently substitute a generic browser for Telegram behavior.
+- Source search in the reviewed frontend modules found no `matchMedia`, `prefers-color-scheme` listener, or `prefers-reduced-motion` listener. Voxygen theme selection is application/settings state; do not infer it from the host OS theme. Reduced-motion behavior must be assessed from actual CSS/component behavior, not assumed from an unobserved media-query hook.
+
+Required pinned manifest fields: browser engine/version, CSS viewport, DPR, orientation, locale, timezone, color scheme as an explicit browser setting, font readiness, Telegram shim version/configuration, visualViewport dimensions/offsets, keyboard state, and fixture/role/theme. Use a fresh isolated browser context per independent baseline suite. Record any field the runner cannot control as a coverage limitation.
+
+## 18. App lifecycle, viewport and timer determinism
+
+The source audit identifies these lifecycle inputs and capture hazards:
+- App shell and Events/Profile/Settings refresh on `visibilitychange`; some intervals are 15 seconds and others 60 seconds. A hidden-to-visible transition can trigger an immediate request in addition to the periodic schedule.
+- Events countdown updates every 15 seconds; profile refresh every 60 seconds; user settings refresh every 15 seconds and may schedule an expiry-triggered refresh; Global Settings also schedules expiry and visibility refresh.
+- App shell territory refresh runs every 60 seconds only while the cities screen is active and no territory is selected.
+- Map rendering uses `requestAnimationFrame`, delayed tile refresh and resize events; cleanup cancels scheduled frame/timers. The map also depends on element resize observation and DPR.
+- Add Territory modal subscribes to `visualViewport` resize/scroll and window resize, then removes those listeners on unmount.
+
+Acceptance requirements:
+1. Use a fake clock for intervals, timeouts, expiry, debounce and countdown; freeze it during passive screenshot capture unless the target state explicitly requires time advancement.
+2. Model `document.visibilityState` transitions deliberately. Assert the exact expected request count on initial mount, hidden state, visible transition and subsequent interval tick; do not allow real wall-clock intervals to race the capture.
+3. Dispatch controlled window resize and visualViewport resize/scroll events. Await React updates, ResizeObserver delivery, animation frames and local fixture responses before taking screenshots.
+4. Capture Add Territory modal with keyboard closed/open using deterministic visualViewport height/offsetTop; verify modal geometry returns to baseline after keyboard close.
+5. Keep Telegram WebApp `ready`, `expand`, swipe/viewport methods and event callbacks inside the local shim; assert no real Telegram bootstrap or production origin is needed in the isolated browser.
+6. Assert cleanup of intervals, timeouts, animation frames, ResizeObserver and DOM listeners on screen change/unmount. Include a remount test to detect duplicate polling/listeners.
+7. Keep theme and reduced-motion inputs explicit and stable; wait for required local fonts to finish loading before E3/E4 capture.
+
+This section records source-derived requirements, not completed browser tests or runtime evidence. It does not change application viewport behavior, timer semantics, Telegram integration or CSS. E3/E4 and Gate 5 remain pending.
