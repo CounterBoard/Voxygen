@@ -864,3 +864,21 @@ Before Gate E4/E5 can pass:
 - repeat representative journeys with TalkBack and the Android keyboard in Telegram WebView.
 
 **Gate status:** BLOCKED pending isolated E4 failure/retry/draft evidence and E5 Telegram Android WebView/TalkBack transcripts. No field, validation, persistence, payload, retry, idempotency, layout or business-rule change is authorized by this audit.
+
+
+## 8.39 Cancel, exit, navigation and recovery acceptance
+
+See [ACCESSIBILITY_CANCEL_EXIT_NAVIGATION_AND_RECOVERY_AUDIT.md](./ACCESSIBILITY_CANCEL_EXIT_NAVIGATION_AND_RECOVERY_AUDIT.md).
+
+Before E4/E5 can pass:
+- prove Add Territory recovery when the modal closes before a failed/uncertain POST response;
+- prove profile settings close flush sends the latest debounced state once and exposes failure recovery;
+- verify event creation's session-only draft policy and idempotent retry across navigation, backgrounding and reload;
+- verify explicit event-editor cancellation and destructive-confirmation cancel behavior;
+- test territory/recruitment draft behavior during prop refresh and screen unmount;
+- prove reply text recovery after send failure;
+- unmount map upload during decode, XHR and publication polling; distinguish client cancellation from server commit;
+- verify publication marker resume and removal only after validated publication;
+- repeat critical paths in Telegram Android WebView with TalkBack and real background/foreground transitions.
+
+**Gate status:** BLOCKED pending isolated E4 lifecycle/failure evidence and E5 Telegram Android WebView/TalkBack transcripts. This audit authorizes no lifecycle, persistence, retry, cancellation, navigation or UI change.
