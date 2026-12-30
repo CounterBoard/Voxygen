@@ -236,7 +236,7 @@ Policy terms:
 | `POST /api/treasury/deposit` | `treasuryDeposit` | Treasury ledger/balance write | LOCAL WRITE; synthetic actor and ledger |
 | `POST /api/treasury/donate` | `treasuryDonate` | Treasury transfer write | LOCAL WRITE; synthetic actor and ledger |
 | `POST /api/treasury/withdraw` | `treasuryWithdraw` | Treasury withdrawal write + possible notification | DENY BY DEFAULT for visual QA; financial mutation |
-| `GET /api/customization` | `getCustomization` | Catalogue/profile read; possible initialization | LOCAL READ after bootstrap + synthetic catalogue |
+| `GET /api/customization` | `getCustomization` | May create user currency/city treasury rows, clean categories, and repair/init city marker when territory context is supplied | LOCAL WRITE semantics; pre-seed currency, treasury, categories and marker; no baseline call that can repair state |
 | `GET /api/customization/items/:id/image` | `serveCustomizationItemImage` | Worker-owned image response | LOCAL READ; local fixture registry only |
 | `POST /api/achievements/recheck` | `recheckAchievements` | Achievement state recalculation/write | LOCAL WRITE; synthetic actor only |
 | `POST /api/customization/items` | `createCustomizationItem` | Catalogue D1 write | LOCAL WRITE; synthetic catalogue only |
@@ -247,11 +247,11 @@ Policy terms:
 | `POST /api/customization/tags/reorder` | `reorderCustomizationTags` | Catalogue ordering D1 write | LOCAL WRITE; synthetic catalogue only |
 | `POST /api/customization/purchase` | `purchaseCustomizationItem` | Purchase/balance/inventory D1 writes | DENY BY DEFAULT until isolated purchase fixture and ledger assertions exist |
 | `POST /api/customization/city/award` | `toggleTerritoryAwardPlacement` | City award placement D1 write | LOCAL WRITE; synthetic territory/inventory only |
-| `POST /api/customization/city` | `updateCityCustomization` | City appearance D1 write | LOCAL WRITE; synthetic territory only |
+| `POST /api/customization/city` | `updateCityCustomization` | Validates visual ownership and upserts city marker/banner settings | LOCAL WRITE; synthetic territory and inventory ownership fixtures |
 | `GET /api/customization/city` | `getCityCustomizationData` | City appearance read | LOCAL READ after role fixture |
 | `POST /api/city/invite` | `inviteResident` | Membership/invite D1 write + notification | LOCAL WRITE; fake notification sink |
 | `POST /api/city/invite/cancel` | `cancelResidentInvite` | Invite D1 write/delete + possible notification | LOCAL WRITE; fake notification sink |
-| `POST /api/city/remove-resident` | `removeResident` | Membership D1 write + possible notification | LOCAL WRITE; fake notification sink |
+| `POST /api/city/remove-resident` | `removeResident` | Membership delete; Telegram notices; recruitment cleanup; visual-equipment reconciliation; achievement evaluation | ADAPTER / EXCLUDE until Telegram outbox and all nested maintenance/achievement effects are captured |
 | `POST /api/city/leave` | `leaveTerritory` | Membership D1 write | LOCAL WRITE; synthetic membership only |
 | `POST /api/city/promote-resident` | `promoteResident` | Membership/manager D1 write + possible notification | LOCAL WRITE; fake notification sink |
 | `POST /api/city/demote-manager` | `demoteManager` | Manager D1 write + possible notification | LOCAL WRITE; fake notification sink |
