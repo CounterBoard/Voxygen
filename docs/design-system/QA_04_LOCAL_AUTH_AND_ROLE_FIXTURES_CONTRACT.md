@@ -109,6 +109,19 @@ Use the complete dispatch inventory and conservative QA route policy in QA-3 §7
 
 Do not infer role coverage from UI visibility. In particular, cover the profile/territory read routes separately from admin writes, membership actions, inspector management, screenshots, ratings/comments and treasury. Routes classified DENY BY DEFAULT or ADAPTER / EXCLUDE in QA-3 §7.3 remain unavailable until their own adapter/scope is approved. No test fixture may turn an excluded route into a public QA route.
 
+## 6.2 Administrative, membership and finance authorization scenarios
+
+QA-3 §7.4.2 is the current handler-level route catalogue for administrative and mutation paths. The synthetic actor matrix must explicitly cover:
+- main inspector: inspector list/add/remove, managed-user list/add/update/delete, territory roster/management, award administration, inspector-only territory deletion and achievement recheck;
+- territory founder/manager: invite, resident removal/leave, promotion/demotion voting, owner/manager changes and city treasury access;
+- resident: own profile/settings, membership actions permitted by the service, personal balance and permitted purchase flows;
+- inspector vs main inspector: verify that inspector authority does not implicitly grant main-inspector routes;
+- founder vs manager vs resident: model these as separate territory relationships, not interchangeable global roles.
+
+For each mutation route, test both the authorized actor and a negative actor, plus missing territory relationship, deletion-locked actor/target, stale target, and duplicate/replay cases where applicable. A route returning a UI control or a visible admin panel is not proof of server authorization.
+
+Routes classified ADAPTER / EXCLUDE or DENY BY DEFAULT in QA-3 must not be added to the allowlist merely to improve screen coverage. Treasury, purchase, award notification, account deletion and territory deletion remain explicit opt-in synthetic scenarios only.
+
 ## 7.1 Profile-route fixture and background-work isolation
 
 The handler audit in QA-3 §7.4.1 identifies `POST /api/me` as more than a profile SELECT: it may synchronize a changed Telegram username across history/ownership tables, repair orphaned territory ownership for verified users, and schedule skin refresh through external Minecraft providers.
