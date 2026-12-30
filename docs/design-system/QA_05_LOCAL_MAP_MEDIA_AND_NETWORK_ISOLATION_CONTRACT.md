@@ -155,6 +155,14 @@ QA-3 §7.4.1 adds handler-level findings:
 
 Tests must cover cached screenshot bytes, fixture-missing behavior, provider fallback denial, profile background-task suppression, and redirect/final-origin checks. A browser-level network block alone is insufficient because these requests originate inside the Worker.
 
+## 3.2 Map and treasury read-path isolation
+
+The handler-level audit in QA-3 §7.4.1 adds two important constraints:
+- `GET/HEAD /api/map` currently invokes legacy D1-key cleanup and fetches the published GitHub asset URL, following redirects. The QA route must instead serve a local fixture manifest/image and must not invoke the production fetch path.
+- `GET /api/treasury` initializes missing city-treasury and personal-currency rows. Pre-seed both rows; baseline capture must not create balances.
+
+Browser egress blocking does not contain the Worker's `fetchImpl` call. The QA composition must inject a local map reader or omit the route, and the Worker-side outbound guard must reject all non-local origins, including redirect destinations.
+
 ## 4. Local serving model
 
 Preferred model:
