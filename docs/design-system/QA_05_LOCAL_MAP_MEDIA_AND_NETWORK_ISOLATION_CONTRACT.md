@@ -610,3 +610,18 @@ A focused follow-up traced the actual TGS response and browser rendering path:
 An attempt was made to obtain the exact PR head `0f9f91adc0bfeb090cb9e098729ea7363622d0c1` into a temporary local directory for a non-mutating build-output review. The execution environment reports Node `v22.16.0`, npm `10.9.2` and Git `2.47.3`, but DNS resolution for `github.com` failed during the Git clone (`Could not resolve host: github.com`). No repository checkout was obtained, no dependency installation was run, and no Vite build was executed. No project files or remote branches were modified by this attempt.
 
 This is an environment/access limitation, not a source or build failure. The generated-output review remains unperformed. A future run needs an approved environment that can obtain the pinned commit and dependencies, with dependency resolution captured separately because the repository has no tracked lockfile. Do not treat this attempt as Gate 3 evidence or as a failed application build.
+
+
+## 3.20 Browser persistence and deterministic storage state (30 December 2026)
+
+A focused pass over the reviewed frontend modules identified three distinct browser-storage behaviors that affect QA repeatability:
+
+- `src/App.jsx` (blob `0417b1d465794cc9ec1b126957660513216919b1`) persists financial-operation idempotency tokens under `voxygen:financial-operation:{encoded Telegram user ID, operation kind and target}`. It reads localStorage first, then sessionStorage, then an in-memory Map; it also removes stale-generation tokens and clears tokens after recognized success/failure outcomes. This state can change the behavior of synthetic treasury deposit/donation attempts across reloads.
+- `src/features/world-map/MapUploadPanel.jsx` (blob `87a19be9758f7ee2e95be80449f6919d2bc39f77`) persists `voxygen:map-publication-pending` and resumes manifest polling on a later app open. Map publication is already excluded from passive baseline and must use an isolated storage namespace/profile in dedicated synthetic tests.
+- `src/features/events/Events.jsx` (blob `7e2cb08b0e0bc20b55046e6c673b4d2ac8eeb6b1`) removes legacy `voxygen:event-create-draft:` keys on mount; current event creation form state is intentionally session-only.
+
+These are not network egress paths, but they are persistent inputs to application behavior. A reused browser profile can carry operation keys or a pending publication marker into a later test and make results order-dependent.
+
+**QA requirement:** use a fresh, isolated browser profile per test suite or an explicit deterministic storage fixture. Seed only synthetic Telegram user IDs, synthetic account-generation values and known operation keys. Record localStorage/sessionStorage before and after each flow; assert cleanup on the expected paths and preserve retry/idempotency behavior. Keep map-publication storage tests separate from passive visual baselines. Never copy production browser storage into QA, and do not clear all storage indiscriminately inside a test if the scenario is verifying persistence/resume semantics.
+
+**Evidence boundary:** source inspection establishes the named keys and read/write/cleanup paths. It does not establish that no other third-party runtime or browser extension uses storage, nor does it replace runtime state-transition tests.
