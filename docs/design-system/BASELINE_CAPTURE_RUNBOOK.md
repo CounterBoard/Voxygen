@@ -60,6 +60,8 @@ Workflow validate.yml запускается на push в main и pull_request, 
 
 PR #285 направлен в docs/voxygen-visual-canon, а не в main. Поэтому текущий фильтр pull_request.branches: [main] не запускает этот workflow для PR #285. Отсутствие workflow run не означает провал тестов. Не менять base PR ради CI без отдельного решения по зависимости PR #284 → PR #285.
 
+Отдельная проверка 30.12.2026: PR #284 синхронизирован с main и его Validate Voxygen workflow #52757594121 прошёл все шаги; PR #285 cleanly stacked на PR #284 и остаётся Draft. Это не заменяет E3/E4/E5.
+
 ## 6. Обязательные метаданные capture
 
 Для каждого изображения фиксировать: repository, полный commit SHA, branch, build command/result, runtime URL и тип среды, подтверждённое направление API/map запросов, устройство, OS, Telegram/WebView version (или unknown), CSS viewport, DPR, ориентацию, theme ID, роль/fixture без персональных данных, data state, timestamp, имя файла и действия для воспроизведения.
@@ -139,7 +141,7 @@ notes: <limitations>
 - E4: DOM/viewport measurements не выполнены.
 - E5: Telegram WebView / TalkBack QA не выполнены.
 
-Также: browser automation dependency не найдена; изолированный frontend + Worker + D1 stack не документирован; local Vite использует production API/map URLs; PR #285 не совпадает с CI pull_request branch filter.
+Также: browser automation dependency не найдена; архитектура изолированного frontend + Worker + D1 stack задокументирована, но runtime не реализован; local Vite использует production API/map URLs; PR #285 не совпадает с CI pull_request branch filter.
 
 До закрытия этих ограничений нельзя объявлять visual regression baseline завершённым. Этот runbook описывает процедуру, но не утверждает, что runtime capture уже состоялся.
 
