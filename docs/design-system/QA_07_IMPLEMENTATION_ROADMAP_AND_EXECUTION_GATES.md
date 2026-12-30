@@ -830,3 +830,20 @@ Before Gate E4/E5 can pass:
 - test decorative imagery, accessible names and focus/pressed states on physical Telegram Android WebView.
 
 **Gate status:** BLOCKED pending rendered E4 measurements and E5 device evidence. No geometry, palette, marker, icon, gallery or inventory changes are authorized by this audit.
+
+
+## 8.37 Responsive layout and overflow acceptance
+
+See [ACCESSIBILITY_RESPONSIVE_LAYOUT_AND_OVERFLOW_AUDIT.md](./ACCESSIBILITY_RESPONSIVE_LAYOUT_AND_OVERFLOW_AUDIT.md) for the source-backed candidate register and test matrix.
+
+Before Gate E4/E5 can pass:
+- test 320, 360, 380, 390, 448 CSS-pixel widths and portrait/landscape;
+- test long Cyrillic/Latin/emoji/unbroken names, usernames, IDs, coordinates and prices;
+- test 200%/400% zoom and Android maximum font/display scale;
+- distinguish intentional horizontal scrollers and map clipping from unintended page/container overflow;
+- record scrollWidth/clientWidth and bounding boxes for critical controls;
+- verify truncated content remains available to keyboard and TalkBack users;
+- verify two-column customization cards and absolute admin actions do not collide;
+- verify modal actions remain reachable with Android keyboard and safe-area changes.
+
+**Gate status:** BLOCKED pending isolated E4 viewport evidence and E5 Telegram Android WebView transcripts. No layout, geometry, grid, typography or overflow change is authorized.
