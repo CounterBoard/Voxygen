@@ -798,3 +798,19 @@ Before Gate E4/E5 can pass:
 - complete TalkBack swipe navigation and external-keyboard checks in Telegram Android WebView.
 
 **Gate status:** BLOCKED pending isolated E4 keyboard evidence and E5 device transcripts. No tab-order, layout, role, permission or interaction change is authorized by this audit.
+
+
+## 8.35 Contrast, color semantics and Android scaling acceptance
+
+See [ACCESSIBILITY_CONTRAST_COLOR_AND_ANDROID_SCALING_AUDIT.md](./ACCESSIBILITY_CONTRAST_COLOR_AND_ANDROID_SCALING_AUDIT.md) for token-pair calculations and the device matrix.
+
+Before Gate E4/E5 can pass:
+- sample rendered foreground/background pairs after alpha compositing for all text, link, button, badge, field, border and focus states;
+- resolve candidate contrast pairs against WCAG thresholds using actual text size/weight and adjacent surfaces;
+- verify warning and success remain distinguishable without color alone;
+- test all screens at 320 CSS px, 200% and 400% zoom where supported, with no loss of content or function;
+- test Android system font size and display size separately and together at maximum;
+- test TalkBack, magnification, reduced motion and available high-contrast/forced-color settings in Telegram Android WebView;
+- capture modal reachability, fixed navigation, clipping, horizontal overflow and touch-target usability.
+
+**Gate status:** BLOCKED pending composited E4 evidence and E5 physical-device transcripts. Token calculations are candidate findings, not complete WCAG certification. No palette, typography, layout, breakpoint or viewport changes are authorized by this audit.
