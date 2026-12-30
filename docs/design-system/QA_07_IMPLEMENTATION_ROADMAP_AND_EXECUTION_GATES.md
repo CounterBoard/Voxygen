@@ -354,9 +354,10 @@ Gate 3 remains blocked until:
 - approval, resident and manager-vote callback workflows have multi-update fixtures and deterministic Telegram adapter assertions;
 - public webhook and scheduler are absent from QA composition;
 - reminder delivery, invite retries, manager-change expiry and storage cleanup are tested individually, never by running the scheduled Worker entrypoint.
-- explicitly enumerate and intercept every request-scoped `ctx.waitUntil` task; current confirmed call sites are `POST /api/me` (owner repair and conditional Minecraft skin refresh) and direct manager screenshot publication in `POST /api/screenshots` (subscriber notification);
+- explicitly enumerate and intercept every request-scoped `ctx.waitUntil` task; current confirmed call sites are `POST /api/me` (owner repair and conditional Minecraft skin refresh), direct manager screenshot publication in `POST /api/screenshots` (subscriber notification), and `POST /api/customization/purchase` (banker and, for treasury purchases, manager notifications after the purchase batch commits);
 - provide a deterministic deferred-task registry/drain barrier and wait for all registered work before D1/outbox assertions or fixture teardown; test both a context with `waitUntil` and the absent-context inline-await branch;
 - prove deferred profile work cannot reach Minecraft providers or mutate ownership/skin/achievement fixtures during baseline, and deferred screenshot work cannot reach Telegram or emit subscriber notifications outside the fake outbox;
+- prove purchase notifications cannot reach the banker or territory managers outside the fake outbox; passive baseline capture must not execute a purchase, and explicit synthetic purchase tests must assert the committed balance debit, inventory grant and spend journal separately from deferred delivery;
 - keep request-scoped deferred tasks distinct from the `scheduled` event: QA omits scheduled export/cron and tests each scheduled task independently.
 
 ## 8.7 Network origin and dynamic asset exit criteria
