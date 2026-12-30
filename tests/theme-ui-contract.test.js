@@ -180,6 +180,11 @@ test('score badge geometry and typography are tokenized without changing role co
   assert.match(tokens, /--theme-recipe-badge-primary-fg: var\(--theme-color-action-primary\);/);
   assert.match(score, /Оценка инспектора/);
   assert.match(score, /Оценка игроков/);
+  assert.ok(score.includes('role="img"'));
+  assert.ok(score.includes('aria-label={`'));
+  assert.ok(score.includes("Оценка инспектора':'Оценка игроков"));
+  assert.ok(score.includes('Number(value||0).toFixed(1)'));
+  assert.ok(score.includes('aria-hidden="true"'));
   assert.match(score, /Number\(value\|\|0\)\.toFixed\(1\)/);
 });
 
