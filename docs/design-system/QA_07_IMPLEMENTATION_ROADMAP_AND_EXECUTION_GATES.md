@@ -440,6 +440,14 @@ QA browser requirements:
 
 This is a source-level inventory, not proof of browser runtime behavior or third-party dependency behavior. It does not change production timer semantics and does not authorize implementation.
 
+## 8.12 Timeout and persisted-retry acceptance
+
+The source scan also confirms per-fetch timeout signals in Telegram transport, the Geyser skin lookup path and GitHub map publishing. A timeout does not imply rollback or absence of an earlier remote effect. Fake adapters must preserve the supplied signal and deny network access.
+
+Event reminder retry is persisted in D1: stale claims are recovered after a five-minute lease, exponential `next_attempt_at` delays are capped at 30 minutes, and eight attempts lead to `failed`. Test this by advancing a deterministic clock and asserting D1/outbox state; do not use wall-clock sleeps or enable cron in QA.
+
+The other discovered loops are bounded request algorithms (TGS stream decompression with a 1 MiB output cap, achievement re-evaluation bounded by item count, and JPEG header parsing bounded by input bytes). They are not independent scheduled work. This classification supplements §8.11 and does not change the Gate 0/QA-1 implementation block.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
