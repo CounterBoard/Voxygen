@@ -914,7 +914,7 @@ test('main tabs use one moving Purple indicator and white selected text', () => 
   const tabs=app.slice(app.indexOf('function MainTabs('),app.indexOf('function SimpleModal('));
   assert.ok(tabs.includes('atlas-main-tabs__indicator'));
   assert.ok(tabs.includes("'--main-tabs-index':activeIndex"));
-  assert.ok(tabs.includes("color:active?'#fff':'var(--theme-color-text-muted)'"));
+  assert.ok(tabs.includes("color:active?'var(--theme-color-action-primary-contrast)':'var(--theme-color-text-muted)'"));
   assert.ok(app.includes('transform:translateX(calc(var(--main-tabs-index) * 100%))'));
   assert.ok(app.includes('transition:transform 280ms cubic-bezier(.22,.72,.22,1)'));
 });
