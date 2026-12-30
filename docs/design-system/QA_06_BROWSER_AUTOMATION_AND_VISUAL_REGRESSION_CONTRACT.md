@@ -609,3 +609,16 @@ Two draft-retention paths require deterministic failure testing: resident invite
 E4 must inspect computed field names/roles/required/invalid states and error relationships; exercise empty/boundary/IME/paste/Unicode inputs; simulate HTTP/network/timeout/malformed-response failures; verify draft retention, focus recovery, duplicate prevention and event idempotency. E5 must repeat key form and failure journeys with TalkBack, Android keyboard, Telegram file picker and background/foreground transitions.
 
 These are source-backed candidates, not runtime-confirmed defects. Preserve field order, layout, length/validation rules, accepted formats, payloads, idempotency, permissions and business behavior pending separately approved remediation. Gate remains BLOCKED until E4/E5 evidence is recorded.
+
+
+## 34. Cancel, exit, navigation and recovery lifecycle
+
+See [ACCESSIBILITY_CANCEL_EXIT_NAVIGATION_AND_RECOVERY_AUDIT.md](./ACCESSIBILITY_CANCEL_EXIT_NAVIGATION_AND_RECOVERY_AUDIT.md) for source evidence and the E4/E5 matrix.
+
+The bounded review covers modal close/backdrop, Add Territory submit-before-response, profile settings debounce/close flush, session-only event creation, event edit cancellation, territory/recruitment draft synchronization, comment/reply clearing, map XHR upload and publication resume.
+
+E4 must delay and fail close-triggered settings saves; exercise add-territory failure after dismissal; verify draft retention on reply failure; switch screens/remount during event and territory editing; and unmount map upload separately during dimension decode, XHR transfer and publication polling. For writes, verify authoritative server state before retry: client abort or component unmount does not establish server rollback.
+
+E5 repeats these journeys in Telegram Android WebView with TalkBack, keyboard open, background/foreground, network loss and WebView relaunch. Capture request timeline, final synthetic server state, localStorage publication marker and user-visible recovery.
+
+Source candidates are not runtime-confirmed defects. Preserve current close/navigation semantics, draft policy, upload protocol, idempotency, APIs and geometry until separately approved remediation. Gate remains BLOCKED pending E4/E5 evidence.
