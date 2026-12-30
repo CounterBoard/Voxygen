@@ -258,27 +258,25 @@ A line-level comparison was performed for each of the four source files whose bl
 The four-file review no longer indicates a semantic overlap that requires choosing one branch's version wholesale. The safe next operation is still a normal merge of current `main` into `docs/voxygen-visual-canon` (for example, GitHub's **Update branch** action on PR #284, if offered). Do not use the PR merge action, which merges the feature branch into `main`. Do not force-push or rewrite history. The available GitHub connector actions do not expose the base-into-head update operation, and the local runtime cannot reach GitHub to run ordinary Git; therefore no merge has been performed from this session.
 
 
-## 10. Latest branch and dependency snapshot — 2026-12-30, after PR #284 reconciliation
+## 10. Latest branch and dependency snapshot — 2026-12-30, after both branch reconciliations
 
 | Item | Observed value |
 |---|---|
 | `main` | `c30e7fcc17a1179e1c5b9c8bc6319f06ded3105f` |
 | PR #284 / `docs/voxygen-visual-canon` head | `1dcbdcced352003388ba60586bf01d7ee077267e` |
 | PR #284 base | `main` |
-| PR #284 state | Open, non-draft; `mergeable=true`, `mergeable_state=unstable` |
-| PR #284 vs `main` compare | Ahead: 34; behind: 0; merge base is current `main` |
-| PR #285 / `docs/voxygen-visual-upgrade-blueprint` pre-reconciliation head | `47aa414760f2528d7758b5c50385c8c9f3a1e5ad` |
+| PR #284 state | Open, non-draft; `mergeable=true`, `mergeable_state=clean` |
+| PR #284 vs `main` compare | Ahead: 34; behind: 0 |
+| PR #285 / `docs/voxygen-visual-upgrade-blueprint` head | `d081e2d10d773bc5cb3df2db3e5a8852ac800581` |
 | PR #285 base | `docs/voxygen-visual-canon` |
-| PR #285 state before dependency update | Open, Draft |
-| PR #285 vs updated base before reconciliation | Diverged: 126 ahead, 467 behind; merge base `697f8293866becc1bb36023af0cb3a6292bb6fc4` |
+| PR #285 state | Open, Draft; `mergeable=true`, `mergeable_state=clean` |
+| PR #285 vs base compare | Ahead: 127; behind: 0; merge base is PR #284 head |
 
-PR #284's actual merge commit is a two-parent commit: first parent current `main`, second parent the former Visual Canon head. The PR #284 workflow run [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) completed successfully: unit tests, frontend build, Worker syntax check and Worker dry-run bundle all passed.
-
-A fresh path comparison from the common merge base showed one overlapping PR #284 / PR #285 path: `docs/design-system/VISUAL_UPGRADE_BLUEPRINT.md`. The two branches independently introduced different versions of that document. The PR #285 version is the more comprehensive blueprint; its distinct structure-preservation requirement is now being carried into the reconciled version rather than discarding either branch's intent.
+PR #284 workflow run [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) passed unit tests, frontend build, Worker syntax and Worker dry-run bundle. No workflow runs were returned for PR #285's current merge commit for either `push` or `pull_request` events. This is **no CI result**, not a pass; PR #285 remains Draft.
 
 ### Gate 0 status
 
-PR #284's base reconciliation and CI validation are complete. PR #285's stacked dependency still requires a reviewed base-into-head merge. No rebase, force-push or PR retargeting is authorized or planned.
+The base-into-head reconciliations for PR #284 and PR #285 are complete. PR #284 is clean against `main`; PR #285 is clean against its stacked base. QA-1 implementation remains blocked by the remaining QA roadmap gates and explicit implementation approval.
 
 ## 11. CI log-level confirmation — PR #284 run #52543823078
 
@@ -314,4 +312,11 @@ The comprehensive PR #285 blueprint is retained and augmented with the explicit 
 - accessibility hit-area refinements are allowed only when surrounding placement and structure remain intact;
 - any structural or placement change requires a separate evidence-based proposal and explicit owner approval.
 
-All other PR #285 changed paths are disjoint from the changes introduced by PR #284 since the common merge base. The planned dependency update is a normal two-parent merge with PR #284's updated branch as first parent and the current PR #285 head as second parent. PR #285 remains Draft; do not merge it into PR #284 or change its base.
+All other PR #285 changed paths are disjoint from the changes introduced by PR #284 since the common merge base. The dependency update has been completed as a normal two-parent merge:
+- Merge commit: `d081e2d10d773bc5cb3df2db3e5a8852ac800581`.
+- First parent: updated PR #284 head `1dcbdcced352003388ba60586bf01d7ee077267e`.
+- Second parent: former PR #285 head `47aa414760f2528d7758b5c50385c8c9f3a1e5ad`.
+- PR #285 branch ref advanced without force, using the expected old head.
+- The resulting compare is 127 commits ahead / 0 behind, and GitHub reports `mergeable_state=clean`.
+
+PR #285 remains Draft and retains its base of `docs/voxygen-visual-canon`. No PR was merged into another PR or into `main`; no rebase, force-push or retargeting occurred. The current PR #285 head has no workflow run for either push or pull_request, so its CI status is unverified.
