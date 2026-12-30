@@ -202,7 +202,11 @@ Automated source-text tests are not proof of rendering, focus, gesture or touch 
 - [ ] Check reduced motion and focus return after modal close.
 - [ ] Capture before/after screenshots and overlay geometry; no block may move or resize without explicit approval.
 
-## 12. Implementation sequence
+## 12. Shared component review
+
+The detailed source-level review of shared primitives and their screen-specific exceptions is documented in [SHARED_COMPONENT_VISUAL_REVIEW.md](./SHARED_COMPONENT_VISUAL_REVIEW.md). It should be used alongside this cross-screen audit; it does not authorize bulk replacement or geometry normalization.
+
+## 13. Implementation sequence
 
 1. **Audit and approve visual specs** for the five core screens. Existing specs are drafts until reviewed.
 2. Build a shared visual component review board (Button, IconButton, Field, SurfaceCard, SectionTitle, ScoreBadge, disclosure, toast, modal) without altering product structure.
