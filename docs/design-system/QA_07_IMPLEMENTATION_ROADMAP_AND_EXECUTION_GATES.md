@@ -109,11 +109,13 @@ Must prove:
 - Telegram sends, callback answers, uploads and notifications are recorded locally;
 - local media fixture lookup never calls Telegram, GitHub or external Minecraft/media providers;
 - scheduled handler and public webhook are excluded from QA runtime;
-- route-to-side-effect matrix is complete: explicitly classify GET /api/health (Telegram getMe), GET /api/events (D1 purge), GET /api/telegram-sticker (Telegram file lookup/download), GET /api/screenshots/:id (Telegram cache-miss download), POST screenshot/moderation routes, POST /api/map (GitHub release/asset/workflow operations), and webhook/callback paths;
+- complete router dispatch inventory is present in QA-3 §7.5 for every method/path branch in the audited router blob; each entry has a conservative QA policy (local read, synthetic-only local write, adapter/exclude, or deny-by-default);
+- all role-sensitive routes map to the synthetic actor and relationship matrix in QA-4; all media routes map to QA-5 fixture/egress policy;
+- QA router is a narrow explicit allowlist, not the production router with deny conditions layered on top;
 - no route is assumed read-only solely because its HTTP method is GET; QA policy and tests reflect actual D1 and outbound effects;
 - unexpected external fetch fails at the Worker/network boundary, including Minecraft profile/skin providers and GitHub map-publishing APIs.
 
-**Gate 3 evidence:** completed production-source outbound-call inventory (Telegram, Minecraft profile/skin providers, GitHub map publishing, frontend map/screenshot/sticker and font origins), adapter contract tests, outbox assertions, forbidden-egress tests. QA-3 §7 contains the current partial source and route-to-side-effect evidence; Gate 3 cannot pass until the remaining production source/styles/config/build-asset trace is complete, every active origin is classified, and route-level negative tests prove that no path bypasses the QA adapters.
+**Gate 3 evidence:** completed production-source outbound-call inventory (Telegram, Minecraft profile/skin providers, GitHub map publishing, frontend map/screenshot/sticker and font origins), adapter contract tests, outbox assertions, forbidden-egress tests. QA-3 §7 contains the current partial outbound source inventory and a complete dispatch-branch inventory for router blob `cd1823d38a8edc22e99f365c78283330a5654797`; Gate 3 cannot pass until the remaining production source/styles/config/build-asset trace is complete, every active origin is classified, and route-level negative tests prove that no path bypasses the QA adapters.
 
 **Stop:** any unmocked external call, client-controlled adapter switch, production integration imported into QA composition without an enforced boundary, or real notification/upload.
 
