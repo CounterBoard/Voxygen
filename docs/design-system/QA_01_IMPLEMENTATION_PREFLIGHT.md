@@ -29,7 +29,7 @@ A fresh GitHub read confirms that no branch synchronization has occurred since t
 - PR #284 head remains: 86c9a08432a89aed1398287ece5d12c30367796a.
 - Compare remains diverged: PR branch is 33 commits ahead and 464 behind; merge base is 7c82671d7ad3be99586068294179c7a7d4a101fc.
 - PR #284 remains open and non-draft. GitHub currently reports mergeable=true / mergeable_state=unstable; this metadata is not evidence that CI passes or that source-level changes are reconciled.
-- PR #285 remains open Draft, based on docs/voxygen-visual-canon; its current head is e151cbacedcd655623ae3fa33a18934f2871ebdd. Its stacked relationship is unchanged.
+- PR #285 remains open Draft, based on `docs/voxygen-visual-canon`; its current head at the latest refresh is `e4768e6dfb7ece85f8744a14f0f7e2fc3f35e49e`. Its stacked relationship is unchanged.
 
 ### Confirmed overlapping source files
 
@@ -256,9 +256,9 @@ A line-level comparison was performed for each of the four source files whose bl
 The four-file review no longer indicates a semantic overlap that requires choosing one branch's version wholesale. The safe next operation is still a normal merge of current `main` into `docs/voxygen-visual-canon` (for example, GitHub's **Update branch** action on PR #284, if offered). Do not use the PR merge action, which merges the feature branch into `main`. Do not force-push or rewrite history. The available GitHub connector actions do not expose the base-into-head update operation, and the local runtime cannot reach GitHub to run ordinary Git; therefore no merge has been performed from this session.
 
 
-## 10. Latest branch and dependency snapshot — 2026-12-30
+## 10. Latest branch and dependency snapshot — refreshed 2026-12-30
 
-The branch refs and PR metadata were re-fetched after the three-way source review:
+The branch refs, PR metadata, compare results and workflow runs were re-fetched after the earlier §11 log-level analysis.
 
 | Item | Observed value |
 |---|---|
@@ -266,19 +266,19 @@ The branch refs and PR metadata were re-fetched after the three-way source revie
 | PR #284 / `docs/voxygen-visual-canon` head | `86c9a08432a89aed1398287ece5d12c30367796a` |
 | PR #284 base | `main` |
 | PR #284 state | Open, non-draft; `mergeable=true`, `mergeable_state=unstable` |
-| PR #285 / `docs/voxygen-visual-upgrade-blueprint` head | `4f265e8ca408d03963f1e6ff8f83b4ac75111bd3` |
+| PR #284 vs `main` compare | Diverged: 33 commits ahead, 464 behind; merge base `7c82671d7ad3be99586068294179c7a7d4a101fc` |
+| PR #285 / `docs/voxygen-visual-upgrade-blueprint` head | `e4768e6dfb7ece85f8744a14f0f7e2fc3f35e49e` |
 | PR #285 base | `docs/voxygen-visual-canon` |
 | PR #285 state | Open, Draft; `mergeable=false`, `mergeable_state=dirty` |
-| PR #285 vs base branch compare | Diverged: 123 commits ahead, 2 behind |
+| PR #285 vs base branch compare | Diverged: 125 commits ahead, 2 behind; merge base `697f8293866becc1bb36023af0cb3a6292bb6fc4` |
 
-The latest observed `main` Validate Voxygen workflow run remains successful (run [#52600640007](https://github.com/CounterBoard/Voxygen/actions/runs/52600640007)). No pull-request workflow run was returned for the latest documentation-only PR #285 head when queried.
+The latest observed `main` Validate Voxygen workflow run remains successful (run [#52600640007](https://github.com/CounterBoard/Voxygen/actions/runs/52600640007)). A fresh workflow-run lookup for PR #284 head returned the previously documented failed run [#52543823078](https://github.com/CounterBoard/Voxygen/actions/runs/52543823078). A fresh workflow-run lookup for the current PR #285 head returned **no workflow runs**; this is absence of a run, not a passing CI result.
 
 ### Gate 0 status
 
-**Not passed.** PR #284 has not yet been updated with current `main`; its source head remains the same old commit. The three-way review narrows the source reconciliation risk but does not replace a real merge and post-merge validation. PR #285 also currently reports `dirty` against its stacked base and is two commits behind that base according to the compare endpoint.
+**Not passed.** PR #284 has not yet been updated with current `main`; its source head remains `86c9a084...`. The three-way review narrows the source reconciliation risk but does not replace a real merge and post-merge validation. PR #285 remains stacked on PR #284 and reports `dirty`; its current comparison is 125 commits ahead and 2 behind.
 
 Do not rebase, force-push, retarget PR #285, or bypass the stacked dependency. First update PR #284 by a normal base-into-head merge using GitHub's branch-update UI or ordinary Git. Then re-fetch both PRs, inspect PR #284's actual merge result, rerun tests/build, and only then reconcile PR #285's base relationship through a normal merge if required and reviewed.
-
 
 ## 11. CI log-level confirmation — PR #284 run #52543823078
 
