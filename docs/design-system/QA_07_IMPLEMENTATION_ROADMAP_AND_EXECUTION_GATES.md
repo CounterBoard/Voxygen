@@ -959,3 +959,22 @@ Before E3/E4 can pass:
 E5 repeats the journeys in Telegram Android WebView with TalkBack, network interruption, background/foreground and relaunch. Keep the existing screen order, geometry, controls, financial operation IDs, account-scope semantics and server-side validation unchanged.
 
 **Gate status:** BLOCKED pending deterministic component/browser evidence and E5 Telegram Android WebView/TalkBack transcripts. This section authorizes no UI, API, Worker, database, financial or layout implementation.
+
+## 8.44 Visual purchase price, scope and recovery acceptance
+
+See [ACCESSIBILITY_VISUAL_PURCHASE_PRICE_SCOPE_AND_RECOVERY_AUDIT.md](./ACCESSIBILITY_VISUAL_PURCHASE_PRICE_SCOPE_AND_RECOVERY_AUDIT.md).
+
+Before E3/E4 can pass:
+- switch between personal and treasury accounts with delayed / failed reads; never leave the prior balance displayed as the selected account's current balance;
+- change item price after catalog load and expire / change a discount after catalog load; compare the amount shown immediately before Buy with the committed server-side debit and the UI's success result;
+- expire a discount inside the 15-second client countdown interval; ensure the user is not shown a discounted price while the server silently charges the undiscounted price;
+- mutate the discount between the purchase service's read and the D1 batch; verify rejection and no partial balance / inventory / spend-log changes;
+- verify personal and treasury purchase paths debit only the selected account and grant exactly one matching inventory row;
+- issue concurrent same-item purchases and rapid taps; prove one debit, one ownership row, at most one spend-log row and one purchase notification;
+- commit a purchase but drop its response; retry safely and reconcile current balance / ownership;
+- fail the post-commit catalog GET; do not present stale balance or stale unowned state as current;
+- verify invalid / revoked treasury scope returns an authorization error and never falls back to personal balance.
+
+The direct Buy action currently has no confirmation step. Do not add a confirmation dialog or alter the purchase interaction without a separate product decision. Keep server-side price calculation and atomic debit / inventory / journal batch authoritative. E5 must repeat the critical paths in Telegram Android WebView with TalkBack and offline / relaunch cases.
+
+**Gate status:** BLOCKED pending deterministic browser / component evidence, disposable Cloudflare-compatible D1 purchase evidence and E5 Telegram Android WebView/TalkBack transcripts. This section authorizes no application, layout, API, Worker, database or financial implementation.
