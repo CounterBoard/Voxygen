@@ -229,7 +229,7 @@ PR #284 содержит ограниченный accessibility-срез: access
 - Application implementation under this roadmap: **not started**.
 - E3/E4 runtime baseline and E5 manual Telegram WebView/TalkBack QA: **pending**.
 
-**Next design gate:** complete family-level specifications and cross-screen component recipes for Actions, Inputs, Containers, Status, Choice, Identity and Disclosure. This design work can continue in PR #285 without waiting for runtime QA; it changes documentation only.
+**Next design gate:** family-level primitive specifications now exist for Actions, Inputs, Containers, Status, Choice, Identity/Disclosure and Rich Content. Reconcile them against Core Screens 01–05, resolve conflicting recipes and document the final shared-vs-local component map. This design work can continue in PR #285 without waiting for runtime QA; it changes documentation only.
 
 **Code implementation gate:** before any shared-component migration in application code, complete the PR #284 review/merge decision, isolated QA-1—QA-6 implementation, E3/E4 baseline capture and E5 manual Telegram WebView/accessibility QA. No code migration is authorized by this roadmap itself.
 
