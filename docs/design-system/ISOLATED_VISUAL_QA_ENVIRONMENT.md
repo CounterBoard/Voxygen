@@ -82,7 +82,7 @@ Browser process: exact-origin allowlist; no production or third-party requests.
 - конфигурация явно отделена от `bot/wrangler.toml` production deployment target;
 - на пустой disposable local D1 сначала применяется `bot/schema.sql` как base schema, затем запускаются актуальные initialization coordinator и migrations/initializers;
 - `bot/schema.sql` не считается полной схемой и не используется вместо актуальных migrations/initializers;
-- cron/scheduler по умолчанию выключен или не запускается в visual QA;
+- QA Wrangler config не содержит cron, а QA entrypoint не экспортирует `scheduled`; никакой scheduled handler не запускается в visual QA;
 - production secrets отсутствуют; QA composition использует отдельные локальные адаптеры и outbox, не импортирует production Telegram transport; GitHub/API и иные внешние интеграции отключены;
 - тестовые данные имеют фиксированные synthetic identifiers и могут быть сброшены без влияния на production;
 - bootstrap и reset команды требуют явного local profile и fail closed при remote binding.
@@ -160,8 +160,11 @@ Browser process: exact-origin allowlist; no production or third-party requests.
 - Telegram Bot API запросы отсутствуют;
 - D1 использует local emulator/persistence, а не remote database;
 - отсутствуют production credentials/secrets;
-- при попытке обратиться к production hostname запрос блокируется и тест завершается ошибкой;
-- local DB reset не затрагивает никакой удалённый ресурс.
+- browser runner использует exact-origin allowlist только для Vite QA, local Worker API и local map/media server; все redirects проверяются по конечному origin;
+- при попытке обратиться к production hostname или любому неразрешённому origin запрос блокируется и тест завершается ошибкой;
+- Worker process имеет отдельный default-deny egress boundary; browser interception не считается доказательством server-side изоляции;
+- Telegram, GitHub, production map storage и arbitrary public media недоступны из Worker;
+- local DB reset затрагивает только заранее известный disposable QA state path, не принимает произвольный путь и не затрагивает удалённый ресурс.
 
 Если хотя бы один пункт не доказан, runtime capture с интерактивными действиями не начинать.
 
