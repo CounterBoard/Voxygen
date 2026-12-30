@@ -765,3 +765,19 @@ Before Gate E4/E5 can pass:
 - complete the same journeys in Telegram Android WebView with TalkBack.
 
 **Gate status:** BLOCKED pending isolated E4 evidence and E5 device transcripts. Do not change map geometry, date wheel behavior, gallery order, sticker grid layout, permissions or award semantics as part of this acceptance audit.
+
+
+## 8.33 Dialog, disclosure and focus-lifecycle acceptance
+
+See [ACCESSIBILITY_DIALOG_DISCLOSURE_AND_FOCUS_LIFECYCLE_AUDIT.md](./ACCESSIBILITY_DIALOG_DISCLOSURE_AND_FOCUS_LIFECYCLE_AUDIT.md) for the modal inventory and deterministic test matrix.
+
+Before Gate E4/E5 can pass:
+- inspect each modal variant's computed dialog role/name and background isolation;
+- record initial focus, Tab/Shift+Tab boundaries, Escape behavior and return focus after button/backdrop close;
+- exercise nested overlay paths and verify top-layer interaction, close order, z-index, body scroll and focus restoration;
+- verify TalkBack enters/leaves each overlay correctly and announces headings/close controls;
+- verify ProfileDisclosure expanded state and hidden descendants; test collapse while focus is inside;
+- verify global theme-access expansion state and Lightbox keyboard navigation/return focus;
+- verify icon-only resident and invite actions have unique contextual names.
+
+**Gate status:** BLOCKED pending E4 browser evidence and E5 Telegram Android WebView/TalkBack transcripts. No modal redesign, layout, timing, navigation or interaction change is authorized by this audit.
