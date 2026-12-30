@@ -5,6 +5,10 @@
 
 ## 1. Ключевой вывод
 
+
+Related implementation contract: [QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md](./QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md) consolidates the isolated Worker config, local D1 lifecycle, initializer sequence, schema verifier and reset/seed gates. This file remains the detailed source audit for migration and route side effects.
+
+
 Визуальный QA Voxygen нельзя безопасно строить как «запустить Worker и подставить тестовые ответы». Даже некоторые GET-маршруты изменяют D1, а изображения и уведомления используют Telegram Bot API.
 
 Надёжная схема должна иметь четыре независимых слоя:
