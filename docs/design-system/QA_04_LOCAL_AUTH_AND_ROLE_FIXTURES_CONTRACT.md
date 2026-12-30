@@ -98,6 +98,17 @@ Do not assume all screens expose all roles. Link each fixture to the route and b
 
 Account deletion and Telegram-ID transfer policy remain in PR #283 and are out of scope here. A deletion-lock fixture is only a disposable QA state; do not copy, alter, or test real account-cleanup data as part of this visual-QA contract.
 
+## 6.1 Route-to-actor coverage requirement
+
+Use the complete dispatch inventory and conservative QA route policy in QA-3 §7.5 as the route catalogue. For every route that reaches authentication or authorization, record:
+- the required signed synthetic actor;
+- application role (user / inspector / main_inspector) and any separate territory relation (founder / manager / resident);
+- expected positive authorization case;
+- at least one negative actor or missing-relation case;
+- whether the route is read-only, writes disposable D1, emits a local outbox event, or is excluded.
+
+Do not infer role coverage from UI visibility. In particular, cover the profile/territory read routes separately from admin writes, membership actions, inspector management, screenshots, ratings/comments and treasury. Routes classified DENY BY DEFAULT or ADAPTER / EXCLUDE in QA-3 §7.5 remain unavailable until their own adapter/scope is approved. No test fixture may turn an excluded route into a public QA route.
+
 ## 7. Negative and tamper test matrix
 
 At minimum, test the existing verifier and authorization boundaries against:
