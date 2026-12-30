@@ -22,6 +22,7 @@
 **Auth, Telegram & Scheduler Isolation:** [AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md](./AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md) — signed init-data fixture strategy, server-derived roles, Telegram egress boundary and cron disablement requirements.  
 **Local Visual QA Runtime Implementation Plan:** [LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md](./LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md) — proposed isolated two-process runtime, local D1/Worker, adapters, Playwright evaluation, capture orchestration and implementation PR gates.  
 **QA-1 Frontend Endpoint Configuration Contract:** [QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md](./QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md) — proposed fail-closed contract for production/local endpoint selection, origin allowlists, no-fallback behavior and build/test safeguards; documentation only, no implementation authorization.  
+**QA-2 Local Worker & D1 Bootstrap Contract:** [QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md](./QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md) — proposed isolated Worker configuration, fetch-only QA entrypoint, no-cron boundary, disposable local D1 bootstrap, current initializer sequence, schema verification and reset/seed safeguards; documentation only.  
 
 > **Главный принцип:** улучшать интерфейс Voxygen доказательными, проверяемыми шагами. Сохранять работающие сценарии и визуальную идентичность. Не унифицировать специализированные экраны только ради внешнего единообразия.
 
