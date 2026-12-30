@@ -341,6 +341,18 @@ Before Gate 3 can pass:
 - cover resident invite callback transitions and Telegram markup edits with a synthetic callback fixture;
 - verify city appearance and award placement authorization separately for regular and government territories.
 
+## 8.6 Events, feedback and scheduler audit exit criteria
+
+Gate 3 remains blocked until:
+- calendar baseline reads cannot trigger production expiry/purge behavior;
+- event creation broadcast, manager rating/comment notices, comment-reply notices and inspector-rating requests are captured in a deterministic local outbox;
+- event create/update/delete and reminder upsert/remove have synthetic idempotency, ownership, account-generation, quota and atomicity coverage;
+- comment quota and historical nickname snapshot invariants are preserved;
+- recruitment contact authorization is tested against same-territory verified founder/manager relationships;
+- approval, resident and manager-vote callback workflows have multi-update fixtures and deterministic Telegram adapter assertions;
+- public webhook and scheduler are absent from QA composition;
+- reminder delivery, invite retries, manager-change expiry and storage cleanup are tested individually, never by running the scheduled Worker entrypoint.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
