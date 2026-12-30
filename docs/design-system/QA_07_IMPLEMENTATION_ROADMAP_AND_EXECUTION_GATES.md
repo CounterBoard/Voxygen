@@ -220,8 +220,8 @@ Recommended order and boundaries:
 | Slice | Main deliverable | Must not contain |
 |---|---|---|
 | QA-1 implementation | frontend profile and endpoint validation | Worker, DB, UI redesign |
-| QA-2 implementation | local Worker/D1 bootstrap | Telegram adapter, production config edits |
-| QA-3 implementation | local integration adapters and egress guard | auth bypass, UI changes |
+| QA-2 implementation | isolated local config + disposable D1 bootstrap/verifier | runnable Worker composition before QA-3, production config edits |
+| QA-3 implementation | explicit QA Worker composition/entrypoint + local adapters and egress guard | auth bypass, UI changes |
 | QA-4 implementation | synthetic signer and role fixtures | client role override, real identities |
 | QA-5 implementation | local map/media assets and network isolation | production media fetch, UI changes |
 | QA-6 implementation | browser runner and report | production-targeted browser tests |
