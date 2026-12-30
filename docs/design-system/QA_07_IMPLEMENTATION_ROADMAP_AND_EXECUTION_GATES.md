@@ -335,8 +335,8 @@ QA-3 §7.4.3 adds the following Gate 3 requirements:
 ## 8.5 Membership and appearance handler exit criteria
 
 Before Gate 3 can pass:
-- classify `GET /api/customization` as a potential write when a territory context can trigger first-marker repair;
-- pre-seed marker, inventory and recruitment fixtures before baseline;
+- classify both `GET /api/customization` variants as stateful: seed personal/city balances; the full response also cleans orphan categories and compacts sort order, while a territory context may initialize/repair the first marker; `lite=1` skips category/marker maintenance but can still initialize balances;
+- pre-seed category order, marker, inventory and recruitment fixtures before baseline;
 - trace and contain membership removal/leave side effects across Telegram, recruitment, visual-equipment reconciliation and achievements;
 - cover resident invite callback transitions and Telegram markup edits with a synthetic callback fixture;
 - verify city appearance and award placement authorization separately for regular and government territories.
