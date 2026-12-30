@@ -355,6 +355,12 @@ Recommended small PR sequence:
 
 These PRs must remain independent from UI implementation. They must not alter production Worker behavior, database schema, API contracts, roles, permissions, financial/business logic or user data.
 
+## 8.1 Administrative user-list read path and D1 side effects
+
+The current `GET /api/admin/users` route is not a read-only fixture query. It invokes orphaned/unclaimed territory-owner repair, directory synchronization and legacy removed-account cleanup before returning rows. Those paths can mutate territory ownership, manager/membership relations, city visual state, achievement inventory/awards, user directory and account rows. Delayed unclaimed-owner repair may also trigger an achievement notification through Telegram.
+
+The bootstrap must seed a fully consistent synthetic actor/ownership/directory state before any baseline request. Do not call the production admin-users handler as a fixture listing or bootstrap shortcut. Exercise owner repair, achievement awards and legacy cleanup only in separate synthetic mutation tests with explicit D1 snapshots and fake Telegram delivery.
+
 ## 13. Completion criteria and current status
 
 QA-2 is complete only after code and execution evidence prove:
