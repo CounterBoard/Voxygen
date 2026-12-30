@@ -254,3 +254,27 @@ A line-level comparison was performed for each of the four source files whose bl
 ### 9.2 Operational conclusion
 
 The four-file review no longer indicates a semantic overlap that requires choosing one branch's version wholesale. The safe next operation is still a normal merge of current `main` into `docs/voxygen-visual-canon` (for example, GitHub's **Update branch** action on PR #284, if offered). Do not use the PR merge action, which merges the feature branch into `main`. Do not force-push or rewrite history. The available GitHub connector actions do not expose the base-into-head update operation, and the local runtime cannot reach GitHub to run ordinary Git; therefore no merge has been performed from this session.
+
+
+## 10. Latest branch and dependency snapshot — 2026-12-30
+
+The branch refs and PR metadata were re-fetched after the three-way source review:
+
+| Item | Observed value |
+|---|---|
+| `main` | `c30e7fcc17a1179e1c5b9c8bc6319f06ded3105f` |
+| PR #284 / `docs/voxygen-visual-canon` head | `86c9a08432a89aed1398287ece5d12c30367796a` |
+| PR #284 base | `main` |
+| PR #284 state | Open, non-draft; `mergeable=true`, `mergeable_state=unstable` |
+| PR #285 / `docs/voxygen-visual-upgrade-blueprint` head | `4f265e8ca408d03963f1e6ff8f83b4ac75111bd3` |
+| PR #285 base | `docs/voxygen-visual-canon` |
+| PR #285 state | Open, Draft; `mergeable=false`, `mergeable_state=dirty` |
+| PR #285 vs base branch compare | Diverged: 123 commits ahead, 2 behind |
+
+The latest observed `main` Validate Voxygen workflow run remains successful (run [#52600640007](https://github.com/CounterBoard/Voxygen/actions/runs/52600640007)). No pull-request workflow run was returned for the latest documentation-only PR #285 head when queried.
+
+### Gate 0 status
+
+**Not passed.** PR #284 has not yet been updated with current `main`; its source head remains the same old commit. The three-way review narrows the source reconciliation risk but does not replace a real merge and post-merge validation. PR #285 also currently reports `dirty` against its stacked base and is two commits behind that base according to the compare endpoint.
+
+Do not rebase, force-push, retarget PR #285, or bypass the stacked dependency. First update PR #284 by a normal base-into-head merge using GitHub's branch-update UI or ordinary Git. Then re-fetch both PRs, inspect PR #284's actual merge result, rerun tests/build, and only then reconcile PR #285's base relationship through a normal merge if required and reviewed.
