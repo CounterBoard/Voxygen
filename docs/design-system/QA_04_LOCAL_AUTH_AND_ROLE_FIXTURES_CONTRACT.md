@@ -137,6 +137,22 @@ QA-3 §7.4.2–§7.4.3 now distinguishes read and mutation paths for city manage
 
 Cover founder, manager, resident and main-inspector combinations independently. Include unauthorized actor, wrong-territory relation, government-territory restriction, deletion lock and duplicate invite/membership cases. The main inspector's administrative roster operation is not equivalent to a resident's own membership operation.
 
+## 6.5 Events, feedback, recruitment and webhook actor coverage
+
+QA-3 §7.4.4 adds these authorization invariants to the synthetic actor matrix:
+- event create: verified current user/account generation; selected territory must be approved and the actor must be permitted (founder/manager/member; government territory restricted to main inspector);
+- event edit/delete: creator or main inspector; event must be active and future for edit; date changes must preserve reminder atomicity;
+- ratings: verified user; founders/managers cannot rate their own territory; inspector and community rating tables and 20-hour quota remain distinct;
+- comments: verified user; one-comment quota per Telegram ID and territory across roles; update only by author and only while no replies exist;
+- replies: founder/manager relationship to target territory and original comment author notification;
+- inspector-rating request: founder/manager relationship and recipients derived from configured inspector records;
+- recruitment: founder/manager only; contact must be a verified eligible manager of the same territory;
+- approval and manager-vote callbacks: fixture actor, callback identity, territory state and session/request state must be checked at each transition.
+
+For every mutation include authorized/unauthorized actor pairs, wrong-territory relationship, stale/deleted target, deletion lock, duplicate/replay and role-transition cases where applicable. Keep `author_mc_nickname` snapshots as authored historical context; do not resolve old authorship from the current profile.
+
+The public webhook remains excluded from the QA router. Internal callback harness tests must not use a production Telegram secret or token.
+
 ## 7.1 Profile-route fixture and background-work isolation
 
 The handler audit in QA-3 §7.4.1 identifies `POST /api/me` as more than a profile SELECT: it may synchronize a changed Telegram username across history/ownership tables, repair orphaned territory ownership for verified users, and schedule skin refresh through external Minecraft providers.
