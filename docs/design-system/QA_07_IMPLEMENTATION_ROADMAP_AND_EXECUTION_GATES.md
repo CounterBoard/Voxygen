@@ -599,3 +599,10 @@ Before Gate 3/5 can pass:
 - test cancellation/unmount and animation failure cleanup without weakening existing production contracts.
 
 The source check does not establish that every possible animation-data feature is inert or that the emitted dependency chunk is free of unexpected references. Keep generated-output, browser-runtime and Worker-adapter evidence separate. **Gate 3/5 remain BLOCKED** pending isolated build and runtime proof. Documentation only; no application, Worker, dependency or configuration changes.
+
+
+## 8.22 Isolated build execution status
+
+A local attempt to check out PR #285 head `0f9f91adc0bfeb090cb9e098729ea7363622d0c1` was blocked before checkout: the available execution environment could not resolve `github.com`. Node `v22.16.0`, npm `10.9.2` and Git `2.47.3` are present, but no dependency install or Vite build was run. No repository files or branches were changed by the attempt.
+
+Classify this as **not executed / environment network unavailable**, not as a build failure. Generated output, dependency resolution and browser request evidence remain absent. Gate 3 remains BLOCKED until an approved network-enabled isolated runner builds the pinned commit, retains the complete output and captures runtime resource requests. Do not alter the production workflow or introduce an unpinned dependency lockfile as a workaround in this documentation-only stage.
