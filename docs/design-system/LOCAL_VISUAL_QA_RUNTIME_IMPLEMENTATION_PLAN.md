@@ -204,6 +204,14 @@ Event creation, rating/comment writes, replies, inspector-rating requests and ap
 
 Do not expose `POST /api/webhook` publicly in QA and do not export/bind `scheduled`. Test callback and scheduler task functions through internal fixture harnesses with fake transports and deterministic clock only.
 
+## 4.7 Network-origin containment and dynamic asset validation
+
+Build the QA network boundary from the QA-3 §7.6 source inventory. The browser composition must use a local Telegram WebApp shim, local fonts, local map manifest/preview/tiles, local avatars and local screenshot/sticker/event-image bytes. Intercept exact origins and deny unknown origins; do not use broad wildcard allowlists.
+
+Validate every dynamic media sink before it reaches `img.src`, `video.src` or a preload: manifest preview URL, tile URL template, territory marker URL and profile skin URL. Keep event `page_url` as explicit user navigation and disable that action during baseline capture.
+
+The Worker must have an independent default-deny outbound boundary covering Telegram, skin providers and GitHub. Do not rely on browser interception. The production map reader follows redirects from a D1-stored URL; QA must use a local fixture reader and never contact that production path. Every redirect in any future provider adapter must be checked against its exact-origin policy.
+
 ## 5. Capture orchestration
 
 A future runner should expose one explicit command that:
