@@ -223,3 +223,7 @@ This contract does not:
 - install Playwright or any other dependency;
 - capture screenshots or claim runtime QA completion;
 - change Voxygen screen layout, visual design or CSS.
+
+## Implementation preflight
+
+Before implementation, consult [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md). It records the current endpoint consumer inventory and the Stage 0 blocker: PR #284's head is 464 commits behind and diverged from current main, so its source must be reconciled and re-audited before QA-1 code is started.
