@@ -1,0 +1,232 @@
+# QA-3 — Telegram, Media & Notification Adapter Isolation Contract
+
+Дата: 30 декабря 2026  
+Статус: architecture contract / documentation only. **No Worker/service source, adapter, dependency, configuration, secret or runtime was changed.**
+
+## 1. Purpose
+
+Define how the future local visual-QA runtime replaces Telegram Bot API, Telegram-hosted media and user notifications with deterministic local adapters.
+
+The core requirement is stronger than using a fake BOT_TOKEN: the QA runtime must have no code path that can issue a real Telegram request, and the process must have no permitted external network egress.
+
+This contract does not authorize implementation and does not declare any Telegram/media integration isolated today.
+
+## 2. Verified source baseline
+
+Sources re-fetched from docs/voxygen-visual-upgrade-blueprint:
+
+| File | Verified blob SHA | Finding |
+|---|---|---|
+| bot/src/telegram/api.js | ef402252b7f85f5b448b0455336441d7692aac46 | telegram, telegramMultipart and telegramFile call global fetch directly against https://api.telegram.org |
+| bot/src/worker.js | 4a83ef150d795d7dfa0ede3f2b274177f62e42e4 | production composition imports real Telegram helpers and injects them into multiple services |
+| bot/src/telegram/notifications.js | 55dbac314cfc6b8bdc506bb4822b6e35832b4c9d | notification service sends messages/photos through injected Telegram functions |
+| bot/src/telegram/webhook.js | 564be6c7d2f0bb9518bf72ceaebb5a8a7b8dfd19 | webhook performs Telegram callback answers and message sends |
+| bot/src/features/events/service.js | 0eb4984ace177c664cf5c36f60859673bf5dcf1c | event workflows call injected Telegram function |
+| bot/src/features/awards/sticker-delivery.js | ffba4eb8e40325f6f11ab8b52696c38fc897dda4 | sticker serving calls Telegram getFile and file download |
+| bot/src/scheduler.js | e69d6cdc8697ae556e1b6b3b703fecd30668ed61 | scheduled path invokes reminders, purge, manager-change expiry and invite notifications |
+
+The production composition root imports telegram, telegramMultipart and telegramFile from the real transport module and injects them into service factories. A QA entrypoint that simply forwards to the production Worker fetch export cannot replace those already-bound dependencies.
+
+Re-fetch sources before implementation. These SHAs identify this audit snapshot only.
+
+## 3. Threat model and non-negotiable rules
+
+Protect against a fake token reaching Telegram; direct fetch bypassing adapters; indirect calls through notification helpers; media reads following Telegram file IDs; real messages/photos/callbacks/reminders during tests; client-controlled activation of fake adapters; and fallback to public services when a local adapter is missing.
+
+Required rules:
+- QA composition must not import the production Telegram transport module.
+- Every Telegram-dependent service receives dependencies through an explicit composition boundary.
+- No QA route may fall back to production Telegram when a local adapter is absent or fails.
+- Production Worker must not honor QA adapter selectors from request data.
+- Worker-side network egress is default-deny; adapter correctness alone is insufficient.
+- No production BOT_TOKEN, webhook secret, banker ID or inspector ID in local QA.
+- Adapter errors are explicit and deterministic, never silently reported as successful delivery.
+- Fixtures use synthetic identities, not real Telegram IDs or init data.
+
+## 4. Proposed adapter boundaries
+
+### 4.1 Telegram transport
+
+Define one explicit transport dependency with semantic operations corresponding to the existing JSON Bot API request, multipart request and file download helpers.
+
+Production composition binds the current real implementation. QA composition binds a local fake implementation and must not import, wrap or call the production implementation.
+
+The local adapter must:
+- return deterministic response objects matching the subset used by services;
+- record message/photo/callback attempts in an append-only outbox;
+- support controlled success and failure fixtures;
+- return deterministic file metadata and fixture bytes;
+- validate method and payload shape;
+- expose inspection only through an in-process test harness or isolated control channel;
+- never call fetch, DNS, sockets or Telegram endpoints.
+
+Unknown Bot API methods fail closed. Missing adapter dependencies fail startup.
+
+### 4.2 Notification sink
+
+Prefer preserving current recipient selection and preference logic while replacing only the transport/sink. Do not fork business rules for QA.
+
+Local records should include semantic notification type, synthetic recipient, territory/event reference, text/caption, parse mode, local attachment fixture ID, deterministic timestamp and delivery status (accepted/rejected/failed). They must not include tokens or real credentials.
+
+The sink must preserve current preference checks, deletion-lock checks, manager/resident recipient selection, formatting and ordering. The outbox is a test observation surface, not a public API.
+
+### 4.3 Media fixture adapter
+
+Separate Telegram-hosted media access from local fixture serving. Local operations resolve opaque fixture IDs and return bytes, content type and metadata expected by existing services.
+
+Local QA rules:
+- fixture IDs are synthetic opaque references such as qa-media:fixture-id;
+- no Telegram file ID/path is sent to a public service;
+- no public URL is followed;
+- image, webp, jpeg, webm and TGS fixtures are versioned and size-bounded;
+- missing media returns deterministic fixture-not-found;
+- malformed/unsupported media returns deterministic validation errors;
+- fixture paths are constrained to a dedicated local media root and reject traversal.
+
+Do not change compression, sticker validation, response content types, cache semantics or UI rendering as part of adapter extraction unless a separately reviewed compatibility defect requires it.
+
+## 5. Webhook boundary
+
+The production Telegram webhook expects Telegram updates authenticated by a webhook secret. Local visual QA must not accept public Telegram webhook traffic.
+
+QA Worker must not register a public Telegram webhook endpoint, must not use production TELEGRAM_WEBHOOK_SECRET, and must make the webhook route unavailable from the browser/public API.
+
+If a webhook scenario must be tested, use a fixture-driven internal harness not reachable from the public router. Actor identity must be resolved from signed local fixture/auth context and local D1 relationships; do not inject arbitrary role values or bypass permission checks.
+
+## 6. Composition architecture
+
+Current production Worker imports real Telegram helpers and constructs services at module scope. A thin QA wrapper around its fetch export cannot replace the bound dependencies.
+
+Proposed target: extract a shared Worker composition function that accepts an explicit dependency set (Telegram transport, media transport, notification sink and existing service dependencies) and returns the HTTP handler.
+
+Production entrypoint supplies current production adapters and retains current fetch + scheduled behavior. QA entrypoint supplies local-only adapters and exports fetch only.
+
+The shared composition module must not import the production Telegram transport as a fallback. Entrypoints bind adapters explicitly. Missing dependencies fail startup. Preserve route registration, module initialization, caching, CORS, authentication, service contracts and production behavior.
+
+## 7. Call-site inventory required before implementation
+
+Search every import and call path for telegram, telegramMultipart, telegramFile, direct fetch, Telegram hostname literals, Bot API method names, getFile, file IDs/paths, notification helpers, GitHub Releases/map storage and other external media providers.
+
+Known injection/bypass areas from the inspected composition include health, Telegram notifications, events/reminders, gem withdrawal, visual discount and bank handlers, webhook, screenshot and feedback flows, sticker/award delivery, award/territory administration, skin/texture lookup and any other external image source.
+
+This is not a complete inventory. Produce a full repository-wide call-site trace before implementation. Unknown paths are unisolated and must remain excluded.
+
+## 8. Outbox and deterministic delivery
+
+Outbox is append-only for one test run, uses monotonic sequence IDs and a deterministic clock, records accepted/rejected/failed status, synthetic recipient references and fixture attachment IDs, and supports assertions that no unexpected messages were emitted.
+
+Default visual capture records deliveries in the fake sink only. It must never claim a Telegram message was sent. Test failure injection is controlled by the runner, not by browser request data.
+
+Do not add unauthenticated production endpoints such as /__test or /debug/outbox. Inspection belongs in the isolated runner/control process.
+
+## 9. External egress enforcement
+
+Adapter isolation is not the final security control. Before enabling QA routes, deny Worker egress to api.telegram.org, Telegram file hosts, GitHub/GitHub Releases and all other public origins by default. Allow only local frontend, Worker, D1 runtime and local media origins required by the topology.
+
+Browser network interception cannot constrain server-side fetches. Worker-side egress must be independently restricted. If the selected runtime cannot prove this, do not run the routes; use a stronger process/container/network boundary or exclude those flows.
+
+Capture runner records request origins and fails on unexpected hosts. No public media fallback.
+
+## 10. Production safety
+
+Local adapters are selected by dedicated QA Worker composition at build/startup, never by request data.
+
+Forbidden selectors: test headers, query flags, JSON adapter/role fields, localStorage toggles or client-supplied Telegram IDs/roles.
+
+Production Worker must not have a reachable client-controlled path to switch real adapters for local fakes. QA controls are not routed through the public API and are not included in production runtime.
+
+## 11. Required tests
+
+### Unit
+- local adapters never call global fetch;
+- unknown Bot API method rejects;
+- JSON/multipart calls produce correct outbox records;
+- deterministic response shape matches service expectations;
+- fixture lookup cannot escape media root;
+- missing fixture and invalid media fail deterministically;
+- byte limits/content types are enforced;
+- failure injection never falls back to production.
+
+### Composition
+- production binds current real adapters;
+- QA binds local adapters only;
+- QA composition does not import production Telegram transport;
+- missing QA dependency fails startup;
+- QA Worker exports fetch only;
+- production scheduled behavior remains unchanged;
+- request headers/query/body cannot switch adapters;
+- webhook route is unavailable in QA;
+- all service factories receive correct dependencies.
+
+### Integration and negative
+- event creation/reminders write outbox records only;
+- territory review/reply/rating notifications use local sink only;
+- screenshot/award media reads use local fixture bytes only;
+- sticker preview does not call Telegram getFile;
+- callback-answer scenario uses local harness only;
+- unexpected external fetch fails the test;
+- no real token or webhook secret exists in QA env;
+- public egress is denied;
+- no production secrets/endpoints appear in fixtures.
+
+## 12. Implementation sequence (after separate approval)
+
+### QA-3A — Dependency inventory and composition seam
+Complete repository-wide network call inventory, trace direct fetch/media paths, extract explicit composition and test production adapter binding before adding QA entrypoint.
+
+### QA-3B — Local Telegram transport and outbox
+Implement JSON, multipart and file fake operations, deterministic responses/failures and outbox assertions. No global fetch in the local adapter.
+
+### QA-3C — Notification sink
+Retain recipient, permission, preference and deletion-lock logic; record semantic deliveries locally; add route-level tests.
+
+### QA-3D — Local media fixtures
+Add manifest and local media root, required formats, path/size constraints and proof that Telegram/GitHub retrieval is absent.
+
+### QA-3E — Webhook and egress isolation
+Exclude public webhook route, add fixture-only harness where needed, enforce worker-side default-deny egress and fail unexpected requests.
+
+Keep stages in small PRs. Do not combine the entire adapter extraction into a broad production refactor.
+
+## 13. Acceptance matrix
+
+| ID | Check | Expected |
+|---|---|---|
+| T-01 | QA composition | local adapters only |
+| T-02 | production composition | current adapters unchanged |
+| T-03 | missing QA adapter | startup failure |
+| T-04 | local JSON/multipart call | outbox record only |
+| T-05 | local file lookup | local fixture bytes only |
+| T-06 | unknown Bot API method | fail closed |
+| N-01 | notification workflow | local outbox only |
+| N-02 | preferences/permissions | existing business logic preserved |
+| N-03 | notification failure | deterministic; no fallback |
+| M-01 | image/sticker fixture | local-only bytes |
+| M-02 | missing/invalid fixture | deterministic error |
+| M-03 | path traversal | reject |
+| H-01 | QA webhook | unavailable publicly |
+| H-02 | fixture harness | local-only, not in public router |
+| E-01 | Telegram public hosts | blocked |
+| E-02 | GitHub/external media | blocked unless separately approved |
+| E-03 | unexpected external fetch | hard test failure |
+| P-01 | production client test flag | cannot select fake |
+| P-02 | production adapters | no behavior change |
+
+## 14. Current status
+
+- full external-call inventory: **not completed**;
+- shared Worker composition seam: **not implemented**;
+- local Telegram transport: **not implemented**;
+- local outbox: **not implemented**;
+- notification sink: **not implemented**;
+- local media fixture adapter: **not implemented**;
+- webhook exclusion: **not implemented**;
+- worker-side default-deny egress: **not proven**;
+- QA-3 tests: **not implemented**;
+- E3/E4/E5: **pending**.
+
+**Conclusion:** QA-3 is documented only. The production Worker still uses the real Telegram transport. No local adapter or safe QA backend should be assumed available. No source, configuration, dependency, secret or production data was changed in this audit.
+
+## QA-5 dependency
+
+The local media fixture registry and network-isolation boundary are specified in [QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md](./QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md). QA-3's local Telegram adapter must be paired with QA-5's local screenshot/sticker bytes; it must never proxy to Telegram. No adapter is implemented yet.

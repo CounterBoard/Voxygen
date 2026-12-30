@@ -1,0 +1,299 @@
+# QA-7 — Implementation Roadmap & Execution Gates
+
+**Дата:** 30 декабря 2026  
+**Статус:** sequencing and governance contract / documentation only.  
+**Зависимости:** QA-1—QA-6, Local Visual QA Runtime Implementation Plan, Visual Regression Baseline, Baseline Capture Runbook, Shared Component Implementation Roadmap.
+
+> QA-7 переводит уже подготовленные контракты в проверяемую последовательность будущих технических работ. Он не разрешает реализацию сам по себе. Каждый этап ниже требует отдельного PR, review и прохождения gate. До этого момента production application и интерфейс не меняются.
+
+## 1. Назначение
+
+QA-1—QA-6 определяют отдельные технические границы: frontend endpoints, Worker/D1, Telegram/media adapters, auth fixtures, map/media/network isolation и browser automation. QA-7 задаёт порядок их внедрения, зависимости, доказательства и stop conditions.
+
+Главный результат — безопасно получить первый воспроизводимый E3/E4 baseline, не обращаясь к production services, а затем провести обязательный E5 manual QA. Только после этого можно рассматривать отдельные визуальные implementation PR.
+
+## 2. Неприкосновенные инварианты
+
+На всех этапах сохраняются:
+- текущие production API и map-assets origins, production Worker configuration и D1 binding;
+- существующие API contracts, request payloads, authentication, server-derived roles and permissions;
+- все пользовательские сценарии, режимы, состояния и доступные действия;
+- структура экранов, порядок, расположение и геометрия элементов;
+- размеры, hit areas, scroll behavior, modal lifecycle and responsive behavior;
+- текущие бизнес-правила, финансовые операции, роли, данные и side effects.
+
+Не допускаются:
+- запуск визуальных тестов против production Worker/D1, Telegram Bot API, GitHub map storage или внешних media origins;
+- реальные пользовательские данные, Telegram IDs, bot tokens или production secrets в fixtures/logs/artifacts;
+- unsigned test auth, client-controlled role overrides или request-based QA switches;
+- production fallback при сбое local endpoint;
+- blanket screenshot baseline updates;
+- массовые component migrations и изменение layout ради удобства тестов.
+
+Любое изменение защищённого инварианта — отдельный finding и отдельное явное согласование до реализации.
+
+## 3. Dependency graph
+
+Порядок не является произвольным:
+
+1. **QA-1 — Frontend endpoint boundary:** нужен до запуска frontend в QA profile.
+2. **QA-2 — Local Worker and disposable D1:** создаёт изолированный backend/database.
+3. **QA-3 — Telegram/media/notification adapters:** блокирует реальные side effects; QA-2 routes нельзя использовать для визуальных flows до этой границы.
+4. **QA-4 — Synthetic auth and role fixtures:** требует local runtime composition и adapter boundary; использует настоящую server-side auth verification.
+5. **QA-5 — Local map/media and egress isolation:** закрывает оставшиеся внешние assets/fetch paths и проверяет network boundary.
+6. **QA-6 — Browser runner:** запускается только после доказанного readiness всех QA-1—QA-5.
+7. **E3/E4 baseline run:** первая runtime evidence capture; не заменяется архивом E1 или source audit E2.
+8. **E5 manual QA:** Telegram Android WebView, device behavior, TalkBack and touch.
+9. **Visual implementation PRs:** только после утверждения baseline и конкретного screen/component scope.
+
+QA-1 и QA-2 могут проектироваться независимо, но integration run blocked until both are complete. QA-3 must be in place before any browser flow that can reach Worker routes with external side effects. QA-4/QA-5 must be complete before broad role/state coverage.
+
+## 4. Implementation stages and PR slices
+
+### Stage 0 — Revalidation and implementation preparation
+
+**Purpose:** ensure implementation starts from current branch/source, not stale audit assumptions.
+
+Work:
+- re-fetch all relevant source and current PR #284/#285 state;
+- check whether PR #284 changes have already landed or superseded any accessibility work;
+- verify current package manager, lockfile, Node and Wrangler versions;
+- refresh source hashes for every touched file;
+- review exact Wrangler local D1 capabilities and current migration/initializer behavior;
+- produce a touched-file list, threat model and rollback plan before coding.
+
+**Gate 0:** source snapshot and PR dependency are current; scope and ownership are explicit; no production resource is in the proposed command path. If #284 is still stacked/unmerged, do not rewrite #285 base or history as a shortcut.
+
+### Stage 1 — QA-1 frontend endpoint boundary
+
+**PR slice:** endpoint resolver, explicit local QA mode, configuration validation and unit/build tests only.
+
+Must prove:
+- production defaults remain byte-for-byte equivalent in effect;
+- local profile requires both exact local endpoints;
+- mixed local/production pairs, unknown hosts/ports, malformed URLs and ambiguous config fail closed;
+- no local failure falls back to production;
+- production bundle cannot include local QA origins/markers;
+- no UI, layout, route payload or business behavior changes.
+
+**Gate 1 evidence:** resolver tests, production/local build matrix, generated bundle inspection, negative configuration logs with no secrets.
+
+**Stop:** any production default drift, silent fallback, client-controlled mode selection or build output containing QA-only values.
+
+### Stage 2 — QA-2 local Worker and disposable D1
+
+**PR slice:** isolated Wrangler config, QA-only fetch entrypoint, pinned local tooling, disposable DB bootstrap/reset and schema verifier.
+
+Must prove:
+- production Wrangler config and production Worker entrypoint are untouched;
+- local QA entrypoint has no scheduled export/cron;
+- local DB is created fresh and cannot use remote/production D1;
+- bootstrap is base schema → current initialization/migrations → schema verification → fixtures;
+- initializer cache behavior is deterministic for each disposable env/database;
+- reset refuses ambiguous or non-empty/shared targets;
+- no production secrets, IDs or GitHub map variables are loaded.
+
+**Gate 2 evidence:** clean bootstrap log, schema inventory/version assertions, reset/seed tests, negative production-ID/remote-mode checks.
+
+**Stop:** remote binding, production ID, cron, production secrets, shared DB mutation or incomplete schema verification.
+
+### Stage 3 — QA-3 external side-effect adapters
+
+**PR slice:** explicit Worker composition boundary, local Telegram transport, notification outbox, media adapter and call-site tests.
+
+Must prove:
+- production composition continues to use the existing production integrations;
+- QA composition selects local adapters structurally, never via request/client state;
+- no route can bypass the adapter through direct fetch/import;
+- Telegram sends, callback answers, uploads and notifications are recorded locally;
+- local media fixture lookup never calls Telegram or GitHub;
+- scheduled handler and public webhook are excluded from QA runtime;
+- unexpected external fetch fails at the Worker/network boundary.
+
+**Gate 3 evidence:** direct-fetch call-site inventory, adapter contract tests, outbox assertions, forbidden-egress tests.
+
+**Stop:** any unmocked external call, client-controlled adapter switch, production integration imported into QA composition without an enforced boundary, or real notification/upload.
+
+### Stage 4 — QA-4 auth and role fixtures
+
+**PR slice:** deterministic local signer/fixture generator, synthetic actor seed data and authorization integration tests.
+
+Must prove:
+- synthetic initData uses the existing Telegram HMAC verifier and local-only fake BOT_TOKEN;
+- auth_date and hash checks remain production-equivalent;
+- role is derived server-side from synthetic identity and local DB;
+- application role and territory relationships remain distinct;
+- fixtures cover only real supported role/state combinations;
+- negative authorization cases reject unauthorized actions;
+- no real Telegram IDs, production tokens or unsigned test bypass exist.
+
+**Gate 4 evidence:** deterministic signer tests, actor matrix, positive/negative route authorization tests, fixture reproducibility.
+
+**Stop:** bypassed HMAC verification, client-set role, role escalation, fixture identity collision with production or policy changes.
+
+### Stage 5 — QA-5 map/media/network isolation
+
+**PR slice:** local map asset fixture server, local media fixture adapters, path/content validation and network egress enforcement.
+
+Must prove:
+- manifest, preview, tiles and missing-tile cases resolve locally;
+- screenshot, sticker, visual artwork and event cover fixtures are deterministic;
+- no fixture stores production URLs or Telegram file IDs;
+- path traversal, invalid MIME/signature, redirect and hash mismatch cases fail safely;
+- browser exact-origin allowlist and Worker default-deny egress both operate;
+- blocked forbidden requests are test failures, not successful isolation passes;
+- service worker and cache state cannot retain external assets.
+
+**Gate 5 evidence:** fixture integrity tests, route/network logs, redirect/path negative tests, Worker egress denial proof.
+
+**Stop:** any successful or attempted unapproved external request, production-origin fixture, unsafe redirect or path escape.
+
+### Stage 6 — QA-6 browser runner
+
+**PR slice:** one pinned browser automation framework after evaluation, deterministic launch orchestration, semantic locators, screenshot/geometry capture and report generation.
+
+Must prove:
+- runner starts only after readiness gates 1–5;
+- pinned browser/Node/OS, locale, timezone, theme, clock, DPR and fixtures are recorded;
+- viewport matrix includes 320×700, 360×800, 390×844 and 844×390;
+- screen/state coverage maps to existing Core Screen 01–05 contracts;
+- missing fixture coverage is reported NOT COVERED, never PASS;
+- E3 screenshots and E4 geometry are separate artifacts;
+- visual baseline updates require human approval;
+- console, page errors, request failures and forbidden origins are recorded;
+- cleanup always stops local services and destroys disposable D1.
+
+**Gate 6 evidence:** clean end-to-end runner execution against local fixtures, artifact manifest, screenshot/diff bundle, geometry report, no external egress, successful cleanup.
+
+**Stop:** production endpoint detected, nondeterministic fixture, ambiguous locator, silent retry masking a failure, missing cleanup or any external request.
+
+### Stage 7 — First E3/E4 baseline capture
+
+**PR slice:** baseline artifacts and state/viewport manifest only; no visual changes.
+
+Capture:
+- Core Screens 01–05 and the source-backed states available in fixtures;
+- all four canonical viewport profiles;
+- required role variants only where current UI behavior differs;
+- full-screen screenshots and focused modal/component captures;
+- geometry measurements for agreed key elements;
+- browser, build, commit, fixture and environment metadata.
+
+**Gate 7 evidence:** reviewer can reproduce the run from the documented command and manifest; all artifacts are redacted; E3/E4 status is updated only for successfully captured cases.
+
+No existing archive screenshot may be silently replaced. E1 historical screenshots remain preserved as separate evidence.
+
+### Stage 8 — E5 manual Telegram WebView and accessibility QA
+
+**PR slice:** manual test evidence and issue list; no layout change by default.
+
+Test:
+- target Android devices and Telegram/WebView versions;
+- portrait/landscape, keyboard, safe areas and Android Back;
+- touch hit areas and gestures;
+- TalkBack accessible names, roles, state announcements and focus order;
+- modal open/close lifecycle and scroll restoration;
+- role-specific states with synthetic/local fixture accounts where possible.
+
+**Gate 8 evidence:** device/browser versions, exact test steps, pass/fail, screenshots/video where appropriate, reproducible defects and unresolved risks.
+
+Automation pass does not replace E5. A failed manual check blocks approval of the affected screen/component.
+
+### Stage 9 — Visual implementation readiness
+
+Only after Gates 0–8:
+- choose one screen/component scope from the existing approved specifications;
+- state the visual problem and intended treatment;
+- attach current E3/E4 baseline and affected state matrix;
+- list exact files and expected geometry invariants;
+- define functional, visual, responsive and accessibility acceptance;
+- create a small implementation PR with before/after evidence;
+- keep shared-component migration separate from screen-specific changes.
+
+**Gate 9:** explicit approval of the concrete scope and evidence plan. QA-7 itself is not that approval.
+
+## 5. PR slicing and review rules
+
+Recommended order and boundaries:
+
+| Slice | Main deliverable | Must not contain |
+|---|---|---|
+| QA-1 implementation | frontend profile and endpoint validation | Worker, DB, UI redesign |
+| QA-2 implementation | local Worker/D1 bootstrap | Telegram adapter, production config edits |
+| QA-3 implementation | local integration adapters and egress guard | auth bypass, UI changes |
+| QA-4 implementation | synthetic signer and role fixtures | client role override, real identities |
+| QA-5 implementation | local map/media assets and network isolation | production media fetch, UI changes |
+| QA-6 implementation | browser runner and report | production-targeted browser tests |
+| E3/E4 baseline | approved baseline evidence | visual redesign |
+| E5 manual QA | device/accessibility evidence | unapproved layout changes |
+| Visual PRs | one bounded screen/component scope | unrelated refactors or bulk migration |
+
+Each PR must include:
+- purpose, exact scope and non-goals;
+- touched files and source references;
+- dependency gates passed;
+- commands executed and actual results;
+- security/side-effect evidence;
+- test artifacts and limitations;
+- rollback instructions;
+- explicit statement of any geometry/behavior changes (default: none).
+
+Do not report a gate as passed based only on documentation, source-text tests or a mocked unit test where real integration behavior is required.
+
+## 6. Cross-stage release gates
+
+The visual QA runtime is ready only when all are true:
+- production and local endpoint profiles are mutually exclusive and fail closed;
+- local Worker has no scheduler and uses disposable local D1 only;
+- Telegram/media/notification egress is locally adapted and externally denied;
+- synthetic auth is cryptographically verified and roles are server-derived;
+- map/media fixtures are local, validated and deterministic;
+- browser runner uses pinned environment and captures E3/E4;
+- all test artifacts are redacted and reproducible;
+- teardown is reliable;
+- E5 manual QA is recorded separately.
+
+Any missing item means runtime is NOT READY. No partial environment should be presented as isolated.
+
+## 7. Rollback and incident response
+
+On any production access, unexpected external egress, real notification, production data mutation or secret exposure:
+1. stop runner and all local processes immediately;
+2. preserve redacted diagnostic logs without copying secrets;
+3. discard the affected disposable DB and fixture state;
+4. identify the call path and boundary failure;
+5. add a negative regression test before retry;
+6. rotate any credential only if there is evidence it was exposed, following repository secret-incident procedures;
+7. do not continue to screenshot capture until the gate is re-passed.
+
+For ordinary test regressions, revert the isolated implementation PR or disable the QA-only command. Never modify production defaults to make QA pass.
+
+## 8. Current readiness snapshot
+
+At the time this contract is written:
+- QA-1 through QA-6 documents exist;
+- none of their runtime implementations is claimed by this document;
+- Playwright remains an evaluation candidate, not an installed dependency or final decision;
+- E1/E2 evidence exists from the archive/source audit;
+- E3/E4 runtime evidence is pending;
+- E5 Telegram Android WebView/accessibility QA is pending;
+- PR #285 remains stacked on PR #284; no base/history changes are authorized.
+
+Re-fetch source, PR metadata and current branch head before every implementation stage. Do not treat this snapshot as a permanent repository fact.
+
+## 9. Acceptance criteria for QA-7
+
+- QA-1—QA-6 dependencies and their order are explicit.
+- Each future implementation slice has a bounded scope and deliverable.
+- Each stage has evidence-based acceptance and stop conditions.
+- Production isolation and side-effect boundaries are mandatory gates.
+- E3/E4 and E5 are distinct evidence stages.
+- Visual implementation is explicitly blocked until readiness gates pass.
+- Existing layout/geometry/behavior invariants are preserved.
+- No application, Worker, DB, configuration, dependency or workflow code is changed by this document.
+
+**Next step after QA-7:** separate implementation planning review, then QA-1 implementation PR only after explicit approval. Do not start QA-2—QA-6 runtime work in parallel with or ahead of its prerequisites.
+
+## Stage 0 preflight result
+
+The current QA-1 preflight is recorded in [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md). Gate 0 is BLOCKED: PR #284 remains open and its head diverges from current main (33 ahead / 464 behind); its current head check is failed. Do not start QA-1 implementation, rebase, merge or retarget PR #284/#285 until the source branch is reconciled through an explicitly approved repository operation and the inventory is repeated.

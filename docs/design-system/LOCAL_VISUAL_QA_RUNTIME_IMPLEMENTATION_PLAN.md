@@ -1,0 +1,263 @@
+# Local Visual QA Runtime — Implementation Plan
+
+Дата: 30 декабря 2026  
+Статус: implementation plan / architecture decision proposal. **No code, dependencies, configuration or data were changed.**
+
+## 1. Decision summary
+
+The repository is not currently ready for browser-based visual regression. The recommended direction is a local-only, two-process runtime with a disposable D1 database, synthetic signed Telegram init data, deterministic media fixtures, and default-deny network isolation.
+
+This document turns the existing readiness and security audits into an implementation sequence. It does not authorize implementation.
+
+**QA-2 Local Worker & D1 Bootstrap Contract:** [QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md](./QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md) specifies the isolated Wrangler target, fetch-only QA entrypoint, no-cron rule, disposable D1 lifecycle, current initializer sequence, schema verifier, reset/seed boundaries and fail-closed acceptance tests. It is documentation only; no runtime was implemented.
+
+**QA-3 Telegram, Media & Notification Adapter Isolation Contract:** [QA_03_TELEGRAM_MEDIA_NOTIFICATION_ADAPTER_CONTRACT.md](./QA_03_TELEGRAM_MEDIA_NOTIFICATION_ADAPTER_CONTRACT.md) defines explicit local-only transport/media/notification dependencies, the outbox, webhook exclusion, shared composition boundary and worker-side default-deny egress. Documentation only; the production Worker still uses real Telegram transport.
+
+**QA-1 Frontend Endpoint Configuration Contract:** [QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md](./QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md) defines explicit production/local profiles, exact endpoint validation, fail-closed behavior, build safeguards and the required test matrix. It is a proposed contract; no runtime configuration was implemented.
+
+### Recommended topology
+
+```text
+Playwright browser
+  |-- frontend requests --> Vite QA server
+  |                         |-- API proxy --> local Worker
+  |                         |                |-- local D1 only
+  |                         |                |-- local Telegram adapter
+  |                         |                |-- local map/media fixtures
+  |                         |
+  |                         +-- static local map/media assets
+  |
+  +-- capture: screenshots, console, network log, DOM geometry
+```
+
+All processes must run with a local-only profile. Production hostnames are blocked at the browser and runtime/network boundary. A browser route block alone is not sufficient because Worker-side fetches can originate outside the browser context.
+
+## 2. Existing facts and implications
+
+| Verified repository fact | Implication |
+|---|---|
+| `package.json` has React, Vite and Node built-in test runner; no browser automation package | browser runner must be selected and added in a separate implementation PR |
+| `vite.config.js` only installs React plugin | no current proxy or local endpoint routing |
+| `src/config/api.js` hardcodes production Worker and map asset origins | local browser currently targets production unless the frontend endpoint boundary is changed |
+| `bot/wrangler.toml` contains production D1 ID and one-minute cron | must never be reused as the QA config |
+| `tests/database-initialization.test.js` uses a hand-written D1 stub | verifies initialization call sequences, not SQLite/D1 SQL semantics |
+| service tests often use hand-written D1 stubs | useful for unit logic, not proof of full schema/query integration |
+| Worker composition imports real Telegram helpers | local adapter boundary is required; a fake token alone does not prevent external fetch |
+| `bot/schema.sql` is a partial base schema | bootstrap must apply it first, then current initializers/migrations |
+
+## 3. Runtime components
+
+### 3.1 Frontend QA server
+
+Use a distinct QA command/profile. The local profile must require explicit values for:
+- API origin, e.g. `http://127.0.0.1:8787`;
+- map asset origin, e.g. a second local static server;
+- test mode marker used only by the build/dev process, not by a client-controlled request header.
+
+The exact variable names and implementation are not prescribed here. If Vite environment variables are used, they are public browser values and must contain no secrets.
+
+Fail-closed checks:
+- local profile rejects any API/map origin not in the local allowlist;
+- production build rejects localhost origins;
+- production defaults remain unchanged;
+- mixed local API + production map (or vice versa) is rejected;
+- the app never silently falls back to production when a local endpoint is unavailable.
+
+### 3.2 Worker QA runtime
+
+Use a separate Worker entrypoint/configuration, not `bot/wrangler.toml`.
+
+Requirements:
+- bind only a local D1 emulator/persistence directory;
+- omit all cron triggers;
+- load no production secrets or remote D1 identifiers;
+- initialize only the disposable local database;
+- expose the same route behavior and server-side authorization contract as production;
+- use explicit local Telegram/media adapters;
+- provide a startup guard that refuses to start when the selected profile is ambiguous or production-bound.
+
+The local adapter must be selected by the local Worker composition, not by request headers, query parameters, fixture values or frontend state. Production Worker must not have a client-selectable test mode.
+
+### 3.3 Local D1 and bootstrap
+
+For every clean capture environment:
+1. create/reset a disposable local D1 database;
+2. apply `bot/schema.sql` as base schema;
+3. run current database initializers and migrations;
+4. verify required tables, columns, indexes, triggers and schema versions;
+5. seed synthetic fixture groups;
+6. run integrity assertions;
+7. take a clean snapshot or use a deterministic reset procedure.
+
+Do not run schema bootstrap against an existing non-empty database. Do not seed before migrations. Do not use a copy of production data.
+
+### 3.4 Telegram and other external integrations
+
+Local adapter contract:
+- message sends are recorded to a local test outbox;
+- callback query answers and markup updates return deterministic fake success/failure;
+- upload endpoints accept fixture bytes but do not transmit them;
+- `getFile` returns a deterministic local asset reference;
+- file downloads resolve only to local fixture files;
+- notification delivery records recipients and message type without sending;
+- any unexpected external fetch fails immediately.
+
+Use synthetic signed init data and a local-only fake BOT_TOKEN with the existing verifier. No unsigned test identity or client role override.
+
+### 3.5 Map and media fixtures
+
+Map fixtures should include a small deterministic Deep Zoom set:
+- manifest;
+- preview;
+- at least one valid tile at each required zoom level;
+- a known missing-tile/error fixture.
+
+Media fixtures should include:
+- screenshot thumbnails and full-size images;
+- award/sticker image;
+- visual catalogue artwork;
+- event cover.
+
+Assets must be synthetic or approved project assets. Do not copy private user screenshots or Telegram-hosted personal media into the repository fixture set.
+
+## 4. Browser runner
+
+### Recommendation: evaluate Playwright first
+
+Playwright is the first candidate because one runner can capture screenshots, inspect DOM geometry, record console/network failures, set viewport/DPR/timezone/reduced motion and exercise interactions. It is not currently installed; this is a recommendation, not a claim of existing capability.
+
+Before adoption, confirm:
+- supported Node 22 version;
+- Chromium installation strategy in CI and local Windows environment;
+- reproducible font rendering;
+- no browser auto-update drift in baseline runs;
+- artifact size and retention;
+- compatibility with Telegram WebView-specific limitations.
+
+Desktop Chromium screenshots are E3 evidence for a controlled browser environment. They do not replace manual E5 checks on Telegram Android WebView or TalkBack.
+
+## 5. Capture orchestration
+
+A future runner should expose one explicit command that:
+1. validates the selected QA profile;
+2. verifies local D1 identity and local persistence path;
+3. resets and bootstraps the disposable D1;
+4. seeds one fixture pack;
+5. starts local Worker;
+6. starts Vite QA server;
+7. starts local map/media server;
+8. installs browser network deny rules for production domains;
+9. verifies all required origins are local;
+10. launches browser with fixed viewport and environment;
+11. navigates to the requested screen/state;
+12. captures screenshot, DOM geometry, console, failed requests and request-origin log;
+13. shuts down processes;
+14. preserves only sanitized artifacts and a manifest.
+
+If any process cannot be positively identified as local, the command must stop before opening the browser.
+
+## 6. Fixture packs and screen coverage
+
+Do not load one giant world fixture for every capture. Use small independent packs:
+
+| Pack | Screens | Minimum synthetic data |
+|---|---|---|
+| `territory-map` | Core 01 | approved territories, coordinates, owner/resident relation, marker types, map manifest |
+| `territory-detail` | Core 02 | normal + government territory, both ratings, awards, approved screenshots, residents, review and reply |
+| `profile-user` | Core 03 | identity, inventory, preferences, treasury display state, resident/manager relation |
+| `profile-inspector` | Core 03 | inspector and main-inspector states, admin data needed by actual panels |
+| `visual-catalogue` | Core 04 | empty/populated catalogues, owned/unowned items, tags/colors, deterministic artwork |
+| `events-feed` | Core 05 | upcoming/past events, cover, reminder states, creator/admin access |
+| `error-empty` | Core 01–05 | only source-confirmed empty/error/loading states |
+
+Each pack must declare:
+- fixture version;
+- synthetic user IDs;
+- territory IDs;
+- role derivation rows;
+- required schema version;
+- frozen clock/timezone;
+- seed/reset function;
+- expected request list;
+- expected external-call list (must be empty except local stub calls).
+
+## 7. Geometry and screenshot evidence
+
+For every capture save:
+- commit SHA and fixture version;
+- runner/browser version;
+- viewport width/height, DPR and orientation;
+- locale, timezone, color scheme and reduced-motion;
+- screen ID, state ID and synthetic role;
+- screenshot;
+- DOM bounding boxes for stable screen regions and controls;
+- computed styles for typography, color, radius, border, spacing and visibility;
+- console errors and failed requests;
+- request-origin audit.
+
+Compare only captures with matching environment metadata. Do not use screenshot pixel diffs as the sole acceptance criterion. Geometry invariants and interaction outcomes are separate checks.
+
+## 8. Suggested implementation PR sequence
+
+| PR | Scope | Acceptance gate |
+|---|---|---|
+| QA-1 | Frontend endpoint config boundary + tests | production defaults unchanged; local/production mixing rejected |
+| QA-2 | Separate local Worker config/entrypoint + local D1 bootstrap | no remote D1, no cron, deterministic reset |
+| QA-3 | Telegram/media/notification adapter boundary | no external egress; production entrypoint cannot select fake adapters |
+| QA-4 | Synthetic signed auth and fixture packs ([contract](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md)) | existing verifier used; role derived server-side; all fixtures synthetic |
+| QA-5 | Local map/media assets and network deny checks | no production map or Telegram request |
+| QA-6 | Playwright runner and E3/E4 artifacts | repeatable captures for one pinned commit |
+| QA-7 | Telegram Android WebView/TalkBack manual report | E5 evidence attached |
+
+Each PR must be small, independently reviewable and reversible. Do not combine endpoint routing, Worker composition, database bootstrap, fixtures and browser runner into one large change.
+
+## 9. Stop conditions
+
+Stop before any runtime capture if:
+- local config is not explicitly selected;
+- local D1 cannot be distinguished from remote D1;
+- production BOT_TOKEN or any production secret is present;
+- test auth bypasses signature verification;
+- a client-controlled field can select a role or fake adapter;
+- Worker egress to Telegram or another external host is not blocked;
+- cron/scheduled handler can execute;
+- map or media requests can fall back to production;
+- fixture seed/reset can touch shared data;
+- browser artifacts could contain real user data or signed init data.
+
+## 10. Current readiness
+
+| Component | Status |
+|---|---|
+| Frontend endpoint isolation | not implemented |
+| Local Worker config/entrypoint | not implemented |
+| Disposable local D1 bootstrap | not implemented |
+| Telegram/media adapters | not implemented |
+| Synthetic signed auth fixtures | not implemented |
+| Map/media fixture server | not implemented |
+| Browser runner | not installed |
+| E3/E4/E5 | pending |
+
+**Conclusion:** continue with documentation and design review only. Runtime implementation requires a separate explicit decision. Existing screen geometry, order, modes, controls and behavior remain protected.
+
+
+## QA-4 — Local auth and role fixtures
+
+See [QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md) for the source-verified Telegram WebApp HMAC flow, synthetic signed-init-data requirements, server-derived application roles and territory relationships, negative authorization matrix, and acceptance gates. This is a contract only: no signer, fixtures, auth bypass, code, secrets or runtime were added.
+
+
+## QA-5 — Local map, media and network isolation
+
+See [QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md](./QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md) for the source-verified map/Deep Zoom, screenshot, event-cover, visual-image and sticker asset paths; local fixture registry; browser exact-origin allowlist; Worker default-deny egress requirements; and acceptance matrix. QA-5 is contract only. No fixture assets, adapters, servers or network guards have been implemented.
+
+## QA-6 — Browser automation and visual regression
+
+The browser runner contract is documented in [QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md](./QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md). It depends on QA-1—QA-5 and defines deterministic browser profiles, the viewport/state matrix, semantic locators, E3 screenshot artifacts, E4 geometry measurements, diff approval, egress/console gates, cleanup and deferred CI integration. This is not a runtime implementation or dependency approval.
+
+## QA-7 — Implementation sequence and gates
+
+See [QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md](./QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md) for the ordered implementation slices QA-1 through QA-6, dependency graph, evidence gates, stop conditions, rollback and the explicit block on visual implementation until E3/E4 and E5 are complete. QA-7 is documentation-only; it does not authorize implementation.
+
+## QA-1 implementation preflight
+
+See [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md) for the source inventory and Stage 0 readiness result. QA-1 implementation is blocked until PR #284 is reconciled with current main and the endpoint inventory is repeated against the resulting source head.
