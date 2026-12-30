@@ -92,6 +92,20 @@ Current behavior:
 
 **Isolation implication:** local catalogue image fixtures should be served by the local Worker from a fixed fixture registry. Sticker fixtures must map synthetic local fixture keys to local bytes and preserve supported response formats (image, webm, tgs) and validation behavior. Never place token-bearing Telegram URLs, real file IDs or production media URLs into fixtures, logs or screenshots.
 
+## 2.6 Route policy cross-reference
+
+QA-3 §7.5 is the canonical complete dispatch inventory for the audited router snapshot. Media-related policy is:
+- `GET /api/telegram-sticker`: excluded until local sticker fixture lookup is wired; no Telegram `getFile` or file download.
+- `GET /api/screenshots`: candidate metadata-only local read with synthetic records, subject to handler-level review.
+- `GET /api/screenshots/:id`: fixture bytes only; excluded until cache-miss cannot reach Telegram.
+- `POST /api/screenshots`, `DELETE /api/screenshots/:id`, `POST /api/screenshots/:id`: excluded until upload/moderation/cleanup are fully captured by local fake transport and outbox.
+- `GET/HEAD /api/map`: local manifest/fixture only; disable legacy GitHub URL proxy behavior.
+- `POST /api/map`: denied in QA; no GitHub release or workflow operation.
+- `GET /api/customization/items/:id/image`: local fixture registry only; reject arbitrary external URL or redirect.
+- Frontend map manifest, preview, tile, screenshot, event-cover and sticker requests must be constrained to the local fixture origin; validate redirect targets and final response URLs.
+
+These are restrictions for the future QA composition, not changes to production routing or existing user-facing behavior.
+
 ## 3. Local fixture directory and manifest
 
 Proposed deterministic layout (illustrative; paths are not created by this document):
