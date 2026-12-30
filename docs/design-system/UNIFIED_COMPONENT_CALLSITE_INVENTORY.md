@@ -22,7 +22,7 @@ Line numbers refer to the inspected `main` source snapshot and must be refreshed
 | Source | SHA | Role |
 |---|---|---|
 | `src/App.jsx` | `f92deec09c14ed274e9ee5a40a0e9fe1151bc32d` | Defines shared primitives and consumes them in app-level screens/modals |
-| `src/theme/theme-tokens.css` | `8cb5e372d9aa9e3282ab5f31077ca55a973c7369` | Theme recipes and component tokens |
+| `src/theme/theme-tokens.css` | `8cb5e372d9aa9e3282ab5f31077ca55a973c7369` | Theme recipes and component tokens; only Vox is currently registered as active in `shared/theme-catalog.js` |
 | `src/features/customization/CustomizationScreen.jsx` | `4b3b37c6f603090e5f86dc4ed9cebe08da2755bf` | Visual catalog and admin form |
 | `src/features/events/Events.jsx` | `7e2cb08b0e0bc20b55046e6c673b4d2ac8eeb6b1` | Event list/create/edit |
 | `src/features/territory-details/TerritoryDetail.jsx` | `a73dea49a2dc10478deea45ba3aa0e4bcf29f9ec` | Territory detail and resident modal |
@@ -157,7 +157,7 @@ MinecraftText must preserve authored formatting, color and whitespace. The optio
 | Item | Source evidence | Design status |
 |---|---|---|
 | Donation action color/variant | `src/App.jsx:1280` uses the primary violet action token for the donate CTA. | Semantics already align with the primary action role; no color correction is indicated. Keep the financial action local and preserve its current geometry/operation behavior. |
-| Visual create/save action | `CustomizationScreen.jsx:235` and `:84` use `status-warning` for create/save; in Vox this token aliases success/mint. The screen spec §3.2/§3.9 and §6.1 already recommend primary violet. | Direction is resolved: primary action recipe, not warning/success. This is a local visual alignment proposal, not a Button migration. Validate contrast in all supported themes before code approval; preserve dimensions, placement, labels, pending state and API behavior. |
+| Visual create/save action | `CustomizationScreen.jsx:235` and `:84` use `status-warning` for create/save; in Vox this token aliases success/mint. The screen spec §3.2/§3.9 and §6.1 already recommend primary violet. | Semantic direction is resolved: create/save is a primary action, not warning/success. Current implementation still uses the warning token, which aliases mint in Vox. The current white-on-primary-violet ratio is documented as 4.23:1 in Core Screen 02; this is below 4.5:1 for ordinary text. Therefore do not switch these buttons locally yet. First resolve primary action foreground/contrast centrally, then apply the approved recipe while preserving dimensions, placement, labels, pending state and API behavior. |
 | Compact admin hit areas | Dense admin actions in territory/profile/review components use local dimensions. | Needs device/Telegram WebView evidence. Keep visible geometry and neighbor positions fixed. |
 | Shared modal primitive | Modal implementations remain local and have different lifecycle/scroll/focus behavior. | Surface/scrim language may align; no shared-modal extraction in this component-family slice. |
 | SelectField adoption | Primitive has no current consumer in inspected source. | No adoption task. Keep available for future genuinely native select use. |
