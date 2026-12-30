@@ -251,7 +251,16 @@ The frontend media audit distinguishes:
 
 Do not treat every `img.src` as an external host. Keep local data URLs and bundled assets working while applying exact-origin checks to remote URL sinks. Sticker `video` and preview image sources must both resolve only to the local fixture/API origin in QA.
 
-The source scan of all 29 tracked frontend JS/JSX/CSS files found no use of `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, `navigator.serviceWorker` or `createObjectURL`; this does not cover transitive dependencies or runtime-generated requests.
+The frontend source scan found one direct XMLHttpRequest and URL.createObjectURL path in src/features/world-map/MapUploadPanel.jsx. It uploads the selected map file with POST to API_BASE + /api/map, sends Telegram init data and file metadata headers, reports upload progress, and uses explicit 10-minute timeout, network-error and abort handling. After upload, the component polls the map-assets manifest every five seconds for up to 25 minutes, validates the manifest and preview, and stores the pending map version in localStorage so polling can resume on a later app open. Cleanup invalidates the current generation but does not abort an already in-flight manifest fetch.
+
+The checked frontend source did not reveal direct WebSocket, EventSource, sendBeacon or navigator.serviceWorker usage. This does not cover transitive dependencies or runtime-generated requests.
+
+QA requirements:
+- intercept XMLHttpRequest in addition to fetch; a fetch-only route handler does not contain the map upload;
+- replace POST /api/map with a synthetic local upload adapter and local manifest/preview fixtures;
+- control the 5-second polling delay and 25-minute deadline with a deterministic clock;
+- test upload progress, timeout, network failure, abort, manifest validation, resume state and unmount while a fetch is in flight;
+- ensure baseline capture never triggers map publication or reads/writes the production map-assets origin.
 
 ## 3.10 Administrative user-list path and Telegram side effects
 
