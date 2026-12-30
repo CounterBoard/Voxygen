@@ -158,8 +158,11 @@ The current core handler findings are maintained in QA-3 §7.4.1. The QA runtime
 - maintenance/reconciliation (event purge, category cleanup, orphan-owner repair, username propagation);
 - background provider work (Minecraft skin APIs);
 - media/notification transport (Telegram screenshot and sticker paths).
+- request-scoped deferred work registered through `ctx.waitUntil` (profile owner repair/skin refresh and direct screenshot subscriber notifications);
 
 Do not implement the QA runtime by wrapping the production handlers and hoping browser egress blocking catches every effect. The separate composition root must either inject a local implementation for a dependency or omit the route. Baseline capture must use pre-seeded, stable fixtures and fail on unexpected D1 mutations, scheduled tasks or outbox events.
+
+For every request-scoped `waitUntil` task, the harness needs a deterministic execution-context double that records the exact promise at registration and exposes an explicit drain barrier. Drain all registered promises before comparing D1 snapshots, checking the outbox or tearing down fixtures. Intercept dependencies before the task is created (registration happens after promise creation); do not assume observing `waitUntil` alone prevents side effects. Exercise the no-context fallback too, because those tasks are awaited inline. The current confirmed call sites and their effects are catalogued in QA-3 §7.4.5.
 
 ## 4.2 Map and treasury read-path boundaries
 
