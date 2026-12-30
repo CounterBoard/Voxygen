@@ -93,9 +93,7 @@ The scheduled handler currently performs event reminder delivery, expired event 
 
 The future QA entrypoint must export only the HTTP fetch handler. It must not export or register a `scheduled` handler.
 
-A possible first implementation shape is a QA-only wrapper around the production HTTP handler, but this must be validated against Worker module evaluation and the integration adapter plan. The wrapper must not re-export the production default object wholesale.
-
-Important limitation: wrapping the production `fetch` handler does **not** replace its imported Telegram functions. It only prevents scheduled handler registration. It is not, by itself, sufficient to permit external-side-effect routes.
+A thin wrapper around the production HTTP handler is **not an acceptable isolated QA composition**. The production module binds real Telegram helpers at module initialization; wrapping its `fetch` export does not replace those dependencies. The QA entrypoint must be built on the explicit shared composition seam specified in `QA_03_TELEGRAM_MEDIA_NOTIFICATION_ADAPTER_CONTRACT.md`, with local dependencies supplied directly and no import/fallback to production Telegram transport. Until that seam exists, QA-2 config/bootstrap work does not make Worker routes safe for browser capture.
 
 ### 4.3 Scheduler acceptance
 
@@ -314,10 +312,11 @@ The implementation must prove that:
 Recommended small PR sequence:
 
 ### QA-2A — Dedicated local Worker configuration
-- add the isolated Wrangler config;
-- add a QA-only entrypoint that exports fetch only;
+- add the isolated Wrangler config with a disposable local D1 binding and no cron;
+- define the future QA entrypoint location, but do not wire it to the production Worker fetch export;
+- complete the executable QA entrypoint only after the QA-3 shared composition seam is available;
 - no production config changes;
-- tests verify binding, absence of cron and absence of scheduled export.
+- tests verify local binding, absence of cron and absence of scheduled export.
 
 ### QA-2B — Disposable D1 bootstrap and verifier
 - add deterministic local bootstrap/reset orchestration;
@@ -337,7 +336,7 @@ These PRs must remain independent from UI implementation. They must not alter pr
 QA-2 is complete only after code and execution evidence prove:
 - the QA Worker runs with a dedicated local config;
 - no production D1 ID or remote binding is reachable;
-- the QA entrypoint does not register scheduled execution;
+- the QA entrypoint does not register scheduled execution and is composed from explicit local adapters through the QA-3 seam, without importing or wrapping the production Telegram transport;
 - a clean local DB can be bootstrapped from base schema plus current initializers;
 - schema verification passes;
 - synthetic fixture seeding and reset are deterministic;
