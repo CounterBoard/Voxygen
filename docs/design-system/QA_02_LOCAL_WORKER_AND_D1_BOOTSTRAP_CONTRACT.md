@@ -116,9 +116,9 @@ Required lifecycle:
 2. Confirm that the runtime is using local D1 mode and that no remote binding is configured.
 3. Apply the base schema from `bot/schema.sql`.
 4. Run the current initialization coordinator through a dedicated local bootstrap harness bound only to the disposable local D1. Do not start a browser-facing QA Worker yet: its runnable entrypoint depends on the QA-3 composition seam.
-5. After QA-3 provides the explicit local composition, start the QA Worker with the QA-only entrypoint/config and verify its D1 binding again.
-6. Verify schema structure, indexes, triggers and version rows.
-7. Seed synthetic fixture packs only after successful initialization and verification.
+5. Verify schema structure, indexes, triggers and version rows against the current source definitions.
+6. Seed synthetic fixture packs only after successful initialization and schema verification.
+7. After QA-3 provides the explicit local composition, start the QA Worker with the QA-only entrypoint/config and verify its D1 binding again before any browser route is used.
 8. Run the capture or test.
 9. Stop the local Worker.
 10. Destroy/reset the disposable local database state; do not reuse an unknown or partially initialized database.
@@ -253,13 +253,14 @@ A default-deny egress boundary must exist outside or around the Worker runtime u
 
 The following commands are conceptual, not verified executable commands or existing npm scripts:
 
-- start local Worker with the dedicated QA config and local D1 mode;
+- create a fresh, explicitly identified disposable local D1 state using the dedicated local config; do not start a browser-facing Worker yet;
 - apply `bot/schema.sql` to local D1 only;
-- invoke the QA-only bootstrap operation;
-- verify schema;
-- seed the requested fixture pack;
-- run capture;
-- stop Worker and reset disposable state.
+- invoke the local bootstrap harness and current initialization coordinator;
+- verify schema, indexes, triggers and version rows against the current source;
+- seed the requested synthetic fixture pack only after verification;
+- after QA-3 provides the QA composition seam, start the fetch-only QA Worker and re-verify its local D1 binding;
+- run browser capture only after QA-1 through QA-6 acceptance gates pass;
+- stop Worker and reset only the known disposable QA state.
 
 A future implementation may use the pinned Wrangler CLI for local D1 execution and `wrangler dev`. Exact command flags, config path behavior and persistence directory must be validated against the pinned Wrangler version before they are committed to scripts.
 
