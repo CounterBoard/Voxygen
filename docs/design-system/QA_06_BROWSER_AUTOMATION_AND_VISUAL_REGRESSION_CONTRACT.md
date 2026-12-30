@@ -541,3 +541,14 @@ It covers map viewport/markers, date-time wheel, screenshot gallery, sticker pac
 E4 must capture accessibility tree, computed names/roles/states, focus after collection mutation and deterministic empty/small/large collection fixtures. E5 must verify TalkBack traversal, date wheel interaction, map marker activation, gallery/lightbox return focus and sticker selection/expansion.
 
 Source findings are not runtime-confirmed defects. Preserve existing layout, ordering, map/date behavior, permissions and award semantics; no implementation is authorized by this audit.
+
+
+## 28. Dialog, disclosure and focus lifecycle
+
+The source-level audit and E4/E5 matrix are recorded in [ACCESSIBILITY_DIALOG_DISCLOSURE_AND_FOCUS_LIFECYCLE_AUDIT.md](./ACCESSIBILITY_DIALOG_DISCLOSURE_AND_FOCUS_LIFECYCLE_AUDIT.md).
+
+It covers SimpleModal, AddTerritoryModal, ResidentsModal, GlobalSettingsPanel, Lightbox, ProfileDisclosure and global theme-access expansion. Source review found no explicit dialog semantics or complete focus lifecycle in several modal roots; nested overlay stacking, Lightbox keyboard parity, theme disclosure state and icon-only resident actions require runtime verification.
+
+E4 must capture dialog role/name, initial focus, Tab boundaries, background reachability, Escape, close/backdrop behavior, return focus and nested stack/scroll restoration. E5 must verify TalkBack entry/exit, nested modal order, disclosure state and lightbox return focus.
+
+These are source findings, not runtime-confirmed defects. Preserve existing screen structure, overlay geometry/timing, close workflow, accordion arrangement and all behavior pending separately approved remediation.
