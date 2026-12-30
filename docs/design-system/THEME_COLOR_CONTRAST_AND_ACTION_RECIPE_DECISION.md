@@ -93,7 +93,17 @@ Not selected as the default. It could increase button contrast, but would create
 8. Complete E4 browser/composited-color evidence and E5 physical Telegram Android WebView/TalkBack verification; do not claim those tests from token math.
 9. Re-run the exact shared-component call-site inventory against the implementation base before changing CSS.
 
-## 7. Decision and implementation boundary
+## 7. Visual create/save action recipe
+
+The current `src/features/customization/CustomizationScreen.jsx` source snapshot (`4b3b37c6f603090e5f86dc4ed9cebe08da2755bf`) uses `--theme-color-status-warning` for both the Visual create action and the Visual edit/save action (source lines 241 and 89). In the active Vox theme, warning aliases success/mint. This is a token alias, not a distinct warning hue.
+
+The semantic decision is clear: **creating a visual and saving its edits are ordinary primary actions**, not warning or success outcomes. The recommended future recipe is therefore the solid primary action recipe: candidate `#8555E8` background with white foreground, using the existing button dimensions, position, label, disabled/pending state and handlers.
+
+Do not change the global warning token to solve these two call sites. Do not locally switch either button until the central primary token split is approved and the rendered recipe is validated. The theme catalog currently registers only Vox, so the immediate theme review is Vox; future themes must be checked when they are actually registered.
+
+The separate “Перепроверить достижения всех городов” operation remains a neutral administrative batch action; it is not part of this create/save primary recipe. This decision changes no purchase, achievement, save or create behavior.
+
+## 8. Decision and implementation boundary
 
 **Recommended design direction:** split the primary role into a darker solid-action background (`#8555E8`) and a lighter accent foreground (`#A78BFA`), retaining white on solid actions.
 
