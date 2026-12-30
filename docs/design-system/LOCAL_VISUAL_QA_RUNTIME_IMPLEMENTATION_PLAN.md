@@ -218,6 +218,10 @@ The current test suite has useful feature-level fetch stubs, but no repository-w
 
 Add a separate QA security test layer during implementation: browser exact-origin interception, Worker default-deny egress, redirect rejection, dynamic URL sink validation, production-origin absence from QA output, and fail-closed fixture behavior. The root package/CI currently has no browser runner or network interception dependency; dependency selection belongs to the separately approved QA implementation slice.
 
+## 4.9 Stateful administrative GET isolation
+
+Exclude `GET /api/admin/users` from baseline capture: the production handler performs owner repair, directory sync, legacy removed-user deletion and may award achievements/send Telegram notification. Seed its synthetic baseline response state directly in disposable D1. Exercise repair and cleanup separately with explicit mutation snapshots and fake Telegram outbox. Do not change production GET semantics as part of this QA work.
+
 ## 5. Capture orchestration
 
 A future runner should expose one explicit command that:
