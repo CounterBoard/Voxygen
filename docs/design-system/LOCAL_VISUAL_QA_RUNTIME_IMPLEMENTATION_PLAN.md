@@ -161,6 +161,12 @@ The current core handler findings are maintained in QA-3 §7.4.1. The QA runtime
 
 Do not implement the QA runtime by wrapping the production handlers and hoping browser egress blocking catches every effect. The separate composition root must either inject a local implementation for a dependency or omit the route. Baseline capture must use pre-seeded, stable fixtures and fail on unexpected D1 mutations, scheduled tasks or outbox events.
 
+## 4.2 Map and treasury read-path boundaries
+
+The current map read service deletes legacy map keys from D1 and fetches the published GitHub asset URL, following redirects. The treasury read route initializes missing balance rows. Both findings are documented in QA-3 §7.4.1.
+
+The future QA runtime must provide a local map fixture reader (or omit the route), perform legacy cleanup only during an explicit disposable-D1 bootstrap step, and pre-seed treasury/currency rows before baseline capture. The Worker-side outbound guard must cover upstream redirects; browser-only network interception is insufficient.
+
 ## 5. Capture orchestration
 
 A future runner should expose one explicit command that:
