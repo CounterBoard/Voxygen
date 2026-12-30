@@ -280,9 +280,53 @@
 | CS01-DETAIL-01 | P2 | Блок «Жители» — modal trigger, не accordion | Сохранить текущий паттерн; не объединять с accordion ради канона |
 | CS01-DETAIL-02 | P2 | Government page имеет другой состав секций | QA для обоих вариантов страницы |
 | CS01-DETAIL-03 | P2 | Loading подробностей отдельно от summary; переменная detailsLoading не участвует в видимой разметке | Проверить, как ведёт себя первый вход на медленной сети |
-| CS01-PRODUCT-01 | P2 | В low-fi ранее был отдельный показатель «Самоцветы», но в текущем JSX страницы территории он не найден | Сверить с актуальным runtime/скриншотами; не восстанавливать и не удалять функциональность без подтверждения |
 
-## 10. QA matrix — обязательные сценарии
+## 10. Проверка существующего тестового покрытия
+
+Проверена тестовая база ветки `main` (Node.js built-in test runner; `npm test` запускает `node --test` и затем `theme:check`). Для Core Screen 01 найдены следующие релевантные тесты:
+
+| Область | Тестовый файл | Что реально защищается |
+|---|---|---|
+| Карта — UI/архитектурный контракт | `tests/world-map-ui.test.js` | Изоляция VoxMap, обработчики pointer/wheel, наличие requestAnimationFrame/ResizeObserver, deep-zoom tile refresh, масштаб маркеров и владение утилитами. Проверки в основном source-text assertions. |
+| Координаты и zoom | `tests/world-map-coordinates.test.js` | Границы мира -3008..3007, преобразование block centers в проценты, совместимость manifest geometry, диапазон zoom 1x..24x и нормализация значения. Это исполняемые unit-тесты чистых функций. |
+| Загрузка карты | `tests/world-map-loader.test.js` | Manifest, валидация источника/геометрии/preview, legacy fallback только при 404, проверка image MIME, stale request guard, retry и принятие новой версии карты. Проверяется исходный контракт hook, а не реальные сетевые сценарии браузера. |
+| Сводка территорий | `tests/territories-loading-ui.test.js` | Authenticated summary request, оба response envelope, нормализация полей для карты/профиля/деталей, degraded areas, coalescing refresh, периодическое обновление, Telegram identity reset и marker readiness. Большая часть — source-text assertions. |
+| Страница территории | `tests/territory-detail-ui.test.js` | Выделенный detail module, authenticated detail request, cancellation устаревшего запроса, поля payload и ключевые role predicates; не является browser-level тестом рендеринга. |
+| Рейтинги и отзывы | `tests/territory-feedback-ui.test.js` | Контракт рейтингов, payload, retry-at/cooldown, создание/обновление/удаление отзывов и role-specific actions. Проверяет кодовые инварианты, не реальную работу формы на устройстве. |
+| Скриншоты территории | `tests/territory-screenshots-ui.test.js` | Upload/delete API contract, сжатие, Telegram header, права и lightbox callbacks. |
+| Награды и ScoreBadge | `tests/territory-awards-ui.test.js` | В том числе геометрия rating switch/badges, цветовые токены и состояния наград. Не покрывает сортировку рейтингового списка end-to-end. |
+| Управление территорией и набор | `tests/territory-management-ui.test.js` | Управление и read-only профиль, загрузка, набор и его read-only режим, optimistic updates, сериализация быстрых действий, смена менеджеров и modal viewport при клавиатуре. |
+| Серверная логика набора | `tests/territory-recruitment-service.test.js` | Проверка авторизации менеджера, валидации, контакта, конкурентного изменения состава управляющих и cleanup потерянного контакта. |
+| Чтение территорий | `tests/territory-read-service.test.js` | Summary response, read-only поведение, degraded optional components, identity для авторов скриншотов. |
+| RBAC | `tests/territory-rbac.test.js` | Владелец/менеджер только своей утверждённой территории; отказ при неверных/пустых идентификаторах и ограничения голосования за смену менеджера. |
+| Создание территории | `tests/territory-creation-service.test.js` | Проверка Telegram initData, verified profile, различие main inspector и обычного пользователя, pending flow и ошибки уведомления. |
+
+### 10.1 Что покрыто достаточно хорошо на уровне существующих контрактов
+
+- Геометрия карты и преобразование координат.
+- Математика zoom и допустимые границы.
+- Важные ветви загрузки manifest/legacy map и защита от устаревших запросов.
+- Нормализация сводки территорий, degraded payload и сброс данных при смене Telegram identity.
+- Базовые правила ролей для страницы территории и управления.
+- API/permission invariants для набора, отзывов и скриншотов.
+
+### 10.2 Существенные пробелы
+
+1. **Нет настоящих browser/component tests карты.** В package.json нет Playwright, Cypress, Vitest или Testing Library. Проверки `VoxMap` в основном ищут строки в исходнике. Они не доказывают, что pan/pinch/wheel, pointer capture, hit testing, resize и marker click корректно работают в браузере.
+2. **Нет измерения реального hit target и accessibility tree.** Source audit выявил маркерную кнопку 12×14 px и отсутствие явно заданного `aria-label`; существующие тесты не проверяют фактический размер кликабельной области, TalkBack name, focus order или keyboard activation.
+3. **Нет viewport/WebView визуальных регрессий.** Не обнаружены автоматизированные screenshot tests для 320/360 CSS px, landscape, safe areas, системной клавиатуры и Telegram Android WebView.
+4. **Нет end-to-end проверки переходов карты.** Наличие обработчиков и маркеров защищено частично, но не проверено, что нажатие на конкретный маркер открывает правильную территорию при перекрытии/соседстве маркеров.
+5. **Набор и рейтинг не имеют полного пользовательского E2E покрытия.** Серверная логика набора тестируется; UI контракт управления тестируется. Однако empty/populated states, фильтрация/сортировка карточек, переключение рейтинга и переход по строке не проверяются как сценарии браузера.
+6. **Loading/error states не проверены визуально.** Hook contracts покрывают ошибки/повторные запросы и reset, но не видимую реакцию интерфейса при первом входе, медленной сети и частичном отказе detail endpoint.
+7. **Ролевые комбинации не покрыты полной UI-матрицей.** Есть service/RBAC tests и source assertions, но нет browser-level матрицы owner/manager/resident/verified user/inspector/main inspector × government/non-government для всех видимых кнопок и модалок.
+
+### 10.3 Интерпретация результатов
+
+Наличие теста с суффиксом `ui` не означает, что React-компонент отрендерен в DOM: большинство таких файлов читают исходники через `readFileSync` и проверяют строки/регулярные выражения. Эти тесты полезны как архитектурные и регрессионные guardrails, но не заменяют component tests, browser automation или ручной Telegram WebView QA.
+
+Не следует добавлять тяжёлый тестовый стек или менять существующий UI только ради тестов. До отдельного согласования достаточно сохранить выявленные пробелы как QA backlog. Если позже будет одобрена автоматизация, её можно вводить небольшим отдельным изменением с обоснованием среды и без изменения продуктового поведения.
+
+## 11. QA matrix — обязательные сценарии
 
 ### 9.1 Viewport и окружение
 
@@ -339,7 +383,7 @@
 - [ ] Отзывы: пусто, публикация, редактирование, удаление, ответ, редактирование и удаление ответа.
 - [ ] Донат: только тестовый безопасный сценарий, без реальных платежей.
 
-## 11. Gate перед реализацией
+## 12. Gate перед реализацией
 
 Реализация Core Screen 01 может быть предложена отдельным небольшим PR только после того, как:
 
