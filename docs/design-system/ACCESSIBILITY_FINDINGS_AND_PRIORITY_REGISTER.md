@@ -87,3 +87,12 @@ A source attribute or a passing desktop Chromium check is not sufficient to clos
 - E5 Telegram Android WebView/TalkBack: pending.
 - P0: none confirmed.
 - Visual implementation gate: remains BLOCKED until isolation and baseline gates pass and accessibility risks are verified or explicitly dispositioned.
+
+
+## Additional candidate findings — contrast and Android scaling
+
+The source/token screening in [ACCESSIBILITY_CONTRAST_COLOR_AND_ANDROID_SCALING_AUDIT.md](./ACCESSIBILITY_CONTRAST_COLOR_AND_ANDROID_SCALING_AUDIT.md) adds candidates A11Y-COL-08…12, A11Y-SCALE-01…03 and A11Y-MOTION-01.
+
+Key calculated Vox token pairs include white on primary purple 4.23:1, primary purple on base surfaces 3.75–4.31:1, subtle text on surfaces 2.97–3.42:1, and muted text on elevated surface 4.41:1. Warning aliases success/mint. These are opaque-token calculations only; confirm actual use, alpha compositing, component size/weight and non-color cues in E4 before promoting any candidate to confirmed defect.
+
+Android system font/display scaling, 200%/400% zoom, 320 CSS-pixel reflow, forced/high contrast and full reduced-motion coverage remain untested. No remediation has been implemented or approved.
