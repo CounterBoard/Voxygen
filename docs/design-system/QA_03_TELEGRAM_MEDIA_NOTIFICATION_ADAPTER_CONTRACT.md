@@ -664,7 +664,9 @@ A complete media policy must distinguish remote URL sinks from data already held
 | Bundled gem icon | Imported PNG asset. | Build-served local static asset. | Keep bundled/local. |
 | Event `page_url` and Telegram username links | Explicit user-initiated `openLink` / `window.open`. | Navigation only, not an automatic image/font/API request. | Inert during baseline; validate separately as navigation behavior. |
 
-The source scan did not find `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, `navigator.serviceWorker` or `createObjectURL` in the checked frontend runtime files. This is a source-scan observation, not runtime proof and not a transitive-dependency audit.
+The frontend source scan found a direct XMLHttpRequest and URL.createObjectURL use in src/features/world-map/MapUploadPanel.jsx; the request is a POST to API_BASE + /api/map and carries the selected map file with upload-progress callbacks, a 10-minute timeout and explicit error/abort handling. The same component polls the map-assets manifest every five seconds for up to 25 minutes after upload and persists the pending map version in localStorage so the check can resume on a later app open. The component uses generation invalidation on cleanup, but this does not cancel an already in-flight fetch. No direct WebSocket, EventSource, sendBeacon or navigator.serviceWorker use was found in the checked frontend source. This is source-level evidence, not runtime proof or a transitive-dependency audit.
+
+QA consequence: browser containment must intercept XMLHttpRequest as well as fetch. The map upload flow must use a synthetic upload adapter and local manifest/preview fixtures; baseline capture must not start a real map publication or allow polling against MAP_ASSETS_BASE production. Preserve upload progress, timeout, abort and resume behavior in dedicated QA tests.
 
 ### 7.9 Handler audit: administrative user-list GET is stateful
 
