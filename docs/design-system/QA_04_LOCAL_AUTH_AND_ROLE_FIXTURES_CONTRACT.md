@@ -122,6 +122,10 @@ For each mutation route, test both the authorized actor and a negative actor, pl
 
 Routes classified ADAPTER / EXCLUDE or DENY BY DEFAULT in QA-3 must not be added to the allowlist merely to improve screen coverage. Treasury, purchase, award notification, account deletion and territory deletion remain explicit opt-in synthetic scenarios only.
 
+## 6.3 Diagnostics and global-administration actors
+
+QA-3 §7.4.3 confirms `GET /api/admin/diagnostics/d1` is a read-only main-inspector route and `GET /api/admin/global-settings` is a separate settings read that runs its table initializer. Cover both with a signed synthetic main-inspector actor; verify an ordinary inspector and a regular user are rejected. Keep global-settings writes, FAQ/home-feature updates and catalogue administration in named synthetic write scenarios only. Do not equate access to the diagnostics route with authorization for destructive administration.
+
 ## 7.1 Profile-route fixture and background-work isolation
 
 The handler audit in QA-3 §7.4.1 identifies `POST /api/me` as more than a profile SELECT: it may synchronize a changed Telegram username across history/ownership tables, repair orphaned territory ownership for verified users, and schedule skin refresh through external Minecraft providers.
