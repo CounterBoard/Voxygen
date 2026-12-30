@@ -200,6 +200,12 @@ The browser must run under QA-5 exact-origin allowlist and default-deny policy:
 
 Browser interception is supplementary. It does not replace Worker/network-level egress enforcement from QA-5.
 
+### 12.1 Existing test-suite boundary
+
+The current map-upload UI test checks source tokens for XMLHttpRequest headers, progress and publication-resume markers; it does not execute a fake XHR transport or a deterministic clock. User-settings loading tests similarly assert polling intervals and timer cleanup through source inspection. These tests are useful contract checks but do not establish browser runtime behavior.
+
+The browser runner must add independent behavioral coverage for XHR upload progress, timeout, abort, manifest polling, resume after reload, timer advancement, visibility changes, component unmount and listener/interval cleanup. Keep these QA tests separate from production behavior tests; do not rewrite production tests to force a desired UI or runtime implementation.
+
 ## 13. Failure and flake policy
 
 Hard failures:
