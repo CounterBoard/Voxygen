@@ -577,6 +577,7 @@ function Field({ label, hint, error, id, className = '', style = {}, containerSt
   const generatedId = useId();
   const controlId = id || generatedId;
   const messageId = error ? `${controlId}-error` : hint ? `${controlId}-hint` : undefined;
+  const describedBy = [props['aria-describedby'], messageId].filter(Boolean).join(' ') || undefined;
   return (
     <div style={{ marginBottom: 'var(--theme-space-3)', ...containerStyle }}>
       {label && <label htmlFor={controlId} style={{ display:'block', fontSize:'var(--theme-type-label-size)', color:'var(--theme-color-text-muted)', marginBottom: 'var(--theme-field-label-gap)' }}>{label}</label>}
@@ -584,7 +585,7 @@ function Field({ label, hint, error, id, className = '', style = {}, containerSt
         {...props}
         id={controlId}
         aria-invalid={error ? 'true' : props['aria-invalid']}
-        aria-describedby={messageId || props['aria-describedby']}
+        aria-describedby={describedBy}
         className={`atlas-field-input ${className}`.trim()}
         style={{
           width: '100%', minHeight: 'var(--theme-control-height)',
@@ -605,6 +606,7 @@ function TextAreaField({ label, hint, error, id, className = '', style = {}, con
   const generatedId = useId();
   const controlId = id || generatedId;
   const messageId = error ? `${controlId}-error` : hint ? `${controlId}-hint` : undefined;
+  const describedBy = [props['aria-describedby'], messageId].filter(Boolean).join(' ') || undefined;
   return (
     <div style={{ marginBottom: 'var(--theme-space-3)', ...containerStyle }}>
       {label && <label htmlFor={controlId} style={{ display:'block',fontSize:'var(--theme-type-label-size)',color:'var(--theme-color-text-muted)',marginBottom: 'var(--theme-field-label-gap)' }}>{label}</label>}
@@ -612,7 +614,7 @@ function TextAreaField({ label, hint, error, id, className = '', style = {}, con
         {...props}
         id={controlId}
         aria-invalid={error ? 'true' : props['aria-invalid']}
-        aria-describedby={messageId || props['aria-describedby']}
+        aria-describedby={describedBy}
         className={`atlas-field-input atlas-textarea-field ${className}`.trim()}
         style={{
           width: '100%', boxSizing: 'border-box', minHeight: 'var(--theme-control-height)',
