@@ -996,3 +996,11 @@ Before E3/E4 can pass:
 The current inventory picker has no explicit clear action and the existing catalog loader auto-selects the first eligible marker when the stored value is empty. Do not add a clear control or change this behavior without a separate product decision. Keep ownership provenance, role checks and layout lock intact.
 
 **Gate status:** BLOCKED pending deterministic browser/component evidence, disposable Cloudflare-compatible D1 lifecycle evidence and E5 Telegram Android WebView/TalkBack transcripts. This section authorizes no application, layout, API, Worker, database or ownership implementation.
+
+## 8.46 Achievement reward lifecycle gate
+
+See [ACCESSIBILITY_ACHIEVEMENT_REWARD_RULES_AND_DELIVERY_AUDIT.md](./ACCESSIBILITY_ACHIEVEMENT_REWARD_RULES_AND_DELIVERY_AUDIT.md) for the source-level journey map from progress metrics through evaluation, city inventory grant, award ledger, notification and replay.
+
+Preserve the intentional dual acquisition rule: achievement-enabled visuals can be earned **or purchased** through the existing catalog. This is a product rule, not a bug and not a proposed change.
+
+Before any future lifecycle refactor, E3/E4 isolated QA should cover concurrent evaluator replay, criteria edits after award, disable/soft-delete/reactivation, territory deletion/history retention and notification failure/retry. These are coverage candidates only. No change to award criteria, economy, purchase availability, notification policy or database schema is authorized by this audit.
