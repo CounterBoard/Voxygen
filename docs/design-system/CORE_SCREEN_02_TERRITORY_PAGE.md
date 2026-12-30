@@ -5,7 +5,7 @@
 **Blueprint:** [VISUAL_UPGRADE_BLUEPRINT.md](./VISUAL_UPGRADE_BLUEPRINT.md).  
 **Core Screen 01:** [CORE_SCREEN_01_MAP_AND_TERRITORIES.md](./CORE_SCREEN_01_MAP_AND_TERRITORIES.md) и [CORE_SCREEN_01_RUNTIME_CONTRACT.md](./CORE_SCREEN_01_RUNTIME_CONTRACT.md).  
 **Визуальные источники:** [SCREENSHOT_EVIDENCE_AUDIT_2026-12-29.md](./SCREENSHOT_EVIDENCE_AUDIT_2026-12-29.md), кадры 14–19 архива `Screenshots.zip`.  
-**Детальная визуальная проработка:** [CORE_SCREEN_02_VISUAL_SPEC.md](./CORE_SCREEN_02_VISUAL_SPEC.md).
+**Детальная визуальная проработка:** [CORE_SCREEN_02_VISUAL_SPEC.md](./CORE_SCREEN_02_VISUAL_SPEC.md) и [CORE_SCREEN_02_COMPONENT_RECIPES.md](./CORE_SCREEN_02_COMPONENT_RECIPES.md).
 
 > Документ фиксирует существующий контракт и утверждённое ограничение: не менять структуру, порядок и расположение элементов интерфейса. Визуальная работа не разрешает изменение React, CSS, API, ролей, данных или пользовательских сценариев без отдельного согласования.
 
