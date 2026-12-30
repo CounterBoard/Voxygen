@@ -358,6 +358,7 @@ Gate 3 remains blocked until:
 - provide a deterministic deferred-task registry/drain barrier and wait for all registered work before D1/outbox assertions or fixture teardown; test both a context with `waitUntil` and the absent-context inline-await branch;
 - prove deferred profile work cannot reach Minecraft providers or mutate ownership/skin/achievement fixtures during baseline, and deferred screenshot work cannot reach Telegram or emit subscriber notifications outside the fake outbox;
 - prove purchase notifications cannot reach the banker or territory managers outside the fake outbox; passive baseline capture must not execute a purchase, and explicit synthetic purchase tests must assert the committed balance debit, inventory grant and spend journal separately from deferred delivery;
+- cover awaited-but-failure-tolerant nested effects separately from `waitUntil`: membership/manager transitions, territory creation, feedback, treasury operations, identity rekey, catalogue/inventory maintenance and map publishing must either be omitted from baseline or use synthetic fixtures with their complete D1/outbox effects asserted;
 - keep request-scoped deferred tasks distinct from the `scheduled` event: QA omits scheduled export/cron and tests each scheduled task independently.
 
 ## 8.7 Network origin and dynamic asset exit criteria
