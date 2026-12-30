@@ -190,6 +190,12 @@ The handler trace in QA-3 §7.4.3 distinguishes safe diagnostics from outbound h
 - global settings, FAQ and home-feature reads run initializers, so bootstrap them explicitly;
 - catalogue mutations may scan every approved territory and issue achievement notifications, so keep them out of baseline capture.
 
+## 4.5 City membership and visual-equipment isolation
+
+Do not allow baseline capture to trigger implicit marker repair through `GET /api/customization`. Seed valid city marker/equipment state before opening the visual catalogue in territory context.
+
+Membership changes must be opt-in synthetic scenarios. Their dependency boundary includes Telegram notifications/callback edits, recruitment cleanup, visual-equipment reconciliation and achievement evaluation. The local composition must fake or omit each dependency and record every attempted notification.
+
 ## 5. Capture orchestration
 
 A future runner should expose one explicit command that:
