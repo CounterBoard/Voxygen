@@ -181,3 +181,17 @@ Priority verification:
 - discount decrease operations cannot be blindly replayed because selected item IDs/prior values are not stored.
 
 Existing tests cover important atomic/replay contracts, but mocks and SQLite emulation do not establish live Cloudflare concurrency. Verify all candidates against authoritative synthetic ledger/balance state. Do not alter accounting, operation IDs, retry rules, storage, notifications, recovery or business behavior without explicit approval.
+
+## Additional candidate findings — gem economy and inventory ledger
+
+The source-level movement map and policy questions are documented in [ACCESSIBILITY_GEM_ECONOMY_AND_INVENTORY_LEDGER_AUDIT.md](./ACCESSIBILITY_GEM_ECONOMY_AND_INVENTORY_LEDGER_AUDIT.md).
+
+- **A11Y-ECON-01 — P1:** balance, banker, purchase-spend and inventory records are split across purpose-specific journals; there is no single reconciled account statement.
+- **A11Y-ECON-02 — P1:** achievement \`gems\` progress sums territory-attributed visual purchase spend only; banker adjustments, transfers and withdrawals do not contribute, and unattributed personal purchases are omitted.
+- **A11Y-ECON-03 — P1 / policy decision:** account cleanup deletes a user's \`gem_spend_log\` rows, which can reduce territory achievement progress; decide whether historical contribution should persist under the approved deletion policy.
+- **A11Y-ECON-04 — P1:** Telegram withdrawal commits an internal debit and sends a best-effort banker notice, but the reviewed flow has no external payout settlement confirmation.
+- **A11Y-ECON-05 — P2:** banker credit/debit changes one target balance per update; a separately issued debit and credit are not an atomic two-account transfer.
+- **A11Y-ECON-06 — P2:** main-inspector inventory grants/removals and item deactivation do not move gems; the reviewed removal handlers do not issue refunds.
+- **A11Y-ECON-07 — P2:** achievement inventory and award-history writes are separate statements; recheck repairs inventory, while notification delivery is best-effort.
+
+Verify with disposable D1 and synthetic actors. These are source-confirmed behaviors or policy questions, not runtime-confirmed defects. Do not alter the economy, retention rules, inventory, account deletion, UI or business behavior without explicit approval.
