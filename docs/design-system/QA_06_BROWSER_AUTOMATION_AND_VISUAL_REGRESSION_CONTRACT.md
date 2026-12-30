@@ -635,3 +635,16 @@ E4 must resolve overlapping full/lite requests in both orders; switch account sc
 Record request versions, account/territory scope, response ordering, visible loading/error state and final authoritative fixture. Client abort/generation invalidation does not establish server rollback. E5 repeats representative races in Telegram Android WebView with TalkBack, background/foreground and network interruption.
 
 Source candidates are not runtime-confirmed defects. Preserve request scheduling, cache semantics, loading/error UI, optimistic behavior, API contracts, queues, layout and business behavior pending explicit approval. Gate remains BLOCKED until E4/E5 evidence is recorded.
+
+
+## 36. Financial writes, idempotency and balance recovery
+
+See [ACCESSIBILITY_FINANCIAL_WRITES_IDEMPOTENCY_AND_BALANCE_RECOVERY_AUDIT.md](./ACCESSIBILITY_FINANCIAL_WRITES_IDEMPOTENCY_AND_BALANCE_RECOVERY_AUDIT.md) for source evidence, existing tests and the E4/E5 matrix.
+
+The bounded review covers treasury transfer batches, browser operation-token storage, visual purchase debit/inventory/spend-journal atomicity, Telegram banker ledger, Telegram withdrawal update IDs, discount operation batches and the SELECT-only recovery pack.
+
+E4 must prove commit/response-loss retry with the same operation key; key reuse mismatch; memory-only storage fallback across WebView restart; simultaneous same-item purchase and competing balance debits; purchase commit followed by catalog GET failure; banker crash before/after atomic ledger commit; withdrawal replay; discount replay; and agreement between balances, ledgers, inventory and spend journal.
+
+The existing SQLite recovery integration harness is useful but does not reproduce Cloudflare D1 runtime or live concurrency. The recovery SQL is read-only triage; never replay or rewrite a processing row from age alone. E5 must verify storage availability, WebView relaunch, balance recovery and TalkBack outcomes.
+
+Source candidates are not runtime-confirmed defects. Preserve accounting, IDs, retries, storage policy, purchase semantics, notifications, recovery procedures and UI geometry until separately approved remediation. Gate remains BLOCKED pending E4/E5 evidence.
