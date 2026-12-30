@@ -228,6 +228,19 @@ The checked `index.html` contains the Telegram bootstrap script but no Content-S
 
 Worker-side providers are Telegram Bot API/file hosts, GeyserMC, Minecraft Services/Mojang/session server, PlayerDB, Ashcon, MCProfiles and GitHub API/release assets. The legacy map reader fetches a D1-stored URL with redirects followed; QA must never call this production reader, and any future local adapter must validate both the initial origin and redirect chain. Worker egress requires its own default-deny control; browser interception is insufficient.
 
+## 3.8 Existing test coverage does not establish egress isolation
+
+Current tests verify feature-level request contracts, not safe QA networking:
+
+- `tests/telegram-api.test.js` stubs global fetch and verifies requests target the Telegram API; it does not provide a Worker-wide denylist or local outbox.
+- `tests/user-skin-service.test.js` stubs global fetch for provider fallback tests; it does not prove that other code paths cannot reach those providers.
+- `tests/world-map-read-service.test.js` explicitly expects `redirect: "follow"` and reads URLs supplied by D1. This preserves current production behavior; QA must bypass this reader and use a local map fixture adapter.
+- `tests/frontend-static-assets.test.js` explicitly preserves Google Fonts loading; no local-font or browser-origin denylist test is present.
+- Existing map UI/loader and screenshot media tests do not prove dynamic URL validation or Worker-wide egress denial.
+- Root package scripts and CI currently provide Node tests and Vite build, not a browser request interception runner, CSP validation or runtime network proof.
+
+These are coverage gaps for the future QA harness, not reasons to weaken or rewrite production tests. Add distinct QA-only boundary tests for browser exact-origin allowlisting, Worker default-deny egress, redirect rejection, dynamic media URL validation and absence of production origins in the QA build.
+
 ## 4. Local serving model
 
 Preferred model:
