@@ -725,6 +725,25 @@ QA requirements:
 - Treat a timeout as an operation boundary, not a rollback guarantee. Assert D1 state and captured external-effect intents independently.
 - Keep the scheduled entrypoint out of the QA Worker; invoke reminder delivery only through an explicitly isolated synthetic scheduler test.
 
+### 7.4.9 Existing test coverage for asynchronous boundaries
+
+The current tests provide useful but uneven evidence:
+- tests/territory-screenshots-service.test.js collects the screenshot notification promise through a fake waitUntil callback and explicitly awaits the captured task.
+- tests/customization-purchase-service.test.js does the same for purchase notification delivery and verifies the purchase response can return before the deferred task is drained.
+- tests/user-profile-service.test.js checks the two profile waitUntil source expressions using source-text assertions; it does not execute the profile handler with a task collector and does not prove the no-context inline-await branch.
+- tests/api-router.test.js exercises route dispatch but does not assert that the original execution context is forwarded to exactly the three intended handlers.
+- tests/scheduler.test.js verifies sequential task order and first-error propagation for the scheduled handler.
+- tests/world-map-upload-ui.test.js checks source tokens for the XHR upload and persisted publication workflow; it does not execute an XMLHttpRequest mock, fake clock, upload progress, timeout/abort, polling deadline or resume flow.
+- tests/user-settings-loading-ui.test.js asserts 15-second polling, 60-second profile refresh and timer cleanup through source-text checks; it does not provide browser-level deterministic-clock evidence.
+
+Required future tests (separate QA-only scope):
+1. Router integration tests must prove context forwarding for /api/me, /api/screenshots and /api/customization/purchase, and prove no accidental context propagation to unrelated handlers.
+2. Execute both waitUntil-collector and no-context inline-await branches for all three routes; drain captured tasks before D1/outbox assertions and teardown.
+3. Exercise map XHR and publication polling with a fake XMLHttpRequest, fake clock, local manifest and local preview; verify progress, timeout, abort, retry/resume and cleanup.
+4. Use browser-level tests for timer cleanup and polling behavior; source-text assertions remain supplementary.
+
+These are coverage gaps, not permission to change production behavior or rewrite existing tests to fit a proposed QA runtime.
+
 ## 14. Current status
 
 - external-call inventory: **targeted runtime source sweep completed** across frontend source, HTML/CSS, all 71 tracked bot/src JavaScript/TypeScript files for asynchronous patterns, and the principal Worker/service modules; fixed origins, provider families, dynamic URL sinks and the async lifecycle findings are recorded in §7.6 and §7.4.7. A repository-wide audit of all 453 tracked files, generated bundles, transitive dependencies and live browser/Worker traces remains outstanding;
