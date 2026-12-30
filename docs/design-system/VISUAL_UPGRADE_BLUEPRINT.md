@@ -11,6 +11,7 @@
 **Core Screen 03:** [CORE_SCREEN_03_PROFILE.md](./CORE_SCREEN_03_PROFILE.md) и [CORE_SCREEN_03_PROFILE_ADMIN_AUDIT.md](./CORE_SCREEN_03_PROFILE_ADMIN_AUDIT.md) и [CORE_SCREEN_03_VISUAL_SPEC.md](./CORE_SCREEN_03_VISUAL_SPEC.md) — аудит профиля и визуальная спецификация без изменения компоновки.
 **Core Screen 04:** [CORE_SCREEN_04_VISUAL_INVENTORY.md](./CORE_SCREEN_04_VISUAL_INVENTORY.md) и [CORE_SCREEN_04_VISUAL_INVENTORY_VISUAL_SPEC.md](./CORE_SCREEN_04_VISUAL_INVENTORY_VISUAL_SPEC.md) — аудит и визуальная спецификация Visual / инвентаря визуала.
 **Core Screen 05:** [CORE_SCREEN_05_EVENTS.md](./CORE_SCREEN_05_EVENTS.md) и [CORE_SCREEN_05_EVENTS_VISUAL_SPEC.md](./CORE_SCREEN_05_EVENTS_VISUAL_SPEC.md) — аудит и визуальная спецификация Events.
+**Cross-screen consistency:** [CROSS_SCREEN_VISUAL_CONSISTENCY_AUDIT.md](./CROSS_SCREEN_VISUAL_CONSISTENCY_AUDIT.md) — сводный аудит визуальной согласованности Core Screens 01–05.
 
 > **Главный принцип:** улучшать интерфейс Voxygen доказательными, проверяемыми шагами. Сохранять работающие сценарии и визуальную идентичность. Не унифицировать специализированные экраны только ради внешнего единообразия.
 
