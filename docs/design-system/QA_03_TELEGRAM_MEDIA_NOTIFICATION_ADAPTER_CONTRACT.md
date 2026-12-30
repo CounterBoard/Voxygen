@@ -196,7 +196,7 @@ Policy terms:
 | `POST /api/city/additional-info` | `saveCityAdditionalInfo` | Territory metadata D1 write | LOCAL WRITE; synthetic territory only |
 | `POST /api/me` | `getMe` | Auth/profile initialization; may touch user/account rows | LOCAL WRITE semantics; synthetic signed initData only |
 | `POST /api/profile/claim` | `claimNickname` | Profile claim D1 write | LOCAL WRITE; synthetic actor only |
-| `GET /api/admin/users` | `listManagedUsers` | Privileged account-directory read | LOCAL READ after role fixture; synthetic rows only |
+| `GET /api/admin/users` | `listManagedUsers` | Privileged account list + owner repair + directory sync + legacy removed-account purge; delayed owner binding may award achievement and notify via Telegram | ADAPTER / EXCLUDE from baseline; synthetic repair harness + fake outbox only |
 | `POST /api/admin/users` | `addManagedUser` | Account-management D1 write | LOCAL WRITE; synthetic identities only |
 | `POST /api/admin/users/update/:id` | `updateManagedUser` | Account-management D1 write | LOCAL WRITE; synthetic identities only |
 | `POST /api/admin/users/delete/:id` | `deleteManagedUser` | Account-management/deletion workflow | DENY BY DEFAULT; account lifecycle is out of visual-QA scope |
