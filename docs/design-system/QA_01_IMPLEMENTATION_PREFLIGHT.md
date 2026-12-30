@@ -8,7 +8,7 @@
 
 > This document records the source snapshot and the conditions required before the QA-1 implementation PR. It does not change application code or approve a rebase, merge, PR retargeting, or production configuration change.
 
- > Historical evidence sections are retained below. The current branch/source outcome is in §§1, 7, 10 and 13; the original failed run and three-way merge evidence remain in §§8, 9 and 11.
+> Historical evidence sections are retained below. The current branch/source outcome is in §§1, 7, 10 and 13; the original failed run and three-way merge evidence remain in §§8, 9 and 11.
 
 ## 1. Executive result
 
@@ -177,7 +177,7 @@ Do not start or continue QA-1 implementation if:
 | PR #284 CI | Passed tests, frontend build, Worker syntax and Worker dry-run |
 | PR #285 stacked dependency | Complete; clean against PR #284, Draft retained |
 | Stage 0 branch/source reconciliation | **PASSED** |
-| Full Stage 0 readiness | **BLOCKED** pending local-only command path, disposable D1 proof, touched-file threat model and rollback plan |
+| Full Stage 0 readiness | **BLOCKED** pending local-only command path, disposable-D1 proof, and implementation-time review of the documented threat/rollback plan against the final topology |
 | QA-1 implementation authorized | **No** |
 
 The branch synchronization blocker is cleared. Do not treat this as approval to implement QA-1 or alter application code. The local runtime must still be proven to use only an explicitly configured local endpoint pair and disposable local D1, with no production fallback, cron or external side effects.
@@ -344,7 +344,7 @@ No endpoint call sites, request methods, headers, payloads, response handling or
 
 - The only checked-in `bot/wrangler.toml` targets production D1 and declares a one-minute cron. A dedicated local QA config is still a proposal, not an implemented or tested runtime.
 - The current world schema is v47; QA-2's source inventory was refreshed separately to the current migration and initializer hashes. Local D1 bootstrap remains unimplemented.
-- A final command-path threat model, touched-file list and rollback plan must precede any QA implementation PR.
+- A preliminary touched-file list, threat model and rollback plan are documented in §14; they must be reconciled with the final QA-2/QA-5 ports and command path before implementation.
 - No QA runtime, endpoint override, dependency, Worker config, D1 resource, workflow or application code was changed by this revalidation.
 
 **Result:** branch/source reconciliation is complete; full Stage 0 implementation readiness and QA-1 authorization remain blocked.
