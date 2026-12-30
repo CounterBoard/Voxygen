@@ -13,6 +13,8 @@ Visual Regression Baseline требует E3 runtime screenshots, E4 DOM measure
 
 **QA-1 frontend contract:** [QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md](./QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md) уточняет безопасный выбор production/local endpoint profiles, allowlist, fail-closed проверки и build/test matrix. Документ является предложением; runtime isolation не реализована.
 
+**QA-2 Worker/D1 contract:** [QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md](./QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md) defines a separate local Worker target, no scheduled export/cron, disposable D1 bootstrap from base schema plus current initializers, schema verification and reset/seed safety. It is a proposal only; no local runtime or database was created.
+
 ## 2. Подтверждённое исходное состояние
 
 | Область | Факт из репозитория | Последствие |
