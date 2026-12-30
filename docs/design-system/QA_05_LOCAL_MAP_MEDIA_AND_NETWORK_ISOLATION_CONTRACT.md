@@ -554,3 +554,37 @@ The repository tree has no tracked root `package-lock.json`, `npm-shrinkwrap.jso
 **Required generated-output follow-up:** inspect whether Vite emits a separate `lottie-web` chunk, whether it is preloaded or requested only on TGS rendering, the exact emitted font and asset URLs, and all CSS/JS URL references. Confirm that no external font stylesheet, Telegram bootstrap, CDN import or unexpected dependency runtime request survives in the isolated QA build. Retain the exact build output and browser request log as separate evidence. Source inspection does not prove runtime behavior of transitive dependencies or browser/platform injection.
 
 This section is documentation-only. It does not replace production font delivery, alter the HTML bootstrap, modify package versions, add a lockfile, or change application behavior. Gate 3 remains blocked until generated-output and isolated runtime evidence are available.
+
+## 3.17 Frontend source import graph and URL literal classification (30 December 2026)
+
+A second, file-by-file source pass was completed against commit `d66e37a7604c9538a5dc691fe326452c61b59203`. The recursive Git tree was complete (`truncated=false`, 543 entries). The pass covered all 27 tracked `src/**/*.js|jsx|ts|tsx` modules, five shared JavaScript modules, two build scripts, `vite.config.js`, root `package.json`, and `index.html`. This is a source inventory, not a runtime network proof.
+
+### 3.17.1 Resolved module classes
+
+- The frontend entry graph is rooted at `src/main.jsx` and `src/App.jsx`; application-local imports resolve to source modules under `src/` and `shared/`, plus the single bundled raster `src/assets/gem-icon.png`.
+- Direct package imports in the frontend are `react`, `react-dom/client`, and `lucide-react`. `lottie-web` is the only literal dynamic import found; it is loaded by `src/features/territory-awards/TelegramSticker.jsx` when rendering TGS sticker content.
+- The root package manifest declares `react ^18.3.1`, `react-dom ^18.3.1`, `lucide-react ^0.383.0`, `lottie-web ^5.13.0`; dev dependencies are `@vitejs/plugin-react ^4.3.1` and `vite ^6.0.0`. These ranges are not a resolved lockfile graph.
+- The five shared modules contain no third-party imports or literal remote resource loads. Build scripts use Node built-ins and the shared theme catalog. `vite.config.js` imports Vite and the React plugin only.
+- No additional literal dynamic import, `require()`, CSS `@import`, CSS `url()`, or `@font-face` was found in the reviewed frontend/shared/build source set beyond the previously classified resources.
+
+### 3.17.2 URL literals are not all network requests
+
+| Source occurrence | Classification | QA treatment |
+|---|---|---|
+| `src/config/api.js`: production API and map-assets origins | Active API/resource destinations used by frontend request helpers | Replace with explicit local QA endpoints in the isolated runtime; deny production origins. |
+| `index.html`: Telegram WebApp bootstrap script | Active external browser script load | Replace with a local deterministic shim in QA. |
+| `src/App.jsx`: Google Fonts preconnect and stylesheet | Active external font requests; font stylesheet may lead to `fonts.gstatic.com` font fetches | Use pinned local font files and verify browser logs. |
+| `src/App.jsx`: `https://t.me/` assembled for an anchor | User-initiated external navigation, not a passive resource import | Keep navigation separate from resource allowlisting; test click/open behavior and prevent unintended automatic navigation in baseline. |
+| `MainInspectorAwardManager.jsx`: `https://t.me/addemoji/НазваниеНабора` | Input placeholder/example text, not an automatic fetch or navigation | No network request solely from rendering the placeholder. Treat any submitted value through the existing API contract; do not infer server behavior from this string. |
+| `App.jsx` and `shared/customization-visuals.js`: `http://www.w3.org/2000/svg` in inline SVG/data-URI markup | XML namespace identifier, not a remote resource fetch | Keep as inert markup; do not count as external egress. |
+| `App.jsx`: `voxygen-bot.your-subdomain.workers.dev` | Commented configuration example | Inert source comment; not an active destination. |
+
+The only direct dynamic package import in the scanned frontend is `lottie-web`. This does not establish whether Vite emits a separate chunk, preloads it, or loads it only after a TGS sticker is encountered; only the generated build and runtime request log can establish that. Likewise, a source import of `lucide-react` does not imply a browser request to a CDN: it is an npm dependency expected to be part of the application bundle, subject to build-output verification.
+
+### 3.17.3 Coverage limits and evidence boundary
+
+The scan is complete for the enumerated tracked source-file set at the pinned commit, but it does not inspect generated `dist/` output, dependency package contents after installation, transitive runtime behavior, browser extensions, Telegram WebView injected resources, service-worker behavior outside the repository, or network activity produced by runtime data. There is no tracked npm lockfile, so exact transitive dependency versions cannot be asserted from this source snapshot. No claim is made that the source scan proves zero external runtime requests.
+
+**Gate 3 follow-up remains:** produce and retain a pinned isolated build; enumerate all emitted chunks/assets and module preloads; inspect generated CSS/JS URL references; capture request initiator, original URL, redirects and final URL for initial load and TGS rendering; and demonstrate that only the exact local origins and approved local fixture paths are contacted. Keep user-initiated Telegram links in a separate navigation test class.
+
+This update is documentation-only. No application, CSS, dependency, lockfile, build, Worker, API, database or production configuration was changed.
