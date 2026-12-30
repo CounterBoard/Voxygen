@@ -2,8 +2,9 @@
 
 **Дата проверки:** 30 декабря 2026  
 **Проверяемая ветка исходного Visual Canon:** `docs/voxygen-visual-canon`  
-**Проверяемый head PR #284:** `86c9a08432a89aed1398287ece5d12c30367796a`  
-**Статус:** preflight evidence only. QA-1 implementation is **BLOCKED** pending branch/source reconciliation and explicit implementation approval.
+**Reconciled head PR #284:** `1dcbdcced352003388ba60586bf01d7ee077267e`  
+**Code-bearing source baseline PR #285:** `e84c700f96be71b495021f10e9f9ebd9c147c420`  
+**Статус:** branch/source reconciliation complete; full Stage 0 and QA-1 runtime implementation remain **BLOCKED** pending local-only Worker/D1 isolation evidence and explicit implementation approval.
 
 > This document records the source snapshot and the conditions required before the QA-1 implementation PR. It does not change application code or approve a rebase, merge, PR retargeting, or production configuration change.
 
@@ -11,56 +12,29 @@
 
 ## 1. Executive result
 
-The endpoint boundary itself is small: production API and map-assets origins are currently centralized in `src/config/api.js`, and Vite has no proxy/endpoint override. Existing consumers import these constants and append API paths.
+The endpoint boundary remains small: production API and map-assets origins are centralized in `src/config/api.js`; Vite has no proxy or endpoint override. The current source inventory has been revalidated after the branch reconciliation.
 
-However, the implementation base is not currently safe to treat as up to date:
-- PR #284 is open, not merged, and not Draft.
-- PR #284 head is `86c9a08432a89aed1398287ece5d12c30367796a`.
-- PR #284 targets `main`; GitHub currently reports it as mergeable, but compare `main...86c9a08432a89aed1398287ece5d12c30367796a` reports **diverged**, 33 commits ahead and 464 behind.
-- The branch's `src/App.jsx` differs from current `main` (the main version includes account-generation-aware financial-operation token handling absent from the PR #284 branch snapshot).
-- PR #284 has a completed `build` check with conclusion `failure`; its PR description records two unit-test failures as pre-existing on main, but the latest head check itself is still failed. Do not mark CI green.
-- PR #285 remains stacked on PR #284 and is Draft. Do not retarget it or rewrite branch history as part of this preflight.
+- PR #284 is open, non-draft, clean against `main`; it is 34 commits ahead / 0 behind.
+- PR #284 workflow run [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) passed unit tests, frontend build, Worker syntax and Worker dry-run bundle.
+- PR #285 remains open Draft and cleanly stacked on PR #284; its documentation branch is 142 commits ahead / 0 behind at the latest repository check.
+- PR #285's workflow is not triggered by the current workflow filter because its base is a feature branch rather than `main`; no independent workflow result is claimed.
+- Endpoint consumer inventory has been revalidated: 20 `API_BASE` modules and 3 `MAP_ASSETS_BASE` modules.
+- The production Wrangler config still binds production D1 and declares a one-minute cron. It must not be used for local QA.
 
-**Gate 0 is therefore BLOCKED.** Before QA-1 implementation, the owner must decide how PR #284's branch will be reconciled with current main and review any overlapping source changes. This preflight does not choose or perform that operation.
+**Branch/source reconciliation is complete. Full Gate 0 is still blocked** until a dedicated local-only Worker/D1 command path, disposable-D1 bootstrap proof, touched-file threat model and rollback plan are completed. QA-1 runtime implementation and visual UI implementation are not authorized by this preflight.
 
-## 1.1. Revalidation against the latest repository state (30 Dec 2026, 15:38 UTC+3)
+## 1.1. Historical pre-reconciliation snapshot — 30 Dec 2026
 
-A fresh GitHub read confirms that no branch synchronization has occurred since the previous preflight:
+This section preserves the earlier evidence that triggered the branch synchronization work. It is not the current repository state.
 
-- Current main head: c30e7fcc17a1179e1c5b9c8bc6319f06ded3105f.
-- PR #284 head remains: 86c9a08432a89aed1398287ece5d12c30367796a.
-- Compare remains diverged: PR branch is 33 commits ahead and 464 behind; merge base is 7c82671d7ad3be99586068294179c7a7d4a101fc.
-- PR #284 remains open and non-draft. GitHub currently reports mergeable=true / mergeable_state=unstable; this metadata is not evidence that CI passes or that source-level changes are reconciled.
-- PR #285 remains open Draft, based on `docs/voxygen-visual-canon`; its current head at the latest refresh is `e4768e6dfb7ece85f8744a14f0f7e2fc3f35e49e`. Its stacked relationship is unchanged.
+At that time:
+- `main` was `c30e7fcc17a1179e1c5b9c8bc6319f06ded3105f`;
+- PR #284 head was `86c9a08432a89aed1398287ece5d12c30367796a`, 33 commits ahead / 464 behind;
+- four source files differed between main and PR #284 and required three-way review;
+- the old PR #284 workflow run #52543823078 failed two stale UI source-contract assertions;
+- PR #285 was stacked on the unreconciled PR #284 branch.
 
-### Confirmed overlapping source files
-
-The following four files were fetched independently from current main and the PR #284 head. All four have different blob SHAs and different contents:
-
-| File | Current main blob | PR #284 blob |
-|---|---|---|
-| src/App.jsx | f92deec09c14ed274e9ee5a40a0e9fe1151bc32d | 52fae1653ae18d82d7261db540a038d81ce8d4c9 |
-| src/features/customization/CustomizationScreen.jsx | 4b3b37c6f603090e5f86dc4ed9cebe08da2755bf | 03c0b266cf890da2dbfab605e8ea5e94f855c579 |
-| src/features/territory-details/TerritoryFeedbackPanel.jsx | 44af7e01cd6c2c34614c5dcb49a6e363f67ff032 | 02cbd8dbe0a1a2ed1a905de6861b056b18ec5010 |
-| src/features/territory-details/TerritoryScreenshotsPanel.jsx | 065fa4886750f018fd4591555f9c5800303e1acc | 4a9aea61e4c172ab8c2a0c1ca7df860871193ccc |
-
-These are confirmed content overlaps, not necessarily textual merge conflicts. They require a three-way review against the merge base. Do not resolve them by wholesale choosing either side. Preserve PR accessibility additions while retaining unrelated newer main-branch behavior.
-
-### Review of the PR #284 source patch
-
-The exact PR patch for each of the four overlapping files was inspected. The changes to preserve when reconciling against current main are narrowly scoped:
-
-- App.jsx: accessible name for screenshot-open action; visible label association for the shared switch via useId/aria-labelledby; bottom navigation landmark and aria-current.
-- CustomizationScreen.jsx: persistent aria-label values for the three visual editor fields in both edit and create forms.
-- TerritoryFeedbackPanel.jsx: accessible name for reply input and send action; 44px send target with a 32px visible icon surface; vertical alignment adjustment.
-- TerritoryScreenshotsPanel.jsx: accessible delete name and 44px hit target with a compact 24px visible icon surface.
-- tests/visual-accessibility-ui.test.js: source-contract tests covering the above accessibility behavior.
-
-The changes shown in the PR patch do not intentionally alter API calls, payloads, permissions, role checks, data models, or user workflows. The reply send button's hit area and row alignment are the only visible geometry adjustments; preserve the intended 44px target and compact visual control. The shared switch's useId call is consistent with the existing App.jsx useId usage in ProfileDisclosure, but must still be checked in the reconciled import/runtime context.
-
-**Recommended reconciliation rule:** take current main as the base for the four source files, then reapply only the accessibility additions listed above, preserving any newer main behavior. Keep the PR test file and run it alongside the full existing test suite. This is a source-level resolution plan, not a performed merge or an authorization to change unrelated UI geometry.
-
-The latest branch comparison and file reads do not provide a safe way to perform the merge in this session. No refs were moved and no merge commit was fabricated.
+The source review, actual two-parent merge commits, post-merge CI result and refreshed branch metadata are recorded in §§10–13 below.
 
 ## 2. Verified endpoint baseline at PR #284 head
 
