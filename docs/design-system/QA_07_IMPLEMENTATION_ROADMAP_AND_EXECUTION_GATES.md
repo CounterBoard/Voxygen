@@ -360,6 +360,9 @@ Gate 3 remains blocked until:
 - prove purchase notifications cannot reach the banker or territory managers outside the fake outbox; passive baseline capture must not execute a purchase, and explicit synthetic purchase tests must assert the committed balance debit, inventory grant and spend journal separately from deferred delivery;
 - cover awaited-but-failure-tolerant nested effects separately from `waitUntil`: membership/manager transitions, territory creation, feedback, treasury operations, identity rekey, catalogue/inventory maintenance and map publishing must either be omitted from baseline or use synthetic fixtures with their complete D1/outbox effects asserted;
 - keep request-scoped deferred tasks distinct from the `scheduled` event: QA omits scheduled export/cron and tests each scheduled task independently.
+- record the 30 December 2026 async-pattern sweep of all 71 tracked `bot/src` JS/TS files in QA-3 §7.4.7: no additional direct `waitUntil` sites, timer APIs or browser-style event transport APIs were found; the three known request-context handoffs remain the only direct matches in that source snapshot;
+- treat this as a bounded static pattern result, not semantic proof: aliased/dynamic APIs, callbacks, dependencies, generated code and source outside `bot/src` still require composition review and runtime task/egress controls;
+- verify the production lifecycle separately: Worker exports `fetch` and `scheduled`, and `bot/wrangler.toml` declares a one-minute cron; QA must export fetch only and use a local config with no cron.
 
 ## 8.7 Network origin and dynamic asset exit criteria
 
