@@ -603,3 +603,10 @@ A focused follow-up traced the actual TGS response and browser rendering path:
 **QA acceptance:** use a local TGS fixture that passes the production validator and a negative fixture with `assets[].p` / `assets[].u`; record the API request, dynamic chunk request, renderer completion/failure, and all browser resource requests. Assert that no Lottie asset/image request is emitted and that no Telegram request is attempted by the QA Worker. Keep this separate from production behavior changes.
 
 **Evidence boundary:** source inspection confirms the conditional import and explicit external asset-field rejection. It does not prove that every possible TGS JSON feature is inert, that the installed Lottie package has no other runtime behavior, or that the emitted chunk has no external references. Generated-output and browser-runtime evidence remain mandatory; Gate 3/5 stays blocked.
+
+
+## 3.19 Isolated build execution environment (30 December 2026)
+
+An attempt was made to obtain the exact PR head `0f9f91adc0bfeb090cb9e098729ea7363622d0c1` into a temporary local directory for a non-mutating build-output review. The execution environment reports Node `v22.16.0`, npm `10.9.2` and Git `2.47.3`, but DNS resolution for `github.com` failed during the Git clone (`Could not resolve host: github.com`). No repository checkout was obtained, no dependency installation was run, and no Vite build was executed. No project files or remote branches were modified by this attempt.
+
+This is an environment/access limitation, not a source or build failure. The generated-output review remains unperformed. A future run needs an approved environment that can obtain the pinned commit and dependencies, with dependency resolution captured separately because the repository has no tracked lockfile. Do not treat this attempt as Gate 3 evidence or as a failed application build.
