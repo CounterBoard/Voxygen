@@ -115,8 +115,8 @@ Required lifecycle:
 1. Create a fresh local D1 state directory or a uniquely named disposable local database.
 2. Confirm that the runtime is using local D1 mode and that no remote binding is configured.
 3. Apply the base schema from `bot/schema.sql`.
-4. Start the local Worker with the QA-only entrypoint/config.
-5. Run the current initialization coordinator against the local `env`.
+4. Run the current initialization coordinator through a dedicated local bootstrap harness bound only to the disposable local D1. Do not start a browser-facing QA Worker yet: its runnable entrypoint depends on the QA-3 composition seam.
+5. After QA-3 provides the explicit local composition, start the QA Worker with the QA-only entrypoint/config and verify its D1 binding again.
 6. Verify schema structure, indexes, triggers and version rows.
 7. Seed synthetic fixture packs only after successful initialization and verification.
 8. Run the capture or test.
@@ -311,12 +311,13 @@ The implementation must prove that:
 
 Recommended small PR sequence:
 
-### QA-2A — Dedicated local Worker configuration
+### QA-2A — Dedicated local Worker/D1 configuration
 - add the isolated Wrangler config with a disposable local D1 binding and no cron;
+- add a local-only bootstrap/verifier harness that targets only the disposable D1;
 - define the future QA entrypoint location, but do not wire it to the production Worker fetch export;
-- complete the executable QA entrypoint only after the QA-3 shared composition seam is available;
+- complete the executable browser-facing QA entrypoint only after the QA-3 shared composition seam is available;
 - no production config changes;
-- tests verify local binding, absence of cron and absence of scheduled export.
+- tests verify local binding, absence of cron and absence of scheduled export once the QA-3 entrypoint exists.
 
 ### QA-2B — Disposable D1 bootstrap and verifier
 - add deterministic local bootstrap/reset orchestration;
@@ -334,8 +335,8 @@ These PRs must remain independent from UI implementation. They must not alter pr
 ## 13. Completion criteria and current status
 
 QA-2 is complete only after code and execution evidence prove:
-- the QA Worker runs with a dedicated local config;
-- no production D1 ID or remote binding is reachable;
+- the local D1 bootstrap/verifier runs with a dedicated local config and no production D1 ID or remote binding;
+- after QA-3 composition is available, the QA Worker runs with a dedicated local config;
 - the QA entrypoint does not register scheduled execution and is composed from explicit local adapters through the QA-3 seam, without importing or wrapping the production Telegram transport;
 - a clean local DB can be bootstrapped from base schema plus current initializers;
 - schema verification passes;
@@ -345,7 +346,7 @@ QA-2 is complete only after code and execution evidence prove:
 
 Current status:
 - dedicated local Worker config: **not implemented**;
-- QA-only Worker entrypoint: **not implemented**;
+- QA-only Worker entrypoint: **not implemented** (blocked on QA-3 composition seam);
 - local D1 bootstrap/reset: **not implemented**;
 - schema verifier: **not implemented**;
 - fixture seed runner: **not implemented**;
