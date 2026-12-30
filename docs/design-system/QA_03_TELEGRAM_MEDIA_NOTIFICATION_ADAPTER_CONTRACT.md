@@ -458,6 +458,21 @@ An `await operation().catch(logError)` chain is failure-tolerant, but it is not 
 
 The three `waitUntil` call sites above are confirmed in the inspected source paths; this subsection is not a claim that the repository-wide async/deferred-work inventory is complete. Continue searching for queues, callbacks, unawaited promises and indirect task creation before Gate 3.
 
+### 7.4.7 Repository-wide async-pattern sweep of Worker source
+
+**Snapshot:** all 71 tracked JavaScript/TypeScript source files under `bot/src` on `main` were enumerated from the recursive Git tree and fetched by their exact blob SHAs on 30 December 2026. A source-pattern pass covered `waitUntil`, timer APIs (`setTimeout`, `setInterval`), `queueMicrotask`, `requestAnimationFrame`, Promise chaining (`.then`, `.catch`, `.finally`), Promise combinators (`all`, `allSettled`, `race`, `any`), `new Promise`, and obvious `void` async-call forms. Relevant matches were then checked against the service call paths described above.
+
+**Results for this exact 71-file snapshot:**
+- Three direct request-context handoffs were found, all in the already documented routes: `POST /api/me`, `POST /api/screenshots` and `POST /api/customization/purchase`. No additional `ctx.waitUntil` call was found in the other `bot/src` files.
+- No `setTimeout`, `setInterval`, `queueMicrotask` or `requestAnimationFrame` use was found in `bot/src`.
+- No direct `XMLHttpRequest`, `WebSocket`, `EventSource` or `sendBeacon` use was found in `bot/src`.
+- Promise-chain and combinator matches include initializer-promise caches, awaited `.catch()` maintenance/notification paths, awaited `Promise.all` reads/writes, and the GitHub publishing `Promise.all` / `Promise.allSettled` operations. The inspected matches are not additional detached-task registrations.
+- The production Worker exposes both `fetch` and `scheduled`. `bot/wrangler.toml` declares cron `* * * * *`; `scheduler.js` awaits its five task groups sequentially: event reminders, expired-event purge, manager-change expiry, storage lifecycle cleanup and pending-invite notification delivery. This is a separate scheduled lifecycle, not request-scoped deferred work.
+
+**Interpretation and limits:** this is a repository-wide *pattern sweep within the 71 `bot/src` source files*, not a proof of semantic completeness. Static patterns can miss aliased APIs, dynamically constructed calls, callback-driven work, library internals, generated code and source outside `bot/src`. The awaited Promise matches were reviewed for the relevant service paths, but this does not certify every possible indirect call path. The Worker composition and scheduler entrypoints were inspected directly. Re-run the sweep against the exact implementation commit before QA runtime work and retain runtime egress/task-drain tests as mandatory evidence.
+
+**QA consequence:** the known deferred-task registry currently needs three request producers, while the scheduled lifecycle must be excluded from the QA Worker export and cron configuration. Do not equate this bounded scan with permission to enable any production handler; the route allowlist, awaited side-effect capture, Worker egress denial and deterministic task drain remain required.
+
 ### 7.5 Remaining trace work
 
 The sweep confirms that Telegram is not the only outbound boundary. Before implementation, finish a repository-wide search across all production source, styles, HTML, configuration and build assets for:
