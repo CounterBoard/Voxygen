@@ -278,3 +278,15 @@ The latest observed `main` Validate Voxygen workflow run remains successful (run
 **Not passed.** PR #284 has not yet been updated with current `main`; its source head remains the same old commit. The three-way review narrows the source reconciliation risk but does not replace a real merge and post-merge validation. PR #285 also currently reports `dirty` against its stacked base and is two commits behind that base according to the compare endpoint.
 
 Do not rebase, force-push, retarget PR #285, or bypass the stacked dependency. First update PR #284 by a normal base-into-head merge using GitHub's branch-update UI or ordinary Git. Then re-fetch both PRs, inspect PR #284's actual merge result, rerun tests/build, and only then reconcile PR #285's base relationship through a normal merge if required and reviewed.
+
+
+## 11. CI log-level confirmation — PR #284 run #52543823078
+
+The workflow job log was fetched for job `162568209894` (job `build`). It confirms the failure is confined to the `Run unit tests` step:
+
+- Node test summary: 933 tests, 931 passed, 2 failed; exit code 1.
+- The failing modal contract is test `736`, declared at `tests/theme-ui-contract.test.js:422`; the failing assertion is at line 446. Its failure is the old 15px top-inset expectation.
+- The failing profile-settings contract is test `841`, declared at `tests/user-settings-loading-ui.test.js:99`; its failure is the exact inline-style source-string assertion at line 135: `flex:'0 0 auto',display:'flex',alignItems:'center'`.
+- The build, Worker syntax and Worker dry-run steps were skipped because the unit-test step failed; this run therefore supplies no build or Worker validation result for the PR head.
+
+This log-level evidence agrees with §8: the two assertions are stale relative to the newer `main` snapshot, and neither failing test file is changed by PR #284. It does not justify changing application geometry, CSS, DOM structure or test expectations in the PR branch. The appropriate next validation remains a real base-into-head branch update followed by a fresh full workflow run.
