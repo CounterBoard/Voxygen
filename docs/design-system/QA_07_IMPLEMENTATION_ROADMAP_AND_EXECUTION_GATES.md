@@ -60,7 +60,7 @@ Work:
 - verify current package manager, lockfile, Node and Wrangler versions;
 - refresh source hashes for every touched file;
 - review exact Wrangler local D1 capabilities and current migration/initializer behavior;
-- produce a touched-file list, threat model and rollback plan before coding.
+- keep the preliminary touched-file boundary, threat model and rollback plan in §14 of the QA-1 preflight current, then reconcile them against the final QA-2/QA-5 ports and command path during implementation review before coding.
 
 **Gate 0:** source snapshot and PR dependency are current; scope and ownership are explicit; no production resource is in the proposed command path. If #284 is still stacked/unmerged, do not rewrite #285 base or history as a shortcut.
 
@@ -300,4 +300,4 @@ The current QA-1 preflight is recorded in [QA_01_IMPLEMENTATION_PREFLIGHT.md](./
 
 **Branch/source reconciliation subgate: PASSED.** PR #284 now contains current `main` (34 ahead / 0 behind) and its validation workflow passed. PR #285 is cleanly stacked on the updated PR #284 branch (no commits behind); both branch updates used normal two-parent merge commits, without rebase, force-push or PR retargeting.
 
-**Full Gate 0: BLOCKED.** The current production Wrangler config still binds production D1 and declares a cron; no isolated local QA Worker/D1 command path is implemented or verified. The final touched-file list, command-path threat model and rollback plan must also be completed before implementation. Do not start QA-1 runtime implementation or any visual UI implementation until these conditions and the remaining QA gates are satisfied.
+**Full Gate 0: BLOCKED.** The current production Wrangler config still binds production D1 and declares a cron; no isolated local QA Worker/D1 command path is implemented or verified, and disposable-D1 bootstrap safety has not been proven. The QA-1 preflight already documents a preliminary touched-file boundary, threat model and rollback plan; these still require implementation-time reconciliation against the final QA-2/QA-5 ports and command path. Do not start QA-1 runtime implementation or any visual UI implementation until the local-only path and disposable-D1 proof exist, the preflight is reconciled, and the remaining QA gates are satisfied.
