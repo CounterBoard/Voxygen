@@ -622,3 +622,16 @@ E4 must delay and fail close-triggered settings saves; exercise add-territory fa
 E5 repeats these journeys in Telegram Android WebView with TalkBack, keyboard open, background/foreground, network loss and WebView relaunch. Capture request timeline, final synthetic server state, localStorage publication marker and user-visible recovery.
 
 Source candidates are not runtime-confirmed defects. Preserve current close/navigation semantics, draft policy, upload protocol, idempotency, APIs and geometry until separately approved remediation. Gate remains BLOCKED pending E4/E5 evidence.
+
+
+## 35. Concurrent requests and state consistency
+
+See [ACCESSIBILITY_CONCURRENT_REQUESTS_AND_STATE_CONSISTENCY_AUDIT.md](./ACCESSIBILITY_CONCURRENT_REQUESTS_AND_STATE_CONSISTENCY_AUDIT.md) for source evidence and the E4/E5 matrix.
+
+The bounded review covers territory single-flight/generation refresh, profile/settings/event request versions and aborts, world-map generation, customization full/lite reads and optimistic reordering, territory-detail ref cache, feedback read-after-write and serialized inventory mutations.
+
+E4 must resolve overlapping full/lite requests in both orders; switch account scope while reads are pending; reorder items/tags with reversed response order; switch territory while detail A/B requests resolve out of order; change Telegram identity during a slow summary request; interleave feedback writes and follow-up reads; and fail a middle inventory queue operation while changing territory.
+
+Record request versions, account/territory scope, response ordering, visible loading/error state and final authoritative fixture. Client abort/generation invalidation does not establish server rollback. E5 repeats representative races in Telegram Android WebView with TalkBack, background/foreground and network interruption.
+
+Source candidates are not runtime-confirmed defects. Preserve request scheduling, cache semantics, loading/error UI, optimistic behavior, API contracts, queues, layout and business behavior pending explicit approval. Gate remains BLOCKED until E4/E5 evidence is recorded.
