@@ -486,3 +486,16 @@ The current QA-1 preflight is recorded in [QA_01_IMPLEMENTATION_PREFLIGHT.md](./
 **Branch/source reconciliation subgate: PASSED.** PR #284 now contains current `main` (34 ahead / 0 behind) and its validation workflow passed. PR #285 is cleanly stacked on the updated PR #284 branch (no commits behind); both branch updates used normal two-parent merge commits, without rebase, force-push or PR retargeting.
 
 **Full Gate 0: BLOCKED.** The current production Wrangler config still binds production D1 and declares a cron; no isolated local QA Worker/D1 command path is implemented or verified, and disposable-D1 bootstrap safety has not been proven. The QA-1 preflight already documents a preliminary touched-file boundary, threat model and rollback plan; these still require implementation-time reconciliation against the final QA-2/QA-5 ports and command path. Do not start QA-1 runtime implementation or any visual UI implementation until the local-only path and disposable-D1 proof exist, the preflight is reconciled, and the remaining QA gates are satisfied.
+
+## 8.14 Static resources, HTML bootstrap and build-time network boundary
+
+The 30 December 2026 repository-wide static-resource pass is recorded in QA-5 §3.11. It reviewed the current 453-file Git tree, including 16 non-documentation/non-test files outside src/ and bot/src/, plus the frontend HTML, CSS, build configuration, shared modules and root package metadata.
+
+The browser origin inventory explicitly includes Telegram bootstrap (telegram.org), Google Fonts stylesheet/preconnect (fonts.googleapis.com) and font delivery (fonts.gstatic.com), in addition to the API, map-assets and profile-avatar origins already listed in §8.7. The local baseline must use a Telegram WebApp shim and locally served font assets; no request to these production hosts is permitted. Preserve the generated data:image/svg+xml visual, screenshot data URLs, temporary blob: previews and bundled gem icon as local resource classes rather than misclassifying them as remote hosts.
+
+The checked frontend CSS contains no additional external @import or url() resources. No tracked service-worker script, web manifest or local font files were found. This is a source inventory only; generated dist output, remote response headers and browser/platform-injected traffic still require runtime inspection.
+
+Root package metadata has no tracked npm lockfile and CI currently uses npm install. Treat dependency installation as a separate build-time network context; it is not runtime egress evidence. Do not change production dependency or lockfile state within this documentation-only audit. The root Vite config has no proxy/endpoint override. The production bot/wrangler.toml still binds production D1 and a one-minute cron and is prohibited as a QA runtime config.
+
+Gate 3/5 evidence must separately report browser script/style/font/media/navigation interception, local CSP validation, Worker default-deny egress, dependency/build network context and the final built-output origin scan. CI success alone does not satisfy any of those runtime containment proofs.
+
