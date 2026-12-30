@@ -151,7 +151,7 @@ export function EventsScreen({ initData, territories = [], onSelectTerritory, is
     {upcomingEvents.length>0 && <div style={{display:'flex',flexDirection:'column',gap: 8}}>{upcomingEvents.map(event=>renderEventCard(event,false))}</div>}
     {pastEvents.length>0 && <section style={{marginTop: 8}}><div style={{display:'flex',alignItems:'center',gap: 8,margin: '0 0 8px'}}><Check size={18} color="var(--theme-color-text-muted)"/><div className="atlas-display" style={{fontSize:19,fontWeight:800}}>Прошедшие ивенты</div><span style={{marginLeft: 'auto',fontSize:12,color:'var(--theme-color-text-muted)'}}>{pastEvents.length}</span></div><div style={{display:'flex',flexDirection:'column',gap: 8}}>{pastEvents.map(event=>renderEventCard(event,true))}</div></section>}
     {error && <div role="status" style={{marginTop: 10,background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-status-danger)',borderRadius:12,padding: 10,color:'var(--theme-color-status-danger)',fontSize:12.5}}>{error}<button onClick={load} className="press" style={{marginLeft: 8,border:0,background:'transparent',color:'var(--theme-color-action-primary)',fontWeight:800}}>Повторить</button></div>}
-    {notice && <FixedToast revision={noticeRevision} message={notice} type={notice==='Это время напоминания уже прошло'?'warning':null}/>}
+    {notice && <FixedToast revision={noticeRevision} message={notice} type={notice==='Это время напоминания уже прошло'?'warning':'success'}/>}
     {isMainInspector && <div style={{marginTop: 0}}><EventManagementPanel ui={ui} initData={initData} territories={territories} timezoneOffset={timezoneOffset} timezoneReady={timezoneReady}/></div>}
   </div>;
 }
@@ -234,7 +234,7 @@ function ProfileEventCreateForm({ initData, territories = [], isMainInspector = 
     {form.imageData&&<div style={{marginTop: 8}}><img src={form.imageData} alt="Предпросмотр обложки" style={{display:'block',width:'100%',maxHeight:180,objectFit:'cover',borderRadius:12}}/><button type="button" onClick={()=>{patch('imageData',null);if(fileRef.current)fileRef.current.value='';}} className="press event-remove-cover-button" style={{width:'100%',marginTop:8,border:'1px solid var(--theme-color-status-danger-border)',borderRadius:10,padding:'8px 12px',minHeight:44,background:'var(--theme-color-status-danger-soft)',color:'var(--theme-color-status-danger)',fontWeight:800}}>Убрать обложку</button></div>}
     <button onClick={publish} disabled={busy||imageBusy} className="press event-publish-button" style={{width:'100%',display:'flex',alignItems:'center',justifyContent:'center',gap: 8,minHeight:47,marginTop: 8,border:0,borderRadius:11,padding: '12px 12px',background:'var(--theme-color-action-primary)',color:'var(--theme-color-action-primary-contrast)',fontWeight:800,fontSize:14,opacity:1,filter:'none'}}><CalendarDays size={17}/>{busy?'Публикация…':'Опубликовать ивент'}</button>
     {error&&<div role="alert" style={{marginTop: 8,border:'1px solid var(--theme-color-status-danger-border)',background:'var(--theme-color-status-danger-soft)',borderRadius:10,padding: 10,fontSize:12.5,color:'var(--theme-color-status-danger)'}}>{error}</div>}
-    {notice&&<FixedToast revision={noticeRevision} message={notice}/>}
+    {notice&&<FixedToast revision={noticeRevision} message={notice} type="success"/>}
     {titleErrorToast>0&&<FixedToast revision={titleErrorToast} message="Укажите название" type="error"/>}
      {dateLimitToast>0&&<FixedToast revision={dateLimitToastRevision} message={EVENT_DATE_LIMIT_MESSAGE} type="error"/>}
   </section>;
