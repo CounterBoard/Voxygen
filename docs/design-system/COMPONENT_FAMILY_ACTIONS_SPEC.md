@@ -159,7 +159,17 @@ IconButton использует те же пять смысловых вариа
 - [ ] Before/after screenshots и geometry overlay подтверждают отсутствие непредусмотренных сдвигов.
 - [ ] Функциональные тесты и build проходят; ручной Telegram WebView/TalkBack QA отмечен только после фактического выполнения.
 
-## 9. Implementation boundary
+## 9. Primary color contrast decision
+
+The current single violet token is used both as a filled action background and as text/icon foreground on dark surfaces. Those roles have opposing contrast needs: white on `#8B5CF6` is 4.23:1, while the same violet on current dark surfaces is 3.75–4.31:1.
+
+The proposed token direction is documented in [THEME_COLOR_CONTRAST_AND_ACTION_RECIPE_DECISION.md](./THEME_COLOR_CONTRAST_AND_ACTION_RECIPE_DECISION.md):
+- solid primary action background candidate: `#8555E8`, with white foreground at 4.71:1;
+- primary accent foreground candidate: `#A78BFA`, with 5.83:1 or better on the three current base surfaces.
+
+This is a semantic token split proposal, not an approved token or component change. Do not apply a blanket replacement: classify each use as solid background, text/icon foreground, state boundary or translucent decoration. Rendered compositing, focus visibility, theme coverage and Android/WebView checks remain mandatory. Existing component geometry, placement and behavior remain locked.
+
+## 10. Implementation boundary
 
 Эта спецификация не меняет `src/App.jsx`, CSS, theme tokens, API, Worker, D1, роли, permissions, экономику или production data. Она не разрешает массовую замену локальных кнопок. Будущий кодовый PR должен выбрать ограниченный набор call sites, перечислить исключения и пройти все критерии раздела 8.
 
