@@ -111,7 +111,7 @@ Must prove:
 - scheduled handler and public webhook are excluded from QA runtime;
 - unexpected external fetch fails at the Worker/network boundary, including Minecraft profile/skin providers and GitHub map-publishing APIs.
 
-**Gate 3 evidence:** direct-fetch call-site inventory, adapter contract tests, outbox assertions, forbidden-egress tests.
+**Gate 3 evidence:** completed production-source outbound-call inventory (Telegram, Minecraft profile/skin providers, GitHub map publishing, frontend map/screenshot/sticker and font origins), adapter contract tests, outbox assertions, forbidden-egress tests. QA-3 §7 currently contains a partial sweep; Gate 3 cannot pass until the remaining production source/styles/config/build-asset trace is complete and every active origin is classified.
 
 **Stop:** any unmocked external call, client-controlled adapter switch, production integration imported into QA composition without an enforced boundary, or real notification/upload.
 
