@@ -1,0 +1,170 @@
+# Isolated Visual QA Environment — Readiness & Design
+
+Дата: 30 декабря 2026
+Статус: архитектурное предложение и readiness gate; **ничего не реализовано**.
+
+## 1. Зачем нужен отдельный контур
+
+Visual Regression Baseline требует E3 runtime screenshots, E4 DOM measurements и E5 interaction/accessibility QA. Сейчас локальный Vite frontend использует фиксированные production endpoints, поэтому локальный запуск не является безопасной тестовой средой.
+
+Цель будущего QA-контура — воспроизводить реальные frontend states и role-based UI без обращений к production D1, production Worker, Telegram Bot API или production map-assets. Он должен быть изолирован по умолчанию и не иметь production credentials.
+
+Этот документ не разрешает менять source, config, API, database, Worker, roles, permissions, production data или UI. Все технические изменения ниже — предложения для отдельного согласования.
+
+## 2. Подтверждённое исходное состояние
+
+| Область | Факт из репозитория | Последствие |
+|---|---|---|
+| Frontend endpoints | `src/config/api.js` задаёт фиксированные `API_BASE` и `MAP_ASSETS_BASE` production URL | local Vite всё равно вызывает production |
+| Vite | `vite.config.js` содержит только React plugin | proxy/env routing не настроен |
+| Frontend scripts | `dev`, `build`, `preview` | отдельного local QA script нет |
+| Backend | Cloudflare Worker + D1 binding `DB` | локальный frontend не подключён к local Worker |
+| Wrangler config | `bot/wrangler.toml` содержит production D1 binding id и production worker name | конфиг нельзя без проверки использовать как local QA profile |
+| Schema | `bot/schema.sql` — неполный bootstrap snapshot; актуальная схема собирается runtime initializers/migrations | нельзя создавать фикстуру только из schema.sql |
+| DB initialization | `createDatabaseInitialization` запускает world/recruitment migrations и feature initializers, с promise cache/retry semantics | bootstrap должен использовать актуальные init modules |
+| Tests | Node built-in test runner и тестовые D1 harnesses | unit harnesses не дают полноценный browser/API runtime |
+| Browser automation | Playwright/Puppeteer/Cypress не объявлены в package.json | нет подтверждённого browser capture runner |
+
+Источник: `README.md`, `docs/DEVELOPMENT_GUIDE.md`, `docs/OPERATIONS_GUIDE.md`, `docs/features/DATABASE_INITIALIZATION.md`, `src/config/api.js`, `vite.config.js`, `bot/wrangler.toml`, `bot/src/db/initialization.js`, `tests/database-initialization.test.js`, `package.json`.
+
+## 3. Целевая схема изоляции
+
+Предлагаемая схема для отдельного implementation PR:
+
+```text
+Browser / Telegram-like test shell
+          |
+          | explicit local API base
+          v
+Local Vite frontend  -----> Local Worker runtime
+          |                       |
+          |                       +----> Local D1 database
+          |                       |
+          |                       +----> deterministic Telegram/auth stubs
+          |
+          +-----> Local map fixture server / static fixture assets
+```
+
+Обязательное свойство: ни один request из QA browser не должен достигать production Worker, production D1, production map-assets или Telegram Bot API. Это проверяется на уровне конфигурации и network audit, а не только по названию `localhost`.
+
+## 4. Конфигурационные требования
+
+### 4.1 Frontend
+
+Рассмотреть явные Vite environment variables для API и map-assets base URLs, например `VITE_API_BASE` и `VITE_MAP_ASSETS_BASE`, но только после отдельного решения и тестов.
+
+Требования:
+- production defaults остаются byte-for-byte эквивалентными текущим адресам, пока не утверждена отдельная конфигурационная миграция;
+- local profile должен требовать явные local endpoint values и не подхватывать production fallback незаметно;
+- при `local` profile сборка должна fail closed, если endpoint не localhost/разрешённый test hostname;
+- production build не должен содержать localhost endpoint;
+- `VITE_*` значения публичны в browser bundle: никаких токенов, секретов, Telegram init data или приватных credentials;
+- отдельный test проверяет production defaults и запрет смешанного local/production endpoint режима.
+
+### 4.2 Worker и D1
+
+Создать отдельный local Worker config/profile, не переиспользуя production deployment command.
+
+Требования:
+- D1 binding использует локальную эмуляцию и отдельный локальный persistence path; никогда не включать remote D1 для visual QA;
+- конфигурация явно отделена от `bot/wrangler.toml` production deployment target;
+- bootstrap schema запускается через текущий initialization coordinator и актуальные migrations/initializers;
+- `bot/schema.sql` не используется как полная текущая схема;
+- cron/scheduler по умолчанию выключен или не запускается в visual QA;
+- production secrets отсутствуют; Telegram Bot API, GitHub API и иные внешние write-capable integrations заменены deterministic stubs или полностью отключены;
+- тестовые данные имеют фиксированные synthetic identifiers и могут быть сброшены без влияния на production;
+- bootstrap и reset команды требуют явного local profile и fail closed при remote binding.
+
+Не копировать production database, реальные Telegram IDs, реальные init data, токены, пользовательские тексты, финансовые записи или приватные скриншоты в local fixtures.
+
+### 4.3 Map assets
+
+Для baseline использовать локальные фиксированные map fixtures или статический test asset server. Не делать production map-assets обязательной зависимостью E3 captures. Если Deep Zoom нужен для проверки карты, набор manifest/preview/tiles должен быть зафиксирован и иметь собственную fixture version/hash.
+
+## 5. Authentication и роли в QA
+
+Не использовать реальные Telegram accounts для массового role matrix. Нужен deterministic test-auth adapter, который выдаёт только заранее объявленные synthetic test identities/roles в local profile.
+
+Обязательные свойства:
+- test-auth включается только в local/test runtime;
+- production Worker не принимает test headers, test role flags или фиктивные Telegram signatures;
+- backend authorization остаётся активной: проверяются реальные role gates в локальном Worker, а не только скрытие frontend кнопок;
+- фикстуры покрывают обычного пользователя, владельца/менеджера, инспектора и главного инспектора только там, где конкретный экран имеет соответствующие состояния;
+- synthetic identities не совпадают с реальными Telegram IDs.
+
+Никаких role overrides в production config или UI-only shortcuts.
+
+## 6. Данные и сценарии
+
+Фикстуры должны быть минимальными, синтетическими, версионируемыми и воспроизводимыми. Набор не должен пытаться копировать весь production мир.
+
+Предлагаемые fixture groups:
+- `territories`: обычная и государственная территория; базовые owner/resident relations;
+- `ratings`: раздельные curator/community values, чтобы исключить путаницу рейтингов с gem currency;
+- `screenshots`: локальные placeholder assets, approved/pending states, без личных изображений;
+- `profile`: user inventory, treasury display-only values, manager/resident read-only state;
+- `visuals`: empty/populated, owned/not-owned, filter combinations;
+- `events`: upcoming/past, collapsed/expanded, reminder, creator/admin edit states;
+- `ui-states`: loading/error/empty states, только если они реально существуют в runtime.
+
+Для каждой фикстуры указать fixture version, deterministic seed, reset procedure и ожидаемую роль. Не добавлять фикстуры в production D1.
+
+## 7. Browser capture и геометрия
+
+После появления изолированного runtime можно выбрать Playwright или другой browser automation runner отдельным решением. Наличие dependency пока не подтверждено; этот документ не добавляет её.
+
+Требуемые возможности runner:
+- запуск frontend и local Worker в контролируемой последовательности;
+- фиксированный viewport, DPR, locale, timezone, color scheme и reduced-motion;
+- deterministic auth/role fixture;
+- network allowlist/blocklist, где production hostnames заблокированы;
+- screenshot capture и сохранение console/network errors;
+- DOM bounding-box и computed-style export для E4;
+- стабильные selectors/test IDs без изменения визуальной геометрии;
+- отдельный ручной pass на реальном Telegram Android WebView, потому что desktop browser не заменяет Telegram WebView.
+
+Автоматизированные browser captures не доказывают TalkBack и touch inertia; эти пункты остаются E5 manual QA.
+
+## 8. Безопасный порядок внедрения
+
+| Stage | Работа | Gate |
+|---|---|---|
+| A | Утвердить local QA architecture и владельцев конфигурации | отдельное согласование |
+| B | Добавить explicit frontend local endpoint profile + fail-closed validation | production defaults tests pass |
+| C | Подготовить isolated Worker/D1 local config и schema bootstrap | доказано, что remote D1 недоступна из QA profile |
+| D | Добавить deterministic auth/role adapter и synthetic fixtures | production runtime не принимает test auth |
+| E | Добавить local map fixtures и network blocking | ни одного production request |
+| F | Выбрать browser runner и автоматизировать E3/E4 | повторяемые captures на одном SHA |
+| G | Ручной Telegram WebView/TalkBack pass | E5 report приложен |
+
+Каждый stage — отдельный PR с узкой областью изменений, тестами и rollback. Не объединять всё в один крупный infrastructure PR.
+
+## 9. Network isolation acceptance
+
+До первого runtime screenshot обязательно доказать:
+- запросы к `voxygen.counterboard.workers.dev` отсутствуют;
+- запросы к `voxygen-map-assets.counterboard.workers.dev` отсутствуют;
+- Telegram Bot API запросы отсутствуют;
+- D1 использует local emulator/persistence, а не remote database;
+- отсутствуют production credentials/secrets;
+- при попытке обратиться к production hostname запрос блокируется и тест завершается ошибкой;
+- local DB reset не затрагивает никакой удалённый ресурс.
+
+Если хотя бы один пункт не доказан, runtime capture с интерактивными действиями не начинать.
+
+## 10. Что можно сделать без нового QA runtime
+
+Безопасно продолжать source-level документационный аудит, unit tests на существующих mock harnesses, проверку ссылок/документов и статическую проверку CI-конфигурации. Это не заменяет E3/E4/E5.
+
+Нельзя запускать `npm run dev` и проверять write-capable workflows на реальных аккаунтах. Нельзя запускать `wrangler dev --remote`, production deploy, D1 remote migrations, production seed/reset или любые destructive/financial flows.
+
+## 11. Текущий readiness verdict
+
+- Frontend endpoint isolation: **not ready**.
+- Worker/D1 local isolation: **not proven**.
+- Deterministic role fixtures: **not confirmed**.
+- Local map fixtures: **not confirmed**.
+- Browser capture runner: **not installed/confirmed**.
+- E3/E4/E5: **pending**.
+
+Вывод: безопасный runtime baseline пока нельзя начинать. Следующий implementation proposal должен быть отдельным, минимальным и сначала обеспечить fail-closed network isolation. До такого решения документационный этап продолжается без изменения кода приложения.
