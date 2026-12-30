@@ -190,6 +190,14 @@ QA-3 §7.4.3 confirms:
 
 The Worker egress policy must block Telegram, GitHub and all non-local origins at the actual Worker fetch boundary. Browser interception alone cannot enforce this.
 
+## 3.5 City membership and visual-equipment side effects
+
+The extended handler trace confirms that resident removal/leave can trigger Telegram notifications, recruitment-contact cleanup, visual-equipment reconciliation and achievement evaluation. Resident invite acceptance may initialize a first city marker and edit Telegram message markup.
+
+Also, `GET /api/customization` with a territory context can call `ensureFirstCityMarker`; this helper may clear an invalid marker or insert/update `city_customization`. It is not safe to treat this route as read-only merely because its HTTP method is GET.
+
+For baseline capture, pre-seed a valid city marker and all inventory/recruitment rows; do not execute membership mutations or marker-repair paths. Any explicit synthetic membership scenario must assert D1 row changes, marker/equipment changes, outbox events and cleanup.
+
 ## 4. Local serving model
 
 Preferred model:
