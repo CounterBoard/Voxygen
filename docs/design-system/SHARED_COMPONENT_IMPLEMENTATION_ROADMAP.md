@@ -230,3 +230,7 @@ PR #284 содержит ограниченный accessibility-срез: access
 - CI/manual Telegram WebView QA for this roadmap: **not run**.
 
 **Next gate:** review this roadmap, then complete PR dependency sync and baseline capture. No component implementation begins automatically from this document.
+
+## QA runtime dependency gate
+
+Shared component implementation must also satisfy the ordered runtime and evidence gates in [QA-7 — Implementation Roadmap & Execution Gates](./QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md). In particular, do not begin shared-component migration before isolated QA-1—QA-6 implementation, E3/E4 baseline capture and E5 manual Telegram WebView/accessibility QA are complete and reviewed. This does not change the existing layout/geometry lock or authorize code changes.
