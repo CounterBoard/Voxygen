@@ -9,6 +9,8 @@ The repository is not currently ready for browser-based visual regression. The r
 
 This document turns the existing readiness and security audits into an implementation sequence. It does not authorize implementation.
 
+**QA-1 Frontend Endpoint Configuration Contract:** [QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md](./QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md) defines explicit production/local profiles, exact endpoint validation, fail-closed behavior, build safeguards and the required test matrix. It is a proposed contract; no runtime configuration was implemented.
+
 ### Recommended topology
 
 ```text
