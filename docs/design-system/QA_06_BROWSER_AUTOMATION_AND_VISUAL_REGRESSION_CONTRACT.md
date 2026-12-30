@@ -552,3 +552,14 @@ It covers SimpleModal, AddTerritoryModal, ResidentsModal, GlobalSettingsPanel, L
 E4 must capture dialog role/name, initial focus, Tab boundaries, background reachability, Escape, close/backdrop behavior, return focus and nested stack/scroll restoration. E5 must verify TalkBack entry/exit, nested modal order, disclosure state and lightbox return focus.
 
 These are source findings, not runtime-confirmed defects. Preserve existing screen structure, overlay geometry/timing, close workflow, accordion arrangement and all behavior pending separately approved remediation.
+
+
+## 29. Keyboard navigation, tab order and focus indicators
+
+The bounded source audit and E4/E5 test matrix are recorded in [ACCESSIBILITY_KEYBOARD_NAVIGATION_AND_FOCUS_INDICATOR_AUDIT.md](./ACCESSIBILITY_KEYBOARD_NAVIGATION_AND_FOCUS_INDICATOR_AUDIT.md).
+
+It covers explicit key handlers, native-control semantics, Tab/Shift+Tab order, custom date listbox, theme selector group, map markers, role-dependent read-only content and shared focus CSS. Source-level risks include missing date listbox keyboard movement, map viewport without keyboard pan/zoom, and variable focus-indicator coverage across control classes.
+
+E4 must record full keyboard traversal, computed names/roles/states, key activation parity and focus styles across themes. E5 must verify TalkBack traversal and external keyboard behavior in Telegram Android WebView.
+
+This is a bounded source audit, not a repository-wide keyboard certification. Preserve DOM order, focus order, layout, roles, permissions and existing interaction behavior; no keyboard shortcuts or new navigation surfaces are authorized.
