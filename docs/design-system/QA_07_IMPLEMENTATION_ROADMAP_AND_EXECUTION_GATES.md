@@ -409,6 +409,16 @@ The baseline route policy must explicitly mark `GET /api/admin/users` as a state
 - no Telegram message can leave the Worker;
 - the route's main-inspector authorization is preserved without introducing role overrides.
 
+## 8.11 Repository-wide bot asynchronous lifecycle scan
+
+The complete main tree contains 71 tracked JavaScript/TypeScript files under bot/src; all 71 were scanned for waitUntil, timer APIs, queueMicrotask, promise chains, Promise combinators/constructors, AbortSignal.timeout, scheduled handlers, event listeners and loop constructs.
+
+The scan confirms the three router-context deferred request paths already listed in QA-3: POST /api/me, POST /api/screenshots and POST /api/customization/purchase. The production Worker also has a distinct scheduled lifecycle that must remain excluded from the QA Worker; its tasks are awaited sequentially and must be tested independently with deterministic time and fake transports.
+
+No additional timer API, queueMicrotask or Promise constructor was found in the scanned bot/src files. Initialization-cache promise chains and failure-tolerant service follow-ups are not automatically detached: preserve their awaited/returned lifecycle and capture their side effects even when errors are caught. The map reader's cached legacy-storage cleanup is a D1-mutating operation before map reads and remains excluded from baseline.
+
+This source scan is not a dynamic call-graph proof and does not cover transitive dependencies or runtime platform behavior. Gate acceptance still requires explicit task draining for the three waitUntil paths, request completion for awaited work, scheduled-entrypoint exclusion, and Worker-side egress denial.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
