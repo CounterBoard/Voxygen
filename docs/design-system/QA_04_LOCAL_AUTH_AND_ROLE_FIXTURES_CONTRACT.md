@@ -126,6 +126,17 @@ Routes classified ADAPTER / EXCLUDE or DENY BY DEFAULT in QA-3 must not be added
 
 QA-3 §7.4.3 confirms `GET /api/admin/diagnostics/d1` is a read-only main-inspector route and `GET /api/admin/global-settings` is a separate settings read that runs its table initializer. Cover both with a signed synthetic main-inspector actor; verify an ordinary inspector and a regular user are rejected. Keep global-settings writes, FAQ/home-feature updates and catalogue administration in named synthetic write scenarios only. Do not equate access to the diagnostics route with authorization for destructive administration.
 
+## 6.4 Membership and appearance route coverage
+
+QA-3 §7.4.2–§7.4.3 now distinguishes read and mutation paths for city management:
+- `GET /api/city/management` is a relationship-scoped read after world initialization;
+- `POST /api/city/invite`, invite cancellation, resident removal and leave are separate mutations;
+- manager promotion/demotion may create voting workflows and Telegram callbacks;
+- `GET /api/customization/city` requires founder/manager or main-inspector authority depending on government territory;
+- city appearance updates and award placement are writes with visual ownership/slot constraints.
+
+Cover founder, manager, resident and main-inspector combinations independently. Include unauthorized actor, wrong-territory relation, government-territory restriction, deletion lock and duplicate invite/membership cases. The main inspector's administrative roster operation is not equivalent to a resident's own membership operation.
+
 ## 7.1 Profile-route fixture and background-work isolation
 
 The handler audit in QA-3 §7.4.1 identifies `POST /api/me` as more than a profile SELECT: it may synchronize a changed Telegram username across history/ownership tables, repair orphaned territory ownership for verified users, and schedule skin refresh through external Minecraft providers.
