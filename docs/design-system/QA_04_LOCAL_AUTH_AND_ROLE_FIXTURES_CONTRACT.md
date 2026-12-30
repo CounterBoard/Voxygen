@@ -111,7 +111,7 @@ Do not infer role coverage from UI visibility. In particular, cover the profile/
 
 ## 7.1 Profile-route fixture and background-work isolation
 
-The handler audit in QA-3 §7.4.1 identifies `GET /api/me` as more than a profile SELECT: it may synchronize a changed Telegram username across history/ownership tables, repair orphaned territory ownership for verified users, and schedule skin refresh through external Minecraft providers.
+The handler audit in QA-3 §7.4.1 identifies `POST /api/me` as more than a profile SELECT: it may synchronize a changed Telegram username across history/ownership tables, repair orphaned territory ownership for verified users, and schedule skin refresh through external Minecraft providers.
 
 For QA:
 - seed the complete synthetic user/profile/role/territory fixture before the route is enabled;
