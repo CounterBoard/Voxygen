@@ -700,3 +700,7 @@ The source-verified QA-4 contract is documented in [QA_04_LOCAL_AUTH_AND_ROLE_FI
 ## QA-5 — Local map, media and network isolation
 
 Added [QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md](./QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md) after source inspection of map manifest/Deep Zoom loading, legacy GitHub-backed map proxy, screenshot delivery, event cover payloads, visual image service and Telegram-backed award sticker delivery. The contract defines deterministic local assets, fixture validation, browser exact-origin allowlisting and Worker-side default-deny egress. Documentation only: no code, configuration, fixtures, secrets or production resources changed. E3/E4/E5 remain pending.
+
+## QA-6 — Browser automation and visual regression
+
+The browser automation and visual regression contract is documented in [QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md](./QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md). QA-6 is documentation-only and depends on QA-1—QA-5. It does not add browser dependencies, modify the UI or claim E3/E4 runtime evidence.
