@@ -192,7 +192,7 @@ The handler trace in QA-3 §7.4.3 distinguishes safe diagnostics from outbound h
 
 ## 4.5 City membership and visual-equipment isolation
 
-Do not allow baseline capture to trigger implicit marker repair through `GET /api/customization`. Seed valid city marker/equipment state before opening the visual catalogue in territory context.
+Do not let baseline capture invoke production maintenance through `GET /api/customization`: the full response path can initialize personal/city balances, delete orphan customization categories, compact category ordering and initialize/repair a city marker; `lite=1` still initializes missing balances. Seed all of these states directly in disposable D1, and exercise each maintenance behavior only in named synthetic tests.
 
 Membership changes must be opt-in synthetic scenarios. Their dependency boundary includes Telegram notifications/callback edits, recruitment cleanup, visual-equipment reconciliation and achievement evaluation. The local composition must fake or omit each dependency and record every attempted notification.
 
