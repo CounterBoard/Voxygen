@@ -165,7 +165,10 @@ Branch: `docs/voxygen-visual-upgrade-blueprint`.
 |---|---|
 | `bot/src/auth/telegram.js` | `8909367789985caa55f4f332c5e18451b294abed` |
 | `bot/src/auth/permissions.js` | `e2f9470af7d3b9e61cd3e1dec4f7ff61edb0606f` |
-| `bot/src/features/territories/membership-service.js` | `5ca84b6bc4f1abb45cb44ca84f41297890179644` |
-| `bot/src/worker.js` | `4a83ef150d795d7dfa0ede3f2b274177f62e42e4` |
+| `bot/src/features/territories/membership-service.js` | `aebf3960211b14e19a811f0494fda586631b9377` |
+| `bot/src/worker.js` | `388f9b1ac80e492c5dd66982435daacce7eca3b1` |
 
 Re-fetch source before implementation. This document records the inspected source contract; it does not claim that a signer, fixture pack, local Worker, or browser runtime exists.
+
+
+Source baseline refresh (30 Dec 2026): `bot/src/features/territories/membership-service.js` and `bot/src/worker.js` were re-fetched at the reconciled branch head; their current hashes are recorded in the source table above. Telegram auth verification and permission module hashes are unchanged.
