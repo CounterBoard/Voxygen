@@ -690,3 +690,16 @@ QA-6 §22 defines the source findings and runtime matrix for management and tran
 7. Run all scenarios under the relevant role fixtures, including resident, founder/manager where supported, inspector and main inspector. Permission visibility and server authorization must remain unchanged.
 
 **Gate status:** BLOCKED. Findings are source-level only; no Android Telegram WebView/TalkBack execution, browser accessibility-tree capture or computed hit-area measurement has been performed. No implementation is authorized. Existing structure, order, element placement, role visibility, permissions, financial/idempotency behavior and visible geometry remain locked pending explicit approval.
+
+## 8.28 Consolidated accessibility triage and closure
+
+The cross-screen priority register is recorded in [ACCESSIBILITY_FINDINGS_AND_PRIORITY_REGISTER.md](./ACCESSIBILITY_FINDINGS_AND_PRIORITY_REGISTER.md). It groups source-backed risks into a first P1 verification wave and a P2 follow-up wave, explicitly reserves P0 for an essential task proven impossible or seriously blocked in runtime, and defines the evidence needed to close each item.
+
+Before visual implementation readiness:
+- attach E4 accessibility-tree and computed hit-area evidence for each P1 item;
+- complete E5 Telegram Android WebView/TalkBack scenarios for core tasks and role variants;
+- disposition every P1 risk with a bounded remediation PR or evidence-backed acceptance;
+- preserve the positive native semantics listed in the register;
+- keep all changes to ARIA, focus, keyboard, hit areas and live regions separately reviewed and explicitly approved.
+
+**Gate status:** BLOCKED. This is a source-level prioritization document, not runtime verification or authorization to change production code, CSS, layout, behavior, roles or permissions.
