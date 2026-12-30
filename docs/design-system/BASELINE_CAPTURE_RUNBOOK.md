@@ -150,3 +150,7 @@ Before any E3 capture, follow [FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md](
 ## 14. Auth and scheduler prerequisite
 
 The Worker uses signed Telegram init data and the production composition binds direct Telegram API helpers. The Wrangler configuration also contains a one-minute cron. Before browser capture, follow [AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md](./AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md): synthetic init data must use a local-only fake token, no client role override is allowed, Telegram egress must be blocked/stubbed, and scheduled execution must be disabled.
+
+## 15. Local runtime implementation plan
+
+The readiness gates are translated into an implementation sequence in [LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md](./LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md). It recommends evaluating Playwright first, while keeping browser capture separate from Telegram Android WebView/TalkBack manual QA. No runner has been installed and no runtime capture has been performed.
