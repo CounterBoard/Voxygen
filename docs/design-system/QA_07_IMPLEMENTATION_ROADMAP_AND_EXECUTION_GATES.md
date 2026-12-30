@@ -309,6 +309,19 @@ QA-3 §7.4.1 also confirms:
 
 Gate 0/3 therefore requires explicit local map composition and Worker-side egress denial, plus pre-seeded treasury rows and post-bootstrap DML assertions. No route is baseline-safe merely because its current implementation is named a read service.
 
+## 8.3 Administrative and mutation handler audit exit criteria
+
+QA-3 §7.4.2 now records the inspected administrative, membership, finance and rewards handlers. Gate 3 remains blocked until:
+- every enabled route has a reviewed handler, nested-service and injected-dependency trace;
+- `GET /api/admin/users` maintenance effects are excluded from baseline and tested only as a named synthetic maintenance scenario;
+- Telegram `getChat`, `getStickerSet`, notification, callback-edit and screenshot-cleanup calls are fully captured by local adapters/outbox;
+- Minecraft/Geyser skin lookups are deterministic local fixtures and Worker egress is fail-closed;
+- membership/manager voting and approval callback flows have synthetic Telegram callback fixtures and deterministic clock coverage;
+- treasury, purchase, achievement, award and destructive territory/account operations are absent from baseline allowlist and have explicit opt-in test manifests if ever tested;
+- destructive cascades and media cleanup are verified against disposable D1 only.
+
+This audit milestone is documentation/evidence only. It does not pass Gate 3 and does not authorize implementation.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
