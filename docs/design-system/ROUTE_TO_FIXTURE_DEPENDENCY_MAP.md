@@ -129,16 +129,17 @@ Initializer sets above are derived from service entry points where inspected. Be
 
 ## 10. Source snapshot
 
-Inspected on branch `docs/voxygen-visual-upgrade-blueprint` at commit `0df9a47c598c34d1bc872e09afbce0f0ea2559b8`:
+Inspected against the reconciled code-bearing source head `e84c700f96be71b495021f10e9f9ebd9c147c420`:
 - `bot/src/http/router.js` — `cd1823d38a8edc22e99f365c78283330a5654797`;
 - `bot/src/features/territories/read-service.js` — `c96c75c2f2373f6925d2865eec6d3c965d0bf771`;
 - `bot/src/features/territories/feedback-service.js` — `bbcd8bc49ca7d15c0837983d41e3814d87f46ebe`;
-- `bot/src/features/territories/screenshots-service.js` — `818d65e48535ab79863e8451e42c9d8ee491212b`;
+- `bot/src/features/territories/screenshots-service.js` — `315797f05d82e6ead239596a95a17440ffe342ff`;
+- `bot/src/features/territories/screenshot-media-service.js` — `bb8e5f449ef072d73fa50051c4fa3e39685a7e08`;
 - `bot/src/features/world-map/read-service.js` — `069a1d33c7d570b4fb5e1e0a75b7fb438d5afefd`;
-- `bot/src/features/events/service.js` — `0eb4984ace177c664cf5c36f60859673bf5dcf1c`;
+- `bot/src/features/events/service.js` — `3e9af0387b07f58f54cad6fbf5d4aa77901ef091`;
 - `bot/src/features/customization/catalog-service.js` — `b712a61d7ef4216556cc889cb29de314f0ca1e37`;
 - `bot/src/features/treasury/service.js` — `6f06acae443296036c1fef52368c92db6858161f`;
-- `src/features/events/Events.jsx` — `f5752ae448a8b3622300cee294c30470d6b37efb`;
+- `src/features/events/Events.jsx` — `7e2cb08b0e0bc20b55046e6c673b4d2ac8eeb6b1`;
 - `src/features/territory-management/CityManagementProfile.jsx` — `ce2443809a7b65c9d2cfda93d5d54ca7818ccd74`;
 - `src/features/customization/CustomizationScreen.jsx` — `03c0b266cf890da2dbfab605e8ea5e94f855c579`.
 
