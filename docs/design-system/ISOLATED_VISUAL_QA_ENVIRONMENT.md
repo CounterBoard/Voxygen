@@ -197,3 +197,8 @@ See [AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md](./AUTH_TELEGRAM_SCHEDULER_IS
 ## 12. Runtime implementation plan
 
 See [LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md](./LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md) for the proposed two-process topology, local Worker/D1 boundary, frontend endpoint profile, Telegram/media adapter contract, Playwright evaluation, capture orchestration and small implementation PR sequence. This is a plan only; no dependencies, code or configuration were changed.
+
+
+## 13. Local auth and role fixture contract
+
+See [QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md) for the source-verified Telegram HMAC contract, synthetic fixture actors, server-derived roles/territory relationships, negative tests and production isolation gates. It is documentation only; deterministic auth fixtures remain unimplemented.
