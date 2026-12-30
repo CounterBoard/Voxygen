@@ -659,4 +659,4 @@ Specifically test territory spend attribution (treasury scope, one affiliation, 
 
 E5 repeats purchase, banker, transfer and withdrawal recovery in Telegram Android WebView with TalkBack, network interruption, background/foreground and relaunch. Keep internal balance state, journal state, notification delivery and external payout settlement as separate evidence.
 
-Source findings and policy questions are not runtime-confirmed defects. Preserve current economy, inventory, account-deletion policy, operation IDs, journal semantics, roles, UI geometry and user-visible behavior pending explicit decisions and separately approved implementation. Gate remains BLOCKED until E4/E5 evidence is recorded.
+Source findings and policy questions are not runtime-confirmed defects. Verify whether personal `user_items` rows remaining after catalog-item deactivation are intentionally dormant or should be retired. Preserve current economy, inventory, account-deletion policy, operation IDs, journal semantics, roles, UI geometry and user-visible behavior pending explicit decisions and separately approved implementation. Gate remains BLOCKED until E4/E5 evidence is recorded.
