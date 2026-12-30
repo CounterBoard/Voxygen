@@ -341,6 +341,14 @@ The scan also identified awaited, failure-tolerant follow-ups and cached initial
 
 This is a bounded source-pattern result, not runtime proof or a complete transitive call graph. It does not authorize implementation and does not replace fake adapters, deterministic deferred-task draining, scheduled-entrypoint exclusion or Worker-side default-deny egress.
 
+### 10.2 Frontend timer and upload transport boundary
+
+The production frontend contains periodic and delayed work that the browser QA runtime must control with a deterministic clock: territory-list refresh, event-list refresh (60 seconds), event countdown refresh (15 seconds), profile refresh (60 seconds), user-settings refresh (15 seconds), customization discount refresh (15 seconds), territory rating countdown (1 second), toast/notice timers, settings-save debounce, and global-setting expiry timers. Visibility listeners and component cleanup must be exercised so intervals do not survive navigation or leak into later captures.
+
+WorldMapUploadPanel uses XMLHttpRequest rather than fetch for POST /api/map. It reports upload progress, applies a 10-minute timeout, handles network errors and abort, then polls the map-assets manifest every five seconds for up to 25 minutes. It stores a pending map version in localStorage to resume publication checks after a later app open. Browser request containment must therefore intercept both fetch and XMLHttpRequest. QA must replace map upload/publication with a synthetic local adapter and deterministic local manifest/preview fixtures; never trigger a production map publication during baseline capture.
+
+The QA browser clock must support controlled advancement of timers and polling. Baseline scenarios should freeze or explicitly advance periodic refreshes, while dedicated tests verify countdowns, upload progress, timeout/abort, publication resume, visibility handling, cleanup on unmount and serialized marker/award mutation queues. Preserve production behavior; this is a test/runtime boundary, not permission to change application timers.
+
 
 ## QA-4 — Local auth and role fixtures
 
