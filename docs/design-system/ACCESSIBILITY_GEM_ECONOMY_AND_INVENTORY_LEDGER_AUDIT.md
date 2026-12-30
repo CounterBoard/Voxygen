@@ -66,7 +66,7 @@ The schema defines both balances as integer values with zero defaults. The catal
 - Main-inspector Telegram inventory commands grant/remove personal or territory visuals using `source='main_inspector'` on grants. These operations do not debit or credit gems.
 - Visual purchases grant `user_items` with `source='purchase'` or `city_items` with `source='treasury_purchase'`.
 - Territory sticker awards in `territory_awards` are a separate award feature; they do not change gem balances or visual inventory.
-- Deleting a customization item removes matching `city_items` rows and deactivates the item. The reviewed delete handler does not issue a gem refund. The reviewed manual inventory removal handler also deletes ownership without a balance credit. No refund path was found in these audited handlers.
+- Deleting a customization item removes matching `city_items` rows and deactivates the item. The reviewed delete handler does not delete matching `user_items` rows, so personal ownership records can remain for an inactive catalog item; confirm whether this is intentional archival/restore behavior. The handler does not issue a gem refund. The reviewed manual inventory removal handler also deletes ownership without a balance credit. No refund path was found in these audited handlers.
 - Banker discount commands change `customization_discounts` and write `visual_discount_operations`; they do not move balances. The effective discounted price is revalidated inside the purchase debit batch.
 
 ## 3. Atomicity, replay and journal coverage
@@ -135,6 +135,7 @@ This is not labelled a defect until the intended retention rule is decided. It i
 | A11Y-ECON-05 | P2 | Banker credit/debit is a single-target adjustment; a manually paired debit and credit is not atomic across both accounts. | Confirm whether this is an intentional administrator primitive or whether a paired transfer workflow is required. |
 | A11Y-ECON-06 | P2 | Manual inventory grants/removals are not represented in financial journals, and the reviewed removal/deactivation handlers do not refund gems. | Confirm that these are intentionally non-financial administrative actions and that removal is not expected to refund. |
 | A11Y-ECON-07 | P2 | Achievement inventory and award-history writes are separate statements; recheck repairs inventory, but notification delivery is best-effort after the award row. | Test interruption between writes and notification failure; preserve the existing self-healing behavior unless a separate change is approved. |
+| A11Y-ECON-08 | P2 | Customization-item deactivation clears territory inventory but leaves matching personal `user_items` rows. | Confirm whether personal ownership should remain dormant for possible reactivation or be explicitly retired; do not infer a refund. |
 
 All findings are source-level candidates or policy questions, not runtime-confirmed defects.
 
@@ -153,7 +154,7 @@ Run only after QA-1 through QA-5 isolation gates are implemented and proven.
 - Verify that banker operations and Telegram withdrawals do not change achievement gem progress under current semantics.
 - Simulate account cleanup against synthetic data and measure the territory achievement total before/after; verify `city_treasury`, `city_items` and `achievement_awards` remain as intended.
 - Interrupt achievement processing between city inventory insertion, award-history insertion and notification; verify recheck repair and notification behavior.
-- Verify manual inventory grant/remove and item deactivation do not alter balances or create misleading spend rows.
+- Verify manual inventory grant/remove and item deactivation do not alter balances or create misleading spend rows. Inspect whether personal `user_items` rows intentionally remain after item deactivation.
 - Reconcile `user_currency`, `city_treasury`, `financial_operations`, `bank_transactions`, `gem_spend_log`, `user_items`, `city_items` and `achievement_awards`.
 
 ### E5 — Telegram Android WebView / operator workflow
