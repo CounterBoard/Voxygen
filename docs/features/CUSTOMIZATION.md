@@ -44,6 +44,14 @@ The module retains the existing API operations:
 - `POST /api/customization/city/award` to place/remove territory awards. Ordinary territories remain manager-only; government-territory placement is main-inspector-only.
 - `POST /api/customization/purchase` to purchase an item. The route delegates to `bot/src/features/customization/purchase-service.js`.
 
+## Marker image asset contract
+
+- The source canvas for a «Метка» visual is **216 × 240 px (9:10, portrait)**.
+- The upload pipeline treats the exact color **#D0D0D0 (RGB 208, 208, 208)** as the transparency key: pixels with all three RGB channels exactly equal to 208 have their alpha set to 0 before the image is encoded as PNG.
+- Near shades are not treated as transparent. Artwork should therefore use the exact key color for every background pixel intended to be removed; anti-aliased edge pixels in other shades remain visible.
+- The shared visual-image upload helper applies this transparency-key processing to uploaded visuals, not only to one tag. It preserves aspect ratio and limits the longest image edge to 1536 px.
+- The current backend validates the image data URI and encoded payload size; it does not independently enforce the 216 × 240 source dimensions. Treat 216 × 240 as the asset-authoring standard, not a server-side validation guarantee.
+
 ## Image delivery
 
 - The authenticated catalog response includes `image_data` data URIs for catalogue and inventory rendering.
