@@ -202,3 +202,8 @@ See [LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md](./LOCAL_VISUAL_QA_RUNTIME_I
 ## 13. Local auth and role fixture contract
 
 See [QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md) for the source-verified Telegram HMAC contract, synthetic fixture actors, server-derived roles/territory relationships, negative tests and production isolation gates. It is documentation only; deterministic auth fixtures remain unimplemented.
+
+
+## 14. Local map/media and network isolation
+
+The detailed source-verified QA-5 contract is [QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md](./QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md). It records the production map and GitHub asset path, Telegram-backed screenshot/sticker delivery, event cover data flow, local fixture requirements and separate browser/Worker egress boundaries. No runtime or production changes were made.
