@@ -190,6 +190,9 @@ The browser must run under QA-5 exact-origin allowlist and default-deny policy:
 - block/fail all unknown origins, redirects and external resources;
 - block production workers.dev, api.telegram.org, api.github.com, GitHub Release URLs and arbitrary CDN/image hosts;
 - record request URL origin, method, status, redirect chain and blocked reason, with sensitive query/header data redacted;
+- intercept and audit both Fetch API requests and XMLHttpRequest; a fetch-only route handler is insufficient because WorldMapUploadPanel uploads the map through XHR to /api/map;
+- use a deterministic browser clock for periodic refreshes, countdowns, debounce/expiry timers and the map-publication polling loop; freeze or explicitly advance these timers during baseline capture;
+- replace map upload/publication with a synthetic local adapter and local manifest/preview fixtures; test upload progress, timeout, abort, five-second polling, resume marker and unmount cleanup without contacting production;
 - fail on any attempted forbidden request, even if the request was blocked successfully;
 - capture uncaught page errors, console errors, failed requests and unexpected responses;
 - reject service worker registration or ensure it is disabled/cleared for the context;
