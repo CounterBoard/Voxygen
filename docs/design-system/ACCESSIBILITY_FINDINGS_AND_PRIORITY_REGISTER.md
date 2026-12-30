@@ -229,3 +229,9 @@ The full lifecycle review is documented in [ACCESSIBILITY_VISUAL_INVENTORY_EQUIP
 - **A11Y-INV-03 — P2:** marker selection is optimistic and serialized. A failed earlier queued request can leave an error message after a later selection succeeds and authoritative reload shows the later marker.
 
 The ownership split itself is intentional: \`user_items\` belongs to the user; \`city_items\` belongs to the territory. Do not delete personal ownership on territory exit or transfer it to a new owner. These findings are source-confirmed behaviors / candidates, not runtime-confirmed defects. No layout or behavior change is authorized by this audit.
+
+## 5. Achievement lifecycle — scope note
+
+The achievement reward lifecycle is source-audited in [ACCESSIBILITY_ACHIEVEMENT_REWARD_RULES_AND_DELIVERY_AUDIT.md](./ACCESSIBILITY_ACHIEVEMENT_REWARD_RULES_AND_DELIVERY_AUDIT.md). The ability to purchase a visual that is also available as an achievement reward is intentional dual acquisition behavior. It is not an accessibility finding and is not assigned a priority.
+
+The test and runtime gaps listed in that audit remain QA candidates; source-level uncertainty alone does not establish a user-facing defect or authorize a behavior change.
