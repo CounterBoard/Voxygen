@@ -530,3 +530,14 @@ Critical rules:
 - verify stale privileged actions disappear after relationship/identity refresh.
 
 E4/E5 role fixtures are synthetic and isolated. No role, permission, endpoint, account or feature visibility change is authorized by this audit.
+
+
+## 27. Dynamic collections and complex controls
+
+The source-level audit and E4/E5 fixture plan are recorded in [ACCESSIBILITY_DYNAMIC_COLLECTIONS_AND_COMPLEX_CONTROLS_AUDIT.md](./ACCESSIBILITY_DYNAMIC_COLLECTIONS_AND_COMPLEX_CONTROLS_AUDIT.md).
+
+It covers map viewport/markers, date-time wheel, screenshot gallery, sticker packs/grid, sticker media semantics and issued-award collection. Priority source findings include the absence of a keyboard handler in the custom date listbox, screenshot delete icon without an explicit accessible name, map viewport without a keyboard navigation model, and data-dependent sticker labels.
+
+E4 must capture accessibility tree, computed names/roles/states, focus after collection mutation and deterministic empty/small/large collection fixtures. E5 must verify TalkBack traversal, date wheel interaction, map marker activation, gallery/lightbox return focus and sticker selection/expansion.
+
+Source findings are not runtime-confirmed defects. Preserve existing layout, ordering, map/date behavior, permissions and award semantics; no implementation is authorized by this audit.
