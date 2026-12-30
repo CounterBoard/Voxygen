@@ -654,21 +654,20 @@ Voxygen должен стать визуально цельнее и удобн�
 
 ---
 
-## 15. Текущая зависимость от PR #284
+## 15. Текущая зависимость от PR #284 и состояние stacked PR #285
 
-Blueprint создаётся поверх ветки `docs/voxygen-visual-canon`, поскольку его относительные ссылки и правила опираются на документы, подготовленные в [PR #284](https://github.com/CounterBoard/Voxygen/pull/284).
+Blueprint создаётся поверх ветки `docs/voxygen-visual-canon`, поскольку его относительные ссылки и правила опираются на документы Visual Canon из [PR #284](https://github.com/CounterBoard/Voxygen/pull/284).
 
-**Снимок состояния на 29.12.2026:**
-- PR #284 открыт и не слит;
-- head: `697f8293866becc1bb36023af0cb3a6292bb6fc4`;
-- workflow #2428 завершился ошибкой на шаге unit tests; последующие build и Worker-проверки были пропущены;
-- ручной визуальный QA в Telegram WebView остаётся pending.
+**Проверенное состояние на 30.12.2026:**
+- PR #284 открыт, не Draft, base `main`; ветка clean, 34 commits ahead / 0 behind.
+- PR #284 workflow [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) завершился success: unit tests, frontend build, Worker syntax и Worker dry-run bundle прошли.
+- PR #285 открыт и остаётся Draft; base сохранён как `docs/voxygen-visual-canon`; ветка clean и не отстаёт от base.
+- PR #285 содержит 36 изменённых путей, все только в `docs/`; application/runtime code не добавлялся.
+- Синхронизация обеих веток выполнена обычными двухродительскими merge-коммитами. Rebase, force-push и retargeting не выполнялись.
 
-Поэтому этот PR является stacked documentation PR. После решения судьбы PR #284 нужно проверить базу, конфликты и относительные ссылки. Если Canon будет перенесён в `main`, Blueprint следует перебазировать/перенацелить на `main` и повторно проверить CI. Не считать подготовленные документы уже опубликованным стандартом production.
+PR #284 ещё не слит в `main`; решение о его merge остаётся отдельным review action. PR #285 сохраняет stacked dependency. Его Draft-статус не снимается: E3/E4 runtime baseline и E5 ручной Telegram WebView/TalkBack QA остаются pending, как и изолированный local Worker/D1 runtime.
 
 Blueprint содержит только проектную документацию. Он не меняет интерфейс, API, БД, Worker, права, финансовые сценарии или production-данные.
-
----
 
 ## 16. Критерий успеха всего Visual Upgrade
 
