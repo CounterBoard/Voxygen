@@ -677,3 +677,16 @@ QA-6 §21 records the source-level accessibility inventory and the exact reviewe
 8. Keep source audit, browser accessibility snapshots, E4 geometry and E5 manual results distinct. A source-level presence of ARIA attributes is not a PASS.
 
 **Gate status:** BLOCKED. The source review is complete for the listed files, but no runtime accessibility tree, computed hit-area capture or Android Telegram WebView/TalkBack test has been executed. This section authorizes no code changes. Existing screen structure, element placement/order, visible geometry, modes and behavior remain locked; any proposed accessibility remediation must be separately reviewed and explicitly approved.
+## 8.27 Admin, inventory, finance, reviews and territory-management accessibility acceptance (30 December 2026)
+
+QA-6 §22 defines the source findings and runtime matrix for management and transactional controls. Before visual implementation, E4/E5 must:
+
+1. Verify accessible names for managed-user/inspector fields and actions, finance amount inputs, review composer, territory resident fields, edit-name action and every icon-only action. Placeholder/title alone must not be assumed to provide sufficient accessible naming.
+2. Verify dynamic error/success/loading announcements for deposit, donation, reviews/replies, user/inspector administration, award issuance/deletion and territory mutations. Confirm focus behavior after asynchronous list updates.
+3. Verify context-rich names for repeated destructive actions (remove resident/manager, delete review/reply, delete user/inspector/award) so the target is identifiable without relying on visual proximity.
+4. Measure effective hit areas for 26–34 px controls and the nine-column sticker picker. Preserve visible geometry; if needed, separately propose transparent hit-area expansion and test adjacent-control collisions.
+5. Verify native range semantics and values for ratings; pressed state for ColorDot; pressed/expanded state for award and disclosure controls; keyboard and TalkBack operation of the full inventory/award flows.
+6. Verify read-only inventory content is announced as content and not exposed as an action; do not introduce focusable controls where no action exists.
+7. Run all scenarios under the relevant role fixtures, including resident, founder/manager where supported, inspector and main inspector. Permission visibility and server authorization must remain unchanged.
+
+**Gate status:** BLOCKED. Findings are source-level only; no Android Telegram WebView/TalkBack execution, browser accessibility-tree capture or computed hit-area measurement has been performed. No implementation is authorized. Existing structure, order, element placement, role visibility, permissions, financial/idempotency behavior and visible geometry remain locked pending explicit approval.
