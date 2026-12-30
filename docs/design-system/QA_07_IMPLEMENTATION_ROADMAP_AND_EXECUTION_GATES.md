@@ -814,3 +814,19 @@ Before Gate E4/E5 can pass:
 - capture modal reachability, fixed navigation, clipping, horizontal overflow and touch-target usability.
 
 **Gate status:** BLOCKED pending composited E4 evidence and E5 physical-device transcripts. Token calculations are candidate findings, not complete WCAG certification. No palette, typography, layout, breakpoint or viewport changes are authorized by this audit.
+
+
+## 8.36 Graphics, map markers and non-color state acceptance
+
+See [ACCESSIBILITY_GRAPHICS_MARKERS_AND_NONCOLOR_STATE_AUDIT.md](./ACCESSIBILITY_GRAPHICS_MARKERS_AND_NONCOLOR_STATE_AUDIT.md) for the source inventory and test matrix.
+
+Before Gate E4/E5 can pass:
+- measure map marker artwork and button hit bounds over representative map regions, zoom levels and DPR;
+- verify all territories remain reachable through the list alternative and TalkBack;
+- measure screenshot delete control target and verify its contextual accessible name;
+- verify equipped inventory state is unambiguous without color/glow alone;
+- verify award icons have appropriate context and do not duplicate or omit award names;
+- verify profile roles and event reminder states remain clear in grayscale and high contrast;
+- test decorative imagery, accessible names and focus/pressed states on physical Telegram Android WebView.
+
+**Gate status:** BLOCKED pending rendered E4 measurements and E5 device evidence. No geometry, palette, marker, icon, gallery or inventory changes are authorized by this audit.
