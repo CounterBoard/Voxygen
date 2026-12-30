@@ -9,7 +9,7 @@ The repository is not currently ready for browser-based visual regression. The r
 
 This document turns the existing readiness and security audits into an implementation sequence. It does not authorize implementation.
 
-**QA-2 Local Worker & D1 Bootstrap Contract:** [QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md](./QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md) specifies the isolated Wrangler target, fetch-only QA entrypoint, no-cron rule, disposable D1 lifecycle, current initializer sequence, schema verifier, reset/seed boundaries and fail-closed acceptance tests. It is documentation only; no runtime was implemented.
+**QA-2 Local Worker & D1 Bootstrap Contract:** [QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md](./QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md) specifies the isolated Wrangler target, disposable D1 lifecycle, current initializer sequence, schema verifier, reset/seed boundaries and fail-closed acceptance tests. The local bootstrap/verifier can be prepared independently; the runnable fetch-only QA entrypoint is explicitly blocked on the QA-3 composition seam. Documentation only; no runtime was implemented.
 
 **QA-3 Telegram, Media & Notification Adapter Isolation Contract:** [QA_03_TELEGRAM_MEDIA_NOTIFICATION_ADAPTER_CONTRACT.md](./QA_03_TELEGRAM_MEDIA_NOTIFICATION_ADAPTER_CONTRACT.md) defines explicit local-only transport/media/notification dependencies, the outbox, webhook exclusion, shared composition boundary and worker-side default-deny egress. Documentation only; the production Worker still uses real Telegram transport.
 
@@ -54,7 +54,7 @@ Use a distinct QA command/profile. The local profile must require explicit value
 - map asset origin, e.g. a second local static server;
 - test mode marker used only by the build/dev process, not by a client-controlled request header.
 
-The exact variable names and implementation are not prescribed here. If Vite environment variables are used, they are public browser values and must contain no secrets.
+Use the canonical QA-1 proposal names `VITE_VOX_QA_PROFILE`, `VITE_VOX_API_BASE` and `VITE_VOX_MAP_ASSETS_BASE`. These remain proposed variables, not current configuration. If Vite environment variables are used, they are public browser values and must contain no secrets.
 
 Fail-closed checks:
 - local profile rejects any API/map origin not in the local allowlist;
@@ -65,7 +65,7 @@ Fail-closed checks:
 
 ### 3.2 Worker QA runtime
 
-Use a separate Worker entrypoint/configuration, not `bot/wrangler.toml`.
+Use a separate Worker entrypoint/configuration, not `bot/wrangler.toml`. The entrypoint must be built on the QA-3 shared composition seam; a thin wrapper around the production Worker fetch export is prohibited because real Telegram dependencies are already bound at module initialization.
 
 Requirements:
 - bind only a local D1 emulator/persistence directory;
@@ -202,8 +202,8 @@ Compare only captures with matching environment metadata. Do not use screenshot 
 | PR | Scope | Acceptance gate |
 |---|---|---|
 | QA-1 | Frontend endpoint config boundary + tests | production defaults unchanged; local/production mixing rejected |
-| QA-2 | Separate local Worker config/entrypoint + local D1 bootstrap | no remote D1, no cron, deterministic reset |
-| QA-3 | Telegram/media/notification adapter boundary | no external egress; production entrypoint cannot select fake adapters |
+| QA-2 | Separate local Worker config + disposable local D1 bootstrap/verifier | no remote D1, no cron, deterministic reset; no browser-facing Worker routes yet |
+| QA-3 | QA composition seam + Telegram/media/notification adapter boundary + fetch-only QA entrypoint | no external egress; production entrypoint cannot select fake adapters |
 | QA-4 | Synthetic signed auth and fixture packs ([contract](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md)) | existing verifier used; role derived server-side; all fixtures synthetic |
 | QA-5 | Local map/media assets and network deny checks | no production map or Telegram request |
 | QA-6 | Playwright runner and E3/E4 artifacts | repeatable captures for one pinned commit |
