@@ -195,8 +195,36 @@ Do not start or continue QA-1 implementation if:
 | Endpoint consumers identified | Targeted inventory recorded |
 | Production origins | Recorded and protected |
 | PR #284 current with main | **No — main at c30e7fcc; 33 ahead / 464 behind; four source overlaps confirmed** |
-| PR #284 head check | **Failure** |
+| PR #284 head check | **Failure — 2 stale UI source-contract assertions; details in §8** |
 | Stage 0 Gate 0 | **BLOCKED** |
 | QA-1 implementation authorized | **No** |
 
-**Next action:** perform an ordinary merge of current main into PR #284's head using a supported Git operation, manually review the four overlapping source files against the merge base, then repeat the endpoint inventory and preflight against the resulting head. The GitHub connector currently exposes no branch-update or merge-into-head action; do not use merge_pull_request because that merges PR #284 into main, the opposite direction. Preserve PR #285's stacked relationship. Preserve PR #285's stacked relationship unless the owner explicitly decides otherwise.
+**Next action:** perform an ordinary merge of current main into PR #284's head using a supported Git operation, manually review the four overlapping source files against the merge base, then repeat the endpoint inventory and preflight against the resulting head. The GitHub connector currently exposes no branch-update or merge-into-head action; do not use merge_pull_request because that merges PR #284 into main, the opposite direction. Preserve PR #285's stacked relationship unless the owner explicitly decides otherwise.
+
+
+## 8. PR #284 CI failure diagnosis — 2026-12-30
+
+The latest observed GitHub Actions run for PR #284 head `86c9a08432a89aed1398287ece5d12c30367796a` is run [#52543823078](https://github.com/CounterBoard/Voxygen/actions/runs/52543823078), workflow **Validate Voxygen**, conclusion **failure**.
+
+### 8.1 Exact failing tests
+
+The `build` job stopped in `Run unit tests`; build, Worker syntax and Worker dry-run steps were skipped. Test summary: **933 total, 931 passed, 2 failed**.
+
+1. `tests/theme-ui-contract.test.js:446`, subtest `modal shells use safe overlay spacing, theme geometry and dynamic viewport caps`: assertion message says the profile settings shell leaves a 15 px top inset to its sticky header.
+2. `tests/user-settings-loading-ui.test.js:135`, subtest `profile settings autosave and Defaults preserve effective global values with personal fallbacks`: asserts that the extracted `ProfileSettingsModal` source contains the exact string `flex:'0 0 auto',display:'flex',alignItems:'center'`.
+
+### 8.2 Why these failures are not evidence of a PR-introduced UI regression
+
+- The two failing test files are **not changed by PR #284**. The complete changed-file list contains 13 paths; neither test file is among them.
+- Both test files at current `main` (`c30e7fcc17a1179e1c5b9c8bc6319f06ded3105f`) have updated assertions: the first no longer requires the obsolete 15 px top-inset statement; the second no longer requires the obsolete exact inline-style substring.
+- Current `main` has a successful **Validate Voxygen** run [#52600640007](https://github.com/CounterBoard/Voxygen/actions/runs/52600640007).
+- The extracted `ProfileSettingsModal` section in `src/App.jsx` is byte-for-byte identical between PR #284 head and the recorded current `main` source (verified during this preflight). The failing assertions therefore reflect stale test expectations in the old PR snapshot, not a demonstrated change to that modal's layout.
+- This does **not** establish that every PR #284 change is safe or that the PR is ready to merge. The four overlapping files still require the previously documented three-way review, and the branch remains substantially behind `main`.
+
+### 8.3 Required handling
+
+- Do not change modal CSS, spacing, DOM order or component geometry to satisfy these stale assertions.
+- Do not delete, weaken or rewrite tests merely to turn CI green.
+- Reconcile PR #284 with current `main` through an ordinary merge, preserving the narrow accessibility changes and all newer main behavior.
+- Re-run the complete test suite and build on the reconciled head. The current-main green run is a baseline reference, not a substitute for validating the merged branch.
+- If any failures remain after reconciliation, inspect the actual source/test contract and fix the underlying issue rather than changing the interface to satisfy a brittle string assertion.
