@@ -271,7 +271,7 @@ The four-file review no longer indicates a semantic overlap that requires choosi
 | PR #284 base | `main` |
 | PR #284 state | Open, non-draft; `mergeable=true`, `mergeable_state=clean` |
 | PR #284 vs `main` | 34 ahead / 0 behind |
-| PR #285 / `docs/voxygen-visual-upgrade-blueprint` latest pre-this-update head | `3535a25788fb8dae1342874da5854f334567e391` |
+| PR #285 / `docs/voxygen-visual-upgrade-blueprint` latest code-bearing head before this documentation refresh | `e84c700f96be71b495021f10e9f9ebd9c147c420` |
 | PR #285 base | `docs/voxygen-visual-canon` |
 | PR #285 state | Open, Draft; `mergeable=true`, `mergeable_state=clean` |
 | PR #285 vs base | 129 ahead / 0 behind |
@@ -323,7 +323,7 @@ PR #285 remains Draft and retains its base of `docs/voxygen-visual-canon`. No PR
 
 ## 13. Revalidated endpoint and runtime baseline — 2026-12-30
 
-The following source files were re-fetched from the reconciled PR #285 branch at head `3535a25788fb8dae1342874da5854f334567e391`:
+The following source files were re-fetched from the reconciled PR #285 branch at code-bearing head `e84c700f96be71b495021f10e9f9ebd9c147c420`:
 
 | Source | Blob SHA | Verified result |
 |---|---|---|
