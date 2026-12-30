@@ -585,3 +585,14 @@ The bounded review records 12 × 14 CSS-pixel map marker bounds, 24 × 24 CSS-pi
 E4 must measure rendered marker visibility/hit targets across map terrain and zoom/DPR, inspect screenshot control names/targets, and verify equipped state in grayscale/accessibility tree. E5 must verify marker/list parity, screenshot actions and equipped-state announcement with TalkBack.
 
 These are candidate findings, not runtime-confirmed defects. Preserve map, gallery and inventory geometry, icon assets, color tokens and existing behavior pending separately approved minimal remediation.
+
+
+## 32. Responsive layout, long content and overflow
+
+See [ACCESSIBILITY_RESPONSIVE_LAYOUT_AND_OVERFLOW_AUDIT.md](./ACCESSIBILITY_RESPONSIVE_LAYOUT_AND_OVERFLOW_AUDIT.md) for the bounded component inventory and E4/E5 matrix.
+
+Source-backed verification candidates include the fixed 120px treasury action, ellipsized territory contact, long profile metadata, event titles/places/coordinates, dense member-management rows, fixed two-column customization cards with an absolute admin action cluster, horizontal filter chips, compact author labels and modal safe-height under Android keyboard/landscape.
+
+E4 must test 320–448 CSS px, long Cyrillic/Latin/emoji/unbroken values, 200%/400% zoom, scroll/client dimensions, element bounds and focus clipping. E5 must test physical Telegram Android WebView with maximum font/display size, portrait/landscape, keyboard and TalkBack.
+
+Distinguish intentional scrollers/map clipping from unintended page overflow. Findings are candidates until rendered evidence exists. No layout, grid, element order, geometry, typography or overflow policy change is authorized by this audit.
