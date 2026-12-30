@@ -40,7 +40,7 @@ Re-fetch all source before implementation. These hashes are an audit snapshot, n
 
 ### 2.1 Revalidation after current-main reconciliation
 
-The refreshed source snapshot is the reconciled PR #285 head `52dfa27c8e3b62659f153dc2b61d528c62e19aa2`. World schema is now v47 (not v45); the current events initializer and Worker entrypoint hashes above replace the older snapshot. World v47 adds screenshot media-message tracking, reply-author nickname snapshots and migration/trigger changes. Bootstrap must therefore apply the current migration code from this exact source rather than copying an old schema version or table list.
+The refreshed source snapshot is the reconciled PR #285 code-bearing head `e84c700f96be71b495021f10e9f9ebd9c147c420`. World schema is now v47 (not v45); the current events initializer and Worker entrypoint hashes above replace the older snapshot. World v47 adds screenshot media-message tracking, reply-author nickname snapshots and migration/trigger changes. Bootstrap must therefore apply the current migration code from this exact source rather than copying an old schema version or table list.
 
 The production Wrangler config still contains the production D1 binding and a one-minute cron. It is not a local-QA config and must never be used for local reset/bootstrap commands. A future QA config must explicitly bind disposable local D1 and omit scheduled triggers.
 
