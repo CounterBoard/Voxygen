@@ -21,7 +21,7 @@ The endpoint boundary remains small: production API and map-assets origins are c
 - Endpoint consumer inventory has been revalidated: 20 `API_BASE` modules and 3 `MAP_ASSETS_BASE` modules.
 - The production Wrangler config still binds production D1 and declares a one-minute cron. It must not be used for local QA.
 
-**Branch/source reconciliation is complete. Full Gate 0 is still blocked** until a dedicated local-only Worker/D1 command path, disposable-D1 bootstrap proof, touched-file threat model and rollback plan are completed. QA-1 runtime implementation and visual UI implementation are not authorized by this preflight.
+**Branch/source reconciliation is complete. Full Gate 0 is still blocked** until a dedicated local-only Worker/D1 command path and disposable-D1 bootstrap proof exist. A preliminary touched-file boundary, threat model and rollback plan are documented in §14; they must be reconciled with the final QA-2/QA-5 ports and command path during implementation review. QA-1 runtime implementation and visual UI implementation are not authorized by this preflight.
 
 ## 1.1. Historical pre-reconciliation snapshot — 30 Dec 2026
 
