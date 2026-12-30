@@ -17,6 +17,7 @@
 **Shared Component Implementation Roadmap:** [SHARED_COMPONENT_IMPLEMENTATION_ROADMAP.md](./SHARED_COMPONENT_IMPLEMENTATION_ROADMAP.md) — поэтапный план внедрения общих компонентов, приоритеты, зависимости, PR slicing и обязательные критерии проверки; не разрешение на реализацию.  
 **Visual Regression Baseline:** [VISUAL_REGRESSION_BASELINE.md](./VISUAL_REGRESSION_BASELINE.md) — протокол фиксации исходных скриншотов, viewport, geometry, runtime states и ручного QA; текущие E3/E4/E5 проверки явно отмечены как pending.  
 **QA Fixture & Role Matrix:** [QA_FIXTURE_AND_ROLE_MATRIX.md](./QA_FIXTURE_AND_ROLE_MATRIX.md) — аудит актуальных D1 initializers, разделение application roles и territory relationships, синтетические fixture groups и state matrix для Core Screens 01–05; это предложение для будущего isolated QA, не реализованный harness.  
+**Route-to-Fixture Dependency Map:** [ROUTE_TO_FIXTURE_DEPENDENCY_MAP.md](./ROUTE_TO_FIXTURE_DEPENDENCY_MAP.md) — точные frontend API routes, Worker handlers, initializer dependencies и side-effect risks для Core Screens 01–05; перед реализацией требуется повторная проверка handlers.  
 
 > **Главный принцип:** улучшать интерфейс Voxygen доказательными, проверяемыми шагами. Сохранять работающие сценарии и визуальную идентичность. Не унифицировать специализированные экраны только ради внешнего единообразия.
 
