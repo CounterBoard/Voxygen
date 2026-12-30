@@ -253,3 +253,7 @@ See [QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md](./QA_05_LOCAL_MAP_
 ## QA-6 — Browser automation and visual regression
 
 The browser runner contract is documented in [QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md](./QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md). It depends on QA-1—QA-5 and defines deterministic browser profiles, the viewport/state matrix, semantic locators, E3 screenshot artifacts, E4 geometry measurements, diff approval, egress/console gates, cleanup and deferred CI integration. This is not a runtime implementation or dependency approval.
+
+## QA-7 — Implementation sequence and gates
+
+See [QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md](./QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md) for the ordered implementation slices QA-1 through QA-6, dependency graph, evidence gates, stop conditions, rollback and the explicit block on visual implementation until E3/E4 and E5 are complete. QA-7 is documentation-only; it does not authorize implementation.
