@@ -574,3 +574,14 @@ Current Vox token screening identifies candidate contrast concerns: white text o
 E4 must sample actual computed colors and alpha-composited backgrounds, test all text/status/control recipes, and verify 200%/400% zoom, 320 CSS-pixel reflow, overflow and reduced-motion behavior. E5 must test Android font size/display size, magnification, TalkBack and available high-contrast settings inside Telegram WebView.
 
 The viewport meta does not explicitly disable pinch zoom. CSS uses predominantly px typography and no explicit text-size-adjust/system font-scale bridge was found in the reviewed files; physical-device verification is required. No palette, typography, breakpoint, viewport, geometry or semantic-color change is authorized by this audit.
+
+
+## 31. Graphics, map markers and non-color state cues
+
+See [ACCESSIBILITY_GRAPHICS_MARKERS_AND_NONCOLOR_STATE_AUDIT.md](./ACCESSIBILITY_GRAPHICS_MARKERS_AND_NONCOLOR_STATE_AUDIT.md) for source evidence and the E4/E5 visual/interaction matrix.
+
+The bounded review records 12 × 14 CSS-pixel map marker bounds, 24 × 24 CSS-pixel screenshot delete action, and an equipped inventory state rendered with mint border/background/glow without an explicit selected-state cue in the reviewed markup. Marker contrast depends on the underlying map asset. Award icon labels and role/status non-color cues also require runtime review.
+
+E4 must measure rendered marker visibility/hit targets across map terrain and zoom/DPR, inspect screenshot control names/targets, and verify equipped state in grayscale/accessibility tree. E5 must verify marker/list parity, screenshot actions and equipped-state announcement with TalkBack.
+
+These are candidate findings, not runtime-confirmed defects. Preserve map, gallery and inventory geometry, icon assets, color tokens and existing behavior pending separately approved minimal remediation.
