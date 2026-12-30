@@ -41,7 +41,7 @@ World, recruitment, map settings, preferences и events используют к�
 ### 2.2 Worker, endpoints и auth
 
 Проверены:
-- `bot/src/worker.js` (blob `4a83ef150d795d7dfa0ede3f2b274177f62e42e4`);
+- `bot/src/worker.js` (blob `388f9b1ac80e492c5dd66982435daacce7eca3b1`);
 - `bot/src/auth/permissions.js`;
 - `bot/src/auth/telegram.js`;
 - `bot/src/http/router.js`;
@@ -288,4 +288,4 @@ The next safe documentation task is a route-to-fixture dependency map: list the 
 
 ## 10. Source snapshot
 
-All source/test evidence in this document was inspected on `docs/voxygen-visual-upgrade-blueprint` at PR #285 head `38f64f7b2cbf1017fc62c4c780ea0efe32b0c0a4` (before the documentation commit that adds this file). Re-fetch the source before implementation because this branch may advance.
+All source/test evidence in this document was inspected on `docs/voxygen-visual-upgrade-blueprint` at the reconciled code-bearing source head `e84c700f96be71b495021f10e9f9ebd9c147c420` (before the documentation commit that adds this file). Re-fetch the source before implementation because this branch may advance.
