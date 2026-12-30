@@ -709,6 +709,22 @@ Scope and limitations:
 - It does not replace route-to-handler call-graph review, Worker egress instrumentation, fake transport tests or runtime task-drain verification.
 - No new detached request task was identified by this scan; the three waitUntil routes remain the complete confirmed set for router-forwarded request context in the inspected router snapshot.
 
+## 7.4.8 Timeout, retry and bounded-loop classification
+
+The extended 71-file scan and targeted source reads distinguish cancellation deadlines, persisted retry scheduling and bounded parsing loops from detached background work.
+
+- **Fetch deadlines:** `bot/src/telegram/api.js` applies `AbortSignal.timeout` to JSON Bot API calls, multipart uploads and Telegram file downloads. `bot/src/features/users/skin-service.js` creates an optional timeout signal for the Geyser lookup path. `bot/src/features/world-map/publish-service.js` applies timeout signals to GitHub release lookup, asset upload and asset deletion. These signals bound individual fetch operations; they do not prove that the entire handler/workflow is bounded or that a timed-out operation had no earlier remote effect.
+- **No new cancellation controller or promise constructor:** no `new AbortController()` or `new Promise()` occurrence was found in the 71 tracked `bot/src` files. The timeout calls use the platform `AbortSignal.timeout` API.
+- **Persisted reminder retry:** `deliverEventReminders` recovers stale `sending` claims after a five-minute lease, increments attempts and persists exponential `next_attempt_at` delays capped at 30 minutes; after eight attempts it marks the reminder failed. This is database-backed scheduled retry, not an in-process timer. It must be tested through the scheduler task with a deterministic clock and fake Telegram transport.
+- **Bounded loops:** TGS decompression consumes the response stream incrementally and cancels once decompressed bytes exceed 1 MiB; achievement evaluation repeats while newly granted visuals may unlock further achievements, bounded by `items.length + 1` passes; JPEG dimension parsing advances through the finite byte buffer. These loops are request-scoped algorithms, not detached jobs.
+- **No event-listener or queue mechanism:** the scan found no `addEventListener`, `removeEventListener`, `queueMicrotask` or application queue API in the tracked `bot/src` files. Retry-related text in other files includes idempotent request/operation semantics and comments, not a general in-process retry worker.
+
+QA requirements:
+- Keep fetch signals intact in fake adapters and assert timeout/abort behavior without permitting real network access.
+- Do not use wall-clock sleeps to test reminder retry. Advance the injected/synthetic timestamp and assert persisted `next_attempt_at`, attempts, terminal failure and fake-outbox behavior.
+- Treat a timeout as an operation boundary, not a rollback guarantee. Assert D1 state and captured external-effect intents independently.
+- Keep the scheduled entrypoint out of the QA Worker; invoke reminder delivery only through an explicitly isolated synthetic scheduler test.
+
 ## 14. Current status
 
 - external-call inventory: **targeted runtime source sweep completed** across frontend source, HTML/CSS, all 71 tracked bot/src JavaScript/TypeScript files for asynchronous patterns, and the principal Worker/service modules; fixed origins, provider families, dynamic URL sinks and the async lifecycle findings are recorded in §7.6 and §7.4.7. A repository-wide audit of all 453 tracked files, generated bundles, transitive dependencies and live browser/Worker traces remains outstanding;
