@@ -322,6 +322,18 @@ Required evidence:
 
 If the chosen local Worker platform cannot enforce default-deny egress, do not claim QA-5 passed. Choose an isolated local runtime/container or an egress proxy that can enforce it. Do not add a production-only network guard or modify production request paths to satisfy the QA harness.
 
+### 6.1 Verified production fetch wiring
+
+The production Worker binds four outbound transport families differently:
+- Telegram helpers call global `fetch` directly; their semantic functions are passed into service factories.
+- Minecraft skin/profile lookup calls global `fetch` directly; the production composition passes the skin-sync function into profile services.
+- GitHub map publishing calls global `fetch` directly from its service module, whose factory currently has no injected fetch dependency.
+- The map-read service exposes `fetchImpl = fetch`, but production Worker does not pass an explicit implementation; it therefore uses global fetch and follows redirects from a D1-stored URL.
+
+A unit-level fetch stub or a browser interceptor cannot contain these Worker paths. The QA Worker must be a separate composition: bind local Telegram functions, bind a deterministic local skin adapter, exclude/replace map publishing, and serve map reads from local fixtures. Do not import/re-export the production Worker. Do not route baseline map reads through the production D1 URL proxy.
+
+The map-read factory's `fetchImpl` seam may be used only in an isolated service test with an explicit local fake; that service also runs legacy map-storage cleanup DML before reading, so pre-initialize disposable D1 and account for the cleanup write or use a separate fixture reader.
+
 ## 7. Fixture state matrix
 
 | Resource | Required deterministic states |
