@@ -21,6 +21,7 @@
 **Fixture Bootstrap & Side-Effect Boundaries:** [FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md](./FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md) — уточнённый порядок base schema + migrations, полный inventory таблиц, mutation side effects и Telegram/media/scheduler isolation requirements.  
 **Auth, Telegram & Scheduler Isolation:** [AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md](./AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md) — signed init-data fixture strategy, server-derived roles, Telegram egress boundary and cron disablement requirements.  
 **Local Visual QA Runtime Implementation Plan:** [LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md](./LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md) — proposed isolated two-process runtime, local D1/Worker, adapters, Playwright evaluation, capture orchestration and implementation PR gates.  
+**QA-1 Frontend Endpoint Configuration Contract:** [QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md](./QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md) — proposed fail-closed contract for production/local endpoint selection, origin allowlists, no-fallback behavior and build/test safeguards; documentation only, no implementation authorization.  
 
 > **Главный принцип:** улучшать интерфейс Voxygen доказательными, проверяемыми шагами. Сохранять работающие сценарии и визуальную идентичность. Не унифицировать специализированные экраны только ради внешнего единообразия.
 
