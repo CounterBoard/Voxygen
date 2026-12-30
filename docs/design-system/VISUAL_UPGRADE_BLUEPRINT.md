@@ -629,7 +629,7 @@ Voxygen должен стать визуально цельнее и удобн�
 ### Первая очередь — подтверждение и доступность
 
 - [ ] Сверить A11Y-01—06 с изменениями в PR #284.
-- [ ] Разобрать текущий CI failure PR #284 до использования его как полностью проверенной базы.
+- [x] Сверить и синхронизировать PR #284 с актуальным main; workflow #52757594121 завершился success. Старый CI failure устранён после source reconciliation и больше не является текущим блокером.
 - [ ] Подтвердить имена controls, labels, navigation landmark и current page.
 - [ ] Выполнить keyboard и screen reader проверки.
 - [ ] Проверить touch targets на реальном устройстве.
@@ -659,11 +659,14 @@ Voxygen должен стать визуально цельнее и удобн�
 Blueprint создаётся поверх ветки `docs/voxygen-visual-canon`, поскольку его относительные ссылки и правила опираются на документы Visual Canon из [PR #284](https://github.com/CounterBoard/Voxygen/pull/284).
 
 **Проверенное состояние на 30.12.2026:**
-- PR #284 открыт, не Draft, base `main`; ветка clean, 34 commits ahead / 0 behind.
+- PR #284 открыт, не Draft, base `main`; head `1dcbdcced352003388ba60586bf01d7ee077267e`, 34 commits ahead / 0 behind.
 - PR #284 workflow [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) завершился success: unit tests, frontend build, Worker syntax и Worker dry-run bundle прошли.
-- PR #285 открыт и остаётся Draft; base сохранён как `docs/voxygen-visual-canon`; актуальный compare подтверждает 0 commits behind и `merge_base`, совпадающий с head PR #284 (`1dcbdcc...`).
-- PR #285 содержит 36 изменённых путей, все только в `docs/`; application/runtime code не добавлялся. Текущая серия уточнений затрагивает только QA/Blueprint documentation.
+- PR #285 открыт и остаётся Draft; base сохранён как `docs/voxygen-visual-canon`; head `a3e77792c6d47281dfe4b3048413f51b31f8c676`; актуальный compare подтверждает 289 commits ahead / 0 behind stacked base, совпадающий с head PR #284.
+- PR #285 содержит 36 изменённых путей, все только в `docs/`; application/runtime code не добавлялся. Текущая серия уточнений расширила QA-3/QA-5/QA-6/QA-7 и local runtime plan новыми async, polling, XHR и test-coverage findings.
 - Синхронизация обеих веток выполнена обычными двухродительскими merge-коммитами. Rebase, force-push и retargeting не выполнялись.
+- В полном source tree учтены все 106 tracked production JS/TS files (71 Worker/backend, 27 frontend, 7 shared/scripts и Vite config; tests excluded) для async-pattern review. Worker-specific findings дополнительно закреплены по 71 файлу bot/src.
+- Исправлена прежняя ошибочная оценка frontend network sinks: `MapUploadPanel.jsx` использует `XMLHttpRequest` для `POST /api/map` и `URL.createObjectURL`, а также polling манифеста каждые 5 секунд до 25 минут. QA-5/QA-6 теперь требуют XHR interception, fake clock и local-only map upload/publication fixtures.
+- Текущие тесты подтверждают отдельные waitUntil collectors и source contracts, но router context forwarding, profile no-context fallback и browser-level XHR/timer behavior остаются дополнительными QA test requirements.
 
 PR #284 ещё не слит в `main`; решение о его merge остаётся отдельным review action. PR #285 сохраняет stacked dependency. Его Draft-статус не снимается: E3/E4 runtime baseline и E5 ручной Telegram WebView/TalkBack QA остаются pending, как и изолированный local Worker/D1 runtime.
 
@@ -671,6 +674,8 @@ Blueprint содержит только проектную документац�
 
 
 **QA route audit update (30 December 2026):**
+
+**Asynchronous and browser lifecycle audit update (30 December 2026):** A source-pattern scan covered all 71 tracked bot/src JS/TS files and the wider production source set. The only router-forwarded request contexts remain POST /api/me, POST /api/screenshots and POST /api/customization/purchase; the Worker scheduled entrypoint is separate and must be excluded from QA. Frontend polling/refresh timers, serialized marker/award mutation queues and the map upload XHR/publication polling lifecycle are now documented in QA-5, QA-6, QA-7 and the local runtime plan. Existing map-upload tests are source-token checks rather than browser behavior tests; router context forwarding and profile inline-await fallback also need explicit test coverage. This remains a source-level audit, not a passed runtime isolation gate.
 
 **Core handler audit update (30 December 2026):** QA-3 §7.4.1 now follows the principal Core Screen 01–05 routes into their service implementations and initializers. Confirmed request-time effects include: `/api/events` purging expired rows; `/api/user-settings` creating defaults and potentially normalizing theme preferences; `/api/customization` initializing currency/treasury/category/marker state; `/api/me` synchronizing username history, repairing ownership and scheduling Minecraft skin-provider work; `/api/map` deleting legacy D1 keys and fetching a GitHub-hosted asset; `/api/treasury` creating missing balance rows; and screenshot cache misses falling through to Telegram. QA-2, QA-4, QA-5, QA-7 and the local runtime plan now encode explicit bootstrap, fixture, adapter and negative-test requirements. This is a partial handler audit, not a passed gate or runtime implementation.
  QA-3 §7.3 now enumerates all 85 dispatch-condition branches in the audited router snapshot and assigns a conservative QA policy to each. This is a complete dispatch inventory for that exact router blob, not a completed handler-internals audit or a passed isolation gate. Repository-wide outbound-origin tracing, local composition, disposable D1 proof, adapter implementation and egress enforcement remain pending. No UI or runtime implementation has begun.
