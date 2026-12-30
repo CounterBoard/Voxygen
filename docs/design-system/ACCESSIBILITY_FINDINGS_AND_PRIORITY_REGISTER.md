@@ -96,3 +96,17 @@ The source/token screening in [ACCESSIBILITY_CONTRAST_COLOR_AND_ANDROID_SCALING_
 Key calculated Vox token pairs include white on primary purple 4.23:1, primary purple on base surfaces 3.75–4.31:1, subtle text on surfaces 2.97–3.42:1, and muted text on elevated surface 4.41:1. Warning aliases success/mint. These are opaque-token calculations only; confirm actual use, alpha compositing, component size/weight and non-color cues in E4 before promoting any candidate to confirmed defect.
 
 Android system font/display scaling, 200%/400% zoom, 320 CSS-pixel reflow, forced/high contrast and full reduced-motion coverage remain untested. No remediation has been implemented or approved.
+
+
+## Additional candidate findings — graphics and non-color state
+
+The bounded review in [ACCESSIBILITY_GRAPHICS_MARKERS_AND_NONCOLOR_STATE_AUDIT.md](./ACCESSIBILITY_GRAPHICS_MARKERS_AND_NONCOLOR_STATE_AUDIT.md) adds A11Y-GFX-01…06.
+
+Priority verification candidates:
+- map marker 12 × 14 CSS-pixel bounds and transparent hit surface; sample marker contrast against real terrain and measure actual hit box;
+- screenshot delete action 24 × 24 CSS px, icon-only and no explicit accessible name in reviewed JSX (overlaps existing screenshot-control finding);
+- equipped inventory state uses mint border/background/glow without an explicit selected-state cue in reviewed InventoryGrid markup;
+- award icon may announce generic emoji/“Награда” while adjacent row contains the specific award name;
+- warning/success token alias and map-asset contrast require full use-site and grayscale review.
+
+These are not confirmed runtime defects. Avoid duplicate canonical issues and do not alter map, screenshot, inventory or icon geometry without separately approved remediation.
