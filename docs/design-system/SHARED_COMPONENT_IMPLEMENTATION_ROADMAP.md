@@ -31,7 +31,7 @@ Roadmap превращает Visual Board в проверяемую послед
 ### Gate 0 — PR dependency and baseline
 
 1. PR #284 / Visual Canon is synchronized with current `main`, reports clean and its latest workflow run passed all four validation stages. It remains open and non-draft; the merge-to-main decision is still a separate review action.
-2. PR #285 is synchronized with its stacked base `docs/voxygen-visual-canon`; current compare is 309 commits ahead / 0 behind, and its current diff is 36 documentation-only paths. Latest head: `811c0695f0299776963c24bdb373ed0bc0e5f6ce`. The latest PR fetch returned `mergeable=true`.
+2. PR #285 is stacked on `docs/voxygen-visual-canon`. Its head SHA, ahead/behind counts, changed-file list and mergeability are mutable GitHub metadata and are intentionally not duplicated here; re-fetch the PR and compare immediately before any branch operation. The documentation-only scope is checked as a separate live gate.
 3. Both branch updates used normal two-parent merge commits. No rebase, force-push or base retargeting occurred.
 4. The stacked PR #285 remains Draft. The repository workflow targets pushes and pull requests to `main`; it does not produce a workflow run for PR #285 while its base is the feature branch.
 5. E3/E4 runtime screenshots/geometry and E5 manual Telegram WebView/TalkBack QA remain pending. The isolated local Worker/D1 runtime is not implemented.
