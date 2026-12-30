@@ -152,3 +152,8 @@ PR #285 source snapshot before this documentation commit: `f28a99fbff175bf24c739
 | `bot/wrangler.toml` | `541f0c8a621bd02a35155381724a98fb0c35c101` |
 
 Re-fetch source before implementation. This document does not claim that a local auth adapter, Telegram stub, isolated Worker or scheduler-safe runtime exists.
+
+
+## QA-4 follow-up — fixture contract
+
+The detailed implementation boundary is documented in [QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md). It distinguishes application roles from territory relationships and defines synthetic signed init data, negative tests and fail-closed acceptance. No runtime mechanism has been implemented.
