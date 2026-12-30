@@ -15,6 +15,8 @@ Visual Regression Baseline требует E3 runtime screenshots, E4 DOM measure
 
 **QA-2 Worker/D1 contract:** [QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md](./QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md) defines a separate local Worker target, no scheduled export/cron, disposable D1 bootstrap from base schema plus current initializers, schema verification and reset/seed safety. It is a proposal only; no local runtime or database was created.
 
+**QA-3 Telegram/media/notification contract:** [QA_03_TELEGRAM_MEDIA_NOTIFICATION_ADAPTER_CONTRACT.md](./QA_03_TELEGRAM_MEDIA_NOTIFICATION_ADAPTER_CONTRACT.md) specifies local fake transport, notification outbox, media fixtures, webhook exclusion and default-deny Worker egress. This is a proposal only; production Telegram calls remain in the current Worker.
+
 ## 2. Подтверждённое исходное состояние
 
 | Область | Факт из репозитория | Последствие |
