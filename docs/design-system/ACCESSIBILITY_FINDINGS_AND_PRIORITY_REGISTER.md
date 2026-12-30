@@ -166,3 +166,18 @@ Priority verification:
 - map generation and degraded-area preservation need deterministic overlap tests.
 
 Confirm each candidate with controlled response ordering and authoritative synthetic server state. Do not equate client abort with server rollback. Preserve existing request policy, cache, UI, APIs, mutation queues, permissions and business behavior until evidence and explicit approval.
+
+
+## Additional candidate findings — financial writes and balance recovery
+
+The bounded review in [ACCESSIBILITY_FINANCIAL_WRITES_IDEMPOTENCY_AND_BALANCE_RECOVERY_AUDIT.md](./ACCESSIBILITY_FINANCIAL_WRITES_IDEMPOTENCY_AND_BALANCE_RECOVERY_AUDIT.md) adds A11Y-FIN-01…06.
+
+Priority verification:
+- browser idempotency token can fall back to memory only if both localStorage and sessionStorage are unavailable; WebView restart would then lose it;
+- visual purchase commits atomically but the UI relies on a subsequent catalog GET rather than applying the returned balance;
+- post-commit banker/manager notices are best-effort and not part of an outbox/financial transaction;
+- an existing `processing` financial operation is deliberately not replayed; a read-only operator triage pack exists;
+- personal Telegram withdrawal uses webhook update ID and deletion lock rather than browser account-generation token;
+- discount decrease operations cannot be blindly replayed because selected item IDs/prior values are not stored.
+
+Existing tests cover important atomic/replay contracts, but mocks and SQLite emulation do not establish live Cloudflare concurrency. Verify all candidates against authoritative synthetic ledger/balance state. Do not alter accounting, operation IDs, retry rules, storage, notifications, recovery or business behavior without explicit approval.
