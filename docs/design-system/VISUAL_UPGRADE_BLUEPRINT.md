@@ -15,6 +15,7 @@
 **Shared component review:** [SHARED_COMPONENT_VISUAL_REVIEW.md](./SHARED_COMPONENT_VISUAL_REVIEW.md) — source audit shared primitives and screen-specific exceptions.
 **Shared Component Visual Board:** [SHARED_COMPONENT_VISUAL_BOARD.md](./SHARED_COMPONENT_VISUAL_BOARD.md) — единая доска визуальных рецептов и контрактов общих примитивов.
 **Shared Component Implementation Roadmap:** [SHARED_COMPONENT_IMPLEMENTATION_ROADMAP.md](./SHARED_COMPONENT_IMPLEMENTATION_ROADMAP.md) — поэтапный план внедрения общих компонентов, приоритеты, зависимости, PR slicing и обязательные критерии проверки; не разрешение на реализацию.  
+**Visual Regression Baseline:** [VISUAL_REGRESSION_BASELINE.md](./VISUAL_REGRESSION_BASELINE.md) — протокол фиксации исходных скриншотов, viewport, geometry, runtime states и ручного QA; текущие E3/E4/E5 проверки явно отмечены как pending.  
 
 > **Главный принцип:** улучшать интерфейс Voxygen доказательными, проверяемыми шагами. Сохранять работающие сценарии и визуальную идентичность. Не унифицировать специализированные экраны только ради внешнего единообразия.
 
