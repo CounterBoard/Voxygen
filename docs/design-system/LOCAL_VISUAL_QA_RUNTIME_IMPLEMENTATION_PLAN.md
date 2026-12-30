@@ -350,6 +350,9 @@ WorldMapUploadPanel uses XMLHttpRequest rather than fetch for POST /api/map. It 
 The QA browser clock must support controlled advancement of timers and polling. Baseline scenarios should freeze or explicitly advance periodic refreshes, while dedicated tests verify countdowns, upload progress, timeout/abort, publication resume, visibility handling, cleanup on unmount and serialized marker/award mutation queues. Preserve production behavior; this is a test/runtime boundary, not permission to change application timers.
 
 
+
+Additional timeout/retry classification: Telegram Bot API JSON/multipart/file fetches, Geyser skin lookup and GitHub release/asset operations use per-fetch `AbortSignal.timeout` signals. Preserve those signals in fake adapters; timeout is not a rollback guarantee. Event reminder retry is persisted in D1 (five-minute stale-claim lease, exponential delay capped at 30 minutes, terminal failure after eight attempts). Exercise it with deterministic time and a fake outbox, never wall-clock sleeps or cron. TGS decompression, achievement re-evaluation and JPEG parsing loops are bounded request work, not detached jobs.
+
 ## QA-4 — Local auth and role fixtures
 
 See [QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md) for the source-verified Telegram WebApp HMAC flow, synthetic signed-init-data requirements, server-derived application roles and territory relationships, negative authorization matrix, and acceptance gates. This is a contract only: no signer, fixtures, auth bypass, code, secrets or runtime were added.
