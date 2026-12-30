@@ -226,3 +226,7 @@ Keep stages in small PRs. Do not combine the entire adapter extraction into a br
 - E3/E4/E5: **pending**.
 
 **Conclusion:** QA-3 is documented only. The production Worker still uses the real Telegram transport. No local adapter or safe QA backend should be assumed available. No source, configuration, dependency, secret or production data was changed in this audit.
+
+## QA-5 dependency
+
+The local media fixture registry and network-isolation boundary are specified in [QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md](./QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md). QA-3's local Telegram adapter must be paired with QA-5's local screenshot/sticker bytes; it must never proxy to Telegram. No adapter is implemented yet.
