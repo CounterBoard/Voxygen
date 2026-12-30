@@ -110,3 +110,12 @@ Priority verification candidates:
 - warning/success token alias and map-asset contrast require full use-site and grayscale review.
 
 These are not confirmed runtime defects. Avoid duplicate canonical issues and do not alter map, screenshot, inventory or icon geometry without separately approved remediation.
+
+
+## Additional candidate findings — responsive layout and overflow
+
+The bounded audit in [ACCESSIBILITY_RESPONSIVE_LAYOUT_AND_OVERFLOW_AUDIT.md](./ACCESSIBILITY_RESPONSIVE_LAYOUT_AND_OVERFLOW_AUDIT.md) adds A11Y-RESP-01…10.
+
+Priority verification includes fixed 120px treasury action on narrow widths, truncated territory contact, long profile/event/member metadata, fixed two-column customization cards with absolute admin action controls, intentional horizontal tag scroller, and modal reachability when Android keyboard/system scaling changes the visual viewport.
+
+All findings require E4 rendered measurements and E5 device evidence. Intentional clipping/scrollers must not be conflated with page overflow. Do not alter the current layout or component geometry based on source-only evidence.
