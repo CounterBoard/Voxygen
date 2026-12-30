@@ -978,3 +978,21 @@ Before E3/E4 can pass:
 The direct Buy action currently has no confirmation step. Do not add a confirmation dialog or alter the purchase interaction without a separate product decision. Keep server-side price calculation and atomic debit / inventory / journal batch authoritative. E5 must repeat the critical paths in Telegram Android WebView with TalkBack and offline / relaunch cases.
 
 **Gate status:** BLOCKED pending deterministic browser / component evidence, disposable Cloudflare-compatible D1 purchase evidence and E5 Telegram Android WebView/TalkBack transcripts. This section authorizes no application, layout, API, Worker, database or financial implementation.
+
+## 8.45 Visual inventory, marker equipment and lifecycle acceptance
+
+See [ACCESSIBILITY_VISUAL_INVENTORY_EQUIPMENT_AND_LIFECYCLE_AUDIT.md](./ACCESSIBILITY_VISUAL_INVENTORY_EQUIPMENT_AND_LIFECYCLE_AUDIT.md).
+
+Before E3/E4 can pass:
+- verify personal inventory remains bound to the user identity after leaving / being removed from a territory; no accidental deletion, refund or transfer;
+- verify treasury and achievement inventory remains bound to the territory through roster and owner changes, and territory deletion cleans its city-owned rows;
+- test marker validation for active status, exact marker tag, ordinary/government type, and city/current-roster ownership;
+- remove or demote a resident whose personal item is equipped; verify reconciliation clears that ineligible marker and the next eligible marker is selected deterministically;
+- soft-delete a catalog visual personally owned by a current member; preserve \`user_items\`, clear marker references and ensure inactive visual is absent from territory available-marker data;
+- edit an equipped item's tag / government type and verify reconciliation;
+- test the null-marker API path and next catalog GET; do not decide whether marker-empty is allowed without product approval;
+- queue rapid marker changes, force intermediate and final failures, and compare the final UI state/notices with persisted server state.
+
+The current inventory picker has no explicit clear action and the existing catalog loader auto-selects the first eligible marker when the stored value is empty. Do not add a clear control or change this behavior without a separate product decision. Keep ownership provenance, role checks and layout lock intact.
+
+**Gate status:** BLOCKED pending deterministic browser/component evidence, disposable Cloudflare-compatible D1 lifecycle evidence and E5 Telegram Android WebView/TalkBack transcripts. This section authorizes no application, layout, API, Worker, database or ownership implementation.
