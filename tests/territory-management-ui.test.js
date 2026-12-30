@@ -176,3 +176,10 @@ test('add-territory modal tracks the keyboard-visible viewport and preserves 15p
   assert.match(modal, /padding: 15, boxSizing: 'border-box'/);
   assert.match(modal, /maxHeight: Math\.max\(0, visibleViewport\.height - 30\), overflowY: 'auto'/);
 });
+
+test('successful recruitment publication and hide feedback explicitly use the success toast type', () => {
+  const start = panel.indexOf('function RecruitmentManagement(');
+  const end = panel.indexOf('export function CityManagementProfile(', start);
+  const recruitment = panel.slice(start, end);
+  assert.match(recruitment, /<FixedToast revision=\{noticeRevision\} message=\{notice\} type="success"\/>/);
+});
