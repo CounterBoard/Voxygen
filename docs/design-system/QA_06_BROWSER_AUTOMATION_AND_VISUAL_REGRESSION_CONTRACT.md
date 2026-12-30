@@ -690,3 +690,23 @@ E3/E4 must prove:
 Record selected account, displayed price, server response, final balance and synthetic D1 rows independently. Server price authority and atomic batch must remain intact; do not make a client-supplied amount authoritative. The current direct Buy interaction has no confirmation step; adding one is a separate product decision, not an automatic QA fix.
 
 E5 repeats critical paths in Telegram Android WebView with TalkBack, slow / offline network, background / foreground and relaunch. Source candidates A11Y-PUR-01…04 are not runtime-confirmed defects. Preserve screen geometry, roles, account scopes and transaction semantics. Gate remains BLOCKED pending E3/E4 and E5 evidence.
+
+## 40. Visual inventory, equipment and lifecycle acceptance
+
+See [ACCESSIBILITY_VISUAL_INVENTORY_EQUIPMENT_AND_LIFECYCLE_AUDIT.md](./ACCESSIBILITY_VISUAL_INVENTORY_EQUIPMENT_AND_LIFECYCLE_AUDIT.md).
+
+E3/E4 must prove:
+- personal \`user_items\` ownership survives territory exit, removal, manager demotion and owner replacement without refund or transfer;
+- territory \`city_items\` survive roster/owner changes and are removed according to territory/catalog deletion policy;
+- ordinary territory marker equipment accepts only active ordinary marker-tagged visuals with city ownership or current manager/member/owner personal ownership;
+- government territory equipment never borrows ordinary personal inventory and accepts only active government marker visuals;
+- resident removal / leave clears a marker whose only eligibility was that resident, then recovers the next eligible marker using the defined fallback order;
+- role transitions retain eligibility when the user remains a member/manager/owner;
+- soft-deleted catalog visuals are not offered in territory equipment selection, while personal ownership history remains intact;
+- editing marker tag/type reconciles affected territories;
+- null-marker behavior and automatic first-marker initialization match an explicitly approved product policy;
+- rapid marker selections and failed/offline requests converge to server state without contradictory notices.
+
+The current marker picker exposes item selection but no explicit clear action; pressing the active item is a no-op, and catalog initialization auto-selects an eligible marker when none is stored. Confirm whether an empty marker is a supported state before changing this behavior. Candidate findings A11Y-INV-01…03 are source-confirmed behaviors / candidates, not runtime-confirmed defects.
+
+E5 repeats critical paths in Telegram Android WebView with TalkBack, slow/offline network, background/foreground and relaunch. Preserve personal ownership, territory provenance, role permissions, existing screen geometry and control positions. Gate remains BLOCKED pending E3/E4 and E5 evidence.
