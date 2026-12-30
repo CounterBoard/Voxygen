@@ -194,9 +194,9 @@ The Worker egress policy must block Telegram, GitHub and all non-local origins a
 
 The extended handler trace confirms that resident removal/leave can trigger Telegram notifications, recruitment-contact cleanup, visual-equipment reconciliation and achievement evaluation. Resident invite acceptance may initialize a first city marker and edit Telegram message markup.
 
-Also, `GET /api/customization` with a territory context can call `ensureFirstCityMarker`; this helper may clear an invalid marker or insert/update `city_customization`. It is not safe to treat this route as read-only merely because its HTTP method is GET.
+`GET /api/customization` is stateful beyond marker repair: it ensures world schema, inserts the viewer's missing personal currency row, may initialize a selected city-treasury row, and on the full response path runs `cleanupCustomizationCategories` (deletes categories with no active visual and rewrites category sort order). With a territory context and no equipped marker it can also call `ensureFirstCityMarker`, which may clear an invalid marker or insert/update `city_customization`. The `lite=1` branch skips category cleanup and marker initialization, but still ensures personal currency and may initialize city treasury. Neither form is a pure read.
 
-For baseline capture, pre-seed a valid city marker and all inventory/recruitment rows; do not execute membership mutations or marker-repair paths. Any explicit synthetic membership scenario must assert D1 row changes, marker/equipment changes, outbox events and cleanup.
+For baseline capture, pre-seed personal/city balances, category rows and order, valid city marker, inventory and recruitment rows; do not execute implicit initialization, category cleanup or marker-repair paths. Test each mutation as an explicit synthetic scenario with D1 snapshots. Any membership scenario must also assert marker/equipment changes, outbox events and cleanup.
 
 ## 3.6 Event, feedback and webhook egress boundaries
 
