@@ -250,3 +250,7 @@ Branch: `docs/voxygen-visual-upgrade-blueprint`.
 | `bot/src/telegram/api.js` | `ef402252b7f85f5b448b0455336441d7692aac46` |
 
 Re-fetch source before implementation. This contract does not claim that fixture assets, adapters, local servers, network guards or browser tests exist.
+
+## Next QA contract
+
+Browser automation must follow [QA-6 — Browser Automation & Visual Regression Runner Contract](./QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md). QA-5's Worker/network egress boundary remains mandatory; browser request interception is only an additional defense and must never be treated as its replacement.
