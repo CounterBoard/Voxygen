@@ -24,19 +24,25 @@ The following source files were re-fetched from branch `docs/voxygen-visual-upgr
 | Source | Current verified blob SHA | Relevant fact |
 |---|---|---|
 | `bot/wrangler.toml` | `541f0c8a621bd02a35155381724a98fb0c35c101` | production Worker name, production D1 binding and one-minute cron |
-| `bot/src/worker.js` | `4a83ef150d795d7dfa0ede3f2b274177f62e42e4` | production composition root exports both `fetch` and `scheduled` |
+| `bot/src/worker.js` | `388f9b1ac80e492c5dd66982435daacce7eca3b1` | production composition root exports both `fetch` and `scheduled` |
 | `bot/src/db/initialization.js` | `5673717aa637c540c93a2c1d128f6cb849528755` | current initialization factory and per-env promise caches |
 | `bot/schema.sql` | `d8e986266d203f950dede56d20ddf7fc189cbcc9` | partial base schema only |
-| `bot/src/db/migrations/world-schema.js` | `30378e0ffeeddb3e5a86053772781d3f4cb14dce` | versioned world migration with historical data mutations |
+| `bot/src/db/migrations/world-schema.js` | `2d657e0dacead52b05b17a61c1bb6e9f7895e465` | versioned world migration with historical data mutations |
 | `bot/src/db/migrations/recruitment-schema.js` | `7b0561bfdbcea51c78f50d13d9662054eaaafac1` | versioned recruitment migration |
 | `bot/src/db/initializers/account-and-territory.js` | `744f257268441f86868f2ea0452b0437f46d4a4e` | account/manager tables and deletion-lock triggers |
-| `bot/src/db/initializers/events-schema.js` | `df33d7ae797e9e761ed8537d320058e3d7a80f46` | events/reminders/request tables and triggers |
+| `bot/src/db/initializers/events-schema.js` | `127c506f4039d06f1feb6052e8abd157c10ab9e4` | events/reminders/request tables and triggers |
 | `bot/src/db/initializers/map-settings.js` | `b4360c33d68f3f2a1255f9d80bd249304fe04276` | app_settings initializer |
 | `bot/src/db/initializers/user-preferences.js` | `29a2741d6db4a923fd485611cb8d47498366c10a` | user and territory notification preference tables |
 | `bot/src/db/initializers/global-settings.js` | `c0edaeb9b3987b5f3d662204fdfdcbe70f12b0fe` | global theme/setting tables |
 | `package.json` | `8286e037c5f71831506189822a3caedc7f789d8e` | Wrangler is not a declared project dependency |
 
 Re-fetch all source before implementation. These hashes are an audit snapshot, not permanent implementation pins.
+
+### 2.1 Revalidation after current-main reconciliation
+
+The refreshed source snapshot is the reconciled PR #285 head `52dfa27c8e3b62659f153dc2b61d528c62e19aa2`. World schema is now v47 (not v45); the current events initializer and Worker entrypoint hashes above replace the older snapshot. World v47 adds screenshot media-message tracking, reply-author nickname snapshots and migration/trigger changes. Bootstrap must therefore apply the current migration code from this exact source rather than copying an old schema version or table list.
+
+The production Wrangler config still contains the production D1 binding and a one-minute cron. It is not a local-QA config and must never be used for local reset/bootstrap commands. A future QA config must explicitly bind disposable local D1 and omit scheduled triggers.
 
 ## 3. Production configuration must remain untouched
 
@@ -181,7 +187,7 @@ The exact required inventory must be generated from the current source during im
 - world and recruitment schema version rows exist and match the versions produced by the current source;
 - foreign-key checks report no violations after fixture seeding.
 
-Do not hardcode `2026-12-v45` or `2026-10-v25` as timeless constants. They are the versions observed in this source snapshot. Read version rows from local D1 and compare with the current source/version definitions.
+The current source snapshot defines `WORLD_SCHEMA_VERSION = 2026-12-v47` and `RECRUITMENT_SCHEMA_VERSION = 2026-10-v25`. These are observations for this commit, not timeless constants. Read version rows from local D1 and compare them with the current source/version definitions on every implementation run.
 
 ## 7. Why migrations must only run on a disposable database
 
