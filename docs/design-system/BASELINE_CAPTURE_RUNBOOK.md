@@ -142,3 +142,7 @@ notes: <limitations>
 Также: browser automation dependency не найдена; изолированный frontend + Worker + D1 stack не документирован; local Vite использует production API/map URLs; PR #285 не совпадает с CI pull_request branch filter.
 
 До закрытия этих ограничений нельзя объявлять visual regression baseline завершённым. Этот runbook описывает процедуру, но не утверждает, что runtime capture уже состоялся.
+
+## 13. Bootstrap and route side-effect prerequisite
+
+Before any E3 capture, follow [FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md](./FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md). The events feed and treasury read route can mutate local D1, while screenshot and award media can reach Telegram APIs. A route is not safe merely because its HTTP method is GET. The capture runtime must use disposable local D1, frozen time, local media fixtures and a default-deny network policy.
