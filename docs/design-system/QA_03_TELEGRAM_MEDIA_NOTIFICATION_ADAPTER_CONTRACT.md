@@ -163,7 +163,7 @@ A focused source sweep was performed against the current `main` code snapshot (t
 | Frontend map upload | `src/features/world-map/MapUploadPanel.jsx` — reads `MAP_ASSETS_BASE/world-map/manifest.json` | Must resolve to local map fixture server; admin publish action remains excluded from QA. |
 | Frontend image/media | `src/features/territory-awards/TelegramSticker.jsx` — fetches sticker source; territory screenshots load via `API_BASE` | Validate response redirects, final URL and bytes; only fixture-backed local media may be loaded in QA. |
 
-### 7.5 Complete router dispatch inventory and conservative QA policy
+### 7.3 Complete router dispatch inventory and conservative QA policy
 
 **Inventory source:** `bot/src/http/router.js`, blob `cd1823d38a8edc22e99f365c78283330a5654797`, re-fetched from `main` on 30 December 2026. This table enumerates the dispatch branches present in that snapshot. It is not a claim that every handler's internals have been fully audited. Any unclassified handler remains denied by default in QA.
 
@@ -292,7 +292,7 @@ The router is a dispatch table, not a safety boundary. Several read-shaped route
 
 **Critical read/write finding:** HTTP GET is not synonymous with read-only. At minimum, `GET /api/events` purges records, `GET /api/health` probes Telegram, `GET /api/telegram-sticker` downloads Telegram media, and `GET /api/screenshots/:id` can download Telegram media on cache miss. The QA route matrix must label these behaviors and test them against disposable D1/local fixtures.
 
-### 7.3 Remaining trace work
+### 7.5 Remaining trace work
 
 The sweep confirms that Telegram is not the only outbound boundary. Before implementation, finish a repository-wide search across all production source, styles, HTML, configuration and build assets for:
 - `fetch`, XMLHttpRequest, WebSocket, EventSource, sendBeacon, dynamically assigned media/font URLs and service-worker requests;
