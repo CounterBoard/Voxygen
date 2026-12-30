@@ -695,3 +695,8 @@ Blueprint содержит только проектную документац�
 ## Local QA authentication and role fixtures
 
 The source-verified QA-4 contract is documented in [QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md). It defines signed synthetic Telegram init data and server-side role derivation without production auth bypasses. The contract does not authorize implementation or runtime capture; earlier QA isolation gates remain mandatory.
+
+
+## QA-5 — Local map, media and network isolation
+
+Added [QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md](./QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md) after source inspection of map manifest/Deep Zoom loading, legacy GitHub-backed map proxy, screenshot delivery, event cover payloads, visual image service and Telegram-backed award sticker delivery. The contract defines deterministic local assets, fixture validation, browser exact-origin allowlisting and Worker-side default-deny egress. Documentation only: no code, configuration, fixtures, secrets or production resources changed. E3/E4/E5 remain pending.
