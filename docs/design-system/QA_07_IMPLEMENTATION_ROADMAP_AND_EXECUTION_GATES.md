@@ -498,4 +498,10 @@ The checked frontend CSS contains no additional external @import or url() resour
 Root package metadata has no tracked npm lockfile and CI currently uses npm install. Treat dependency installation as a separate build-time network context; it is not runtime egress evidence. Do not change production dependency or lockfile state within this documentation-only audit. The root Vite config has no proxy/endpoint override. The production bot/wrangler.toml still binds production D1 and a one-minute cron and is prohibited as a QA runtime config.
 
 Gate 3/5 evidence must separately report browser script/style/font/media/navigation interception, local CSP validation, Worker default-deny egress, dependency/build network context and the final built-output origin scan. CI success alone does not satisfy any of those runtime containment proofs.
+## 8.15 Generated-output evidence and CI artifact boundary
 
+The current validation workflow source (`.github/workflows/validate.yml`, blob `a59215a39a6e3c8486189de045f242f6178ba256`) runs `npm run build` but has no artifact-upload or `dist/` retention step. The workflow artifact listing for run `52757594121` returned no artifacts. Consequently, a green build proves build-command success only; it does not make the generated output available for URL/resource inspection.
+
+**Gate 3 remains BLOCKED** until a pinned-commit build is produced in an isolated environment, its complete generated output is retained for review, and all emitted/runtime resource destinations are scanned against the local-only allowlist. Include HTML bootstrap, JS/CSS chunks, fonts, images, media, dynamic URL construction, source maps if emitted, redirect chains and runtime-loaded resources. Record dependency installation/build network separately from runtime egress. Do not modify the production validation workflow or add artifact publishing as part of this documentation-only audit.
+
+This finding is complementary to QA-5 §3.12. It does not change the existing production build, dependencies, endpoint configuration or deployment behavior.
