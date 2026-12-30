@@ -212,6 +212,20 @@ Required local boundaries:
 
 The calendar's `GET /api/events` purges expired events and reminders before SELECT. A local baseline read must not execute that production maintenance path. Seed non-expired fixtures and use a QA-specific read composition; do not change production behavior to make tests pass.
 
+## 3.7 Source-verified network origin and dynamic URL policy
+
+QA-3 §7.6 records the current runtime origin inventory. The browser has more than two fixed production origins: Telegram bootstrap (`telegram.org`), Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), API Worker (`voxygen.counterboard.workers.dev`), map asset host (`voxygen-map-assets.counterboard.workers.dev`) and profile avatar host (`mc-heads.net`). Event `page_url` and `t.me` links are explicit user-initiated navigation, not baseline dependencies.
+
+The following API/manifest fields are dynamic URL sinks and must not be trusted solely because they came from an API or manifest:
+- `source.previewUrl` / `previewUrl` and `source.tileUrlTemplate`;
+- territory `marker_url`;
+- profile `skin_url`;
+- event `page_url` (navigation only).
+
+The current frontend accepts absolute HTTP(S) preview/tile URLs and assigns marker/profile URLs to image sources. QA fixtures must validate exact scheme, origin and permitted path. A wildcard host allowlist or arbitrary HTTP(S) acceptance is not acceptable. Baseline capture must not follow event links.
+
+Worker-side providers are Telegram Bot API/file hosts, GeyserMC, Minecraft Services/Mojang/session server, PlayerDB, Ashcon, MCProfiles and GitHub API/release assets. The legacy map reader fetches a D1-stored URL with redirects followed; QA must never call this production reader, and any future local adapter must validate both the initial origin and redirect chain. Worker egress requires its own default-deny control; browser interception is insufficient.
+
 ## 4. Local serving model
 
 Preferred model:
