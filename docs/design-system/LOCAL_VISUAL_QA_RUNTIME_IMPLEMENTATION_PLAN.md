@@ -212,6 +212,12 @@ Validate every dynamic media sink before it reaches `img.src`, `video.src` or a 
 
 The Worker must have an independent default-deny outbound boundary covering Telegram, skin providers and GitHub. Do not rely on browser interception. The production map reader follows redirects from a D1-stored URL; QA must use a local fixture reader and never contact that production path. Every redirect in any future provider adapter must be checked against its exact-origin policy.
 
+## 4.8 Test coverage boundary and separate QA security tests
+
+The current test suite has useful feature-level fetch stubs, but no repository-wide browser/Worker egress proof. Preserve production behavior tests: Telegram tests assert Telegram endpoint contracts, skin tests assert provider fallback, the map reader test expects redirects to be followed, and frontend asset tests preserve Google Fonts. Do not mutate those tests to simulate the future local QA runtime.
+
+Add a separate QA security test layer during implementation: browser exact-origin interception, Worker default-deny egress, redirect rejection, dynamic URL sink validation, production-origin absence from QA output, and fail-closed fixture behavior. The root package/CI currently has no browser runner or network interception dependency; dependency selection belongs to the separately approved QA implementation slice.
+
 ## 5. Capture orchestration
 
 A future runner should expose one explicit command that:
