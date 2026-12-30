@@ -4,6 +4,7 @@
 **Дата:** 30 декабря 2026 года.  
 **Статус:** аудит текущего экрана; визуальное предложение ещё не утверждено.  
 **Последовательность:** следующий экран после Core Screen 02 — Territory Page.  
+**Расширенный аудит административных панелей:** [CORE_SCREEN_03_PROFILE_ADMIN_AUDIT.md](./CORE_SCREEN_03_PROFILE_ADMIN_AUDIT.md).  
 **Источники:** `src/App.jsx`, `src/features/profile/useTelegramProfile.js`, `src/features/settings/useUserSettings.js`, `src/features/territory-management/CityManagementProfile.jsx`, `src/features/territory-management/MainInspectorGovernmentAppearancePanel.jsx`, screenshots archive #13, #20, #21, общий [Screenshot Evidence Audit](./SCREENSHOT_EVIDENCE_AUDIT_2026-12-29.md).
 
 > **Предварительное ограничение компоновки:** до отдельного согласования сохранять текущий порядок, расположение и состав элементов профиля. Наличие двух уже существующих режимов отображения (обычный и accordion) — часть текущего функционального контракта, а не повод создавать третий режим или менять настройки.
@@ -216,7 +217,11 @@
 - [ ] Color contrast on selected awards, status chips, disabled controls and user-generated banner previews.
 - [ ] Verify ordinary and accordion modes independently; compare section order and functional content.
 
-## 12. Implementation gate
+## 12. Связанный аудит административных панелей
+
+Детальная source-проверка инструментов главного инспектора, каталога/выдачи наград, государственного оформления, управления инспекторами и пользователями, FAQ, D1 diagnostics, выданных наград и GlobalSettingsPanel вынесена в [CORE_SCREEN_03_PROFILE_ADMIN_AUDIT.md](./CORE_SCREEN_03_PROFILE_ADMIN_AUDIT.md). Она дополняет этот документ и не меняет порядок или состав профиля.
+
+## 13. Implementation gate
 
 This audit is not approval to implement. Before visual proposal:
 1. Confirm which Profile screenshots are current for the present build.
