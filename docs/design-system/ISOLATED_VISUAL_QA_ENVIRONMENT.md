@@ -183,3 +183,7 @@ These documents refine the proposal only. They do not establish that a local run
 See [FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md](./FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md) for the verified bootstrap order and table inventory, migration data mutations, and route side-effect classification. In particular, events feed GET can purge old events, treasury GET can create zero-balance rows, and screenshot/sticker media routes call Telegram APIs unless replaced by local adapters.
 
 This refinement does not change the readiness verdict: local Worker/D1 and all external adapters remain unimplemented and unverified.
+
+## 11. Auth, Telegram and scheduler boundary
+
+See [AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md](./AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md) for the verified Telegram init-data auth path, synthetic signed-init-data proposal, server-derived role rules, direct Telegram API calls and cron/scheduled handler requirements. No test-auth header or production-selectable adapter should be introduced.
