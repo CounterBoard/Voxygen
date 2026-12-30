@@ -271,12 +271,13 @@ The four-file review no longer indicates a semantic overlap that requires choosi
 | PR #284 base | `main` |
 | PR #284 state | Open, non-draft; `mergeable=true`, `mergeable_state=clean` |
 | PR #284 vs `main` | 34 ahead / 0 behind |
-| PR #285 / `docs/voxygen-visual-upgrade-blueprint` latest code-bearing head before this documentation refresh | `e84c700f96be71b495021f10e9f9ebd9c147c420` |
+| PR #285 / `docs/voxygen-visual-upgrade-blueprint` current head | `10a77e94e81990891bdf993e2130164817d73ff9` |
+| PR #285 code-bearing source baseline | `e84c700f96be71b495021f10e9f9ebd9c147c420` |
 | PR #285 base | `docs/voxygen-visual-canon` |
 | PR #285 state | Open, Draft; `mergeable=true`, `mergeable_state=clean` |
 | PR #285 vs base | 129 ahead / 0 behind |
 
-PR #284 workflow run [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) passed all four validation stages. PR #285 has no workflow run reported for its current Draft head; do not mark its CI as passing.
+PR #284 workflow run [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) passed all four validation stages. The current workflow only targets pushes to `main` and pull requests targeting `main`; PR #285 targets the feature branch `docs/voxygen-visual-canon`, so no workflow run is expected under this filter. Its CI is not independently reported as passed.
 
 ## 11. CI log-level confirmation — PR #284 run #52543823078
 
