@@ -236,7 +236,7 @@ Until these criteria pass, QA-5 remains **contract only**, local media adapters 
 
 ## 10. Verified source snapshot
 
-Branch: `docs/voxygen-visual-upgrade-blueprint`.
+Branch: `docs/voxygen-visual-upgrade-blueprint`; code-bearing source baseline: `e84c700f96be71b495021f10e9f9ebd9c147c420`.
 
 | Source | Blob SHA |
 |---|---|
@@ -246,6 +246,7 @@ Branch: `docs/voxygen-visual-upgrade-blueprint`.
 | `bot/src/features/world-map/read-service.js` | `069a1d33c7d570b4fb5e1e0a75b7fb438d5afefd` |
 | `bot/src/features/world-map/publish-service.js` | `879171be4e63c7ea8877a63073ed46de479823d7` |
 | `bot/src/features/territories/screenshots-service.js` | `315797f05d82e6ead239596a95a17440ffe342ff` |
+| `bot/src/features/territories/screenshot-media-service.js` | `bb8e5f449ef072d73fa50051c4fa3e39685a7e08` |
 | `src/features/territory-details/TerritoryScreenshotsPanel.jsx` | `4a9aea61e4c172ab8c2a0c1ca7df860871193ccc` |
 | `src/features/events/Events.jsx` | `7e2cb08b0e0bc20b55046e6c673b4d2ac8eeb6b1` |
 | `bot/src/features/events/service.js` | `3e9af0387b07f58f54cad6fbf5d4aa77901ef091` |
