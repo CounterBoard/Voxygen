@@ -113,7 +113,9 @@ test('field, textarea and select typography and message rhythm are theme-tokeniz
   assert.match(field, /lineHeight: 'var\(--theme-type-control-line-height\)'/);
   assert.match(field, /lineHeight: 'var\(--theme-type-textarea-line-height\)'/);
   assert.match(field, /aria-invalid=\{error \? 'true' : props\['aria-invalid'\]\}/);
-  assert.match(field, /aria-describedby=\{messageId \|\| props\['aria-describedby'\]\}/);
+  assert.equal((field.match(/const describedBy = \[props\['aria-describedby'\], messageId\]\.filter\(Boolean\)\.join\(' '\) \|\| undefined;/g) || []).length, 2);
+  assert.equal((field.match(/aria-describedby=\{describedBy\}/g) || []).length, 2);
+  assert.match(field, /aria-describedby=\{describedBy\}/);
   assert.match(field, /role="alert"/);
 });
 
