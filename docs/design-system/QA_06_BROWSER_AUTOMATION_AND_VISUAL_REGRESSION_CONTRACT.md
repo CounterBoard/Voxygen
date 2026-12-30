@@ -672,3 +672,21 @@ For Visual purchase, force the POST to commit and the follow-up full-catalog GET
 Treat `voxygen:currency-changed` as a current local event, not an app-wide state contract: inspect actual producer/listener lifecycle and screen mounting before relying on it. Do not solve this by changing screen structure or moving controls. Compare visible values against synthetic D1 state and response payloads. E5 repeats these flows in Telegram Android WebView with TalkBack, network loss, background/foreground and relaunch.
 
 Source candidates A11Y-BAL-01…05 are documented in the linked audit. They are not runtime-confirmed defects. Preserve existing layout, account scopes, transaction IDs, server validation and financial semantics. Gate remains BLOCKED pending E3/E4 and E5 evidence.
+
+## 39. Visual purchase price, account scope and uncertain-commit recovery
+
+See [ACCESSIBILITY_VISUAL_PURCHASE_PRICE_SCOPE_AND_RECOVERY_AUDIT.md](./ACCESSIBILITY_VISUAL_PURCHASE_PRICE_SCOPE_AND_RECOVERY_AUDIT.md).
+
+E3/E4 must prove:
+- switching personal / treasury scope never renders the previous account's balance as the selected account's confirmed balance, including failed and out-of-order full catalog reads;
+- a price or discount changed after catalog load cannot result in a charge different from the amount the UI represented without explicit, truthful user feedback; include discount expiry inside the 15-second display-clock interval;
+- a discount change between purchase-service read and D1 batch rejects without debit, inventory or spend-journal partial writes;
+- personal purchase debits the personal balance and grants one user inventory row; treasury purchase debits only the selected authorized treasury and grants one city inventory row;
+- rapid repeated taps / concurrent POSTs create exactly one debit, one ownership row, and at most one spend-log row / purchase notification;
+- after the D1 batch commits but the HTTP response is dropped, retry is safe and the client can reconcile ownership and authoritative balance;
+- after commit, a failed catalog GET cannot leave an old balance and unowned button state appearing current;
+- already-owned replay, insufficient funds, stale scope, changed price / discount, inactive / hidden / government item, account deletion lock, revoked manager and unapproved territory all produce truthful outcomes.
+
+Record selected account, displayed price, server response, final balance and synthetic D1 rows independently. Server price authority and atomic batch must remain intact; do not make a client-supplied amount authoritative. The current direct Buy interaction has no confirmation step; adding one is a separate product decision, not an automatic QA fix.
+
+E5 repeats critical paths in Telegram Android WebView with TalkBack, slow / offline network, background / foreground and relaunch. Source candidates A11Y-PUR-01…04 are not runtime-confirmed defects. Preserve screen geometry, roles, account scopes and transaction semantics. Gate remains BLOCKED pending E3/E4 and E5 evidence.
