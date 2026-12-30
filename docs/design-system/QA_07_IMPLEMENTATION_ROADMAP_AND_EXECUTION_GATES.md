@@ -283,7 +283,7 @@ For ordinary test regressions, revert the isolated implementation PR or disable 
 
 Latest revalidation (30 Dec 2026):
 - QA-1 through QA-6 contracts and QA-7 roadmap exist; no runtime implementation is claimed.
-- QA-3 now enumerates all 85 dispatch-condition branches in the audited `bot/src/http/router.js` snapshot and assigns each a conservative QA policy. The inventory is route-complete for that router blob, but handler internals and the repository-wide outbound-origin sweep remain incomplete; Gate 3 is not passed.
+- QA-3 enumerates all 85 dispatch-condition branches in the audited `bot/src/http/router.js` snapshot and assigns each a conservative QA policy. Handler-level side effects and the repository-wide source-visible network inventory are documented, including HTML/CSS/static resources and dynamic media sinks; runtime egress proof, generated-output inspection and dependency/platform behavior remain outstanding. Gate 3 is not passed.
 - Playwright remains an evaluation candidate, not an installed dependency or final decision.
 - E1/E2 evidence exists from the screenshot archive and source audit; E3/E4 runtime evidence is pending.
 - E5 Telegram Android WebView/accessibility QA is pending.
