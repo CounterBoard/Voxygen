@@ -596,3 +596,16 @@ Source-backed verification candidates include the fixed 120px treasury action, e
 E4 must test 320–448 CSS px, long Cyrillic/Latin/emoji/unbroken values, 200%/400% zoom, scroll/client dimensions, element bounds and focus clipping. E5 must test physical Telegram Android WebView with maximum font/display size, portrait/landscape, keyboard and TalkBack.
 
 Distinguish intentional scrollers/map clipping from unintended page overflow. Findings are candidates until rendered evidence exists. No layout, grid, element order, geometry, typography or overflow policy change is authorized by this audit.
+
+
+## 33. Forms, validation, submission and draft retention
+
+See [ACCESSIBILITY_FORMS_VALIDATION_SUBMISSION_AND_DRAFT_RETENTION_AUDIT.md](./ACCESSIBILITY_FORMS_VALIDATION_SUBMISSION_AND_DRAFT_RETENTION_AUDIT.md) for the bounded source inventory, client-side constraints and E4/E5 matrix.
+
+The audit covers shared Field/TextAreaField semantics, territory creation, events and reminders, admin user/inspector forms, visual catalog, territory management, reviews/replies, global theme access and map upload. Source-level candidates include placeholder-only controls where the shared label is optional, requiredness enforced only in handlers/disabled state, form-level errors not associated with individual fields, and inconsistent max-length/normalization policies.
+
+Two draft-retention paths require deterministic failure testing: resident invite/add clears its input after awaiting a helper that catches errors internally; the reply composer clears local text when invoking the parent async callback. Event creation has an explicit account-generation-scoped idempotency/replay contract that must be preserved under lost responses and retry.
+
+E4 must inspect computed field names/roles/required/invalid states and error relationships; exercise empty/boundary/IME/paste/Unicode inputs; simulate HTTP/network/timeout/malformed-response failures; verify draft retention, focus recovery, duplicate prevention and event idempotency. E5 must repeat key form and failure journeys with TalkBack, Android keyboard, Telegram file picker and background/foreground transitions.
+
+These are source-backed candidates, not runtime-confirmed defects. Preserve field order, layout, length/validation rules, accepted formats, payloads, idempotency, permissions and business behavior pending separately approved remediation. Gate remains BLOCKED until E4/E5 evidence is recorded.
