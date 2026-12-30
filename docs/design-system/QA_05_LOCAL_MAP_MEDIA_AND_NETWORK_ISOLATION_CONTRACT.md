@@ -94,7 +94,7 @@ Current behavior:
 
 ## 2.6 Route policy cross-reference
 
-QA-3 §7.5 is the canonical complete dispatch inventory for the audited router snapshot. Media-related policy is:
+QA-3 §7.3 is the canonical complete dispatch inventory for the audited router snapshot. Media-related policy is:
 - `GET /api/telegram-sticker`: excluded until local sticker fixture lookup is wired; no Telegram `getFile` or file download.
 - `GET /api/screenshots`: candidate metadata-only local read with synthetic records, subject to handler-level review.
 - `GET /api/screenshots/:id`: fixture bytes only; excluded until cache-miss cannot reach Telegram.
