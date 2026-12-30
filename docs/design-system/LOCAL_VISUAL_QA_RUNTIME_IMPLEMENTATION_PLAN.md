@@ -167,6 +167,20 @@ The current map read service deletes legacy map keys from D1 and fetches the pub
 
 The future QA runtime must provide a local map fixture reader (or omit the route), perform legacy cleanup only during an explicit disposable-D1 bootstrap step, and pre-seed treasury/currency rows before baseline capture. The Worker-side outbound guard must cover upstream redirects; browser-only network interception is insufficient.
 
+## 4.3 Administrative and mutation-route isolation
+
+QA-3 §7.4.2 records handler-level findings for admin users, inspectors, territory roster and ownership, manager voting, treasury, customization purchases, awards and achievement rechecks.
+
+The QA composition must be an explicit allowlist:
+- enable only local reads and deliberately selected synthetic mutations;
+- exclude `/api/admin/users` list from baseline because it repairs ownership, synchronizes the directory and purges legacy users;
+- inject fake Telegram and skin-provider adapters for any opted-in admin/notification scenario;
+- keep financial, purchase, achievement-recheck, account deletion and territory deletion paths disabled during baseline capture;
+- capture all outbound attempts into a local outbox and fail on any unrecognized transport call;
+- require a scenario manifest naming actor, target fixture IDs, expected row changes, outbox events and cleanup.
+
+Do not expose a production service route merely because its UI is included in a screenshot. Route inclusion follows proven isolation, not screen visibility.
+
 ## 5. Capture orchestration
 
 A future runner should expose one explicit command that:
