@@ -691,3 +691,7 @@ Blueprint содержит только проектную документац�
 Подтверждено по исходникам: frontend содержит фиксированные production API/map URLs; Vite proxy/env override отсутствует; `bot/schema.sql` не является полной текущей схемой; Worker/D1 bootstrap проходит через актуальные migrations и initializers; browser automation dependency не объявлена.
 
 Документ предлагает отдельный local Worker + local D1 + deterministic test-auth + synthetic fixtures + local map assets + network blocking. Отдельно установлены fail-closed критерии: ни одного обращения к production Worker, D1, map-assets или Telegram Bot API; отсутствие production secrets; проверяемый local DB reset. Это только архитектурное предложение — код и конфигурация не изменялись. Runtime baseline остаётся заблокирован до доказанной изоляции.
+
+## Local QA authentication and role fixtures
+
+The source-verified QA-4 contract is documented in [QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md). It defines signed synthetic Telegram init data and server-side role derivation without production auth bypasses. The contract does not authorize implementation or runtime capture; earlier QA isolation gates remain mandatory.
