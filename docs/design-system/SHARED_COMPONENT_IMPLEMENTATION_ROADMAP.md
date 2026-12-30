@@ -229,7 +229,7 @@ PR #284 содержит ограниченный accessibility-срез: access
 - Application implementation under this roadmap: **not started**.
 - E3/E4 runtime baseline and E5 manual Telegram WebView/TalkBack QA: **pending**.
 
-**Next design gate:** family-level primitive specifications and the Core Screen 01–05 shared-vs-local mapping are documented. Review the open semantic decisions, then produce an exact source call-site inventory for each bounded migration slice. This design work can continue in PR #285 without waiting for runtime QA; it changes documentation only.
+**Next design gate:** family-level primitive specifications, Core Screen 01–05 mapping and the exact source call-site inventory are documented. Resolve the remaining semantic decisions against the screen specs, then define the first bounded implementation slice and its baseline evidence. Documentation work can continue without waiting for runtime QA; application-code migration remains blocked by QA gates and explicit approval.
 
 **Code implementation gate:** before any shared-component migration in application code, complete the PR #284 review/merge decision, isolated QA-1—QA-6 implementation, E3/E4 baseline capture and E5 manual Telegram WebView/accessibility QA. No code migration is authorized by this roadmap itself.
 
