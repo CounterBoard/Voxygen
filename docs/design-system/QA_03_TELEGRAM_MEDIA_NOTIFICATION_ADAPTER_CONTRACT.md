@@ -524,9 +524,51 @@ Keep stages in small PRs. Do not combine the entire adapter extraction into a br
 | P-01 | production client test flag | cannot select fake |
 | P-02 | production adapters | no behavior change |
 
+### 7.6 Runtime network origin and dynamic URL sink inventory
+
+This is a targeted source-level pass over the current runtime frontend, Worker composition and relevant service modules. It is not a claim that every repository file, build artifact, transitive dependency or production browser session has been exhaustively instrumented.
+
+#### Browser-initiated requests and URL sinks
+
+| Origin / sink | Source and behavior | QA boundary |
+|---|---|---|
+| `https://telegram.org/js/telegram-web-app.js` | `index.html` loads the Telegram WebApp bootstrap script before the app. | Replace with a local deterministic Telegram WebApp shim in QA HTML. Do not fetch Telegram from the browser. |
+| `https://fonts.googleapis.com` and font files from `https://fonts.gstatic.com` | `FontsAndTheme` in `src/App.jsx` preconnects and loads Manrope/Inter stylesheet. | Vendor exact font assets locally or use an explicit local fallback. No external font request in baseline. |
+| `API_BASE=https://voxygen.counterboard.workers.dev` | Frontend API requests, including screenshots, event covers, map fallback, user/profile, catalogue and `/api/telegram-sticker`. | QA must point to a local Worker origin only; production API origin must be impossible to select. |
+| `MAP_ASSETS_BASE=https://voxygen-map-assets.counterboard.workers.dev` | Manifest fetch, map preview and Deep Zoom tiles. | Serve deterministic manifest, preview and tiles locally. Browser allowlist must be exact-origin, not suffix/wildcard. |
+| Manifest `source.previewUrl` / `manifest.previewUrl` | `useWorldMap.js` and `MapUploadPanel.jsx` accept an absolute HTTP(S) URL directly; otherwise resolve relative to `MAP_ASSETS_BASE`. | Treat manifest as untrusted input. Validate protocol, exact origin and path before image preload. Current code has no explicit origin allowlist. |
+| Manifest `source.tileUrlTemplate` | `VoxMap.jsx` interpolates level/x/y and accepts absolute HTTP(S) tile URLs; otherwise resolves relative to asset base. | Validate template origin and path; no external absolute tile URL in QA. |
+| Territory `marker_url` | `VoxMap.jsx` passes API-provided marker URL directly to `img.src`. | Fixture validator must require local fixture/data URL or an approved local asset origin; reject arbitrary external URLs. |
+| Profile `skin_url` | `POST /api/me` returns a URL generated as `https://mc-heads.net/avatar/{textureId}/128.png`; `App.jsx` loads it as an image. | Use local avatar fixtures or a local image adapter. Do not permit mc-heads.net in baseline. |
+| Event `page_url` | Event rule accepts any HTTP(S) URL; `Events.jsx` opens it only after explicit user action via Telegram `openLink` or `window.open`. | External navigation is not a baseline asset dependency. Stub/disable navigation in automated capture; test URL validation separately. |
+| Telegram username link | `App.jsx` constructs a `t.me` link and opens it after a user click. | Treat as explicit navigation, not a required baseline network origin. |
+
+Images from `image_data` and browser-local file previews use data URLs / FileReader / object URLs; they do not require a remote host. Screenshot and sticker display are API-origin requests, but the Worker may perform Telegram requests behind those routes.
+
+#### Worker-side outbound requests
+
+| Provider / host family | Source and trigger | QA boundary |
+|---|---|---|
+| `api.telegram.org` Bot API and file endpoint | `bot/src/telegram/api.js`: JSON API, multipart upload, `getFile` and file download. Screenshot, sticker, notification, webhook, membership, approvals, treasury and scheduler services call these transports. | Fake transport/outbox; deny real host at Worker fetch boundary. Never supply BOT_TOKEN. |
+| `api.geysermc.org` | Bedrock/Xbox XUID and skin lookup in `skin-service.js`. | Deterministic local skin adapter; no egress. |
+| `api.minecraftservices.com`, `api.mojang.com`, `sessionserver.mojang.com` | Java profile/name and session texture lookup. | Deterministic local skin adapter; no egress. |
+| `playerdb.co`, `api.ashcon.app`, `mcprofiles.me` | Independent fallback providers for Java skin lookup. | Deterministic local skin adapter; no egress. |
+| `api.github.com`, GitHub release upload host and release asset redirect destinations | Map publishing performs release lookup, upload, workflow dispatch and old asset deletion. Legacy map reader fetches the D1-stored URL with `redirect: "follow"`. | Map publishing is DENY BY DEFAULT. Map read must use a local asset fixture. Validate stored URL against exact approved GitHub asset host/path and validate every redirect; do not allow arbitrary D1 URL fetch. |
+| Telegram file bytes behind `/api/telegram-sticker` and screenshot media reads | Worker resolves Telegram file IDs with `getFile` then downloads the returned file path. | Local sticker/screenshot fixture bytes; fail closed on missing fixture. |
+
+#### Composition and isolation finding
+
+- `bot/src/telegram/api.js` uses global `fetch` directly for all Telegram transports.
+- `bot/src/features/users/skin-service.js` uses global `fetch` directly for multiple providers.
+- `bot/src/features/world-map/publish-service.js` uses global `fetch` directly for GitHub API, upload, workflow dispatch and cleanup.
+- `createWorldMapReadService` accepts `fetchImpl = fetch`, but production Worker construction uses the default unless an explicit override is supplied. This is not a complete Worker-wide egress boundary.
+- The production Worker `fetch` handler routes requests but does not wrap/replace global fetch. Browser interception cannot contain Worker-side calls.
+
+Therefore QA needs two independent controls: (1) exact-origin browser request/navigation interception plus local Telegram shim and local assets, and (2) Worker-level default-deny egress at the actual outbound fetch composition boundary. Missing adapters must fail closed; never fall back to production services.
+
 ## 14. Current status
 
-- external-call inventory: **partial**; Telegram transport, screenshot/sticker, Minecraft profile/skin providers, GitHub map publishing, frontend map/screenshot/sticker and Google Fonts boundaries have been identified; remaining production source/styles/config sweep is required;
+- external-call inventory: **targeted runtime source sweep completed** across frontend source, HTML/CSS and the principal Worker/service modules; fixed origins, provider families and dynamic URL sinks are recorded in §7.6. A repository-wide audit of all 453 tracked files, generated bundles, transitive dependencies and live browser/Worker traces remains outstanding;
 - shared Worker composition seam: **not implemented**;
 - local Telegram transport: **not implemented**;
 - local outbox: **not implemented**;
