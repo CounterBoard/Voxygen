@@ -113,11 +113,62 @@ The shared composition module must not import the production Telegram transport 
 
 ## 7. Call-site inventory required before implementation
 
-Search every import and call path for telegram, telegramMultipart, telegramFile, direct fetch, Telegram hostname literals, Bot API method names, getFile, file IDs/paths, notification helpers, GitHub Releases/map storage and other external media providers.
+### 7.1 Source-level sweep (30 December 2026)
 
-Known injection/bypass areas from the inspected composition include health, Telegram notifications, events/reminders, gem withdrawal, visual discount and bank handlers, webhook, screenshot and feedback flows, sticker/award delivery, award/territory administration, skin/texture lookup and any other external image source.
+A focused source sweep was performed against the current `main` code snapshot (the PR #285 branch is documentation-only relative to its stacked base). This is an evidence register, not yet a claim that every repository path has been exhaustively cleared. Re-fetch every source and SHA before implementation.
 
-This is not a complete inventory. Produce a full repository-wide call-site trace before implementation. Unknown paths are unisolated and must remain excluded.
+| Boundary | Verified source / evidence | QA implication |
+|---|---|---|
+| Telegram JSON Bot API | `bot/src/telegram/api.js` — `telegram()` uses global `fetch` against `https://api.telegram.org/bot…` | Must be replaced by an explicitly injected local transport. |
+| Telegram multipart Bot API | Same module — `telegramMultipart()` sends FormData with global `fetch` | Separate multipart fake; no network fallback. |
+| Telegram file download | Same module — `telegramFile()` fetches `https://api.telegram.org/file/bot…` | Local media fixture adapter must return fixture bytes; never follow Telegram file paths. |
+| Telegram notification delivery | `bot/src/telegram/notifications.js` — injected `telegram` / `telegramMultipart` used for `sendMessage` and `sendPhoto` | Preserve recipient/preference/deletion-lock logic; replace only transport. |
+| Telegram webhook | `bot/src/telegram/webhook.js` — callback answers and message sends through injected `telegram` | Exclude public webhook from QA router; any test scenario must use a private fixture harness. |
+| Screenshot upload/moderation | `bot/src/features/territories/screenshots-service.js` — multipart photo uploads, moderation keyboards, callbacks, cleanup and lazy media reads | Cover `sendPhoto`, `editMessageReplyMarkup`, `deleteMessage`, `getFile`, and file download in local outbox/fixture tests. |
+| Screenshot media registry | `bot/src/features/territories/screenshot-media-service.js` — tracked Telegram chat/message references and cleanup operations | Synthetic chat/message IDs only; cleanup outcomes must remain observable. |
+| Sticker delivery | `bot/src/features/awards/sticker-delivery.js` — Telegram getFile/file transport is injected from Worker composition | Local sticker bytes must come from fixture registry, not Telegram. |
+| Worker composition | `bot/src/worker.js` — imports real `telegram`, `telegramMultipart`, `telegramFile` from `./telegram/api.js` and wires them into services | A wrapper around production `fetch` cannot replace already-bound dependencies. Composition seam is required. |
+| Scheduled notifications | `bot/src/scheduler.js` — reminders, expiry/purge and invite notifications | QA entrypoint must not export `scheduled`; no cron in QA config. |
+| Minecraft profile providers | `bot/src/features/users/skin-service.js` — direct fetches to PlayerDB, Ashcon, MCProfiles, Minecraft Services, Mojang, Session Server and GeyserMC | Additional external API boundary outside Telegram. Stub with deterministic local profile fixtures or exclude those flows; never allow public egress. |
+| Minecraft avatar URL | Same module — constructs `https://mc-heads.net/avatar/…` | Treat as external image origin; use a local avatar fixture in QA. |
+| GitHub map release/pipeline | `bot/src/features/world-map/publish-service.js` — GitHub API release lookup, asset upload/delete and workflow dispatch | Admin map-publish flows must be excluded from visual QA or replaced by a local-only fixture adapter. Never use a real GitHub token. |
+| Frontend API origin | `src/config/api.js` — `API_BASE` and `MAP_ASSETS_BASE` are production Worker origins | QA-1 must route both explicitly to local origins and fail closed. |
+| Frontend map loading | `src/features/world-map/useWorldMap.js` — fetches map manifest from `MAP_ASSETS_BASE`, probes `/api/map` on `API_BASE` | Local map manifest/tiles and local Worker required. |
+| Frontend screenshot loading | `src/features/territory-details/TerritoryScreenshotsPanel.jsx` — fetches screenshot bytes and screenshot metadata through `API_BASE` | Must use local Worker + local media fixture adapter. |
+| Frontend sticker loading | `src/features/territory-awards/TelegramSticker.jsx` — fetches the resolved sticker source URL | Verify final resolved origin and ensure it is a local fixture URL in QA. |
+| Frontend font loading | `src/App.jsx` — Google Fonts preconnect and stylesheet link | Either allow this exact third-party origin explicitly or, preferably for deterministic captures, bundle/pin fonts locally in a separately reviewed QA change. |
+
+### 7.2 Source snapshot identifiers
+
+| Source | Blob SHA |
+|---|---|
+| `bot/src/telegram/api.js` | `ef402252b7f85f5b448b0455336441d7692aac46` |
+| `bot/src/telegram/notifications.js` | `55dbac314cfc6b8bdc506bb4822b6e35832b4c9d` |
+| `bot/src/telegram/webhook.js` | `564be6c7d2f0bb9518bf72ceaebb5a8a7b8dfd19` |
+| `bot/src/worker.js` | `388f9b1ac80e492c5dd66982435daacce7eca3b1` |
+| `bot/src/scheduler.js` | `bc24e949a39d77bb3395ac2160dca7d86a3699be` |
+| `bot/src/features/territories/screenshots-service.js` | `315797f05d82e6ead239596a95a17440ffe342ff` |
+| `bot/src/features/territories/screenshot-media-service.js` | `bb8e5f449ef072d73fa50051c4fa3e39685a7e08` |
+| `bot/src/features/awards/sticker-delivery.js` | `ffba4eb8e40325f6f11ab8b52696c38fc897dda4` |
+| `bot/src/features/users/skin-service.js` | `9f913068bc305777a0ff2e0ad8de6199351ec60e` |
+| `bot/src/features/world-map/publish-service.js` | `879171be4e63c7ea8877a63073ed46de479823d7` |
+| `src/config/api.js` | `3d4cc549a1b0035ba1ec828fd5584a4a54958175` |
+| `src/features/world-map/useWorldMap.js` | `b9f604787d65c9a5eb09b1d57dedaf8be6b081da` |
+| `src/features/territory-details/TerritoryScreenshotsPanel.jsx` | `065fa4886750f018fd4591555f9c5800303e1acc` |
+| `src/features/territory-awards/TelegramSticker.jsx` | `e4143e7388896ed5fbbc5b18cca9457db254accd` |
+| `src/App.jsx` | `f92deec09c14ed274e9ee5a40a0e9fe1151bc32d` |
+
+### 7.3 Remaining trace work
+
+The sweep confirms that Telegram is not the only outbound boundary. Before implementation, finish a repository-wide search across all production source, styles, HTML, configuration and build assets for:
+- `fetch`, XMLHttpRequest, WebSocket, EventSource, sendBeacon, dynamically assigned media/font URLs and service-worker requests;
+- URL literals, remote image/font hosts, GitHub release/upload APIs, Minecraft profile/skin providers and map asset origins;
+- indirect call paths from Worker composition, scheduler, webhook and all service factories;
+- redirect destinations and any adapter fallback behavior.
+
+Classify every match as (a) browser-to-local-Worker API, (b) browser static/media/font request, (c) Worker outbound request, or (d) inert/documentation/test-only reference. For each active request, record owner, method, data sensitivity, side effects, local replacement/exclusion, and negative test. Do not treat a string search alone as proof that a path is reachable or harmless.
+
+Until this trace and the egress proof are complete, the inventory remains **partial** and no QA runtime route may be enabled.
 
 ## 8. Outbox and deterministic delivery
 
@@ -222,7 +273,7 @@ Keep stages in small PRs. Do not combine the entire adapter extraction into a br
 
 ## 14. Current status
 
-- full external-call inventory: **not completed**;
+- external-call inventory: **partial**; Telegram transport, screenshot/sticker, Minecraft profile/skin providers, GitHub map publishing, frontend map/screenshot/sticker and Google Fonts boundaries have been identified; remaining production source/styles/config sweep is required;
 - shared Worker composition seam: **not implemented**;
 - local Telegram transport: **not implemented**;
 - local outbox: **not implemented**;
