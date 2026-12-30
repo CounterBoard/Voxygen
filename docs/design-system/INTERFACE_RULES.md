@@ -578,7 +578,7 @@ The minutes/hours switch, numeric amount field and confirmation button share the
 ### 13.1 Profile visual image tiles and read-only text
 
 - Inventory thumbnails do not render the visual's name. The image preview itself fills the tile without an extra padded card around it.
-- «Метка» grids use four equal columns; «Обложка» grids use two equal columns and a wide 16:9 image frame.
+- «Метка» grids use four equal columns. Separate visual-cover tiles are not part of the current territory appearance or inventory UI.
 - The Mint equipped state is an outline around the image frame, not a check glyph.
 - Resident read-only «Доп. информация» is rendered as plain text; @usernames in this field are not links and cannot open Telegram profiles.
 - The editable profile «Доп. информация», «Набор» and event «Описание» textareas explicitly use the shared Purple idle / Mint focus field recipe.
