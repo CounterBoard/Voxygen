@@ -660,3 +660,15 @@ Specifically test territory spend attribution (treasury scope, one affiliation, 
 E5 repeats purchase, banker, transfer and withdrawal recovery in Telegram Android WebView with TalkBack, network interruption, background/foreground and relaunch. Keep internal balance state, journal state, notification delivery and external payout settlement as separate evidence.
 
 Source findings and policy questions are not runtime-confirmed defects. Verify whether personal `user_items` rows remaining after catalog-item deactivation are intentionally dormant or should be retired. Preserve current economy, inventory, account-deletion policy, operation IDs, journal semantics, roles, UI geometry and user-visible behavior pending explicit decisions and separately approved implementation. Gate remains BLOCKED until E4/E5 evidence is recorded.
+
+## 38. Balance display, freshness and cross-screen recovery
+
+See [ACCESSIBILITY_BALANCE_DISPLAY_AND_CROSS_SCREEN_REFRESH_AUDIT.md](./ACCESSIBILITY_BALANCE_DISPLAY_AND_CROSS_SCREEN_REFRESH_AUDIT.md).
+
+E3/E4 must cover multiple Profile treasury cards for one account. After a successful deposit in one card, every visible card must converge on the same personal balance while only the selected territory treasury changes. Verify that a failed initial read does not present an unknown balance as confirmed zero, and that the donation modal exposes initial-read failure and a recovery path.
+
+For Visual purchase, force the POST to commit and the follow-up full-catalog GET to fail. The UI must distinguish a committed purchase from a failed refresh and must not present the old balance as current without stale/error context. Exercise account-scope changes with deferred full and lite responses; prove that an older response cannot overwrite the latest accepted balance.
+
+Treat \`voxygen:currency-changed\` as a current local event, not an app-wide state contract: inspect actual producer/listener lifecycle and screen mounting before relying on it. Do not solve this by changing screen structure or moving controls. Compare visible values against synthetic D1 state and response payloads. E5 repeats these flows in Telegram Android WebView with TalkBack, network loss, background/foreground and relaunch.
+
+Source candidates A11Y-BAL-01…05 are documented in the linked audit. They are not runtime-confirmed defects. Preserve existing layout, account scopes, transaction IDs, server validation and financial semantics. Gate remains BLOCKED pending E3/E4 and E5 evidence.
