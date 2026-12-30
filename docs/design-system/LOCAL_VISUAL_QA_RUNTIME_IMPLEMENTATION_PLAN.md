@@ -181,6 +181,15 @@ The QA composition must be an explicit allowlist:
 
 Do not expose a production service route merely because its UI is included in a screenshot. Route inclusion follows proven isolation, not screen visibility.
 
+## 4.4 Diagnostics and publishing route policy
+
+The handler trace in QA-3 §7.4.3 distinguishes safe diagnostics from outbound health and publishing operations:
+- D1 diagnostics can be a read-only main-inspector fixture route and must not invoke initializers;
+- health is offline-safe only with a fake Telegram `getMe` adapter or route omission;
+- map publishing is disabled entirely in QA, with no GitHub secrets or outbound access;
+- global settings, FAQ and home-feature reads run initializers, so bootstrap them explicitly;
+- catalogue mutations may scan every approved territory and issue achievement notifications, so keep them out of baseline capture.
+
 ## 5. Capture orchestration
 
 A future runner should expose one explicit command that:
