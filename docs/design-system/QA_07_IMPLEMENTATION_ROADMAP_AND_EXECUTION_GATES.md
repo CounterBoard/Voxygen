@@ -270,14 +270,14 @@ For ordinary test regressions, revert the isolated implementation PR or disable 
 
 ## 8. Current readiness snapshot
 
-At the time this contract is written:
-- QA-1 through QA-6 documents exist;
-- none of their runtime implementations is claimed by this document;
-- Playwright remains an evaluation candidate, not an installed dependency or final decision;
-- E1/E2 evidence exists from the archive/source audit;
-- E3/E4 runtime evidence is pending;
-- E5 Telegram Android WebView/accessibility QA is pending;
-- PR #285 remains stacked on PR #284; no base/history changes are authorized.
+Latest revalidation (30 Dec 2026):
+- QA-1 through QA-6 contracts and QA-7 roadmap exist; no runtime implementation is claimed.
+- Playwright remains an evaluation candidate, not an installed dependency or final decision.
+- E1/E2 evidence exists from the screenshot archive and source audit; E3/E4 runtime evidence is pending.
+- E5 Telegram Android WebView/accessibility QA is pending.
+- PR #284 is synchronized with `main`, reports `mergeable_state=clean`, and its current Validate Voxygen workflow run passed tests, frontend build, Worker syntax and Worker dry-run.
+- PR #285 remains Draft and stacked on PR #284; the normal base-into-head merge is complete and GitHub reports the dependency clean.
+- PR #285's current branch has no reported workflow run; its CI is unverified.
 
 Re-fetch source, PR metadata and current branch head before every implementation stage. Do not treat this snapshot as a permanent repository fact.
 
@@ -296,4 +296,8 @@ Re-fetch source, PR metadata and current branch head before every implementation
 
 ## Stage 0 preflight result
 
-The current QA-1 preflight is recorded in [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md). Gate 0 is BLOCKED: PR #284 remains open and its head diverges from current main (33 ahead / 464 behind); its current head check is failed. Do not start QA-1 implementation, rebase, merge or retarget PR #284/#285 until the source branch is reconciled through an explicitly approved repository operation and the inventory is repeated.
+The current QA-1 preflight is recorded in [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md).
+
+**Branch/source reconciliation subgate: PASSED.** PR #284 now contains current `main` (34 ahead / 0 behind) and its validation workflow passed. PR #285 is cleanly stacked on the updated PR #284 branch (no commits behind); both branch updates used normal two-parent merge commits, without rebase, force-push or PR retargeting.
+
+**Full Gate 0: BLOCKED.** The current production Wrangler config still binds production D1 and declares a cron; no isolated local QA Worker/D1 command path is implemented or verified. The final touched-file list, command-path threat model and rollback plan must also be completed before implementation. Do not start QA-1 runtime implementation or any visual UI implementation until these conditions and the remaining QA gates are satisfied.
