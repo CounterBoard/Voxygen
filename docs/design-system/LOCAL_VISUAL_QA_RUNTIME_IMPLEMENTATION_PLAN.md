@@ -257,3 +257,7 @@ The browser runner contract is documented in [QA_06_BROWSER_AUTOMATION_AND_VISUA
 ## QA-7 — Implementation sequence and gates
 
 See [QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md](./QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md) for the ordered implementation slices QA-1 through QA-6, dependency graph, evidence gates, stop conditions, rollback and the explicit block on visual implementation until E3/E4 and E5 are complete. QA-7 is documentation-only; it does not authorize implementation.
+
+## QA-1 implementation preflight
+
+See [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md) for the source inventory and Stage 0 readiness result. QA-1 implementation is blocked until PR #284 is reconciled with current main and the endpoint inventory is repeated against the resulting source head.
