@@ -588,3 +588,18 @@ The scan is complete for the enumerated tracked source-file set at the pinned co
 **Gate 3 follow-up remains:** produce and retain a pinned isolated build; enumerate all emitted chunks/assets and module preloads; inspect generated CSS/JS URL references; capture request initiator, original URL, redirects and final URL for initial load and TGS rendering; and demonstrate that only the exact local origins and approved local fixture paths are contacted. Keep user-initiated Telegram links in a separate navigation test class.
 
 This update is documentation-only. No application, CSS, dependency, lockfile, build, Worker, API, database or production configuration was changed.
+
+
+## 3.18 TGS animation asset boundary and lazy renderer chunk (30 December 2026)
+
+A focused follow-up traced the actual TGS response and browser rendering path:
+
+- `src/features/territory-awards/TelegramSticker.jsx` (blob `e4143e7388896ed5fbbc5b18cca9457db254accd`) fetches the local API route, parses JSON, checks for a layers array and a valid out-point, and only then executes `import('lottie-web')`. The renderer is configured as SVG with inline `animationData`; it does not pass a remote animation URL to Lottie.
+- The dynamic import is conditional: it is skipped for non-TGS formats, preview-with-thumbnail, missing IDs, cancelled effects and failed/invalid responses. The exact emitted chunk and its preload/request timing still require inspection of the generated Vite output and browser logs.
+- `bot/src/features/awards/sticker-delivery.js` (blob `ffba4eb8e40325f6f11ab8b52696c38fc897dda4`) validates TGS dimensions (1–512), requires a layers array, and rejects any asset containing a non-empty `p` or `u` field. This blocks the normal Lottie external-image path/asset-directory fields before the JSON is returned to the browser. The service also caps compressed TGS bytes at 512 KiB and decompressed JSON at 1 MiB.
+- The Worker fetches sticker bytes through injected Telegram adapters: `getFile` and the Telegram file transport. These are Worker-side external effects, not browser resource URLs. A QA Worker must replace both adapters and must not possess a Bot token.
+- The returned TGS JSON response includes `Content-Security-Policy: default-src 'none'`, but that response header alone is not proof of browser-wide containment for the application page or the dynamic module chunk.
+
+**QA acceptance:** use a local TGS fixture that passes the production validator and a negative fixture with `assets[].p` / `assets[].u`; record the API request, dynamic chunk request, renderer completion/failure, and all browser resource requests. Assert that no Lottie asset/image request is emitted and that no Telegram request is attempted by the QA Worker. Keep this separate from production behavior changes.
+
+**Evidence boundary:** source inspection confirms the conditional import and explicit external asset-field rejection. It does not prove that every possible TGS JSON feature is inert, that the installed Lottie package has no other runtime behavior, or that the emitted chunk has no external references. Generated-output and browser-runtime evidence remain mandatory; Gate 3/5 stays blocked.
