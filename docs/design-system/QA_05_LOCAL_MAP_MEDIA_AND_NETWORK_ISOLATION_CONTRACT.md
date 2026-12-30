@@ -437,4 +437,19 @@ A broader source-tree pass was completed against the current main tree on 30 Dec
 5. The root npm dependency install and GitHub Actions runner are build-time network contexts, separate from the browser/Worker runtime egress proof. Record them separately in evidence and do not conflate CI success with a no-egress baseline.
 
 The pass is bounded to tracked repository files and source-visible references. It does not inspect generated dist output, remote response headers, browser-injected Telegram platform resources, transitive dependency internals at runtime, or actual redirect chains. These remain runtime acceptance items, not assumed-safe omissions.
+## 3.12 Generated build output and artifact availability (30 December 2026)
 
+The current `.github/workflows/validate.yml` was fetched from `main` (blob `a59215a39a6e3c8486189de045f242f6178ba256`). Its build job checks out source, installs dependencies with `npm install --no-audit --no-fund`, runs `npm test`, runs `npm run build`, checks Worker syntax and performs a Wrangler dry-run bundle. It does **not** upload `dist/`, publish a build artifact, or retain a generated asset manifest as a workflow artifact.
+
+The workflow-artifact listing for validation run `52757594121` returned an empty artifact list. Therefore, the successful CI build is evidence that the build command completed, but it does not provide a retrievable generated `dist/` tree for this audit. No generated-output scan is claimed in this milestone. The repository source tree and Vite configuration remain the only available evidence here.
+
+Required follow-up before Gate 3 can pass:
+- obtain a build from the exact pinned source commit in an isolated environment, without using the production Worker config or production D1;
+- preserve the complete generated `dist/` output and build metadata as a reviewable artifact;
+- recursively inspect HTML, JS chunks, CSS, source maps (if emitted), asset manifest and every emitted URL/resource reference;
+- classify literal, computed and runtime-generated destinations, including redirects and dynamic media fields;
+- compare emitted origins against the exact local QA allowlist and fail on production API/map hosts, Telegram, Google Fonts, Minecraft providers, GitHub or any unknown origin;
+- separately record dependency-install/build-time network access; do not confuse it with runtime browser or Worker egress;
+- repeat the scan after any build-tool, dependency, source or configuration change that can affect emitted resources.
+
+Do not add an artifact-upload step to the production validation workflow as part of this documentation-only audit. If artifact retention is later proposed, it requires its own narrowly scoped review and approval.
