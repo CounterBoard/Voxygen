@@ -154,3 +154,7 @@ The Worker uses signed Telegram init data and the production composition binds d
 ## 15. Local runtime implementation plan
 
 The readiness gates are translated into an implementation sequence in [LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md](./LOCAL_VISUAL_QA_RUNTIME_IMPLEMENTATION_PLAN.md). It recommends evaluating Playwright first, while keeping browser capture separate from Telegram Android WebView/TalkBack manual QA. No runner has been installed and no runtime capture has been performed.
+
+## 9. Browser runner boundary
+
+The future automated capture runner must follow [QA-6 — Browser Automation & Visual Regression Runner Contract](./QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md). Do not use the current Vite dev server for stateful browser QA until QA-1—QA-5 isolation prerequisites are implemented and verified. QA-6 does not install Playwright or execute runtime captures.
