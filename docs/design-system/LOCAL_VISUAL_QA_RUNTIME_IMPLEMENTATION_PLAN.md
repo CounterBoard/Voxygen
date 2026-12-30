@@ -209,6 +209,8 @@ Event creation, rating/comment writes, replies, inspector-rating requests and ap
 
 Do not expose `POST /api/webhook` publicly in QA and do not export/bind `scheduled`. Test callback and scheduler task functions through internal fixture harnesses with fake transports and deterministic clock only.
 
+The 30 December 2026 static async-pattern sweep covered all 71 tracked JS/TS files under `bot/src`. It found no additional direct `ctx.waitUntil` call sites beyond the three request paths listed in QA-3 §7.4.5, and no timer API use in that source tree. This is bounded source evidence, not proof against aliases, dynamic scheduling, dependency internals or code outside `bot/src`. The QA composition must still register/drain the three known deferred producers, await each request promise, capture awaited failure-tolerant effects, and independently omit the production `scheduled` export and cron.
+
 ## 4.7 Network-origin containment and dynamic asset validation
 
 Build the QA network boundary from the QA-3 §7.6 source inventory. The browser composition must use a local Telegram WebApp shim, local fonts, local map manifest/preview/tiles, local avatars and local screenshot/sticker/event-image bytes. Intercept exact origins and deny unknown origins; do not use broad wildcard allowlists.
