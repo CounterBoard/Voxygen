@@ -734,3 +734,19 @@ Before Gate E4/E5 can pass:
 - complete the matching Telegram Android WebView/TalkBack matrix.
 
 **Gate status:** BLOCKED. The document records source-backed risks and test requirements only. No UI, copy, timing, polling, retry, business logic or production behavior changes are authorized.
+
+
+## 8.31 Role- and account-state accessibility acceptance
+
+See [ACCESSIBILITY_ROLE_AND_ACCOUNT_STATE_MATRIX.md](./ACCESSIBILITY_ROLE_AND_ACCOUNT_STATE_MATRIX.md) for role-state definitions, source risks and R-01…R-10 synthetic fixtures.
+
+Before Gate E4/E5 can pass:
+- exercise all ten fixtures, including pending/rejected/verified nickname, member vs manager, inspector vs main inspector, profile load error and identity/membership change;
+- compare accessibility tree and navigation order for each role without exposing privileged actions;
+- verify read-only values remain discoverable and are not represented as editable;
+- verify roster/admin actions announce their target context;
+- verify transient default role never exposes unconfirmed controls;
+- verify stale relationship controls disappear after refresh;
+- confirm every denied operation remains rejected by the Worker, independently of client visibility.
+
+**Gate status:** BLOCKED until synthetic E4 and Telegram Android WebView/TalkBack E5 evidence is attached. No role, permission, account or production behavior changes are authorized.
