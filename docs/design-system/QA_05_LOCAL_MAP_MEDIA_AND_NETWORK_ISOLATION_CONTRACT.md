@@ -1,0 +1,252 @@
+# QA-5 — Local Map, Media Fixtures & Network Isolation Contract
+
+**Status:** documentation contract / proposed implementation boundary.  
+**Scope:** deterministic local map, tile, screenshot, event-cover, visual-image and award-sticker resources; browser and Worker network isolation.  
+**Production changes:** none. No app code, Worker, asset repository, map pipeline, database, secrets or production configuration changed.
+
+## 1. Purpose and dependency gates
+
+QA-5 defines how the visual-QA runtime can render all media-dependent screens without fetching production assets or contacting third-party services.
+
+QA-5 depends on:
+- QA-1: explicit, fail-closed frontend endpoint profile;
+- QA-2: separate local Worker and disposable local D1;
+- QA-3: local Telegram/media/notification adapters and no real Telegram delivery;
+- QA-4: synthetic signed Telegram init data and server-derived roles.
+
+Until all four gates are implemented and independently verified, browser runtime capture is blocked. A local fixture URL alone is not proof of isolation.
+
+## 2. Source-verified asset topology
+
+### 2.1 Frontend endpoints
+
+Source: `src/config/api.js` (blob `3d4cc549a1b0035ba1ec828fd5584a4a54958175`).
+
+Current production constants:
+- `API_BASE = https://voxygen.counterboard.workers.dev`
+- `MAP_ASSETS_BASE = https://voxygen-map-assets.counterboard.workers.dev`
+
+These remain unchanged in production. QA must use the explicit local profile from QA-1; no production fallback is allowed.
+
+### 2.2 World map and Deep Zoom
+
+Sources:
+- `src/features/world-map/useWorldMap.js` (blob `b9f604787d65c9a5eb09b1d57dedaf8be6b081da`);
+- `src/features/world-map/VoxMap.jsx` (blob `08db2f14e23cefd0fcf57054376cf0da919f5eb8`);
+- `bot/src/features/world-map/read-service.js` (blob `069a1d33c7d570b4fb5e1e0a75b7fb438d5afefd`);
+- `bot/src/features/world-map/publish-service.js` (blob `879171be4e63c7ea8877a63073ed46de479823d7`).
+
+Current behavior:
+1. Frontend requests `/world-map/manifest.json` from `MAP_ASSETS_BASE`.
+2. Manifest must contain `mapVersion` and `source.type === 'deepzoom'`; dimensions and coordinate geometry are validated.
+3. Preview is preloaded from `source.previewUrl` or `manifest.previewUrl`.
+4. Deep Zoom tile URLs are built from `source.tileUrlTemplate`; absolute HTTP(S) templates are accepted by the current renderer, and relative paths are resolved against `source.assetBase` or `MAP_ASSETS_BASE`.
+5. Only viewport-intersecting tiles are requested; level/coordinates are computed client-side.
+6. If manifest returns 404, the frontend uses legacy `API_BASE/api/map` HEAD/GET. A present but invalid manifest does not fall back.
+7. The legacy Worker map read service reads a GitHub Release asset URL from D1 and fetches that upstream URL. The current map publish service also calls GitHub Releases and dispatches a workflow in `CounterBoard/Voxygen-map-assets`.
+
+**Isolation implication:** pointing the browser at a local Worker is insufficient if local D1 contains the production GitHub asset URL. The local runtime must provide its own map manifest, preview and tile files, and the local Worker must never read or proxy production map URLs. The legacy map route must return a local fixture only or be explicitly disabled in the local Worker profile.
+
+### 2.3 Territory screenshots
+
+Sources:
+- `src/features/territory-details/TerritoryScreenshotsPanel.jsx` (blob `4a9aea61e4c172ab8c2a0c1ca7df860871193ccc`);
+- `bot/src/features/territories/screenshots-service.js` (blob `818d65e48535ab79863e8451e42c9d8ee491212b`).
+
+Current behavior:
+- Frontend uses `API_BASE/api/screenshots` for upload and `API_BASE/api/screenshots/:id` for delete/delivery flow.
+- Uploads are compressed in the browser; Worker stores Telegram file identifiers and moderation state.
+- Approved screenshot delivery can return legacy `image_data` bytes when present; otherwise it resolves Telegram `file_id` using Telegram `getFile` and downloads the file via Telegram file API.
+- Upload/moderation paths can send photos and notifications to Telegram.
+
+**Isolation implication:** local fixture records must not contain production Telegram file IDs. Seed synthetic screenshot metadata with local fixture identifiers and serve bytes from a local media adapter. QA-3's fake Telegram transport must not be used as a path to public Telegram; local media resolution should be explicit and deterministic. Cover approved, pending, rejected/hidden, missing-file and invalid-file states only where the current UI/API exposes them.
+
+### 2.4 Event covers
+
+Sources:
+- `src/features/events/Events.jsx` (blob `f5752ae448a8b3622300cee294c30470d6b37efb`);
+- `bot/src/features/events/service.js` (blob `0eb4984ace177c664cf5c36f60859673bf5dcf1c`).
+
+Current behavior:
+- Frontend event cards render `event.image_data` directly as an image source.
+- Create/update requests send `imageData` in the JSON payload; Worker persists it in the events table.
+- Event reminder and notification workflows use Telegram through the Worker composition.
+
+**Isolation implication:** use synthetic local image data (or an explicitly supported local data URI) in disposable D1 fixtures. Do not copy production event rows or image payloads. Validate payload size and supported image formats in the fixture generator against the existing API contract; do not add a new production media endpoint solely for QA. The local notification adapter must capture outbound notifications without delivering them.
+
+### 2.5 Visual catalogue images and award stickers
+
+Sources:
+- `bot/src/features/customization/image-service.js` (blob `bd105475b5613d786dea34b1c7b35975a5778283`);
+- `bot/src/features/awards/sticker-delivery.js` (blob `ffba4eb8e40325f6f11ab8b52696c38fc897dda4`);
+- `bot/src/telegram/api.js` (blob `ef402252b7f85f5b448b0455336441d7692aac46`).
+
+Current behavior:
+- Customization image delivery is a Worker-owned response path.
+- Award sticker delivery queries local D1 for Telegram file IDs, calls Telegram `getFile`, then downloads bytes through `telegramFile`.
+- Telegram helpers call `https://api.telegram.org` directly and include the bot token in request paths.
+
+**Isolation implication:** local catalogue image fixtures should be served by the local Worker from a fixed fixture registry. Sticker fixtures must map synthetic local fixture keys to local bytes and preserve supported response formats (image, webm, tgs) and validation behavior. Never place token-bearing Telegram URLs, real file IDs or production media URLs into fixtures, logs or screenshots.
+
+## 3. Local fixture directory and manifest
+
+Proposed deterministic layout (illustrative; paths are not created by this document):
+
+```text
+qa/fixtures/media/
+  manifest.json
+  map/
+    manifest.json
+    preview.webp
+    tiles/
+      {level}/{x}_{y}.webp
+  territories/
+    screenshot-approved-01.jpg
+    screenshot-approved-02.jpg
+  events/
+    cover-upcoming.webp
+    cover-past.webp
+  visuals/
+    item-01.webp
+    item-02.webp
+  awards/
+    sticker-static.webp
+    sticker-animation.webm
+    sticker-animation.tgs
+```
+
+Requirements:
+- fixture manifest uses stable logical IDs, relative paths, MIME type, byte size and SHA-256;
+- map manifest preserves real coordinate-system geometry and valid Deep Zoom dimensions/levels/tile size, but uses local relative preview/tile paths;
+- tile template must be relative to the local map asset root; reject absolute HTTP(S), protocol-relative, data and file URLs in QA fixture validation;
+- all paths must be normalized, remain under the fixture root and reject traversal, encoded traversal, query/fragment injection and symlink escape;
+- MIME type must match actual file signature; enforce size limits and image decode checks;
+- fixture metadata contains no real Telegram IDs, usernames, nicknames, private media or production URLs;
+- fixtures are deterministic and version-controlled only if licensing/ownership permits; otherwise generate synthetic assets in the local runtime and record hashes without committing private media.
+
+Do not change the production manifest contract or production tile URL semantics for the sake of QA. Validate QA fixtures in the local harness boundary.
+
+## 4. Local serving model
+
+Preferred model:
+1. Browser loads app from local Vite QA server.
+2. App calls only the local Worker API origin and local map-assets origin selected by QA-1.
+3. Local Worker serves screenshot, visual and sticker fixture bytes through explicit QA adapters/fixture registry.
+4. Local map-assets server serves a static local manifest, preview and tiles.
+5. Local D1 stores synthetic metadata and fixture keys, never production URLs or Telegram file IDs.
+6. Event cover data is synthetic and stored only in disposable local D1 as the existing event payload expects.
+
+The local Worker must not use production GitHub map storage, GitHub Actions dispatch, Telegram Bot API, production map asset URLs or public image hosts. The fixture registry must be read-only during browser capture; uploads, moderation and mutations should be disabled or redirected to disposable local storage with an explicit reset lifecycle.
+
+## 5. Browser network isolation
+
+A browser allowlist is required, not merely a denylist.
+
+Allowed origins should be exact local origins:
+- Vite QA origin;
+- local Worker API origin;
+- local map-assets origin.
+
+Everything else is denied, including:
+- `*.workers.dev` production origins;
+- `voxygen-map-assets.counterboard.workers.dev`;
+- `voxygen.counterboard.workers.dev`;
+- `api.telegram.org`;
+- `api.github.com`, GitHub Releases and raw/content asset hosts;
+- arbitrary image/CDN hosts;
+- unapproved localhost ports and LAN addresses.
+
+The browser harness must:
+- intercept and abort requests whose origin is not in the exact allowlist;
+- record request URL, initiator/resource type, method and blocked reason, with secrets/query values redacted;
+- fail the test on any blocked external request (not silently pass after abort);
+- assert every image, fetch, XHR, script, stylesheet, font, WebSocket and EventSource request is local/allowlisted;
+- capture redirects and verify final origin, not only initial request origin;
+- disable service-worker registration or use a clean isolated browser context with service workers blocked;
+- start with empty cache/storage and no persisted production service-worker state;
+- check browser console, failed requests and CSP violations.
+
+A browser interceptor alone cannot prove Worker egress isolation.
+
+## 6. Worker-side egress isolation
+
+Local Worker must run behind a default-deny outbound network boundary. A test-only fetch wrapper is useful for unit assertions but is not a sufficient security boundary if any code can still call global `fetch`.
+
+Required evidence:
+- the local execution environment or outbound proxy allows only explicitly declared local fixture services;
+- global fetch, imported transport helpers and direct fetch call sites are covered;
+- DNS resolution and redirects cannot escape the allowlist;
+- Telegram, GitHub, production Worker, production map-assets and public media hosts are denied;
+- attempted denied egress causes a hard test failure and is logged with redacted destination;
+- tests cover direct fetch, Telegram helpers, map proxy, redirects, alternate hostname/IP, protocol-relative URL and DNS rebinding/redirect scenarios where supported by the local environment.
+
+If the chosen local Worker platform cannot enforce default-deny egress, do not claim QA-5 passed. Choose an isolated local runtime/container or an egress proxy that can enforce it. Do not add a production-only network guard or modify production request paths to satisfy the QA harness.
+
+## 7. Fixture state matrix
+
+| Resource | Required deterministic states |
+|---|---|
+| World map | manifest valid, preview, multiple Deep Zoom levels, tile edges, missing tile, corrupt tile, invalid geometry, manifest 404 legacy path |
+| Territory screenshots | approved gallery, empty gallery, pending moderation metadata, missing fixture, corrupt/unsupported media |
+| Event covers | upcoming event with cover, past event with cover, event without cover, invalid/missing local fixture |
+| Visual catalogue | available image, owned item, hidden item where visible to main inspector, missing/corrupt image |
+| Award stickers | static image, webm, valid tgs, unavailable preview, invalid format/size |
+| Network | all allowed local origins; every forbidden external category blocked and test-failing |
+
+Do not invent UI states that the current product does not expose. For example, fixture metadata may include a pending screenshot for moderation/API tests, but it should only be captured in a UI state if the current screen actually renders it.
+
+## 8. Required automated tests
+
+1. Fixture manifest schema, unique IDs, MIME/signature agreement, hashes and byte limits.
+2. Path traversal, absolute URL, protocol-relative URL, encoded traversal, symlink and redirect rejection.
+3. Map manifest contract: coordinate geometry, dimensions, tileSize, min/max level, preview and tile availability.
+4. All generated Deep Zoom tile requests resolve only against the local map origin.
+5. Local screenshot adapter returns deterministic bytes and never calls Telegram.
+6. Local sticker adapter supports each existing supported format and never calls Telegram.
+7. Event cover fixture data renders without any remote URL.
+8. Browser network audit detects and fails on production Worker, map assets, Telegram, GitHub and arbitrary external media.
+9. Worker egress audit proves all direct and indirect outbound calls are denied unless explicitly local/allowlisted.
+10. No production URL, real file ID, token or personal media appears in fixtures, logs, traces, snapshots or artifacts.
+
+## 9. Acceptance criteria and stop conditions
+
+QA-5 is not accepted until:
+- local map manifest, preview and all needed tiles are served locally;
+- no local D1 row contains production map URL or Telegram file ID;
+- screenshot and sticker routes are fully served by local fixture adapters;
+- event covers and visual catalogue images are synthetic/local;
+- browser exact-origin allowlist and redirect checks pass;
+- Worker-side default-deny egress is demonstrated, including direct fetch call sites;
+- network test fails when a forbidden request is intentionally introduced;
+- no real secrets or personal data appear in logs or artifacts;
+- production build and runtime paths remain unchanged.
+
+Stop immediately if:
+- local Worker attempts production map proxying or GitHub Actions dispatch;
+- any Telegram request reaches api.telegram.org;
+- fixture resolution silently falls back to production or an arbitrary public host;
+- map manifest contains an absolute external tile URL;
+- any real Telegram file ID, user data or private media is discovered in fixtures.
+
+Until these criteria pass, QA-5 remains **contract only**, local media adapters are not implemented, and E3/E4/E5 remain pending.
+
+## 10. Verified source snapshot
+
+Branch: `docs/voxygen-visual-upgrade-blueprint`.
+
+| Source | Blob SHA |
+|---|---|
+| `src/config/api.js` | `3d4cc549a1b0035ba1ec828fd5584a4a54958175` |
+| `src/features/world-map/useWorldMap.js` | `b9f604787d65c9a5eb09b1d57dedaf8be6b081da` |
+| `src/features/world-map/VoxMap.jsx` | `08db2f14e23cefd0fcf57054376cf0da919f5eb8` |
+| `bot/src/features/world-map/read-service.js` | `069a1d33c7d570b4fb5e1e0a75b7fb438d5afefd` |
+| `bot/src/features/world-map/publish-service.js` | `879171be4e63c7ea8877a63073ed46de479823d7` |
+| `bot/src/features/territories/screenshots-service.js` | `818d65e48535ab79863e8451e42c9d8ee491212b` |
+| `src/features/territory-details/TerritoryScreenshotsPanel.jsx` | `4a9aea61e4c172ab8c2a0c1ca7df860871193ccc` |
+| `src/features/events/Events.jsx` | `f5752ae448a8b3622300cee294c30470d6b37efb` |
+| `bot/src/features/events/service.js` | `0eb4984ace177c664cf5c36f60859673bf5dcf1c` |
+| `bot/src/features/customization/image-service.js` | `bd105475b5613d786dea34b1c7b35975a5778283` |
+| `bot/src/features/awards/sticker-delivery.js` | `ffba4eb8e40325f6f11ab8b52696c38fc897dda4` |
+| `bot/src/telegram/api.js` | `ef402252b7f85f5b448b0455336441d7692aac46` |
+
+Re-fetch source before implementation. This contract does not claim that fixture assets, adapters, local servers, network guards or browser tests exist.
