@@ -770,3 +770,9 @@ The main unresolved risks are stale account-balance presentation after scope swi
 The full review is recorded in [ACCESSIBILITY_VISUAL_INVENTORY_EQUIPMENT_AND_LIFECYCLE_AUDIT.md](./ACCESSIBILITY_VISUAL_INVENTORY_EQUIPMENT_AND_LIFECYCLE_AUDIT.md). It documents the separation between personal \`user_items\`, territory-owned \`city_items\`, and the territory's equipped marker; marker authorization and automatic selection; behavior after roster changes; catalog soft deletion; and territory deletion.
 
 The ownership model should remain intact: personal purchases stay with the Telegram user when they leave a territory, while treasury / achievement inventory stays with the territory. The audit identifies inactive catalog items that can remain visible in territory marker inventory, the absence of an explicit clear-marker interaction, and optimistic queued-selection feedback that needs deterministic testing. No ownership cleanup, marker-policy change, clear control, or layout change is authorized. E3/E4 disposable-D1/browser and E5 Telegram Android WebView/TalkBack evidence remain required.
+
+## Achievement reward lifecycle audit
+
+Added [ACCESSIBILITY_ACHIEVEMENT_REWARD_RULES_AND_DELIVERY_AUDIT.md](./ACCESSIBILITY_ACHIEVEMENT_REWARD_RULES_AND_DELIVERY_AUDIT.md) to document achievement criteria, territory-scoped progress, evaluation triggers, chained rewards, unique award history, inventory repair, notification failure, catalog lifecycle and test coverage boundaries.
+
+The audit explicitly preserves the intentional dual acquisition mechanic: an achievement-enabled visual may be earned or purchased through the normal catalog. No economy or product behavior is changed. Remaining D1/concurrency/catalog-lifecycle/notification cases are future isolated-QA candidates only; no runtime evidence is claimed.
