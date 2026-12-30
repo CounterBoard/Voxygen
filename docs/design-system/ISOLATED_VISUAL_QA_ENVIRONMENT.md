@@ -68,8 +68,8 @@ Local Vite frontend  -----> Local Worker runtime
 Требования:
 - D1 binding использует локальную эмуляцию и отдельный локальный persistence path; никогда не включать remote D1 для visual QA;
 - конфигурация явно отделена от `bot/wrangler.toml` production deployment target;
-- bootstrap schema запускается через текущий initialization coordinator и актуальные migrations/initializers;
-- `bot/schema.sql` не используется как полная текущая схема;
+- на пустой disposable local D1 сначала применяется `bot/schema.sql` как base schema, затем запускаются актуальные initialization coordinator и migrations/initializers;
+- `bot/schema.sql` не считается полной схемой и не используется вместо актуальных migrations/initializers;
 - cron/scheduler по умолчанию выключен или не запускается в visual QA;
 - production secrets отсутствуют; Telegram Bot API, GitHub API и иные внешние write-capable integrations заменены deterministic stubs или полностью отключены;
 - тестовые данные имеют фиксированные synthetic identifiers и могут быть сброшены без влияния на production;
@@ -177,3 +177,9 @@ The next documentation layer is now available:
 - [ROUTE_TO_FIXTURE_DEPENDENCY_MAP.md](./ROUTE_TO_FIXTURE_DEPENDENCY_MAP.md) — observed frontend routes, Worker handlers, initializer dependencies and side-effect risks.
 
 These documents refine the proposal only. They do not establish that a local runtime exists, that the listed fixture catalogue has been implemented, or that E3/E4/E5 QA has run.
+
+## 10. Bootstrap and side-effect audit
+
+See [FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md](./FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md) for the verified bootstrap order and table inventory, migration data mutations, and route side-effect classification. In particular, events feed GET can purge old events, treasury GET can create zero-balance rows, and screenshot/sticker media routes call Telegram APIs unless replaced by local adapters.
+
+This refinement does not change the readiness verdict: local Worker/D1 and all external adapters remain unimplemented and unverified.
