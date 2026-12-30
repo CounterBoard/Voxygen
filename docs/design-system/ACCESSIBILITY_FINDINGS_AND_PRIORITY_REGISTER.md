@@ -208,3 +208,14 @@ The source-level display and request-lifecycle review is documented in [ACCESSIB
 - **A11Y-BAL-05 — P2:** `voxygen:currency-changed` is not a shared balance store; the only subscriber is in the conditionally mounted Visual screen, while treasury cards do not subscribe and profile cards are not synchronized.
 
 A separate conditional request-ordering candidate is listed in the audit: full and lite reads use different generation refs, but no normal visible producer was found that dispatches the event while Visual is mounted. Test it if a shared refresh path is introduced. These are source-confirmed UI behaviors / candidates, not runtime-confirmed financial defects. No implementation or layout change is authorized.
+
+## Additional candidate findings — visual purchase price, scope and recovery
+
+The full source-level purchase lifecycle is documented in [ACCESSIBILITY_VISUAL_PURCHASE_PRICE_SCOPE_AND_RECOVERY_AUDIT.md](./ACCESSIBILITY_VISUAL_PURCHASE_PRICE_SCOPE_AND_RECOVERY_AUDIT.md).
+
+- **A11Y-PUR-01 — P1:** switching personal / treasury scope changes the account label but retains the prior balance snapshot; a failed full read can leave the old account's amount visible under the newly selected account.
+- **A11Y-PUR-02 — P1:** the catalog displays a cached price / discount, while the purchase POST sends only item ID and account scope. The server recalculates current price / discount; a price change or discount expiry after catalog load can therefore produce a different charge from the displayed amount, and the response does not return the charged price.
+- **A11Y-PUR-03 — P2:** a committed purchase with a lost response is safe to retry because the ownership guard prevents a second debit, but the client shows a generic error and already-owned replay returns no current balance; recovery depends on a later catalog GET.
+- **A11Y-PUR-04 — P2:** Buy has no per-item pending state; rapid taps can issue concurrent requests. Server atomic ownership guard should prevent duplicate debit, but UI convergence requires testing.
+
+These are source-confirmed contract gaps / candidates, not runtime-confirmed double-charge defects. The current direct Buy action has no confirmation step; no confirmation modal is authorized by this audit. Preserve server-side price authority, D1 transaction semantics, account eligibility, layout and control positions until separately approved.
