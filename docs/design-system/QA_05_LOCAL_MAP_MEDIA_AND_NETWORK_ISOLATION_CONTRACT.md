@@ -198,6 +198,20 @@ Also, `GET /api/customization` with a territory context can call `ensureFirstCit
 
 For baseline capture, pre-seed a valid city marker and all inventory/recruitment rows; do not execute membership mutations or marker-repair paths. Any explicit synthetic membership scenario must assert D1 row changes, marker/equipment changes, outbox events and cleanup.
 
+## 3.6 Event, feedback and webhook egress boundaries
+
+QA-3 §7.4.4 identifies outbound Telegram effects from event creation broadcasts, rating-change notices, new-comment manager notices, comment replies, inspector-rating requests, approval workflows, webhook callback responses and scheduler reminders/invite retries.
+
+Required local boundaries:
+- fake `telegram` adapter records recipient, method and semantic payload; preference and deletion-lock filtering remain active;
+- no event broadcast, comment/reply notice, rating notice or inspector request may fall back to real Telegram;
+- webhook callback fixtures run only through an internal harness and fake `answerCallbackQuery`, `sendMessage` and `editMessageReplyMarkup`;
+- public webhook route is absent from the QA allowlist;
+- scheduler is not exported or bound in QA; each task is tested individually with deterministic clock;
+- all unexpected Worker outbound requests fail closed.
+
+The calendar's `GET /api/events` purges expired events and reminders before SELECT. A local baseline read must not execute that production maintenance path. Seed non-expired fixtures and use a QA-specific read composition; do not change production behavior to make tests pass.
+
 ## 4. Local serving model
 
 Preferred model:
