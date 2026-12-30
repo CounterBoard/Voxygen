@@ -807,7 +807,8 @@ The inspected direct method/path combinations map to dispatch branches in §7.3;
 
 - World-map preview and Deep Zoom tiles: useWorldMap.js accepts absolute HTTP(S) preview URLs; VoxMap.jsx accepts absolute HTTP(S) tile-template results and otherwise resolves relative paths against the supplied asset base.
 - Territory markers: VoxMap.jsx assigns API-provided marker_url to an image source.
-- Profile skins: profile data includes skin_url; the provider avatar origin is separately inventoried in §7.6.
+- Screenshot lightbox: App.jsx assigns API-provided shot.url to an image source; QA must resolve it to the local screenshot fixture route and never allow a remote media URL.
+- Profile avatars/skins: App.jsx assigns the resolved avatar source to an image; profile data includes skin_url, and the provider avatar origin is separately inventoried in §7.6.
 - Telegram stickers: TelegramSticker.jsx derives a same-origin API URL for /api/telegram-sticker; image, video and TGS JSON paths are used, with TGS JSON fetched explicitly before lazy-loading the Lottie renderer.
 - Event cover images are read/converted to local data URLs by the image utility; event page_url and Telegram username links are explicit user-initiated navigation, not baseline capture dependencies.
 - Map upload previews use temporary blob: URLs and revoke them; these are local browser object URLs, not external network origins.
