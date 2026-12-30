@@ -353,6 +353,17 @@ Gate 3 remains blocked until:
 - public webhook and scheduler are absent from QA composition;
 - reminder delivery, invite retries, manager-change expiry and storage cleanup are tested individually, never by running the scheduled Worker entrypoint.
 
+## 8.7 Network origin and dynamic asset exit criteria
+
+Gate 3 remains blocked until:
+- the browser baseline uses a local Telegram WebApp shim and locally served font, map, tile, screenshot, sticker, avatar and event-image fixtures;
+- exact-origin browser allowlisting blocks Telegram, Google Fonts, production API/map hosts and arbitrary origins;
+- manifest preview/tile URLs, territory marker URLs and profile skin URLs are validated before assigning them to browser media sinks;
+- event page navigation is inert in baseline capture;
+- Worker outbound Telegram, Minecraft skin providers and GitHub requests are routed through explicit local adapters or denied;
+- map URL stored in D1 is never fetched in QA; any production-equivalent map proxy must validate initial origin and redirect destinations;
+- unexpected browser or Worker egress fails the run with an actionable diagnostic.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
