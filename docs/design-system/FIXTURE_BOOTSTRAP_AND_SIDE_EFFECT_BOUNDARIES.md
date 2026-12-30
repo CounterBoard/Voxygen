@@ -70,7 +70,7 @@ Related implementation contract: [QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.m
 
 Извлечены из `CREATE TABLE IF NOT EXISTS` в `bot/src/db/migrations/world-schema.js`:
 
-`voxygen_schema_meta`, `pre_registered_users`, `ratings`, `comments`, `screenshots`, `inspector_ratings`, `city_memberships`, `city_memberships_multi` (migration staging), `territory_managers`, `city_invites`, `customization_categories`, `customization_items`, `user_currency`, `city_treasury`, `financial_operations`, `customization_discounts`, `visual_discount_operations`, `territory_awards`, `telegram_award_packs`, `telegram_award_pack_stickers`, `user_items`, `city_customization`, `comment_replies`, `city_items`, `gem_spend_log`, `achievement_awards`, `inspectors`, `account_deletion_locks`.
+`voxygen_schema_meta`, `pre_registered_users`, `ratings`, `comments`, `screenshots`, `screenshot_media_messages`, `inspector_ratings`, `city_memberships`, `city_memberships_multi` (migration staging), `territory_managers`, `city_invites`, `customization_categories`, `customization_items`, `user_currency`, `city_treasury`, `financial_operations`, `customization_discounts`, `visual_discount_operations`, `territory_awards`, `telegram_award_packs`, `telegram_award_pack_stickers`, `user_items`, `city_customization`, `comment_replies`, `city_items`, `gem_spend_log`, `achievement_awards`, `inspectors`, `account_deletion_locks`.
 
 Некоторые таблицы могут уже существовать из base schema; initializer использует `IF NOT EXISTS` и последующие migrations. `city_memberships_multi` — временная staging table для миграции старого ключа членства, а не fixture entity.
 
@@ -89,8 +89,10 @@ Related implementation contract: [QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.m
 ### 4.4 Important version values
 
 Source snapshot confirms:
-- world schema: `2026-12-v45`;
+- world schema: `2026-12-v47`;
 - recruitment schema: `2026-10-v25`.
+
+The current v47 world migration also creates `screenshot_media_messages` and adds reply-author nickname snapshots; screenshot media references are used for Telegram storage/moderation-message cleanup. Treat those message coordinates as external side-effect state: fixtures must be synthetic, and local adapters must capture delete/edit operations rather than contacting Telegram.
 
 Не хардкодить эти значения в тестовом runner как единственный критерий успешности. Читать version rows из local D1 после вызова актуальных initializers и сверять с текущим source.
 
@@ -188,24 +190,25 @@ Stop before any request if:
 ## 10. Verified source snapshot
 
 Branch: `docs/voxygen-visual-upgrade-blueprint`  
-PR #285 source snapshot before this documentation commit: `fcfb161172d3dfb4473ca473586637cd28676183`.
+Code-bearing source baseline: reconciled PR #285 source snapshot `e84c700f96be71b495021f10e9f9ebd9c147c420`.
 
 | Source | Blob SHA |
 |---|---|
 | `bot/schema.sql` | `d8e986266d203f950dede56d20ddf7fc189cbcc9` |
 | `bot/src/db/initialization.js` | `5673717aa637c540c93a2c1d128f6cb849528755` |
-| `bot/src/db/migrations/world-schema.js` | `30378e0ffeeddb3e5a86053772781d3f4cb14dce` |
+| `bot/src/db/migrations/world-schema.js` | `2d657e0dacead52b05b17a61c1bb6e9f7895e465` |
 | `bot/src/db/migrations/recruitment-schema.js` | `7b0561bfdbcea51c78f50d13d9662054eaaafac1` |
 | `bot/src/db/initializers/account-and-territory.js` | `744f257268441f86868f2ea0452b0437f46d4a4e` |
 | `bot/src/db/initializers/user-preferences.js` | `29a2741d6db4a923fd485611cb8d47498366c10a` |
 | `bot/src/db/initializers/global-settings.js` | `c0edaeb9b3987b5f3d662204fdfdcbe70f12b0fe` |
 | `bot/src/db/initializers/map-settings.js` | `b4360c33d68f3f2a1255f9d80bd249304fe04276` |
-| `bot/src/db/initializers/events-schema.js` | `df33d7ae797e9e761ed8537d320058e3d7a80f46` |
+| `bot/src/db/initializers/events-schema.js` | `127c506f4039d06f1feb6052e8abd157c10ab9e4` |
 | `bot/src/features/customization/category-maintenance.js` | `347879984b142a2fa3d7a7011d210655e63d50b8` |
 | `bot/src/telegram/api.js` | `ef402252b7f85f5b448b0455336441d7692aac46` |
 | `bot/src/telegram/notifications.js` | `55dbac314cfc6b8bdc506bb4822b6e35832b4c9d` |
-| `bot/src/features/events/service.js` | `0eb4984ace177c664cf5c36f60859673bf5dcf1c` |
-| `bot/src/features/territories/screenshots-service.js` | `818d65e48535ab79863e8451e42c9d8ee491212b` |
+| `bot/src/features/events/service.js` | `3e9af0387b07f58f54cad6fbf5d4aa77901ef091` |
+| `bot/src/features/territories/screenshots-service.js` | `315797f05d82e6ead239596a95a17440ffe342ff` |
+| `bot/src/features/territories/screenshot-media-service.js` | `bb8e5f449ef072d73fa50051c4fa3e39685a7e08` |
 | `bot/src/features/treasury/service.js` | `6f06acae443296036c1fef52368c92db6858161f` |
 
 Re-fetch source before implementation. This document does not claim that isolated QA is ready or that runtime tests have run.
