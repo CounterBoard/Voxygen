@@ -847,3 +847,20 @@ Before Gate E4/E5 can pass:
 - verify modal actions remain reachable with Android keyboard and safe-area changes.
 
 **Gate status:** BLOCKED pending isolated E4 viewport evidence and E5 Telegram Android WebView transcripts. No layout, geometry, grid, typography or overflow change is authorized.
+
+
+## 8.38 Forms, validation, submission and draft-retention acceptance
+
+See [ACCESSIBILITY_FORMS_VALIDATION_SUBMISSION_AND_DRAFT_RETENTION_AUDIT.md](./ACCESSIBILITY_FORMS_VALIDATION_SUBMISSION_AND_DRAFT_RETENTION_AUDIT.md) for source evidence and the deterministic test matrix.
+
+Before Gate E4/E5 can pass:
+- inspect every audited field's computed accessible name, role, required/invalid state, hint and error relationship;
+- test empty, whitespace, boundary, Unicode, paste, IME, numeric overflow and locale-sensitive input;
+- verify invalid-submit announcement, focus destination and recoverability of the draft;
+- simulate server validation, malformed JSON, network loss, timeout and retry;
+- prove resident invite/add and reply drafts are retained or intentionally discarded only after a confirmed outcome;
+- prove event idempotency across server-commit/response-loss/retry, draft edit and account-generation change;
+- verify file-picker cancel, invalid/oversize file, same-file reselection and upload recovery;
+- repeat representative journeys with TalkBack and the Android keyboard in Telegram WebView.
+
+**Gate status:** BLOCKED pending isolated E4 failure/retry/draft evidence and E5 Telegram Android WebView/TalkBack transcripts. No field, validation, persistence, payload, retry, idempotency, layout or business-rule change is authorized by this audit.
