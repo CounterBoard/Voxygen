@@ -5,7 +5,7 @@
 **Статус:** component visual board / proposal for review; not an implementation approval.  
 **Source of truth:** `src/App.jsx`, `src/theme/theme-tokens.css`, `INTERFACE_RULES.md`, `THEME_TOKEN_REFERENCE.md`, `SHARED_COMPONENT_VISUAL_REVIEW.md`.
 
-**Family-level specifications:** [Actions — Button and IconButton](./COMPONENT_FAMILY_ACTIONS_SPEC.md) is the first detailed family contract. Further families will be documented against this board before any code migration.
+**Family-level specifications:** [Actions — Button and IconButton](./COMPONENT_FAMILY_ACTIONS_SPEC.md) and [Inputs — Field, TextAreaField, SelectField, Slider and ToggleField](./COMPONENT_FAMILY_INPUTS_SPEC.md) define the first detailed family contracts. Further families will be documented against this board before any code migration.
 
 > **Жёсткое ограничение:** доска задаёт визуальную систему общих компонентов, но не разрешает менять геометрию, размещение, порядок, поведение, API или доступность текущих экранов. Все размеры ниже — существующие контракты, а не новые пожелания. Любое изменение размера требует отдельного решения.
 
