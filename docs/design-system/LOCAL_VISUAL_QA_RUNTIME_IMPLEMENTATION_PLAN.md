@@ -164,6 +164,8 @@ Do not implement the QA runtime by wrapping the production handlers and hoping b
 
 For every request-scoped `waitUntil` task, the harness needs a deterministic execution-context double that records the exact promise at registration and exposes an explicit drain barrier. Drain all registered promises before comparing D1 snapshots, checking the outbox or tearing down fixtures. Intercept dependencies before the task is created (registration happens after promise creation); do not assume observing `waitUntil` alone prevents side effects. Exercise the no-context fallback too, because those tasks are awaited inline. The current confirmed call sites and their effects are catalogued in QA-3 §7.4.5. A synthetic purchase scenario must separately assert the already-committed debit, inventory grant and spend journal before draining the banker/manager notification task; passive baseline capture must never invoke `POST /api/customization/purchase`.
 
+The `waitUntil` drain barrier does not replace ordinary request completion. Nested operations written as `await task().catch(logError)`, `await Promise.all(...)` or `await Promise.allSettled(...)` remain part of the handler's awaited call graph. The route promise must settle before baseline assertions; fake adapters must still capture these effects, and caught errors must not be interpreted as proof that no D1 mutation or outbound attempt occurred. See QA-3 §7.4.6 for the current service examples.
+
 ## 4.2 Map and treasury read-path boundaries
 
 The current map read service deletes legacy map keys from D1 and fetches the published GitHub asset URL, following redirects. The treasury read route initializes missing balance rows. Both findings are documented in QA-3 §7.4.1.
