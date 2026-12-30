@@ -483,3 +483,23 @@ The eventual allowlist must be built from the actual local runtime ports selecte
 - bundled application assets and explicitly permitted local `data:` / `blob:` image-preview classes.
 
 No wildcard subdomains, suffix matching, arbitrary HTTP(S), implicit redirects or browser-to-production fallback. Navigation destinations are a separate policy from passive resource loading. Record each request's original URL, final URL, redirect chain, resource type, method and initiator.
+
+
+## 3.14 Map URL trust chain: manifest, browser sinks and Worker proxy (30 December 2026)
+
+A focused source review confirms that the current production map path has several distinct trust boundaries. This section documents them for isolated QA; it does not propose changing production URL semantics.
+
+| Boundary | Source-verified behavior | QA acceptance rule |
+|---|---|---|
+| Manifest origin | `useWorldMap.js` requests `MAP_ASSETS_BASE/world-map/manifest.json`; the manifest is parsed as JSON and its `mapVersion`, `source.type`, dimensions and geometry are checked. | The QA manifest must be served from the exact local map-fixture origin and exact manifest path. Validate response status, content type, schema and fixture identity before consuming URL fields. |
+| Preview URL | `source.previewUrl` or `manifest.previewUrl` is accepted unchanged when it begins with absolute HTTP(S); otherwise it is resolved against `MAP_ASSETS_BASE`. | Parse the URL before creating an Image. Require the exact local fixture origin, approved preview path prefix, expected protocol and no username/password. Reject protocol-relative, unexpected-port, alternate-host and path-escape inputs. |
+| Tile template | `VoxMap.jsx` substitutes `{level}`, `{x}`, `{y}`; absolute HTTP(S) values are accepted, while relative values resolve against `source.assetBase` / `MAP_ASSETS_BASE`. | Validate the template before expansion and each expanded URL before assigning `img.src`. Require a fixed local tile prefix and bounded numeric coordinates/levels; never accept arbitrary per-tile origins. |
+| Territory marker | `city.marker_url` is copied directly to an image sink; the fallback marker is app-owned. | Use fixture-owned marker IDs/paths. Validate the final URL at the sink; retain the bundled fallback without converting it into a remote URL. |
+| Legacy Worker map reader | `createWorldMapReadService` defaults `fetchImpl = fetch`; production Worker composition does not inject a local implementation. It fetches the GitHub URL read from D1 with `redirect: "follow"`, including a retry path. | Do not mount this production reader in the QA Worker. If a separately reviewed local proxy is ever required, validate the initial URL before fetch, disable automatic redirects or inspect each redirect hop, and reject any non-allowlisted final URL before returning bytes. |
+| Legacy cleanup | The same read service calls `cleanupLegacyMapStorage` before serving the route. | QA must not call this production path against any shared or production D1. Use disposable local D1 and a local fixture route. |
+
+**Trust-chain rule:** validating only the manifest request origin is insufficient. Every URL-bearing manifest field, every expanded tile URL, every API-provided marker URL, and every Worker-side upstream destination is a separate validation point. A same-origin manifest can still contain an absolute third-party URL. A local Worker can still make an outbound request to a D1-stored production URL. A browser-side allowlist cannot constrain Worker egress.
+
+**Negative fixtures:** absolute third-party preview URL; protocol-relative preview; URL with credentials; alternate port; encoded path traversal; absolute third-party tile template; tile placeholder injection; marker URL on an unapproved host; redirect from an approved local endpoint to a non-local origin; D1-stored GitHub URL; redirect chain with an allowlisted first hop and disallowed later hop. Each case must fail closed and produce a captured diagnostic containing initial URL, redirect chain/final URL (where available), resource type and initiator.
+
+**Evidence boundary:** source inspection establishes the current code paths above. It does not establish that production data currently contains malicious URLs, nor does it prove browser/Worker runtime enforcement. The required proof belongs to the isolated QA harness and generated-output/runtime evidence gates.
