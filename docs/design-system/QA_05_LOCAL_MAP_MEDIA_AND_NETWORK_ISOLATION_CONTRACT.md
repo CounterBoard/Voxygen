@@ -51,21 +51,25 @@ Current behavior:
 
 Sources:
 - `src/features/territory-details/TerritoryScreenshotsPanel.jsx` (blob `4a9aea61e4c172ab8c2a0c1ca7df860871193ccc`);
-- `bot/src/features/territories/screenshots-service.js` (blob `818d65e48535ab79863e8451e42c9d8ee491212b`).
+- `bot/src/features/territories/screenshots-service.js` (blob `315797f05d82e6ead239596a95a17440ffe342ff`);
+- `bot/src/features/territories/screenshot-media-service.js` (blob `bb8e5f449ef072d73fa50051c4fa3e39685a7e08`).
 
 Current behavior:
 - Frontend uses `API_BASE/api/screenshots` for upload and `API_BASE/api/screenshots/:id` for delete/delivery flow.
 - Uploads are compressed in the browser; Worker stores Telegram file identifiers and moderation state.
 - Approved screenshot delivery can return legacy `image_data` bytes when present; otherwise it resolves Telegram `file_id` using Telegram `getFile` and downloads the file via Telegram file API.
 - Upload/moderation paths can send photos and notifications to Telegram.
+- The screenshot media service persists storage/moderation chat-message references in `screenshot_media_messages`; cleanup invokes Telegram `deleteMessage` and `editMessageReplyMarkup`, retaining failed-deletion references for diagnostics/manual recovery.
 
 **Isolation implication:** local fixture records must not contain production Telegram file IDs. Seed synthetic screenshot metadata with local fixture identifiers and serve bytes from a local media adapter. QA-3's fake Telegram transport must not be used as a path to public Telegram; local media resolution should be explicit and deterministic. Cover approved, pending, rejected/hidden, missing-file and invalid-file states only where the current UI/API exposes them.
+
+**Additional screenshot-media isolation requirement (current source refresh):** local fixtures must not contain real Telegram chat IDs or message IDs. The local adapter must capture `deleteMessage` and `editMessageReplyMarkup` calls, preserve deterministic success/failure outcomes, and verify that failed deletions remain visible as tracked references. This lifecycle is part of screenshot QA, not an optional cleanup side path.
 
 ### 2.4 Event covers
 
 Sources:
-- `src/features/events/Events.jsx` (blob `f5752ae448a8b3622300cee294c30470d6b37efb`);
-- `bot/src/features/events/service.js` (blob `0eb4984ace177c664cf5c36f60859673bf5dcf1c`).
+- `src/features/events/Events.jsx` (blob `7e2cb08b0e0bc20b55046e6c673b4d2ac8eeb6b1`);
+- `bot/src/features/events/service.js` (blob `3e9af0387b07f58f54cad6fbf5d4aa77901ef091`).
 
 Current behavior:
 - Frontend event cards render `event.image_data` directly as an image source.
@@ -241,10 +245,10 @@ Branch: `docs/voxygen-visual-upgrade-blueprint`.
 | `src/features/world-map/VoxMap.jsx` | `08db2f14e23cefd0fcf57054376cf0da919f5eb8` |
 | `bot/src/features/world-map/read-service.js` | `069a1d33c7d570b4fb5e1e0a75b7fb438d5afefd` |
 | `bot/src/features/world-map/publish-service.js` | `879171be4e63c7ea8877a63073ed46de479823d7` |
-| `bot/src/features/territories/screenshots-service.js` | `818d65e48535ab79863e8451e42c9d8ee491212b` |
+| `bot/src/features/territories/screenshots-service.js` | `315797f05d82e6ead239596a95a17440ffe342ff` |
 | `src/features/territory-details/TerritoryScreenshotsPanel.jsx` | `4a9aea61e4c172ab8c2a0c1ca7df860871193ccc` |
-| `src/features/events/Events.jsx` | `f5752ae448a8b3622300cee294c30470d6b37efb` |
-| `bot/src/features/events/service.js` | `0eb4984ace177c664cf5c36f60859673bf5dcf1c` |
+| `src/features/events/Events.jsx` | `7e2cb08b0e0bc20b55046e6c673b4d2ac8eeb6b1` |
+| `bot/src/features/events/service.js` | `3e9af0387b07f58f54cad6fbf5d4aa77901ef091` |
 | `bot/src/features/customization/image-service.js` | `bd105475b5613d786dea34b1c7b35975a5778283` |
 | `bot/src/features/awards/sticker-delivery.js` | `ffba4eb8e40325f6f11ab8b52696c38fc897dda4` |
 | `bot/src/telegram/api.js` | `ef402252b7f85f5b448b0455336441d7692aac46` |
