@@ -163,6 +163,27 @@ A focused source sweep was performed against the current `main` code snapshot (t
 | Frontend map upload | `src/features/world-map/MapUploadPanel.jsx` — reads `MAP_ASSETS_BASE/world-map/manifest.json` | Must resolve to local map fixture server; admin publish action remains excluded from QA. |
 | Frontend image/media | `src/features/territory-awards/TelegramSticker.jsx` — fetches sticker source; territory screenshots load via `API_BASE` | Validate response redirects, final URL and bytes; only fixture-backed local media may be loaded in QA. |
 
+### 7.4 Route-to-side-effect trace (current main source snapshot)
+
+The router is a dispatch table, not a safety boundary. Several read-shaped routes invoke external services or mutate D1; visual QA must use explicit route policy, not HTTP method assumptions.
+
+| Route / entrypoint | Source path | Observed call chain / effect | QA classification |
+|---|---|---|---|
+| `GET /api/health` | `bot/src/http/router.js` → `bot/src/features/diagnostics/health-service.js` | D1 read checks plus Telegram `getMe` when `BOT_TOKEN` is configured | Replace Telegram health probe with local adapter or expose a QA-specific health check that does not probe public Telegram. |
+| `GET /api/events` | Router → `bot/src/features/events/service.js` → `purgeExpiredEvents` | Deletes expired events and reminders from D1 before returning events | Treat as write-capable; seed disposable D1 only and assert expected cleanup. |
+| `GET /api/telegram-sticker` | Router → `bot/src/features/awards/sticker-delivery.js` | Reads award/sticker records, calls Telegram `getFile`, then `telegramFile` | Replace both calls with fixture registry; test redirects, content type, size and format validation. |
+| `GET /api/screenshots/:id` | Router → `bot/src/features/territories/screenshots-service.js` | Returns cached `image_data` if present; otherwise Telegram `getFile` + file download | Fixture media adapter required for cache-miss path; test both cached and uncached cases. |
+| `POST /api/screenshots` | Router → screenshots service → Telegram API + screenshot media service + notifications | Uploads media to Telegram storage, sends moderation copies, edits keyboards, persists external message refs; failure compensation may delete remote messages | Use deterministic fake Telegram transport/outbox; verify sendPhoto, editMessageReplyMarkup, deleteMessage and media-reference persistence/compensation. |
+| `POST /api/screenshots/:id` and webhook callback | Router → moderation/callback handlers → screenshot media + notifications | Moderation changes D1, answers callback, removes keyboards, evaluates achievements and notifies subscribers | Exclude real webhook; exercise through private fixture harness and local outbox. |
+| `POST /api/map` | Router → `bot/src/features/world-map/publish-service.js` | D1 legacy cleanup then GitHub release lookup, asset upload/delete and workflow dispatch | Hard-deny in visual QA; do not inject production GitHub credentials. |
+| `POST /api/webhook` | Router → `bot/src/telegram/webhook.js` and message/callback handlers | Processes Telegram updates and may send messages, upload media, moderate screenshots, or mutate state | Do not expose public webhook in QA router. Use deterministic internal fixture invocation only. |
+| `scheduled(controller, env, ctx)` | `bot/src/worker.js` → `bot/src/scheduler.js` | Storage cleanup, reminder delivery, event purge, manager-change expiry and invite notifications | QA Worker entrypoint must omit scheduled export and QA Wrangler config must contain no triggers. |
+| Skin/profile lookup from territory/profile services | `bot/src/features/users/skin-service.js` called by Worker service composition | Direct outbound lookups to third-party Minecraft providers | Inject fixture-only lookup or deterministic no-network stub; no fallback to production providers. |
+
+**Critical composition finding:** `bot/src/worker.js` currently constructs module-level services with production imports from `./telegram/api.js`, binds the real Telegram functions into screenshot/media, health, events, notifications and route handlers, constructs the scheduler, and exports both `fetch` and `scheduled`. Merely wrapping the exported Worker or blocking browser requests does not replace these already-bound functions. A future QA composition must be a separate explicit composition root with injected transports and a deliberately reduced route surface; it must not import or re-export the production Worker default object.
+
+**Critical read/write finding:** HTTP GET is not synonymous with read-only. At minimum, `GET /api/events` purges records, `GET /api/health` probes Telegram, `GET /api/telegram-sticker` downloads Telegram media, and `GET /api/screenshots/:id` can download Telegram media on cache miss. The QA route matrix must label these behaviors and test them against disposable D1/local fixtures.
+
 ### 7.3 Remaining trace work
 
 The sweep confirms that Telegram is not the only outbound boundary. Before implementation, finish a repository-wide search across all production source, styles, HTML, configuration and build assets for:
