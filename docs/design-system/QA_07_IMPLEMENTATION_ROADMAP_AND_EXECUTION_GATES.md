@@ -882,3 +882,21 @@ Before E4/E5 can pass:
 - repeat critical paths in Telegram Android WebView with TalkBack and real background/foreground transitions.
 
 **Gate status:** BLOCKED pending isolated E4 lifecycle/failure evidence and E5 Telegram Android WebView/TalkBack transcripts. This audit authorizes no lifecycle, persistence, retry, cancellation, navigation or UI change.
+
+
+## 8.40 Concurrent request and state-consistency acceptance
+
+See [ACCESSIBILITY_CONCURRENT_REQUESTS_AND_STATE_CONSISTENCY_AUDIT.md](./ACCESSIBILITY_CONCURRENT_REQUESTS_AND_STATE_CONSISTENCY_AUDIT.md).
+
+Before E4/E5 can pass:
+- resolve customization full catalog and lite balance requests in both orders and prove loading/error state remains truthful;
+- switch account scope during delayed reads and prove no cross-scope data is committed;
+- execute concurrent item/tag reorders with reversed response order and verify server/UI reconciliation;
+- switch territory while detail requests resolve out of order and verify the per-territory payload cache;
+- change Telegram identity during a slow territory summary request and prove old identity data cannot leak or block indefinitely;
+- interleave feedback mutations and follow-up reads to exclude stale snapshot overwrite;
+- fail a middle marker/award queue operation while changing territory and prove final inventory matches authoritative state;
+- test degraded→degraded→complete territory summaries and map load generation replacement;
+- repeat critical races in Telegram Android WebView with TalkBack and background/foreground transitions.
+
+**Gate status:** BLOCKED pending isolated E4 interleaving evidence and E5 Telegram Android WebView/TalkBack transcripts. This audit authorizes no concurrency, cache, loading/error, optimistic update, queue, API or business-logic change.
