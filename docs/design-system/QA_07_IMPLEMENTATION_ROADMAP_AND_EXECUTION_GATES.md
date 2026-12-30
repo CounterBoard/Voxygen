@@ -107,9 +107,9 @@ Must prove:
 - QA composition selects local adapters structurally, never via request/client state;
 - no route can bypass the adapter through direct fetch/import;
 - Telegram sends, callback answers, uploads and notifications are recorded locally;
-- local media fixture lookup never calls Telegram or GitHub;
+- local media fixture lookup never calls Telegram, GitHub or external Minecraft/media providers;
 - scheduled handler and public webhook are excluded from QA runtime;
-- unexpected external fetch fails at the Worker/network boundary.
+- unexpected external fetch fails at the Worker/network boundary, including Minecraft profile/skin providers and GitHub map-publishing APIs.
 
 **Gate 3 evidence:** direct-fetch call-site inventory, adapter contract tests, outbox assertions, forbidden-egress tests.
 
