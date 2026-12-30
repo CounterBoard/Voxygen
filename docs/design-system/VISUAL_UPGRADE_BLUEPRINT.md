@@ -752,3 +752,9 @@ The browser automation and visual regression contract is documented in [QA_06_BR
 The source-level gem movement and inventory ledger review is recorded in [ACCESSIBILITY_GEM_ECONOMY_AND_INVENTORY_LEDGER_AUDIT.md](./ACCESSIBILITY_GEM_ECONOMY_AND_INVENTORY_LEDGER_AUDIT.md). It maps personal/territory balance mutations, purchase and banker journals, achievement visual grants, manual inventory operations, withdrawal settlement boundaries and the effect of account cleanup on territory achievement progress.
 
 This is a documentation-only audit. It does not change the approved account-deletion policy, currency semantics, inventory behavior, UI structure or implementation scope. E4 disposable-D1 reconciliation and E5 Telegram Android WebView/TalkBack evidence remain required; implementation remains blocked.
+
+## Balance display and cross-screen synchronization audit
+
+The source-level review of personal-balance and territory-treasury display is recorded in [ACCESSIBILITY_BALANCE_DISPLAY_AND_CROSS_SCREEN_REFRESH_AUDIT.md](./ACCESSIBILITY_BALANCE_DISPLAY_AND_CROSS_SCREEN_REFRESH_AUDIT.md). It documents independent Profile treasury-card snapshots, initial-load zero fallbacks, donation-modal read failure feedback, post-purchase refresh ambiguity, and the limited lifecycle of the currency-changed event.
+
+The findings are about state freshness and error recovery, not a proposal to rearrange the interface. Preserve the existing Profile / Visual / Territory structure, element positions, account scopes, and transaction behavior. Component/browser E3/E4 and Telegram Android WebView/TalkBack E5 evidence remain required; no implementation is authorized by this audit.
