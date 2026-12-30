@@ -176,3 +176,11 @@ test('add-territory modal tracks the keyboard-visible viewport and preserves 15p
   assert.match(modal, /padding: 15, boxSizing: 'border-box'/);
   assert.match(modal, /maxHeight: Math\.max\(0, visibleViewport\.height - 30\), overflowY: 'auto'/);
 });
+
+test('territory management text inputs expose accessible names without changing their visible layout', () => {
+  assert.match(panel, /aria-label="Текст объявления о наборе"/);
+  assert.match(panel, /aria-label="Идентификатор жителя"/);
+  assert.match(panel, /aria-label="Название территории"/);
+  assert.match(panel, /aria-label="Дополнительная информация о территории"/);
+  assert.match(panel, /aria-label="Ник Minecraft жителя"/);
+});
