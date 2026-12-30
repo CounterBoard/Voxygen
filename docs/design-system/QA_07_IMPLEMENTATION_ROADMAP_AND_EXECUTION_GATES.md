@@ -584,3 +584,18 @@ Acceptance requirements:
 - retain request logs and build output as evidence. Source scanning alone cannot prove zero external runtime requests.
 
 **Gate 3 remains BLOCKED** pending the pinned isolated build and runtime evidence. This section changes documentation only; it does not authorize or perform source, dependency, configuration or CI changes.
+
+
+## 8.21 TGS animation and dynamic Lottie chunk acceptance
+
+QA-5 §3.18 records the full source-level TGS path. The frontend fetches a local sticker API response, validates basic animation shape, and conditionally imports `lottie-web` for non-preview TGS rendering. The Worker validates dimensions/layers, rejects Lottie asset entries with non-empty `p` or `u` fields, applies compressed/decompressed size limits, then returns JSON. Telegram `getFile` and file download remain Worker-side adapter calls.
+
+Before Gate 3/5 can pass:
+- build and retain the pinned Vite output, then identify the exact Lottie chunk and all preload/runtime requests;
+- use a valid local TGS fixture to prove the chunk is requested only when the TGS animation path is entered;
+- use negative TGS fixtures containing external asset `p` / `u` values and assert server rejection before browser rendering;
+- capture browser requests during image, WebM, TGS preview and full TGS rendering; assert no external Lottie image/assets are fetched;
+- assert the QA Worker calls neither Telegram adapter and has no production Bot token;
+- test cancellation/unmount and animation failure cleanup without weakening existing production contracts.
+
+The source check does not establish that every possible animation-data feature is inert or that the emitted dependency chunk is free of unexpected references. Keep generated-output, browser-runtime and Worker-adapter evidence separate. **Gate 3/5 remain BLOCKED** pending isolated build and runtime proof. Documentation only; no application, Worker, dependency or configuration changes.
