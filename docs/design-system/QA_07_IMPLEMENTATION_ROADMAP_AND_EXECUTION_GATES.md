@@ -646,3 +646,19 @@ Before E3/E4 or Gate 5 can pass:
 - wait for local fonts and all fixture-backed resources before screenshot/geometry capture.
 
 The audit found no `matchMedia` or host color-scheme/reduced-motion listener in the reviewed source set. This is a bounded source finding, not a claim about all browser/Telegram platform behavior. Runtime tests have not been implemented; generated build output remains unavailable, so Gate 3/5 remains BLOCKED. Documentation only: no React, CSS, Worker, API, dependency, build or CI changes.
+
+
+## 8.25 Pointer, touch, focus, keyboard and scroll acceptance
+
+QA-6 §§19–20 define interaction-specific acceptance based on the 30 December 2026 source pass. Relevant pinned source snapshots:
+- `src/App.jsx` — `0417b1d465794cc9ec1b126957660513216919b1` (lightbox swipe/zoom/body scroll lock; theme chooser touch/keyboard; Add Territory visualViewport; screen navigation; Telegram vertical-swipe lifecycle).
+- `src/features/world-map/VoxMap.jsx` — `08db2f14e23cefd0fcf57054376cf0da919f5eb8` (pointer capture, pan/pinch/wheel, transform clamp, RAF and tile scheduling).
+- `src/features/events/DateTimeFields.jsx` — `824297e7cea12f4bad1a7c752ca0fa6e8254ef8e` (scroll-snap wheel, pointer/touch interaction, 190 ms settle and listbox semantics).
+- `src/features/territory-details/TerritoryScreenshotsPanel.jsx` — `4a9aea61e4c172ab8c2a0c1ca7df860871193ccc` (horizontal screenshot strip).
+- `src/theme/app-shell.css` — `9cdd0c868404b45270ebcf4c428e72dd6dc20377` (focus-visible, field focus, hover/pointer media queries, animation and reduced-motion rules).
+
+Before Gate 5 can pass, the browser runner must include deterministic pointer/touch/wheel input, map multi-pointer and cancellation cases, lightbox swipe/zoom, theme swipe and keyboard, wheel-picker scroll/snap/settle, horizontal gallery scroll, modal keyboard/visualViewport, focus visibility and overlay cleanup. It must record scroll positions and focus targets across navigation and remount. Manual Telegram WebView/TalkBack testing remains mandatory for native momentum, system gestures, safe-area/keyboard and screen-reader behavior.
+
+**Source correction:** CSS contains a narrow `prefers-reduced-motion: reduce` rule for award inventory cards and award badges; there is no corresponding JavaScript `matchMedia` listener in the reviewed files. Tests must emulate both reduced-motion values and verify actual computed animation behavior. Earlier QA wording that implied no reduced-motion support should be read as corrected by QA-6 §20.1.
+
+No production behavior changes are authorized by this acceptance list. No focus trap, Escape shortcut, scroll restoration, gesture change, or CSS modification is proposed as an implicit fix. Findings that require such changes must be separately reviewed and approved. Runtime automation and E5 manual QA are still pending.
