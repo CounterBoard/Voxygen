@@ -30,13 +30,13 @@ Roadmap превращает Visual Board в проверяемую послед
 
 ### Gate 0 — PR dependency and baseline
 
-1. Сначала завершить review и merge PR #284 — Visual Canon.
-2. После merge синхронизировать ветку `docs/voxygen-visual-upgrade-blueprint` с актуальной base. PR #285 ранее был diverged (head ahead 56 / behind 2); merge/rebase нельзя выполнять вслепую.
-3. Повторно проверить PR diff: убедиться, что в PR #285 остались только документы и нет случайных application changes.
-4. Зафиксировать baseline screenshots и source commit для каждого implementation PR.
-5. Снять CI baseline. Не считать известные pre-existing failures новыми регрессиями, но и не объявлять их исправленными без доказательств.
+1. PR #284 / Visual Canon is synchronized with current `main`, reports clean and its latest workflow run passed all four validation stages. It remains open and non-draft; the merge-to-main decision is still a separate review action.
+2. PR #285 is synchronized with its stacked base `docs/voxygen-visual-canon`; GitHub reports clean and the compare has 0 commits behind. Its current diff is 36 documentation-only paths.
+3. Both branch updates used normal two-parent merge commits. No rebase, force-push or base retargeting occurred.
+4. The stacked PR #285 remains Draft. The repository workflow targets pushes and pull requests to `main`; it does not produce a workflow run for PR #285 while its base is the feature branch.
+5. E3/E4 runtime screenshots/geometry and E5 manual Telegram WebView/TalkBack QA remain pending. The isolated local Worker/D1 runtime is not implemented.
 
-**Gate:** PR #285 должен иметь актуальную базу, понятный diff и воспроизводимый baseline. До этого не начинать массовые component changes.
+**Gate:** branch dependency and documentation-only diff checks are current. Component implementation remains blocked until PR #284 review/merge decision, isolated QA runtime, approved E3/E4 baseline and E5 manual QA are complete. Do not start bulk component changes from this roadmap alone.
 
 ### Что уже выполнено в PR #284
 
@@ -222,14 +222,14 @@ PR #284 содержит ограниченный accessibility-срез: access
 ## 8. Current readiness
 
 - Visual Board: drafted; ready for review as reference.
-- Component Visual Review: source audit documented.
+- Component Visual Review: source audit documented and source hashes refreshed where current-main changes affected dependencies.
 - Core Screens 01–05: screen audits/specifications documented in PR #285.
-- PR #284: open, non-draft at last check; must be merged before safely syncing stacked PR #285.
-- PR #285: open Draft at last check; branch dependency previously diverged (56 ahead / 2 behind). No merge/rebase performed.
+- PR #284: open, non-draft, synchronized with `main`, clean; current Validate Voxygen workflow passed.
+- PR #285: open Draft, cleanly stacked on PR #284 with 0 commits behind; 36 documentation-only paths. No independent workflow run is expected under the current `main`-only branch filter.
 - Application implementation under this roadmap: **not started**.
-- CI/manual Telegram WebView QA for this roadmap: **not run**.
+- E3/E4 runtime baseline and E5 manual Telegram WebView/TalkBack QA: **pending**.
 
-**Next gate:** review this roadmap, then complete PR dependency sync and baseline capture. No component implementation begins automatically from this document.
+**Next gate:** complete PR #284 review/merge decision, implement and verify the isolated QA runtime through QA-1—QA-6, then capture E3/E4 and complete E5. No component implementation begins automatically from this document.
 
 ## QA runtime dependency gate
 
