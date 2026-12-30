@@ -44,6 +44,20 @@ The following four files were fetched independently from current main and the PR
 
 These are confirmed content overlaps, not necessarily textual merge conflicts. They require a three-way review against the merge base. Do not resolve them by wholesale choosing either side. Preserve PR accessibility additions while retaining unrelated newer main-branch behavior.
 
+### Review of the PR #284 source patch
+
+The exact PR patch for each of the four overlapping files was inspected. The changes to preserve when reconciling against current main are narrowly scoped:
+
+- App.jsx: accessible name for screenshot-open action; visible label association for the shared switch via useId/aria-labelledby; bottom navigation landmark and aria-current.
+- CustomizationScreen.jsx: persistent aria-label values for the three visual editor fields in both edit and create forms.
+- TerritoryFeedbackPanel.jsx: accessible name for reply input and send action; 44px send target with a 32px visible icon surface; vertical alignment adjustment.
+- TerritoryScreenshotsPanel.jsx: accessible delete name and 44px hit target with a compact 24px visible icon surface.
+- tests/visual-accessibility-ui.test.js: source-contract tests covering the above accessibility behavior.
+
+The changes shown in the PR patch do not intentionally alter API calls, payloads, permissions, role checks, data models, or user workflows. The reply send button's hit area and row alignment are the only visible geometry adjustments; preserve the intended 44px target and compact visual control. The shared switch's useId call is consistent with the existing App.jsx useId usage in ProfileDisclosure, but must still be checked in the reconciled import/runtime context.
+
+**Recommended reconciliation rule:** take current main as the base for the four source files, then reapply only the accessibility additions listed above, preserving any newer main behavior. Keep the PR test file and run it alongside the full existing test suite. This is a source-level resolution plan, not a performed merge or an authorization to change unrelated UI geometry.
+
 The latest branch comparison and file reads do not provide a safe way to perform the merge in this session. No refs were moved and no merge commit was fabricated.
 
 ## 2. Verified endpoint baseline at PR #284 head
