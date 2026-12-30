@@ -205,3 +205,7 @@ PR #285 source snapshot before this documentation commit: `fcfb161172d3dfb4473ca
 | `bot/src/features/treasury/service.js` | `6f06acae443296036c1fef52368c92db6858161f` |
 
 Re-fetch source before implementation. This document does not claim that isolated QA is ready or that runtime tests have run.
+
+## 11. Auth and scheduler contract
+
+For the local identity, Telegram and cron isolation requirements, see [AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md](./AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md). The route/media side-effect matrix above is not sufficient by itself: the current Worker composition binds real Telegram helpers and exports a scheduled handler.
