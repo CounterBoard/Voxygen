@@ -102,6 +102,17 @@ Profile has the widest dependency surface. Main-inspector panels should be seede
 
 The events service also includes delivery/cron behavior. The local visual QA Worker must not register or execute production cron jobs, send Telegram messages or claim reminders were delivered. Seed reminder rows for read-only UI captures; use controlled fake time for service tests.
 
+## 7.1 Complete router policy reference
+
+The screen-specific route map above is intentionally focused on frontend data dependencies. For the full set of dispatch branches and the conservative QA disposition of every route/method pair, use QA-3 §7.5. That inventory is based on `bot/src/http/router.js` blob `cd1823d38a8edc22e99f365c78283330a5654797`.
+
+Before implementation, reconcile this focused screen map with the complete router inventory:
+- each route used by Core Screens 01–05 must have a fixture and initializer dependency;
+- every role-sensitive route must map to a QA-4 synthetic actor and negative authorization case;
+- every media route must map to QA-5 local fixture and egress rules;
+- every write route must be a deliberate synthetic test, never a baseline screenshot side effect;
+- every unreferenced production route remains absent from the QA allowlist by default.
+
 ## 8. Shared route-to-initializer summary
 
 | Route family | Minimum initializer set | External side-effect risk |
