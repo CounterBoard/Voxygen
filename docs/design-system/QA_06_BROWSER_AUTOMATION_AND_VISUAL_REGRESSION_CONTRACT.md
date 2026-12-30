@@ -710,3 +710,11 @@ E3/E4 must prove:
 The current marker picker exposes item selection but no explicit clear action; pressing the active item is a no-op, and catalog initialization auto-selects an eligible marker when none is stored. Confirm whether an empty marker is a supported state before changing this behavior. Candidate findings A11Y-INV-01…03 are source-confirmed behaviors / candidates, not runtime-confirmed defects.
 
 E5 repeats critical paths in Telegram Android WebView with TalkBack, slow/offline network, background/foreground and relaunch. Preserve personal ownership, territory provenance, role permissions, existing screen geometry and control positions. Gate remains BLOCKED pending E3/E4 and E5 evidence.
+
+## 41. Achievement reward lifecycle and replay
+
+The source-level achievement lifecycle is documented in [ACCESSIBILITY_ACHIEVEMENT_REWARD_RULES_AND_DELIVERY_AUDIT.md](./ACCESSIBILITY_ACHIEVEMENT_REWARD_RULES_AND_DELIVERY_AUDIT.md). It covers conjunctive progress criteria, territory-scoped metrics, event-triggered evaluation, multi-pass visual chaining, the unique award ledger, inventory repair, notification failure, catalog changes and test boundaries.
+
+Important product invariant: achievement-enabled visuals intentionally remain purchasable through the normal catalog as an alternative acquisition path. This is expected behavior, not a defect; do not hide the price/action or prohibit purchase. No A11Y finding is raised for this mechanic.
+
+The existing achievement service tests use an in-memory SQL stub. Real D1 concurrency, migration behavior, catalog lifecycle replay, territory deletion/history retention and notification retry remain isolated-QA candidates, not confirmed defects. No runtime QA was performed.
