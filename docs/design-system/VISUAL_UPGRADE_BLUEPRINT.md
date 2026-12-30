@@ -758,3 +758,9 @@ This is a documentation-only audit. It does not change the approved account-dele
 The source-level review of personal-balance and territory-treasury display is recorded in [ACCESSIBILITY_BALANCE_DISPLAY_AND_CROSS_SCREEN_REFRESH_AUDIT.md](./ACCESSIBILITY_BALANCE_DISPLAY_AND_CROSS_SCREEN_REFRESH_AUDIT.md). It documents independent Profile treasury-card snapshots, initial-load zero fallbacks, donation-modal read failure feedback, post-purchase refresh ambiguity, and the limited lifecycle of the currency-changed event.
 
 The findings are about state freshness and error recovery, not a proposal to rearrange the interface. Preserve the existing Profile / Visual / Territory structure, element positions, account scopes, and transaction behavior. Component/browser E3/E4 and Telegram Android WebView/TalkBack E5 evidence remain required; no implementation is authorized by this audit.
+
+## Visual purchase price, account scope and recovery audit
+
+The full purchase lifecycle review is recorded in [ACCESSIBILITY_VISUAL_PURCHASE_PRICE_SCOPE_AND_RECOVERY_AUDIT.md](./ACCESSIBILITY_VISUAL_PURCHASE_PRICE_SCOPE_AND_RECOVERY_AUDIT.md). It covers personal / treasury scope selection, cached catalog prices and discounts, server-side price recalculation, atomic balance debit and inventory grant, concurrent taps, lost-response retry and post-commit refresh failure.
+
+The main unresolved risks are stale account-balance presentation after scope switching and a possible mismatch between the displayed catalog price and the current server-side purchase price. Server-side duplicate-ownership protection is present. The audit does not authorize changing price authority, transaction semantics, adding a confirmation dialog, or rearranging the existing screen. E3/E4 disposable-D1/browser and E5 Telegram Android WebView/TalkBack evidence remain required.
