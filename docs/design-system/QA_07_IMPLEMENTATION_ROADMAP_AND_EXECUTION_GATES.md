@@ -300,6 +300,15 @@ The QA-3 §7.4.1 audit has now inspected the principal Core Screen 01–05 handl
 
 The handler audit is partial by design; this milestone does not pass any gate and does not authorize implementation.
 
+## 8.2 Additional core-route isolation evidence
+
+QA-3 §7.4.1 also confirms:
+- `GET /api/map` performs legacy D1 cleanup and fetches a GitHub-hosted asset with redirects followed;
+- `GET /api/treasury` creates missing treasury and currency rows;
+- profile, settings, catalogue and event GETs can perform maintenance or domain initialization.
+
+Gate 0/3 therefore requires explicit local map composition and Worker-side egress denial, plus pre-seeded treasury rows and post-bootstrap DML assertions. No route is baseline-safe merely because its current implementation is named a read service.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
