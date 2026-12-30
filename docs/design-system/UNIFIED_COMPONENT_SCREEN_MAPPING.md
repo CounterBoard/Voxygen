@@ -9,6 +9,8 @@
 
 ## 1. Цель
 
+Точная карта существующих source definitions и consumers вынесена в [UNIFIED_COMPONENT_CALLSITE_INVENTORY.md](./UNIFIED_COMPONENT_CALLSITE_INVENTORY.md). Она содержит source SHAs, line-level call sites и различает общие primitives от локальных controls.
+
 Свести семь спецификаций общих component families с пятью Core Screens и убрать неоднозначность между:
 - настоящим shared primitive;
 - локальной реализацией того же визуального семейства;
@@ -101,6 +103,8 @@ The table is a family map, not a claim that every listed consumer already uses t
 - Theme chrome must not recolor authored content.
 
 ## 6. Open design decisions — do not silently implement
+
+Точные подтверждённые source-контексты и уточнённый статус этих вопросов приведены в [Call-site Inventory §5](./UNIFIED_COMPONENT_CALLSITE_INVENTORY.md#5-open-design-decisions--exact-status). Donation и Visual create/save сейчас не являются consumers общего Button primitive; их нельзя описывать как ошибочные варианты Button.
 
 | Decision | Current direction | Status |
 |---|---|---|
