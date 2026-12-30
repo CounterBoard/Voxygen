@@ -115,6 +115,12 @@ Must prove:
 - no route is assumed read-only solely because its HTTP method is GET; QA policy and tests reflect actual D1 and outbound effects;
 - unexpected external fetch fails at the Worker/network boundary, including Minecraft profile/skin providers and GitHub map-publishing APIs.
 
+- Telegram helper functions use global fetch directly but are passed as semantic dependencies to service factories; QA composition must bind local fakes and must not import the production Worker entrypoint.
+- Skin lookup uses global fetch inside the production skin service; the production composition passes the skin-sync function into profile services, so QA must supply a deterministic local skin adapter and avoid importing provider lookup code.
+- Map publishing uses global fetch inside a factory with no fetch injection seam; `POST /api/map` is excluded/replaced in QA unless a separate reviewed transport seam is introduced.
+- Map read exposes `fetchImpl = fetch`, but production composition omits it and therefore uses global fetch; it follows D1-stored URLs with redirects. Baseline QA must use local map fixtures, not the production proxy.
+- Unit tests that stub `globalThis.fetch` or pass a map-reader `fetchImpl` prove service request contracts only; they do not prove Worker/container egress denial.
+
 **Gate 3 evidence:** completed production-source outbound-call inventory (Telegram, Minecraft profile/skin providers, GitHub map publishing, frontend map/screenshot/sticker and font origins), adapter contract tests, outbox assertions, forbidden-egress tests. QA-3 §7 contains the current partial outbound source inventory and a complete dispatch-branch inventory for router blob `cd1823d38a8edc22e99f365c78283330a5654797`; Gate 3 cannot pass until the remaining production source/styles/config/build-asset trace is complete, every active origin is classified, and route-level negative tests prove that no path bypasses the QA adapters.
 
 **Stop:** any unmocked external call, client-controlled adapter switch, production integration imported into QA composition without an enforced boundary, or real notification/upload.
