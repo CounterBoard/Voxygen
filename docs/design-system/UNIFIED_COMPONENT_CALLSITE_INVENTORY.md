@@ -156,8 +156,8 @@ MinecraftText must preserve authored formatting, color and whitespace. The optio
 
 | Item | Source evidence | Design status |
 |---|---|---|
-| Donation action color/variant | Donation is implemented in `src/App.jsx` as a feature-local native button in DonationModal, not a Button primitive. | Do not label it a Button variant bug. Decide whether its current visual treatment should align with the primary action recipe while preserving donation semantics and layout. |
-| Visual create/save action | Catalog create/edit controls in `CustomizationScreen.jsx` are feature-local controls, not Button consumers. | Do not label them a Button variant bug. Review their visual treatment as local actions; no automatic replacement. |
+| Donation action color/variant | `src/App.jsx:1280` uses the primary violet action token for the donate CTA. | Semantics already align with the primary action role; no color correction is indicated. Keep the financial action local and preserve its current geometry/operation behavior. |
+| Visual create/save action | `CustomizationScreen.jsx:235` and `:84` use `status-warning` for create/save; in Vox this token aliases success/mint. The screen spec §3.2/§3.9 and §6.1 already recommend primary violet. | Direction is resolved: primary action recipe, not warning/success. This is a local visual alignment proposal, not a Button migration. Validate contrast in all supported themes before code approval; preserve dimensions, placement, labels, pending state and API behavior. |
 | Compact admin hit areas | Dense admin actions in territory/profile/review components use local dimensions. | Needs device/Telegram WebView evidence. Keep visible geometry and neighbor positions fixed. |
 | Shared modal primitive | Modal implementations remain local and have different lifecycle/scroll/focus behavior. | Surface/scrim language may align; no shared-modal extraction in this component-family slice. |
 | SelectField adoption | Primitive has no current consumer in inspected source. | No adoption task. Keep available for future genuinely native select use. |
