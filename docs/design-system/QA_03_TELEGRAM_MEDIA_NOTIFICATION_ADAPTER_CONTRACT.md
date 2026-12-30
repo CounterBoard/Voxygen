@@ -165,7 +165,7 @@ A focused source sweep was performed against the current `main` code snapshot (t
 
 ### 7.3 Complete router dispatch inventory and conservative QA policy
 
-**Inventory source:** `bot/src/http/router.js`, blob `cd1823d38a8edc22e99f365c78283330a5654797`, re-fetched from `main` on 30 December 2026. This table enumerates the dispatch branches present in that snapshot. It is not a claim that every handler's internals have been fully audited. Any unclassified handler remains denied by default in QA.
+**Inventory source:** `bot/src/http/router.js`, blob `cd1823d38a8edc22e99f365c78283330a5654797`, re-fetched from `main` on 30 December 2026. This table enumerates all 85 route-dispatch condition branches found in that snapshot (85 route-policy rows, plus table header/separator). The source and matrix row counts were checked against one another. It is not a claim that every handler's internals have been fully audited. Any unclassified handler remains denied by default in QA.
 
 Policy terms:
 - **LOCAL READ (after review):** may be enabled only after handler-level D1/auth review, local fixture coverage, and a route test.
