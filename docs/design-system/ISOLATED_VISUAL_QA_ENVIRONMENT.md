@@ -168,3 +168,12 @@ Local Vite frontend  -----> Local Worker runtime
 - E3/E4/E5: **pending**.
 
 Вывод: безопасный runtime baseline пока нельзя начинать. Следующий implementation proposal должен быть отдельным, минимальным и сначала обеспечить fail-closed network isolation. До такого решения документационный этап продолжается без изменения кода приложения.
+
+
+## 9. Fixture and route dependency references
+
+The next documentation layer is now available:
+- [QA_FIXTURE_AND_ROLE_MATRIX.md](./QA_FIXTURE_AND_ROLE_MATRIX.md) — synthetic identity/territory fixture catalogue and Core Screens 01–05 state matrix.
+- [ROUTE_TO_FIXTURE_DEPENDENCY_MAP.md](./ROUTE_TO_FIXTURE_DEPENDENCY_MAP.md) — observed frontend routes, Worker handlers, initializer dependencies and side-effect risks.
+
+These documents refine the proposal only. They do not establish that a local runtime exists, that the listed fixture catalogue has been implemented, or that E3/E4/E5 QA has run.
