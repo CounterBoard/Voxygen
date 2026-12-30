@@ -506,3 +506,12 @@ The source-level transition audit is recorded in [ACCESSIBILITY_STATE_TRANSITION
 E4/E5 must record focus before/after each transition, TalkBack announcement, scroll offset, expanded state, role fixture and retry path. Source facts (including Add Territory closing before POST and the Events return flag) are distinguished from runtime behavior that remains unverified. No new history stack, focus restoration, focus trap, dialog semantics, Escape behavior or scroll restoration is implied.
 
 Runtime transition testing remains pending. Documentation only; no application behavior changed.
+
+
+## 25. Loading, empty, error and retry state accessibility
+
+The source inventory and E4/E5 matrix are recorded in [ACCESSIBILITY_LOADING_EMPTY_ERROR_STATE_AUDIT.md](./ACCESSIBILITY_LOADING_EMPTY_ERROR_STATE_AUDIT.md). It distinguishes loading from empty results, catalogs announcement roles and retry controls across map/list, Events, territory detail, customization, shared fields/toasts, FAQ and treasury, and defines deterministic delayed/empty/error/retry fixtures.
+
+E4 must capture accessibility-tree and live-region mutations from initial mount through completion/failure. E5 must verify TalkBack announcements, retry/focus lifecycle, stale-data context, toast timing and updates after visibility return. Source-level risks are provisional and are not runtime-confirmed defects.
+
+No loading copy, visual indicator, timeout, retry, polling, data or layout behavior is changed by this contract.
