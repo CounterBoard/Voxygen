@@ -69,9 +69,9 @@ function VisualEditModal({item,onClose,onSaved,initData,ui={}}){
         <div className="atlas-display" style={{fontSize:18,fontWeight:700}}>Редактировать визуал</div>
         <IconButton icon={X} label="Закрыть окно" onClick={requestClose} />
       </div>
-      <Field value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Название" style={{marginBottom: 8}}/>
-      <Field value={form.categories} onChange={e=>setForm(f=>({...f,categories:e.target.value}))} placeholder="Теги через запятую" style={{marginBottom: 8}}/>
-      <Field value={form.price} onChange={e=>setForm(f=>({...f,price:e.target.value.replace(/\D/g,'')}))} placeholder="Цена" inputMode="numeric" style={{marginBottom: 8}}/>
+      <Field value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Название" aria-label="Название визуала" style={{marginBottom: 8}}/>
+      <Field value={form.categories} onChange={e=>setForm(f=>({...f,categories:e.target.value}))} placeholder="Теги через запятую" aria-label="Теги визуала через запятую" style={{marginBottom: 8}}/>
+      <Field value={form.price} onChange={e=>setForm(f=>({...f,price:e.target.value.replace(/\D/g,'')}))} placeholder="Цена" aria-label="Цена визуала" inputMode="numeric" style={{marginBottom: 8}}/>
       <label style={{display:'flex',alignItems:'center',gap: 8,fontSize:13,fontWeight:700,margin: '3px 0 8px',cursor:'pointer'}}>
         <input type="checkbox" checked={form.forAchievement} onChange={e=>setForm(f=>({...f,forAchievement:e.target.checked}))}/>
         За достижение
@@ -219,9 +219,9 @@ export function CustomizationScreen({initData,tgUser,role,territories,profile,on
 
     {isMain&&<div style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding: 12,marginBottom: 10}}>
       <div className="atlas-display" style={{fontSize:16,fontWeight:700,marginBottom: 10}}>Добавить визуал</div>
-      <input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Название" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: 10,color:'var(--theme-color-text-primary)',marginBottom: 8}}/>
-      <input value={form.categories} onChange={e=>setForm(f=>({...f,categories:e.target.value}))} placeholder="Теги через запятую" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: 10,color:'var(--theme-color-text-primary)',marginBottom: 8}}/>
-      <input value={form.price} onChange={e=>setForm(f=>({...f,price:e.target.value.replace(/\D/g,'')}))} placeholder="Цена" inputMode="numeric" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: 10,color:'var(--theme-color-text-primary)',marginBottom: 8}}/>
+      <input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Название" aria-label="Название визуала" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: 10,color:'var(--theme-color-text-primary)',marginBottom: 8}}/>
+      <input value={form.categories} onChange={e=>setForm(f=>({...f,categories:e.target.value}))} placeholder="Теги через запятую" aria-label="Теги визуала через запятую" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: 10,color:'var(--theme-color-text-primary)',marginBottom: 8}}/>
+      <input value={form.price} onChange={e=>setForm(f=>({...f,price:e.target.value.replace(/\D/g,'')}))} placeholder="Цена" aria-label="Цена визуала" inputMode="numeric" style={{width:'100%',boxSizing:'border-box',background:'var(--theme-color-surface-raised)',border:'1px solid var(--theme-color-border)',borderRadius:10,padding: 10,color:'var(--theme-color-text-primary)',marginBottom: 8}}/>
       <div style={{display:'flex',alignItems:'center',gap: 18,flexWrap:'wrap',margin: '3px 0 10px'}}>
         <label style={{display:'inline-flex',alignItems:'center',gap: 8,fontSize:13,fontWeight:700,cursor:'pointer'}}>
           <input type="checkbox" checked={form.forAchievement} onChange={e=>setForm(f=>({...f,forAchievement:e.target.checked}))}/>
