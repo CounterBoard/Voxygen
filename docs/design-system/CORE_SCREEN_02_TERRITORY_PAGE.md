@@ -1,6 +1,6 @@
 # Core Screen 02 — Страница территории
 
-**Статус:** рабочая спецификация 0.1; source audit и screenshot evidence сверены, визуальное направление предложено, пользовательское утверждение макета ещё не получено.  
+**Статус:** рабочая спецификация 0.1; source audit и screenshot evidence сверены, визуальное направление предложено. Отдельный [Layout Proposal](./CORE_SCREEN_02_LAYOUT_PROPOSAL.md) подготовлен; пользовательское утверждение ещё не получено.  
 **Дата:** 30 декабря 2026 года.  
 **Blueprint:** [VISUAL_UPGRADE_BLUEPRINT.md](./VISUAL_UPGRADE_BLUEPRINT.md).  
 **Core Screen 01:** [CORE_SCREEN_01_MAP_AND_TERRITORIES.md](./CORE_SCREEN_01_MAP_AND_TERRITORIES.md) и [CORE_SCREEN_01_RUNTIME_CONTRACT.md](./CORE_SCREEN_01_RUNTIME_CONTRACT.md).  
