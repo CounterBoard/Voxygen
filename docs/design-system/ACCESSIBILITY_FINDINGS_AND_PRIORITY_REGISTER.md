@@ -196,3 +196,15 @@ The source-level movement map and policy questions are documented in [ACCESSIBIL
 - **A11Y-ECON-08 — P2:** customization-item deactivation removes territory inventory rows but leaves personal `user_items` ownership rows; confirm whether these are intentionally dormant for possible reactivation.
 
 Verify with disposable D1 and synthetic actors. These are source-confirmed behaviors or policy questions, not runtime-confirmed defects. Do not alter the economy, retention rules, inventory, account deletion, UI or business behavior without explicit approval.
+
+## Additional candidate findings — balance display and refresh consistency
+
+The source-level display and request-lifecycle review is documented in [ACCESSIBILITY_BALANCE_DISPLAY_AND_CROSS_SCREEN_REFRESH_AUDIT.md](./ACCESSIBILITY_BALANCE_DISPLAY_AND_CROSS_SCREEN_REFRESH_AUDIT.md).
+
+- **A11Y-BAL-01 — P1:** each \`TreasuryCard\` owns an independent read snapshot; a deposit updates only the initiating card, leaving sibling cards' shared personal balance stale.
+- **A11Y-BAL-02 — P2:** first treasury-load failure leaves \`data\` null but renders both balances as zero, conflating unavailable with confirmed zero.
+- **A11Y-BAL-03 — P2:** donation modal swallows initial balance-read failure, remains at an ellipsis without retry/error feedback, and still allows submit; server validation remains authoritative.
+- **A11Y-BAL-04 — P2:** visual purchase returns the new balance, but the client ignores it and starts an unawaited catalog refresh; if that read fails, the committed purchase is obscured by a generic refresh error and old balance state remains.
+- **A11Y-BAL-05 — P2:** \`voxygen:currency-changed\` is not a shared balance store; the only subscriber is in the conditionally mounted Visual screen, while treasury cards do not subscribe and profile cards are not synchronized.
+
+A separate conditional request-ordering candidate is listed in the audit: full and lite reads use different generation refs, but no normal visible producer was found that dispatches the event while Visual is mounted. Test it if a shared refresh path is introduced. These are source-confirmed UI behaviors / candidates, not runtime-confirmed financial defects. No implementation or layout change is authorized.
