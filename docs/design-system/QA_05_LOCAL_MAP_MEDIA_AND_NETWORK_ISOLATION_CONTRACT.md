@@ -407,3 +407,34 @@ Re-fetch source before implementation. This contract does not claim that fixture
 ## Next QA contract
 
 Browser automation must follow [QA-6 — Browser Automation & Visual Regression Runner Contract](./QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md). QA-5's Worker/network egress boundary remains mandatory; browser request interception is only an additional defense and must never be treated as its replacement.
+
+## 3.11 Repository static-resource, HTML and build-configuration review
+
+A broader source-tree pass was completed against the current main tree on 30 December 2026. The recursive Git tree contains 453 tracked files. Outside the already reviewed src/ and bot/src/ trees, 16 non-documentation/non-test source, configuration, schema, shared-module and workflow files were reviewed. The repository has no tracked service-worker script, web manifest, local font file, audio/video asset, or additional raster media pack; the only tracked raster asset found by extension is src/assets/gem-icon.png. This is a repository inventory, not a claim about assets generated at build/deploy time or platform-injected requests.
+
+**Confirmed browser bootstrap and font requests:**
+
+- index.html loads the Telegram WebApp bootstrap from https://telegram.org/js/telegram-web-app.js before the Vite module entrypoint.
+- src/App.jsx retains a Google Fonts preconnect and stylesheet request to https://fonts.googleapis.com. The stylesheet can in turn request font files from https://fonts.gstatic.com; both hosts must be included in the production-origin inventory.
+- The CSS files src/theme/app-shell.css and src/theme/theme-tokens.css contain no @import, url(), or literal HTTP(S) resource references in the reviewed snapshot. They do not add another CSS-level external asset origin.
+- shared/customization-visuals.js constructs a data:image/svg+xml URL for an inline generated visual. This is a local data URL, not a remote network origin; QA CSP and URL validators must preserve the intended data-image use without broadly allowing arbitrary remote data or navigation.
+- src/assets/gem-icon.png is a bundled local image. Other media paths found in JS/JSX are dynamic API or fixture-backed sinks already classified in §3.9 and QA-3 §7.11.
+
+**Build and dependency observations:**
+
+- Root package.json declares React, React DOM, lucide-react and lottie-web, with Vite and the React plugin as development dependencies. Lottie is loaded as an application dependency; the source review found no explicit remote script/CDN loader for it.
+- No root package-lock.json, npm-shrinkwrap.json or other root npm lockfile is tracked in the recursive tree. The current CI workflow uses npm install rather than npm ci. Dependency installation therefore has network access during CI/build setup and is not itself evidence of a runtime browser egress path. A future QA runner should pin its own browser/tooling and record the resolved dependency tree; do not silently introduce or regenerate a production lockfile as part of this documentation-only audit.
+- vite.config.js only registers the React plugin; it defines no dev-server proxy, endpoint override, CSP header, service-worker plugin or additional remote asset mapping in this snapshot.
+- wrangler.jsonc describes static assets from ./dist. bot/wrangler.toml is the separate production Worker configuration and must not be reused for QA: it binds the production D1 database and declares a one-minute cron. QA must use its own local config and disposable database with no scheduled export/cron, as already required by QA-2/QA-3.
+- The checked index.html has no CSP meta element. This source fact does not establish whether deployed HTTP response headers include CSP; inspect actual served headers before implementation. The local QA server must set and test an explicit restrictive CSP for its fixture origins and required local runtime.
+
+**Network-boundary consequences:**
+
+1. The browser fixture environment must replace or locally shim the Telegram bootstrap and Google Fonts; baseline capture must not contact telegram.org, fonts.googleapis.com or fonts.gstatic.com.
+2. Keep bundled assets, generated data:image/svg+xml, screenshot/file-reader data URLs and temporary blob: previews functional under the exact local QA policy. Do not equate every data/blob URL with external egress.
+3. Intercept script, stylesheet, font, image, media, fetch, XHR, worker and navigation requests at the browser boundary. The source scan did not find a service-worker registration call in the reviewed frontend, but the runner should still use a clean context with service workers blocked and empty cache/storage.
+4. Browser CSP and request interception do not constrain Worker global fetch. The independent Worker default-deny egress boundary and explicit local adapters from §6 remain mandatory.
+5. The root npm dependency install and GitHub Actions runner are build-time network contexts, separate from the browser/Worker runtime egress proof. Record them separately in evidence and do not conflate CI success with a no-egress baseline.
+
+The pass is bounded to tracked repository files and source-visible references. It does not inspect generated dist output, remote response headers, browser-injected Telegram platform resources, transitive dependency internals at runtime, or actual redirect chains. These remain runtime acceptance items, not assumed-safe omissions.
+
