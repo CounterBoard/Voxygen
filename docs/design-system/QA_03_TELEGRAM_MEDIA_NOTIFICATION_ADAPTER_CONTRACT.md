@@ -236,7 +236,7 @@ Policy terms:
 | `POST /api/treasury/deposit` | `treasuryDeposit` | Treasury ledger/balance write | LOCAL WRITE; synthetic actor and ledger |
 | `POST /api/treasury/donate` | `treasuryDonate` | Treasury transfer write | LOCAL WRITE; synthetic actor and ledger |
 | `POST /api/treasury/withdraw` | `treasuryWithdraw` | Treasury withdrawal write + possible notification | DENY BY DEFAULT for visual QA; financial mutation |
-| `GET /api/customization` | `getCustomization` | May create user currency/city treasury rows, clean categories, and repair/init city marker when territory context is supplied | LOCAL WRITE semantics; pre-seed currency, treasury, categories and marker; no baseline call that can repair state |
+| `GET /api/customization` | `getCustomization` | Ensures world schema; initializes personal currency and optional city treasury; full response deletes orphan categories and compacts sort order; territory context may initialize/repair the city marker. `lite=1` skips category/marker maintenance but can still initialize balances. | LOCAL WRITE semantics; pre-seed balances, category order and marker; no baseline call to the production maintenance path |
 | `GET /api/customization/items/:id/image` | `serveCustomizationItemImage` | Worker-owned image response | LOCAL READ; local fixture registry only |
 | `POST /api/achievements/recheck` | `recheckAchievements` | Achievement state recalculation/write | LOCAL WRITE; synthetic actor only |
 | `POST /api/customization/items` | `createCustomizationItem` | Catalogue D1 write | LOCAL WRITE; synthetic catalogue only |
