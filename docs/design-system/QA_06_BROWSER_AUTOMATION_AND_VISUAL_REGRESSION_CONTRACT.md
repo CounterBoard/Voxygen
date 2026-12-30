@@ -354,3 +354,76 @@ Required keyboard/focus scenarios:
 A broader CSS inspection found an existing `@media (prefers-reduced-motion: reduce)` rule in `src/theme/app-shell.css` for `.atlas-award-inventory-card` and `.atlas-award-badge` animations. The earlier statement that the reviewed source had no reduced-motion support was too broad: no JavaScript `matchMedia` listener was found, but this CSS media-query rule is present. It is narrowly scoped and does not establish that all transitions/animations are reduced. Pin the browser reduced-motion emulation and test both values, recording which animations are actually suppressed. Do not broaden or alter the production rule in this documentation-only phase.
 
 These are source-derived QA requirements, not completed runtime tests. No interaction behavior, focus handling, scroll restoration, CSS or application code was changed.
+
+## 21. Semantic accessibility, control states and touch-target source audit (30 December 2026)
+
+This section records a bounded source-level review of the following current files and exact blob SHAs:
+- src/App.jsx — 0417b1d465794cc9ec1b126957660513216919b1;
+- src/features/events/DateTimeFields.jsx — 824297e7cea12f4bad1a7c752ca0fa6e8254ef8e;
+- src/features/world-map/VoxMap.jsx — 08db2f14e23cefd0fcf57054376cf0da919f5eb8;
+- src/features/territory-details/TerritoryScreenshotsPanel.jsx — 4a9aea61e4c172ab8c2a0c1ca7df860871193ccc;
+- src/features/events/Events.jsx — 7e2cb08b0e0bc20b55046e6c673b4d2ac8eeb6b1;
+- src/features/settings/GlobalSettingsPanel.jsx — d2cafe39ffaf465a4d4739887a2696b7d2b644c1;
+- src/features/customization/CustomizationScreen.jsx — 03c0b266cf890da2dbfab605e8ea5e94f855c579;
+- src/features/customization/VisualColorPicker.jsx — dca3d87c50071a36bc4a88798fd8d3db8cc28555;
+- src/features/territory-details/TerritoryDetail.jsx — a73dea49a2dc10478deea45ba3aa0e4bcf29f9ec.
+
+This is source evidence, not an accessibility conformance result. Browser accessibility-tree inspection, Android Telegram WebView and TalkBack execution remain pending.
+
+### 21.1 Positive semantic patterns found
+
+- Main bottom navigation is a labelled nav; the active destination exposes aria-current="page".
+- Segmented controls use native buttons and aria-pressed for selected values. The event place chooser also uses aria-pressed.
+- Expandable event cards expose aria-expanded; the treasury disclosure exposes both aria-expanded and aria-controls.
+- The custom settings toggle uses role="switch", aria-checked and aria-labelledby.
+- Shared IconButton renders a native button with an explicit aria-label; its icon is hidden from the accessibility tree. Text buttons are native buttons.
+- Shared fields support explicit labels, aria-invalid, aria-describedby and alert messages. Theme selection has a labelled group, arrow-button names and a polite live region.
+- World-map city markers are native buttons. Their child image has the city name as alt text and the button has a matching title; verify the computed accessible name in the target WebView.
+- Screenshot-open buttons have a contextual accessible name; screenshot deletion buttons are 44 × 44 CSS px and have an accessible name. The lightbox close button is also 44 × 44 CSS px.
+- The screenshot gallery upload action is a native button. The underlying file input is visually hidden and activated by that button.
+- Visual color choices are native buttons with an accessible name; selection state is currently represented visually but no aria-pressed is present in the reviewed component.
+- Several loading, error and success regions use role="status", role="alert" or aria-live.
+
+### 21.2 Specific semantic and keyboard risks requiring runtime verification
+
+1. **Date/time wheel:** DateTimeFields.jsx uses a focusable role="listbox" with aria-label and aria-activedescendant; options use role="option" and aria-selected. The reviewed source shows pointer/touch scrolling and option click handlers, but no keyboard handler or keyboard-driven active-option update. Do not assume listbox keyboard behavior is supplied automatically for this custom div implementation. E5 must test ArrowUp/ArrowDown, Home/End, PageUp/PageDown where appropriate, selected-value announcement, focus retention and TalkBack exploration. Any implementation proposal must preserve the existing wheel geometry and touch interaction unless separately approved.
+2. **World-map marker hit areas:** marker button dimensions are tied to MAP_MARKER_WIDTH=12 and MAP_MARKER_HEIGHT=14 CSS px. This is materially smaller than common touch-target guidance. The visual pin can remain unchanged while a separately reviewed hit-area treatment is considered; do not enlarge or reposition the visible marker as an unapproved layout change. Test dense overlapping markers, zoom levels, pointer precision and TalkBack focus.
+3. **Map viewport semantics:** the pan/zoom viewport is a generic div with pointer and wheel handlers and no explicit accessible name or keyboard interaction in the reviewed component. City markers remain individually exposed buttons. Verify whether users can discover the map's interaction model and reach all markers without relying on drag gestures. A non-visual instruction/description is a proposal, not an automatic source change.
+4. **Modal/dialog semantics:** the inspected SimpleModal, global settings overlay and visual-edit overlay are generic containers. The reviewed markup does not expose role="dialog", aria-modal or a programmatic heading relationship. The earlier focus audit also found no global focus trap or Escape handler in the inspected App shell. Verify announcement, initial focus, focus containment, close behavior and focus return in the actual accessibility tree. Do not silently add modal semantics or change close behavior as part of visual styling.
+5. **Event reminder controls:** the numeric reminder input in Events.jsx has a placeholder but no explicit accessible label in the inspected markup. The minutes/hours selector uses buttons but does not expose selected state through aria-pressed or an equivalent semantic state. Verify label and current unit announcement; record a narrowly scoped remediation proposal if absent.
+6. **Repeated screenshot deletion labels:** each delete button currently has the same accessible name, “Удалить скриншот”. Verify whether surrounding context is reliably announced; if not, propose a name that includes the screenshot's author or position without changing the visible UI.
+7. **Lightbox image and image-only actions:** the full-size screenshot uses generic alt text “Скриншот”; its click handler toggles zoom, but the image itself is not a native button and exposes no explicit zoom state/control name. Test discoverability and state announcement. Do not alter the visual lightbox layout without approval.
+8. **Color picker selected state:** ColorDot has a useful accessible name but no aria-pressed despite receiving selected. Verify that the selected color is conveyed by another accessible mechanism; if not, record a state-semantics fix.
+9. **Hidden upload inputs and status/error announcements:** verify that file-picker activation works from keyboard and TalkBack, and that asynchronous upload/save errors are announced. A visually hidden input with display:none must not become the only focusable path; the visible trigger button must remain operable.
+
+### 21.3 Hit-area and control-state inventory
+
+- Native icon actions in shared IconButton use configurable square dimensions; profile/settings controls commonly request 44 px. Audit every caller and computed size rather than assuming all icons inherit 44 px.
+- Screenshot delete: 44 × 44 CSS px; screenshot gallery add action: 96 × 68 CSS px.
+- Lightbox close: 44 × 44 CSS px.
+- Theme arrows: 40 × 40 CSS px.
+- World-map marker: 12 × 14 CSS px, requiring priority review.
+- Color dots: 26 × 26 CSS px, below the common 44 px target; assess grouped spacing and actual touch acquisition. Do not change visible dot size or spacing without a separate approved design decision; an expanded transparent hit region may be evaluated independently.
+- Event action buttons are generally at least 40–44 px high in the inspected event UI; verify the complete responsive matrix and actual hit bounds.
+
+These dimensions are source inline-style values. E4 must record computed bounding boxes and effective hit areas, including CSS transforms, transparent overlays, clipping, overlap and pointer-events. Source dimensions alone are not runtime proof.
+
+### 21.4 E5 manual accessibility matrix
+
+For each Core Screen 01–05 and every relevant role/state fixture, record:
+- Android device/model, Android version, Telegram version, WebView version, display scale, font scale and TalkBack version/settings;
+- TalkBack navigation order, accessible role/name/value/state and announcement timing;
+- keyboard-only navigation where a physical keyboard is available, including Tab/Shift+Tab, Enter/Space, arrows, Escape and Android Back as applicable;
+- focus visibility, initial focus, focus containment/return and no unexpected focus loss after modal open/close;
+- all action hit areas, especially map markers, color dots, screenshot controls and theme arrows;
+- loading, success, error, empty and dynamic updates; verify live-region announcements without duplicate/noisy announcements;
+- reduced-motion preference and whether motion is suppressed as intended;
+- image alt/decorative treatment and whether screenshot/event content is understandable without relying on imagery;
+- map discoverability and access to city markers without drag/pinch;
+- date/time wheel operation and current option announcements without touch-only dependence.
+
+Attach redacted accessibility-tree snapshots or structured notes, short recordings where permitted, and exact reproduction steps. A desktop Chromium accessibility snapshot is supplementary and cannot close the Android WebView/TalkBack gate.
+
+### 21.5 Non-goals and disposition
+
+This audit does not declare the application WCAG-conformant or non-conformant. It identifies source-backed risks and verification requirements. No app source, JSX, CSS, layout, component semantics, touch target, keyboard behavior, API, Worker, DB, dependency or workflow was changed. Every remediation remains a separately reviewed implementation item; preserve current screen structure, element order, placement and behavior unless the user explicitly approves a change.
