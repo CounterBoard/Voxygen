@@ -670,7 +670,10 @@ PR #284 ещё не слит в `main`; решение о его merge оста�
 Blueprint содержит только проектную документацию. Он не меняет интерфейс, API, БД, Worker, права, финансовые сценарии или production-данные.
 
 
-**QA route audit update (30 December 2026):** QA-3 §7.3 now enumerates all 85 dispatch-condition branches in the audited router snapshot and assigns a conservative QA policy to each. This is a complete dispatch inventory for that exact router blob, not a completed handler-internals audit or a passed isolation gate. Repository-wide outbound-origin tracing, local composition, disposable D1 proof, adapter implementation and egress enforcement remain pending. No UI or runtime implementation has begun.
+**QA route audit update (30 December 2026):**
+
+**Core handler audit update (30 December 2026):** QA-3 §7.4.1 now follows the principal Core Screen 01–05 routes into their service implementations and initializers. Confirmed request-time effects include: `/api/events` purging expired rows; `/api/user-settings` creating defaults and potentially normalizing theme preferences; `/api/customization` initializing currency/treasury/category/marker state; `/api/me` synchronizing username history, repairing ownership and scheduling Minecraft skin-provider work; `/api/map` deleting legacy D1 keys and fetching a GitHub-hosted asset; `/api/treasury` creating missing balance rows; and screenshot cache misses falling through to Telegram. QA-2, QA-4, QA-5, QA-7 and the local runtime plan now encode explicit bootstrap, fixture, adapter and negative-test requirements. This is a partial handler audit, not a passed gate or runtime implementation.
+ QA-3 §7.3 now enumerates all 85 dispatch-condition branches in the audited router snapshot and assigns a conservative QA policy to each. This is a complete dispatch inventory for that exact router blob, not a completed handler-internals audit or a passed isolation gate. Repository-wide outbound-origin tracing, local composition, disposable D1 proof, adapter implementation and egress enforcement remain pending. No UI or runtime implementation has begun.
 
 ## 16. Критерий успеха всего Visual Upgrade
 
