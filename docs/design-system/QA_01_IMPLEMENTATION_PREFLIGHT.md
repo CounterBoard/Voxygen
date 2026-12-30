@@ -187,22 +187,26 @@ Do not start or continue QA-1 implementation if:
 - a proposed test requires production Worker/D1, Telegram or external media;
 - the change alters screen layout, DOM order, styles or behavior.
 
-## 7. Stage 0 outcome
+## 7. Stage 0 outcome — refreshed after branch reconciliation
 
 | Check | Result |
 |---|---|
-| Endpoint constants centralized | Verified at PR #284 head |
-| Vite proxy/endpoint override | None in current config |
+| Endpoint constants centralized | Verified at reconciled head |
+| Production API and map origins | Exact existing production origins retained |
+| Vite proxy/endpoint override | None |
 | Browser automation dependency | None in package.json |
-| Endpoint consumers identified | Targeted inventory recorded |
-| Production origins | Recorded and protected |
-| PR #284 current with main | **No — main at c30e7fcc; 33 ahead / 464 behind; four source overlaps confirmed** |
-| PR #284 head check | **Failure — 2 stale UI source-contract assertions; details in §8** |
-| Stage 0 Gate 0 | **BLOCKED** |
+| Node / package manager | CI pins Node 22; npm install; no committed lockfile or Node version file |
+| Wrangler | CI dry-run pins Wrangler 4.162.0; production bot config is not suitable for local QA |
+| API endpoint consumers | 20 source modules revalidated |
+| Map asset consumers | 3 source modules revalidated |
+| PR #284 base reconciliation | Complete; 34 ahead / 0 behind main; GitHub reports clean |
+| PR #284 CI | Passed tests, frontend build, Worker syntax and Worker dry-run |
+| PR #285 stacked dependency | Complete; clean against PR #284, Draft retained |
+| Stage 0 branch/source reconciliation | **PASSED** |
+| Full Stage 0 readiness | **BLOCKED** pending local-only command path, disposable D1 proof, touched-file threat model and rollback plan |
 | QA-1 implementation authorized | **No** |
 
-**Next action:** perform an ordinary merge of current main into PR #284's head using a supported Git operation, manually review the four overlapping source files against the merge base, then repeat the endpoint inventory and preflight against the resulting head. The GitHub connector currently exposes no branch-update or merge-into-head action; do not use merge_pull_request because that merges PR #284 into main, the opposite direction. Preserve PR #285's stacked relationship unless the owner explicitly decides otherwise.
-
+The branch synchronization blocker is cleared. Do not treat this as approval to implement QA-1 or alter application code. The local runtime must still be proven to use only an explicitly configured local endpoint pair and disposable local D1, with no production fallback, cron or external side effects.
 
 ## 8. PR #284 CI failure diagnosis — 2026-12-30
 
@@ -258,7 +262,7 @@ A line-level comparison was performed for each of the four source files whose bl
 The four-file review no longer indicates a semantic overlap that requires choosing one branch's version wholesale. The safe next operation is still a normal merge of current `main` into `docs/voxygen-visual-canon` (for example, GitHub's **Update branch** action on PR #284, if offered). Do not use the PR merge action, which merges the feature branch into `main`. Do not force-push or rewrite history. The available GitHub connector actions do not expose the base-into-head update operation, and the local runtime cannot reach GitHub to run ordinary Git; therefore no merge has been performed from this session.
 
 
-## 10. Latest branch and dependency snapshot — 2026-12-30, after both branch reconciliations
+## 10. Latest branch and dependency snapshot — 2026-12-30, refreshed
 
 | Item | Observed value |
 |---|---|
@@ -266,17 +270,13 @@ The four-file review no longer indicates a semantic overlap that requires choosi
 | PR #284 / `docs/voxygen-visual-canon` head | `1dcbdcced352003388ba60586bf01d7ee077267e` |
 | PR #284 base | `main` |
 | PR #284 state | Open, non-draft; `mergeable=true`, `mergeable_state=clean` |
-| PR #284 vs `main` compare | Ahead: 34; behind: 0 |
-| PR #285 / `docs/voxygen-visual-upgrade-blueprint` head | `d081e2d10d773bc5cb3df2db3e5a8852ac800581` |
+| PR #284 vs `main` | 34 ahead / 0 behind |
+| PR #285 / `docs/voxygen-visual-upgrade-blueprint` latest pre-this-update head | `3535a25788fb8dae1342874da5854f334567e391` |
 | PR #285 base | `docs/voxygen-visual-canon` |
 | PR #285 state | Open, Draft; `mergeable=true`, `mergeable_state=clean` |
-| PR #285 vs base compare | Ahead: 127; behind: 0; merge base is PR #284 head |
+| PR #285 vs base | 129 ahead / 0 behind |
 
-PR #284 workflow run [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) passed unit tests, frontend build, Worker syntax and Worker dry-run bundle. No workflow runs were returned for PR #285's current merge commit for either `push` or `pull_request` events. This is **no CI result**, not a pass; PR #285 remains Draft.
-
-### Gate 0 status
-
-The base-into-head reconciliations for PR #284 and PR #285 are complete. PR #284 is clean against `main`; PR #285 is clean against its stacked base. QA-1 implementation remains blocked by the remaining QA roadmap gates and explicit implementation approval.
+PR #284 workflow run [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) passed all four validation stages. PR #285 has no workflow run reported for its current Draft head; do not mark its CI as passing.
 
 ## 11. CI log-level confirmation — PR #284 run #52543823078
 
@@ -320,3 +320,56 @@ All other PR #285 changed paths are disjoint from the changes introduced by PR #
 - The resulting compare is 127 commits ahead / 0 behind, and GitHub reports `mergeable_state=clean`.
 
 PR #285 remains Draft and retains its base of `docs/voxygen-visual-canon`. No PR was merged into another PR or into `main`; no rebase, force-push or retargeting occurred. The current PR #285 head has no workflow run for either push or pull_request, so its CI status is unverified.
+
+## 13. Revalidated endpoint and runtime baseline — 2026-12-30
+
+The following source files were re-fetched from the reconciled PR #285 branch at head `3535a25788fb8dae1342874da5854f334567e391`:
+
+| Source | Blob SHA | Verified result |
+|---|---|---|
+| `src/config/api.js` | `3d4cc549a1b0035ba1ec828fd5584a4a54958175` | Exact production API and map-assets origins remain unchanged |
+| `vite.config.js` | `0466183af6ac8a9f74ced8fe1d8bcbf6c85dce5e` | React plugin only; no proxy, endpoint override, custom env loader or define override |
+| `package.json` | `8286e037c5f71831506189822a3caedc7f789d8e` | npm scripts; no browser automation framework |
+| `bot/wrangler.toml` | `541f0c8a621bd02a35155381724a98fb0c35c101` | Production D1 binding and one-minute cron; never use as the local QA config |
+| `wrangler.jsonc` | `21737c2103d42c2be293196883ab7f515957422f` | Frontend static asset config |
+| `.github/workflows/validate.yml` | `a59215a39a6e3c8486189de045f242f6178ba256` | CI pins Node 22 and uses `npx wrangler@4.162.0` for Worker dry-run |
+
+The repository tree contains no `.nvmrc`, `.node-version`, `.tool-versions`, root or bot lockfile, or bot-specific `package.json`. CI uses `npm install --no-audit --no-fund`; do not assume a lockfile-backed reproducible install until the project explicitly adopts one.
+
+### 13.1 Endpoint consumer inventory
+
+Revalidated `API_BASE` imports in 20 modules:
+
+- `src/App.jsx`
+- `src/features/admin-tools/D1DiagnosticsPanel.jsx`
+- `src/features/admin-tools/ManagedInspectorsPanel.jsx`
+- `src/features/admin-tools/ManagedUsersPanel.jsx`
+- `src/features/customization/CustomizationScreen.jsx`
+- `src/features/events/Events.jsx`
+- `src/features/profile/useTelegramProfile.js`
+- `src/features/settings/GlobalSettingsPanel.jsx`
+- `src/features/settings/useUserSettings.js`
+- `src/features/territories/useTerritories.js`
+- `src/features/territory-awards/IssuedAwardsPanel.jsx`
+- `src/features/territory-awards/MainInspectorAwardManager.jsx`
+- `src/features/territory-awards/TelegramSticker.jsx`
+- `src/features/territory-details/TerritoryDetail.jsx`
+- `src/features/territory-details/TerritoryFeedbackPanel.jsx`
+- `src/features/territory-details/TerritoryScreenshotsPanel.jsx`
+- `src/features/territory-management/CityManagementProfile.jsx`
+- `src/features/territory-management/MainInspectorGovernmentAppearancePanel.jsx`
+- `src/features/world-map/MapUploadPanel.jsx`
+- `src/features/world-map/useWorldMap.js`
+
+Revalidated `MAP_ASSETS_BASE` in 3 modules: `src/features/world-map/MapUploadPanel.jsx`, `src/features/world-map/useWorldMap.js`, and `src/features/world-map/VoxMap.jsx`.
+
+No endpoint call sites, request methods, headers, payloads, response handling or application code were changed during this audit. The current production origins remain the exact defaults. QA-1 must not alter consumers; the local profile must fail closed and never fall back to production.
+
+### 13.2 Remaining Stage 0 blockers
+
+- The only checked-in `bot/wrangler.toml` targets production D1 and declares a one-minute cron. A dedicated local QA config is still a proposal, not an implemented or tested runtime.
+- The current world schema is v47; QA-2's source inventory was refreshed separately to the current migration and initializer hashes. Local D1 bootstrap remains unimplemented.
+- A final command-path threat model, touched-file list and rollback plan must precede any QA implementation PR.
+- No QA runtime, endpoint override, dependency, Worker config, D1 resource, workflow or application code was changed by this revalidation.
+
+**Result:** branch/source reconciliation is complete; full Stage 0 implementation readiness and QA-1 authorization remain blocked.
