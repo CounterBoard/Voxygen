@@ -260,4 +260,4 @@ See [QA_07_IMPLEMENTATION_ROADMAP_AND_EXECUTION_GATES.md](./QA_07_IMPLEMENTATION
 
 ## QA-1 implementation preflight
 
-See [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md) for the source inventory and Stage 0 readiness result. QA-1 implementation is blocked until PR #284 is reconciled with current main and the endpoint inventory is repeated against the resulting source head.
+See [QA_01_IMPLEMENTATION_PREFLIGHT.md](./QA_01_IMPLEMENTATION_PREFLIGHT.md) for the refreshed source inventory and Stage 0 readiness result. PR #284 is now reconciled with current main, CI passed, and the endpoint inventory was repeated against the reconciled source. QA-1 implementation remains blocked until the local-only Worker/D1 command path, disposable-D1 proof, threat model and rollback plan are completed and the implementation PR is explicitly approved.
