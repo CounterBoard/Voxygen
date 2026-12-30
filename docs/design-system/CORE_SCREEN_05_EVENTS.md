@@ -3,6 +3,7 @@
 **Версия:** 0.1.  
 **Дата:** 30 декабря 2026 года.  
 **Статус:** source audit draft; visual specification follows separately.  
+**Визуальная спецификация:** [CORE_SCREEN_05_EVENTS_VISUAL_SPEC.md](./CORE_SCREEN_05_EVENTS_VISUAL_SPEC.md).  
 **Источники:** `src/features/events/Events.jsx`, `src/features/events/DateTimeFields.jsx`, `src/features/events/date-time.js`, `src/App.jsx`; tests `events-date-time.test.js`, `events-toast-ui.test.js`, `events-write-guards.test.js`, `event-reminders-service.test.js`, `events-service.test.js`, `event-deletion.integration.test.js`; screenshot archive #8–12.
 
 > **Layout lock:** сохранить текущую структуру, порядок, вложенность, геометрию, расположение и размеры контролов, режим раскрытия формы, расположение карточек, порядок полей и существующие действия. Визуальная проработка не меняет правила публикации, редактирования, напоминаний, времени или прав.
