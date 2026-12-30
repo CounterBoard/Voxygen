@@ -104,7 +104,7 @@ The events service also includes delivery/cron behavior. The local visual QA Wor
 
 ## 7.1 Complete router policy reference
 
-The screen-specific route map above is intentionally focused on frontend data dependencies. For the full set of dispatch branches and the conservative QA disposition of every route/method pair, use QA-3 §7.5. That inventory is based on `bot/src/http/router.js` blob `cd1823d38a8edc22e99f365c78283330a5654797`.
+The screen-specific route map above is intentionally focused on frontend data dependencies. For the full set of dispatch branches and the conservative QA disposition of every route/method pair, use QA-3 §7.3. That inventory is based on `bot/src/http/router.js` blob `cd1823d38a8edc22e99f365c78283330a5654797`.
 
 Before implementation, reconcile this focused screen map with the complete router inventory:
 - each route used by Core Screens 01–05 must have a fixture and initializer dependency;
