@@ -91,6 +91,18 @@ For every clean capture environment:
 
 Do not run schema bootstrap against an existing non-empty database. Do not seed before migrations. Do not use a copy of production data.
 
+### 3.5 Worker composition and route side-effect boundary
+
+The current production Worker is not safely reusable as a QA runtime by wrapping its exported `fetch`: it binds real Telegram functions into module-level services, constructs the production router and scheduler, and exports both `fetch` and `scheduled`. The QA entrypoint must be a separate explicit composition root with injected local adapters and a deliberately reduced route surface; do not import/re-export the production Worker default object.
+
+The route audit also confirms that GET does not imply read-only behavior:
+- `GET /api/health` calls Telegram `getMe` when a token is configured;
+- `GET /api/events` purges expired event/reminder rows;
+- `GET /api/telegram-sticker` performs Telegram file lookup and download;
+- `GET /api/screenshots/:id` can call Telegram on a media-cache miss.
+
+Other high-risk paths include screenshot upload/moderation (Telegram media, message refs, keyboard edits/deletes and notifications), `POST /api/map` (D1 cleanup plus GitHub release/asset/workflow calls), the public webhook, and the scheduled handler. See QA-3 §7.4 for the route evidence register. These routes must be locally adapted, explicitly excluded, or invoked only through a private deterministic fixture harness. Route policies and tests must be based on actual call chains, not HTTP verbs.
+
 ### 3.4 Telegram and other external integrations
 
 The QA-3 source sweep has identified outbound boundaries beyond Telegram: Minecraft profile/skin providers (PlayerDB, Ashcon, MCProfiles, Minecraft Services, Mojang, Session Server, GeyserMC and mc-heads), GitHub Releases/map-pipeline API operations, Google Fonts, and frontend map/screenshot/sticker asset requests. See the evidence register and source SHAs in `QA_03_TELEGRAM_MEDIA_NOTIFICATION_ADAPTER_CONTRACT.md` §7. This register is explicitly partial; do not treat it as a complete allowlist. Finish the repository-wide trace across production source, styles, HTML, configuration and build assets before Gate 3 can pass.
