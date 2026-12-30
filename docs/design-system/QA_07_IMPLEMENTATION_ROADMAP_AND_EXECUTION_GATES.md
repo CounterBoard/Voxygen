@@ -364,6 +364,20 @@ Gate 3 remains blocked until:
 - map URL stored in D1 is never fetched in QA; any production-equivalent map proxy must validate initial origin and redirect destinations;
 - unexpected browser or Worker egress fails the run with an actionable diagnostic.
 
+## 8.8 Test-suite evidence and network-isolation gate
+
+The current automated suite is not proof of network isolation. Existing tests deliberately mock global `fetch` to validate Telegram and skin-provider contracts; the map read test explicitly preserves redirect-follow behavior and accepts the URL stored in D1; frontend asset tests explicitly retain Google Fonts. These production contracts must remain intact unless a separately reviewed production change is proposed.
+
+The QA implementation must add independent tests proving:
+- exact-origin browser allowlisting and rejection of unknown navigation/media destinations;
+- Worker default-deny egress for Telegram, Minecraft providers and GitHub;
+- redirect rejection and URL validation for all dynamic media sinks;
+- local-only font, Telegram bootstrap, map, screenshot, sticker and avatar assets;
+- no production API, map or provider origin in the QA runtime/bundle;
+- fail-closed behavior when a fixture or adapter is missing.
+
+Until these tests and runtime evidence exist, the network-isolation gate remains blocked. Passing current Node unit tests and Vite build does not satisfy this gate.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
