@@ -229,7 +229,7 @@ PR #284 содержит ограниченный accessibility-срез: access
 - Application implementation under this roadmap: **not started**.
 - E3/E4 runtime baseline and E5 manual Telegram WebView/TalkBack QA: **pending**.
 
-**Next design gate:** family-level primitive specifications, Core Screen 01–05 mapping and the exact source call-site inventory are documented. Validate the resolved Visual create/save primary-action direction across supported themes, close the remaining hit-target/hidden-state decisions, then define the first bounded implementation slice and its baseline evidence. Documentation work can continue without waiting for runtime QA; application-code migration remains blocked by QA gates and explicit approval.
+**Next design gate:** family-level primitive specifications, Core Screen 01–05 mapping and the exact source call-site inventory are documented. Resolve the primary-action foreground contrast centrally (the current white/violet pair is 4.23:1), then validate the Visual create/save recipe; close the remaining hit-target/hidden-state decisions before defining the first bounded implementation slice and its baseline evidence. Documentation work can continue without waiting for runtime QA; application-code migration remains blocked by QA gates and explicit approval.
 
 **Code implementation gate:** before any shared-component migration in application code, complete the PR #284 review/merge decision, isolated QA-1—QA-6 implementation, E3/E4 baseline capture and E5 manual Telegram WebView/accessibility QA. No code migration is authorized by this roadmap itself.
 
