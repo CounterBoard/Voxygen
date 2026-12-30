@@ -135,3 +135,18 @@ Priority verification:
 - input max-length/normalization, numeric overflow, file picker recovery and focus/status announcements need boundary testing.
 
 These remain source-level candidates. Confirm with accessibility-tree inspection and deterministic network-failure tests before classifying as defects. Do not change validation rules, accepted formats, draft semantics, payloads, idempotency, field order, layout or business behavior without separate approval.
+
+
+## Additional candidate findings — cancel, exit, navigation and recovery
+
+The bounded review in [ACCESSIBILITY_CANCEL_EXIT_NAVIGATION_AND_RECOVERY_AUDIT.md](./ACCESSIBILITY_CANCEL_EXIT_NAVIGATION_AND_RECOVERY_AUDIT.md) adds A11Y-EXIT-01…10.
+
+Priority verification:
+- Add Territory closes before its asynchronous submit result is known;
+- profile settings close starts a queued save but does not await its result before dismissing the modal;
+- reply composer clears text before parent async completion;
+- map upload XHR is not retained for unmount cancellation, while publication polling uses generation invalidation rather than aborting an in-flight fetch;
+- event creation is session-only; event edit Cancel discards local form/file state;
+- recruitment prop synchronization, modal dismissal and publication resume need lifecycle tests.
+
+Confirm these candidates with deterministic network, unmount, background/foreground and WebView-relaunch tests. Do not equate client abort with server rollback. Preserve existing draft policy, API/idempotency contracts, navigation, layout and business behavior pending explicit approval.
