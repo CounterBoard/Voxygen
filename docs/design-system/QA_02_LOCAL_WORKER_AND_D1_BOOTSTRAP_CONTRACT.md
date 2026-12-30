@@ -122,6 +122,12 @@ Therefore, the QA bootstrap sequence is mandatory: create disposable D1 → run 
 
 The initializer cache is keyed by the `env` object in WeakMaps. Tests that need a fresh initialization lifecycle must use a genuinely fresh disposable DB and a deliberate env object; do not assume wrapping the same DB binding creates isolation. After bootstrap, unexpected DDL/DML on designated read-only route tests must fail.
 
+## 4.2 Legacy map cleanup during bootstrap
+
+The current `GET/HEAD /api/map` handler calls `cleanupLegacyMapStorage`, which deletes obsolete keys from `app_settings`, then retrieves the published asset through an upstream fetch that follows redirects. This is not a read-only route.
+
+For disposable D1, execute any required legacy cleanup only as an explicit named bootstrap/migration step, record before/after key counts, then seed local map fixture metadata. The QA Worker must use a separate local map-read adapter or omit the route entirely. Do not call the production map reader from QA, and do not rely on browser request interception to block its Worker-side fetch.
+
 ## 5. Disposable local D1 lifecycle
 
 The QA database must be disposable and independent from all shared/production data.
