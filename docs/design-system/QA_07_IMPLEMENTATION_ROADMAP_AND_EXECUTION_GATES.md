@@ -37,8 +37,8 @@ QA-1—QA-6 определяют отдельные технические гр�
 Порядок не является произвольным:
 
 1. **QA-1 — Frontend endpoint boundary:** нужен до запуска frontend в QA profile.
-2. **QA-2 — Local Worker and disposable D1:** создаёт изолированный backend/database.
-3. **QA-3 — Telegram/media/notification adapters:** блокирует реальные side effects; QA-2 routes нельзя использовать для визуальных flows до этой границы.
+2. **QA-2 — Local D1/bootstrap foundation:** создаёт отдельную local Worker config и disposable D1 bootstrap/verifier; до QA-3 не запускает browser-facing Worker routes.
+3. **QA-3 — Worker composition + Telegram/media/notification adapters:** создаёт QA entrypoint через explicit dependency injection и блокирует реальные side effects; никакой thin wrapper над production Worker не допускается.
 4. **QA-4 — Synthetic auth and role fixtures:** требует local runtime composition и adapter boundary; использует настоящую server-side auth verification.
 5. **QA-5 — Local map/media and egress isolation:** закрывает оставшиеся внешние assets/fetch paths и проверяет network boundary.
 6. **QA-6 — Browser runner:** запускается только после доказанного readiness всех QA-1—QA-5.
@@ -80,13 +80,13 @@ Must prove:
 
 **Stop:** any production default drift, silent fallback, client-controlled mode selection or build output containing QA-only values.
 
-### Stage 2 — QA-2 local Worker and disposable D1
+### Stage 2 — QA-2 local D1 and bootstrap foundation
 
-**PR slice:** isolated Wrangler config, QA-only fetch entrypoint, pinned local tooling, disposable DB bootstrap/reset and schema verifier.
+**PR slice:** isolated Wrangler config, pinned local tooling, disposable DB bootstrap/reset and schema verifier. This stage does not start browser-facing Worker routes; the runnable QA entrypoint depends on the QA-3 composition seam.
 
 Must prove:
 - production Wrangler config and production Worker entrypoint are untouched;
-- local QA entrypoint has no scheduled export/cron;
+- local QA config has no cron and binds only the disposable local D1;
 - local DB is created fresh and cannot use remote/production D1;
 - bootstrap is base schema → current initialization/migrations → schema verification → fixtures;
 - initializer cache behavior is deterministic for each disposable env/database;
@@ -97,12 +97,13 @@ Must prove:
 
 **Stop:** remote binding, production ID, cron, production secrets, shared DB mutation or incomplete schema verification.
 
-### Stage 3 — QA-3 external side-effect adapters
+### Stage 3 — QA-3 Worker composition and external side-effect adapters
 
-**PR slice:** explicit Worker composition boundary, local Telegram transport, notification outbox, media adapter and call-site tests.
+**PR slice:** explicit Worker composition boundary, runnable QA-only fetch entrypoint, local Telegram transport, notification outbox, media adapter and call-site tests.
 
 Must prove:
 - production composition continues to use the existing production integrations;
+- QA entrypoint is wired only to the shared composition seam and exports fetch only, with no scheduled handler or cron;
 - QA composition selects local adapters structurally, never via request/client state;
 - no route can bypass the adapter through direct fetch/import;
 - Telegram sends, callback answers, uploads and notifications are recorded locally;
