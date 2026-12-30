@@ -140,15 +140,15 @@ Any failed condition blocks E3/E4/E5 capture.
 ## 8. Source snapshot
 
 Branch: `docs/voxygen-visual-upgrade-blueprint`  
-PR #285 source snapshot before this documentation commit: `f28a99fbff175bf24c7393c0447fd1ccedfe4781`.
+Code-bearing source baseline after main reconciliation: `e84c700f96be71b495021f10e9f9ebd9c147c420`.
 
 | Source | Blob SHA |
 |---|---|
 | `bot/src/auth/telegram.js` | `8909367789985caa55f4f332c5e18451b294abed` |
 | `bot/src/auth/permissions.js` | `e2f9470af7d3b9e61cd3e1dec4f7ff61edb0606f` |
 | `bot/src/telegram/api.js` | `ef402252b7f85f5b448b0455336441d7692aac46` |
-| `bot/src/scheduler.js` | `e69d6cdc8697ae556e1b6b3b703fecd30668ed61` |
-| `bot/src/worker.js` | `4a83ef150d795d7dfa0ede3f2b274177f62e42e4` |
+| `bot/src/scheduler.js` | `bc24e949a39d77bb3395ac2160dca7d86a3699be` |
+| `bot/src/worker.js` | `388f9b1ac80e492c5dd66982435daacce7eca3b1` |
 | `bot/wrangler.toml` | `541f0c8a621bd02a35155381724a98fb0c35c101` |
 
 Re-fetch source before implementation. This document does not claim that a local auth adapter, Telegram stub, isolated Worker or scheduler-safe runtime exists.
