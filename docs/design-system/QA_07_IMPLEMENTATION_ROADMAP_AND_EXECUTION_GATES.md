@@ -287,6 +287,19 @@ Latest revalidation (30 Dec 2026):
 
 Re-fetch source, PR metadata and current branch head before every implementation stage. Do not treat this snapshot as a permanent repository fact.
 
+## 8.1 Core route handler audit exit criteria
+
+The QA-3 §7.4.1 audit has now inspected the principal Core Screen 01–05 handlers and identified additional request-time effects beyond the original router matrix. Before Gate 0/3 can pass:
+- complete handler-level review for every route in the QA allowlist, including every injected initializer and nested service;
+- explicit bootstrap and schema verification before any UI request;
+- zero unexpected DDL/DML assertions for candidate read routes after bootstrap;
+- explicit synthetic-write tests for `/api/events`, `/api/user-settings`, and `/api/customization` read-path initialization behavior;
+- `/api/me` profile username sync, ownership repair and background skin lookup isolated from baseline capture;
+- screenshot cache-miss Telegram fallback replaced by local fixture bytes and negative-tested;
+- no baseline screenshot route is allowed to create users/preferences/currency/treasury rows, purge events, repair territory state or emit outbound messages.
+
+The handler audit is partial by design; this milestone does not pass any gate and does not authorize implementation.
+
 ## 9. Acceptance criteria for QA-7
 
 - QA-1—QA-6 dependencies and their order are explicit.
