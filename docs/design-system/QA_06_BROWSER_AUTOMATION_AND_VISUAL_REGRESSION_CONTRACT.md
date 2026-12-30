@@ -515,3 +515,18 @@ The source inventory and E4/E5 matrix are recorded in [ACCESSIBILITY_LOADING_EMP
 E4 must capture accessibility-tree and live-region mutations from initial mount through completion/failure. E5 must verify TalkBack announcements, retry/focus lifecycle, stale-data context, toast timing and updates after visibility return. Source-level risks are provisional and are not runtime-confirmed defects.
 
 No loading copy, visual indicator, timeout, retry, polling, data or layout behavior is changed by this contract.
+
+
+## 26. Role- and account-state accessibility matrix
+
+The source-level role/state matrix and E4/E5 fixture plan are recorded in [ACCESSIBILITY_ROLE_AND_ACCOUNT_STATE_MATRIX.md](./ACCESSIBILITY_ROLE_AND_ACCOUNT_STATE_MATRIX.md). It distinguishes ordinary user, pending/rejected/verified nickname, territory member, territory manager/founder, inspector and main inspector, plus profile-loading and identity-change states.
+
+Critical rules:
+- do not collapse role, nickname verification, membership and manager relationship into one state;
+- client-side visibility is not authorization; preserve Worker checks;
+- verify read-only content remains discoverable without becoming editable;
+- verify repeated roster/admin actions have a contextual accessible name;
+- ensure transient default role during profile loading does not expose misleading controls;
+- verify stale privileged actions disappear after relationship/identity refresh.
+
+E4/E5 role fixtures are synthetic and isolated. No role, permission, endpoint, account or feature visibility change is authorized by this audit.
