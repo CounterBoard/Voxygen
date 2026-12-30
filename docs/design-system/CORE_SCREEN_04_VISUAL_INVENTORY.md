@@ -4,6 +4,7 @@
 **Дата:** 30 декабря 2026 года.  
 **Статус:** source audit draft; visual proposal follows separately.  
 **Связанный Blueprint:** [VISUAL_UPGRADE_BLUEPRINT.md](./VISUAL_UPGRADE_BLUEPRINT.md).  
+**Визуальная спецификация:** [CORE_SCREEN_04_VISUAL_INVENTORY_VISUAL_SPEC.md](./CORE_SCREEN_04_VISUAL_INVENTORY_VISUAL_SPEC.md).  
 **Screenshot evidence:** [SCREENSHOT_EVIDENCE_AUDIT_2026-12-29.md](./SCREENSHOT_EVIDENCE_AUDIT_2026-12-29.md), screenshot #7.  
 **Основной source:** `src/features/customization/CustomizationScreen.jsx`; supporting `src/features/customization/VisualColorPicker.jsx`, `src/features/territory-awards/TelegramSticker.jsx`, `src/App.jsx`.
 
@@ -75,7 +76,8 @@ The user-visible catalog filters are shared, while management actions are main-i
 - Image file input and preview constrained to max 160 × 170 px.
 - Full-width «Добавить визуал» action.
 - Creation validates name, at least one tag; image is optional in create path (unlike edit path).
-- Create action currently uses warning semantic color.
+- Create action uses `--theme-color-status-warning`; in the checked theme token file this token aliases `--theme-color-status-success`, so the rendered color is success/mint rather than a distinct warning hue.
+- Create action references the warning token, but the current token alias resolves to success/mint. This is a token-semantic mismatch to evaluate locally; do not alter the global token.
 
 **Visual risks**
 - This is a dense admin form embedded above the catalogue; don't style it like an ordinary catalog item.
@@ -213,7 +215,7 @@ This is a source audit, not permission to change UI code. Before visual proposal
 1. Capture current non-empty catalog and main-inspector states.
 2. Compare screenshot #7 with the current runtime for user catalog.
 3. Produce visual component recipes while preserving exact geometry and order.
-4. Resolve semantic mismatch of warning-colored create/save actions as a separate visual decision; no code change now.
+4. Resolve whether create/save actions should use primary violet instead of the current success/mint rendering (source references the warning token, which aliases success); no code change now.
 5. Approve visual spec separately before implementation.
 
 No code, CSS, theme token, API, database, role, financial or production-data changes were made.
