@@ -690,9 +690,26 @@ QA disposition:
 
 This finding does not propose changing production GET semantics. It records the current contract so the local QA harness can avoid invoking it during baseline capture.
 
+## 7.4.7 Repository-wide bot/src asynchronous-pattern scan
+
+A source-pattern scan was run against the complete, non-truncated main Git tree for all **71 tracked JavaScript/TypeScript files under bot/src**. The scan covered waitUntil, timer APIs, queueMicrotask, promise chains (then/catch/finally), Promise.all/allSettled/race/any, Promise constructors, AbortSignal.timeout, scheduled handlers, event listeners and loop constructs.
+
+Confirmed results:
+- The only request handlers receiving the router execution context are POST /api/me, POST /api/screenshots and POST /api/customization/purchase; these are the three previously documented request-scoped ctx.waitUntil paths.
+- The production Worker exposes a separate scheduled entrypoint. Its scheduler sequentially awaits reminder delivery, event cleanup, manager-change expiry, storage lifecycle cleanup and pending-invite work. QA must not export or invoke this scheduled entrypoint and must not attach a cron.
+- No additional setTimeout, setInterval, queueMicrotask or new Promise occurrences were found in the 71-file scan.
+- Promise chains found in initialization caches and service handlers are retained/returned or explicitly awaited in the inspected paths; catch is frequently used for failure-tolerant awaited follow-up work. It must not be interpreted as detached execution or proof that earlier side effects did not occur.
+- Bounded loops include stream-reader consumption in sticker delivery and repeat-until-stable achievement evaluation; they are request-scoped algorithmic loops, not independently scheduled jobs.
+- world-map/read-service.js caches and awaits legacy map-storage cleanup; that cleanup performs D1 deletion before map reads. It is an additional stateful GET path, not background work.
+
+Scope and limitations:
+- This is a source-pattern scan of the 71 tracked bot/src files at the inspected main tree, not a proof of every possible indirect asynchronous call, runtime callback, platform lifecycle, dependency behavior or dynamically imported code.
+- It does not replace route-to-handler call-graph review, Worker egress instrumentation, fake transport tests or runtime task-drain verification.
+- No new detached request task was identified by this scan; the three waitUntil routes remain the complete confirmed set for router-forwarded request context in the inspected router snapshot.
+
 ## 14. Current status
 
-- external-call inventory: **targeted runtime source sweep completed** across frontend source, HTML/CSS and the principal Worker/service modules; fixed origins, provider families and dynamic URL sinks are recorded in §7.6. A repository-wide audit of all 453 tracked files, generated bundles, transitive dependencies and live browser/Worker traces remains outstanding;
+- external-call inventory: **targeted runtime source sweep completed** across frontend source, HTML/CSS, all 71 tracked bot/src JavaScript/TypeScript files for asynchronous patterns, and the principal Worker/service modules; fixed origins, provider families, dynamic URL sinks and the async lifecycle findings are recorded in §7.6 and §7.4.7. A repository-wide audit of all 453 tracked files, generated bundles, transitive dependencies and live browser/Worker traces remains outstanding;
 - shared Worker composition seam: **not implemented**;
 - local Telegram transport: **not implemented**;
 - local outbox: **not implemented**;
