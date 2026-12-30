@@ -244,3 +244,8 @@ Stop before any runtime capture if:
 ## QA-4 — Local auth and role fixtures
 
 See [QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md](./QA_04_LOCAL_AUTH_AND_ROLE_FIXTURES_CONTRACT.md) for the source-verified Telegram WebApp HMAC flow, synthetic signed-init-data requirements, server-derived application roles and territory relationships, negative authorization matrix, and acceptance gates. This is a contract only: no signer, fixtures, auth bypass, code, secrets or runtime were added.
+
+
+## QA-5 — Local map, media and network isolation
+
+See [QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md](./QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md) for the source-verified map/Deep Zoom, screenshot, event-cover, visual-image and sticker asset paths; local fixture registry; browser exact-origin allowlist; Worker default-deny egress requirements; and acceptance matrix. QA-5 is contract only. No fixture assets, adapters, servers or network guards have been implemented.
