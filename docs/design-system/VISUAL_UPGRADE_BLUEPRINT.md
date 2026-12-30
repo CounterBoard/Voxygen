@@ -785,3 +785,9 @@ The ownership model should remain intact: personal purchases stay with the Teleg
 Added [ACCESSIBILITY_ACHIEVEMENT_REWARD_RULES_AND_DELIVERY_AUDIT.md](./ACCESSIBILITY_ACHIEVEMENT_REWARD_RULES_AND_DELIVERY_AUDIT.md) to document achievement criteria, territory-scoped progress, evaluation triggers, chained rewards, unique award history, inventory repair, notification failure, catalog lifecycle and test coverage boundaries.
 
 The audit explicitly preserves the intentional dual acquisition mechanic: an achievement-enabled visual may be earned or purchased through the normal catalog. No economy or product behavior is changed. Remaining D1/concurrency/catalog-lifecycle/notification cases are future isolated-QA candidates only; no runtime evidence is claimed.
+
+## Primary theme color contrast decision
+
+Added [THEME_COLOR_CONTRAST_AND_ACTION_RECIPE_DECISION.md](./THEME_COLOR_CONTRAST_AND_ACTION_RECIPE_DECISION.md) to resolve the primary-violet contrast conflict at the design-token level. The proposal separates the solid primary action background from the primary accent foreground, preserving the violet family while meeting the opaque token-pair screening thresholds for white button text and accent text/icons on current dark surfaces.
+
+The candidate values are not approved production tokens. Rendered/composited contrast, component states, focus visibility, theme coverage and E4/E5 QA remain required. This documentation does not change application code, CSS, token values, component geometry, placement, ordering or behavior.
