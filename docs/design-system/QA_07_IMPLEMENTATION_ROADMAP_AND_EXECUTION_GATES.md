@@ -622,3 +622,27 @@ Acceptance requirements:
 - do not indiscriminately clear storage in tests whose purpose is to verify persistence or resume behavior.
 
 This is source-level persistence inventory plus test requirements, not runtime proof. Gate 3/5 remains BLOCKED until deterministic browser runtime and generated-output evidence are available. Documentation only; no application or production storage behavior changed.
+
+
+## 8.24 Browser environment, viewport and lifecycle acceptance
+
+QA-6 §§17–18 define the deterministic environment requirements derived from the 30 December 2026 source audit. The relevant source snapshot is:
+- `src/App.jsx` — `0417b1d465794cc9ec1b126957660513216919b1` (visualViewport-driven modal; visibility-triggered territory refresh; timer/debounce lifecycle).
+- `src/main.jsx` — `f419e3f90c89492ae9c4f220e11f62a7c95f7896` (Telegram WebApp ready/expand bootstrap).
+- `src/features/world-map/VoxMap.jsx` — `08db2f14e23cefd0fcf57054376cf0da919f5eb8` (DPR-dependent tile level, ResizeObserver, resize listener, animation-frame/timer scheduling).
+- `src/features/events/Events.jsx` — `7e2cb08b0e0bc20b55046e6c673b4d2ac8eeb6b1` (visibility-aware event polling and countdown).
+- `src/features/profile/useTelegramProfile.js` — `37f3b617f9d06e543ca84b2136443e5403fa1771` (visibility-aware profile polling and request timeout).
+- `src/features/settings/useUserSettings.js` — `09965698f7dc2a0429faf826520b6d158c034ff7` (15-second polling, expiry timer, abort and visibility lifecycle).
+- `src/features/settings/GlobalSettingsPanel.jsx` — `d2cafe39ffaf465a4d4739887a2696b7d2b644c1` (expiry and visibility refresh).
+
+Before E3/E4 or Gate 5 can pass:
+- pin browser version, CSS viewport, DPR, orientation, locale/timezone, app theme, reduced-motion setting and local font readiness;
+- provide a deterministic Telegram WebApp shim for ready/expand and any exercised viewport/swipe APIs;
+- capture layout viewport and visualViewport dimensions/offsets independently, including keyboard-open and keyboard-closed modal states;
+- hold DPR constant for map comparisons and wait for ResizeObserver, animation frame and tile fixture completion after resize;
+- use fake time and explicit visibility transitions; assert request counts and no duplicate refreshes;
+- verify timer, animation-frame, observer and event-listener cleanup after unmount/navigation and remount;
+- distinguish host color scheme from Voxygen's application-selected theme; do not invent a system-theme binding not present in the reviewed source;
+- wait for local fonts and all fixture-backed resources before screenshot/geometry capture.
+
+The audit found no `matchMedia` or host color-scheme/reduced-motion listener in the reviewed source set. This is a bounded source finding, not a claim about all browser/Telegram platform behavior. Runtime tests have not been implemented; generated build output remains unavailable, so Gate 3/5 remains BLOCKED. Documentation only: no React, CSS, Worker, API, dependency, build or CI changes.
