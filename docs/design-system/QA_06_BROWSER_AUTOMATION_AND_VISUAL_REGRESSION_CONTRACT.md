@@ -314,3 +314,43 @@ Acceptance requirements:
 7. Keep theme and reduced-motion inputs explicit and stable; wait for required local fonts to finish loading before E3/E4 capture.
 
 This section records source-derived requirements, not completed browser tests or runtime evidence. It does not change application viewport behavior, timer semantics, Telegram integration or CSS. E3/E4 and Gate 5 remain pending.
+
+
+## 19. Pointer, touch, wheel and scroll interaction contract
+
+The 30 December 2026 source pass identified several distinct interaction models. They must be tested independently; a generic click-only browser suite is insufficient.
+
+| Surface | Source behavior | Deterministic test requirements |
+|---|---|---|
+| World map | `VoxMap.jsx` uses Pointer Events, pointer capture, one-pointer pan, two-pointer pinch, wheel zoom, clamped transforms, 110 ms tile refresh, requestAnimationFrame paint and 180 ms view-state debounce. | Exercise mouse/pen/touch pointer types, pointer capture, second-pointer arrival/removal, pointercancel, lost capture, wheel delta and cursor anchor, zoom bounds, reset, resize and cleanup. Assert transform and tile requests after scheduled work settles. Keep map marker clicks distinct from drag gestures. |
+| Screenshot lightbox | `App.jsx` records a single-touch start/end; horizontal swipe threshold is 45 CSS px and must dominate vertical movement by 1.25×. Tap toggles 2.2× zoom around the tap origin. It locks body overflow while mounted. | Test left/right swipe, vertical gesture rejection, zoomed swipe suppression, tap zoom origin, image changes resetting zoom, close, and body overflow restoration. Record the pre-open body overflow value and test nested/overlapping overlay lifecycle without assuming it is always empty. |
+| Theme chooser | `App.jsx` uses horizontal touch swipe (36 CSS px and 1.2× horizontal dominance) and ArrowLeft/ArrowRight on a focusable group. | Test swipe direction/threshold, vertical gesture rejection, keyboard direction, first/last item bounds and focus retention. Do not treat this gesture as the same threshold as the screenshot lightbox. |
+| Event date/time wheel | `DateTimeFields.jsx` uses independently scrollable listboxes, 36 px rows, vertical scroll snap, pointer/touch interaction guards, a 190 ms settle delay and programmatic scroll synchronization through requestAnimationFrame. | Test touch drag, pointer cancellation, native inertia/snap, option click, value-to-scroll synchronization, month/year day clamping, keyboard navigation and screen-reader selected-option announcement. Advance fake timers through the 190 ms settle boundary and await animation frames. |
+| Screenshot strip | `TerritoryScreenshotsPanel.jsx` uses a horizontally scrollable strip with hidden scrollbar styling. | Test horizontal touch/trackpad scrolling, focus reachability of each thumbnail and delete/upload action, scroll position when an item is opened/deleted, and narrow viewport overflow. |
+| Settings content | The settings modal has its own vertical scroll container with `overscroll-behavior:contain` and touch momentum scrolling. | Test inner scroll boundaries, background scroll containment, keyboard-open viewport changes, and preserving the intended scroll position while editing settings. |
+
+For every gesture test, record input type, start/end coordinates, elapsed time, pointer/touch count, scroll offset, viewport, DPR and resulting state. Use fixed CSS-pixel coordinates and deterministic pointer/touch event sequences; do not rely on physical-device timing for automated regression. Keep a separate manual Telegram Android WebView pass for native momentum, system gestures and TalkBack.
+
+## 20. Focus, keyboard, overlay and scroll-state contract
+
+Source findings and limitations:
+- The shared `.press:focus-visible` rule provides a visible outline for controls carrying that class. Inputs/textareas/selects use custom focus border and shadow rules; several field rules explicitly remove the browser outline. Verify the computed visible indicator on every interactive control rather than inferring it from one shared selector.
+- The theme chooser has explicit ArrowLeft/ArrowRight handling. The event wheel exposes `role=listbox`, `role=option`, `aria-activedescendant` and `tabIndex=0`, but the inspected component contains no explicit keydown handler. Verify actual keyboard behavior and announcements; do not assume native listbox keyboard semantics from ARIA attributes alone.
+- The reviewed App shell contains no global Escape-key handler or general focus-trap implementation. This is a bounded source finding, not proof about every nested component or Telegram's native behavior. Capture current focus entry, tab order, close-button reachability, close behavior and focus destination after each overlay closes. Do not add a focus trap, Escape behavior or focus restoration as part of this audit.
+- The screen wrapper is keyed by screen and selected territory; navigation changes the screen and selection. No explicit document scroll-position save/restore was found in the reviewed App shell. Record actual scroll behavior on screen switch, territory open/back, modal open/close and app visibility return. Treat any desired scroll restoration change as a separate behavior proposal requiring approval.
+- Lightbox body scroll lock writes `document.body.style.overflow='hidden'` and cleanup writes an empty string. Test the prior inline value and nested overlay order; report any mismatch as a finding rather than changing the production implementation during visual QA.
+- The App shell disables Telegram vertical swipes while mounted and re-enables them on cleanup. The browser Telegram shim must record these calls and test mount/unmount/remount without leaking the disabled state.
+
+Required keyboard/focus scenarios:
+1. Tab and Shift+Tab through every screen's controls in visual/DOM order; capture focused element and computed outline/box-shadow.
+2. Enter/Space activation for buttons and native controls; Arrow keys for segmented/range/listbox controls where applicable; Home/End/PageUp/PageDown for wheel/listbox behavior where expected.
+3. Open and close each modal with its existing controls; verify focus is visible and no focus is lost to a removed DOM node. Do not invent a new dismissal shortcut.
+4. Open keyboard for text fields and wheel controls; record layout viewport, visualViewport, scroll offsets and fixed navigation placement before/during/after.
+5. Switch screens and reopen them; record scroll and component state independently. Distinguish state intentionally held in App shell (for example map view and expanded event ID) from local state that is recreated on remount.
+6. Run TalkBack on Telegram Android WebView for listbox, modal, gallery, map markers and navigation; automated DOM assertions do not substitute for this pass.
+
+### 20.1 Reduced-motion source correction
+
+A broader CSS inspection found an existing `@media (prefers-reduced-motion: reduce)` rule in `src/theme/app-shell.css` for `.atlas-award-inventory-card` and `.atlas-award-badge` animations. The earlier statement that the reviewed source had no reduced-motion support was too broad: no JavaScript `matchMedia` listener was found, but this CSS media-query rule is present. It is narrowly scoped and does not establish that all transitions/animations are reduced. Pin the browser reduced-motion emulation and test both values, recording which animations are actually suppressed. Do not broaden or alter the production rule in this documentation-only phase.
+
+These are source-derived QA requirements, not completed runtime tests. No interaction behavior, focus handling, scroll restoration, CSS or application code was changed.
