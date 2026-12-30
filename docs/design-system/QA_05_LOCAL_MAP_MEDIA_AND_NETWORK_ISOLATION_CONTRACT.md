@@ -149,7 +149,7 @@ Do not change the production manifest contract or production tile URL semantics 
 QA-3 §7.4.1 adds handler-level findings:
 - `GET /api/screenshots` is metadata-only after world initialization; fixture rows only.
 - `GET /api/screenshots/:id` uses cached `image_data` when present, but falls through to Telegram `getFile` and file download on cache miss. The QA route must serve fixture bytes and fail closed if a fixture is missing; it must never use the Telegram fallback.
-- `GET /api/me` can schedule Minecraft skin-provider requests and ownership repair. The QA profile adapter must be deterministic and offline, with repair/background work suppressed or captured by an explicit local task sink.
+- `POST /api/me` can schedule Minecraft skin-provider requests and ownership repair. The QA profile adapter must be deterministic and offline, with repair/background work suppressed or captured by an explicit local task sink.
 - `GET /api/territories` and comments/screenshots metadata routes invoke initializers; pre-bootstrap all schema before route-level tests.
 - `GET /api/customization` may request image assets through Worker-owned image routes; arbitrary external media URLs and redirects are not accepted in QA.
 
