@@ -344,3 +344,7 @@ Once the branch dependency is resolved and the project can be built from a pinne
 5. attach the manifest and evidence to the first implementation PR.
 
 No application implementation is authorized by this protocol.
+
+## 10. Browser automation contract
+
+The browser automation and screenshot/geometry runner is specified in [QA-6 — Browser Automation & Visual Regression Runner Contract](./QA_06_BROWSER_AUTOMATION_AND_VISUAL_REGRESSION_CONTRACT.md). QA-6 is a documentation contract only: no browser dependency, runner, E3 capture or E4 measurement has been implemented. E1/E2 remain the only completed evidence classes until a verified isolated runtime exists.
