@@ -928,14 +928,14 @@ See [ACCESSIBILITY_GEM_ECONOMY_AND_INVENTORY_LEDGER_AUDIT.md](./ACCESSIBILITY_GE
 
 Before E4/E5 can pass:
 - enumerate all balance mutations and zero-balance initializers reachable from Worker composition; prove that row initialization is not a currency grant;
-- reconcile personal and territory balance changes with \`financial_operations\` and \`bank_transactions\`;
+- reconcile personal and territory balance changes with `financial_operations` and `bank_transactions`;
 - prove banker update replay cannot apply a second credit/debit and document that a manual debit+credit pair is not an atomic transfer;
 - prove deposit, donation, manager withdrawal and Telegram withdrawal idempotency with their existing operation IDs;
 - verify Telegram withdrawal notification failure separately from external payout settlement; do not treat an internal debit as proof of payout completion;
-- reconcile visual purchase balance debit, \`user_items\` / \`city_items\` grant and \`gem_spend_log\` in one committed batch;
+- reconcile visual purchase balance debit, `user_items` / `city_items` grant and `gem_spend_log` in one committed batch;
 - verify achievement rewards and main-inspector inventory grants/removals are non-financial inventory operations;
 - verify achievement gem progress semantics and personal-purchase territory attribution, including the no-affiliation case;
-- simulate account cleanup and explicitly decide whether deleting \`gem_spend_log\` should reduce historical territory achievement progress;
+- simulate account cleanup and explicitly decide whether deleting `gem_spend_log` should reduce historical territory achievement progress;
 - verify item removal/deactivation has no implicit refund and test the separately approved refund policy if one is ever introduced;
 - reconcile inventory source labels, achievement award history and all purpose-specific journals without inventing a unified ledger;
 - repeat critical paths in Telegram Android WebView with TalkBack and lost-response/relaunch scenarios.
