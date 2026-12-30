@@ -161,7 +161,7 @@ Seed synthetic users, directory rows, ownership relations and city visual state 
 
 ## 7.1 Profile-route fixture and background-work isolation
 
-The handler audit in QA-3 §7.4.1 identifies `POST /api/me` as more than a profile SELECT: it may synchronize a changed Telegram username across history/ownership tables, repair orphaned territory ownership for verified users, and schedule skin refresh through external Minecraft providers.
+The handler audit in QA-3 §7.4.1 and §7.4.5 identifies `POST /api/me` as more than a profile SELECT: it may synchronize a changed Telegram username across history/ownership tables, start orphaned-territory repair, and start a skin refresh through external Minecraft providers. Both repair and skin-refresh promises are registered with `ctx.waitUntil` when an execution context is supplied; if it is absent, the handler awaits them inline. The skin task can update `users.xuid`, `skin_texture_id` and `skin_checked_at`; owner repair can change territory ownership/relationships, reconcile visual equipment, and in the delayed unclaimed-owner branch evaluate achievements.
 
 For QA:
 - seed the complete synthetic user/profile/role/territory fixture before the route is enabled;
@@ -169,6 +169,9 @@ For QA:
 - do not use production-like Telegram IDs or real BOT_TOKEN values;
 - replace skin resolution with a deterministic local fixture/no-network adapter;
 - disable or intercept owner-repair/background tasks in the separate QA composition, and assert they cannot mutate unrelated fixture rows;
+- provide a deterministic `waitUntil` collector and drain barrier; await every registered task before D1/outbox assertions and fixture teardown;
+- test the no-`ctx.waitUntil` branch separately, because it awaits the same tasks inline;
+- assert no Minecraft-provider request is made and no skin/profile columns or ownership/achievement rows change during baseline capture;
 - test username-change and owner-repair behavior only as explicit isolated synthetic write scenarios, never as passive page-load setup.
 
 This is a QA composition constraint, not a change to the production profile lifecycle.
