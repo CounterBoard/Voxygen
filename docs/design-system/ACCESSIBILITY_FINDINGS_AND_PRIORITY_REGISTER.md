@@ -219,3 +219,13 @@ The full source-level purchase lifecycle is documented in [ACCESSIBILITY_VISUAL_
 - **A11Y-PUR-04 — P2:** Buy has no per-item pending state; rapid taps can issue concurrent requests. Server atomic ownership guard should prevent duplicate debit, but UI convergence requires testing.
 
 These are source-confirmed contract gaps / candidates, not runtime-confirmed double-charge defects. The current direct Buy action has no confirmation step; no confirmation modal is authorized by this audit. Preserve server-side price authority, D1 transaction semantics, account eligibility, layout and control positions until separately approved.
+
+## Additional candidate findings — visual inventory and equipment lifecycle
+
+The full lifecycle review is documented in [ACCESSIBILITY_VISUAL_INVENTORY_EQUIPMENT_AND_LIFECYCLE_AUDIT.md](./ACCESSIBILITY_VISUAL_INVENTORY_EQUIPMENT_AND_LIFECYCLE_AUDIT.md).
+
+- **A11Y-INV-01 — P2:** the marker inventory picker has no explicit clear action. Clicking the active marker is a no-op; the API accepts null, but catalog initialization auto-selects the first eligible marker. Product policy must decide whether an empty marker is supported.
+- **A11Y-INV-02 — P2:** territory inventory queries join personal ownership to catalog items without filtering \`active=1\`. After soft deletion, a member-owned inactive visual can remain visible as an available marker even though equip validation rejects it. Preserve personal \`user_items\`; correct only the available-equipment projection.
+- **A11Y-INV-03 — P2:** marker selection is optimistic and serialized. A failed earlier queued request can leave an error message after a later selection succeeds and authoritative reload shows the later marker.
+
+The ownership split itself is intentional: \`user_items\` belongs to the user; \`city_items\` belongs to the territory. Do not delete personal ownership on territory exit or transfer it to a new owner. These findings are source-confirmed behaviors / candidates, not runtime-confirmed defects. No layout or behavior change is authorized by this audit.
