@@ -150,3 +150,19 @@ Priority verification:
 - recruitment prop synchronization, modal dismissal and publication resume need lifecycle tests.
 
 Confirm these candidates with deterministic network, unmount, background/foreground and WebView-relaunch tests. Do not equate client abort with server rollback. Preserve existing draft policy, API/idempotency contracts, navigation, layout and business behavior pending explicit approval.
+
+
+## Additional candidate findings — concurrent requests and state consistency
+
+The bounded review in [ACCESSIBILITY_CONCURRENT_REQUESTS_AND_STATE_CONSISTENCY_AUDIT.md](./ACCESSIBILITY_CONCURRENT_REQUESTS_AND_STATE_CONSISTENCY_AUDIT.md) adds A11Y-STATE-01…08.
+
+Priority verification:
+- customization full catalog and lite balance reads have independent request versions but share loading/error state;
+- optimistic item/tag reorder requests are not serialized in the reviewed handlers;
+- a cancelled TerritoryDetail request can write the shared per-territory ref before its cancellation guard;
+- territory identity reset logically invalidates but does not abort the old single-flight summary request;
+- feedback follow-up reads can replace locally updated reviews without a shared read/write generation;
+- serialized marker/award queues need territory-switch and partial-failure proof;
+- map generation and degraded-area preservation need deterministic overlap tests.
+
+Confirm each candidate with controlled response ordering and authoritative synthetic server state. Do not equate client abort with server rollback. Preserve existing request policy, cache, UI, APIs, mutation queues, permissions and business behavior until evidence and explicit approval.
