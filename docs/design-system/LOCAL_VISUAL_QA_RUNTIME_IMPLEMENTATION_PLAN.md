@@ -333,6 +333,14 @@ Stop before any runtime capture if:
 
 **Conclusion:** continue with documentation and design review only. Runtime implementation requires a separate explicit decision. Existing screen geometry, order, modes, controls and behavior remain protected.
 
+### 10.1 Source-level asynchronous lifecycle inventory
+
+A scan of all 71 tracked JavaScript/TypeScript files under bot/src on the current main tree found no request-context waitUntil sites beyond the three documented routes (POST /api/me, POST /api/screenshots, POST /api/customization/purchase), and no additional timer API, queueMicrotask or Promise-constructor patterns. The production Worker has a separate scheduled entrypoint; it must not be exported by the QA Worker or run through a cron.
+
+The scan also identified awaited, failure-tolerant follow-ups and cached initialization/cleanup promises. These remain part of the request lifecycle: await request completion, capture D1 and outbound effects, and do not infer safety from catch logging. In particular, map-read legacy-storage cleanup mutates D1 before returning map data and must be bypassed by baseline fixtures.
+
+This is a bounded source-pattern result, not runtime proof or a complete transitive call graph. It does not authorize implementation and does not replace fake adapters, deterministic deferred-task draining, scheduled-entrypoint exclusion or Worker-side default-deny egress.
+
 
 ## QA-4 — Local auth and role fixtures
 
