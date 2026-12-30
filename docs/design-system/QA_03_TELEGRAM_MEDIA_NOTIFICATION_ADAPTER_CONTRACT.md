@@ -18,12 +18,14 @@ Sources re-fetched from docs/voxygen-visual-upgrade-blueprint:
 | File | Verified blob SHA | Finding |
 |---|---|---|
 | bot/src/telegram/api.js | ef402252b7f85f5b448b0455336441d7692aac46 | telegram, telegramMultipart and telegramFile call global fetch directly against https://api.telegram.org |
-| bot/src/worker.js | 4a83ef150d795d7dfa0ede3f2b274177f62e42e4 | production composition imports real Telegram helpers and injects them into multiple services |
+| bot/src/worker.js | 388f9b1ac80e492c5dd66982435daacce7eca3b1 | production composition imports real Telegram helpers and injects them into multiple services |
 | bot/src/telegram/notifications.js | 55dbac314cfc6b8bdc506bb4822b6e35832b4c9d | notification service sends messages/photos through injected Telegram functions |
 | bot/src/telegram/webhook.js | 564be6c7d2f0bb9518bf72ceaebb5a8a7b8dfd19 | webhook performs Telegram callback answers and message sends |
-| bot/src/features/events/service.js | 0eb4984ace177c664cf5c36f60859673bf5dcf1c | event workflows call injected Telegram function |
+| bot/src/features/events/service.js | 3e9af0387b07f58f54cad6fbf5d4aa77901ef091 | event workflows call injected Telegram function |
 | bot/src/features/awards/sticker-delivery.js | ffba4eb8e40325f6f11ab8b52696c38fc897dda4 | sticker serving calls Telegram getFile and file download |
-| bot/src/scheduler.js | e69d6cdc8697ae556e1b6b3b703fecd30668ed61 | scheduled path invokes reminders, purge, manager-change expiry and invite notifications |
+| bot/src/features/territories/screenshots-service.js | 315797f05d82e6ead239596a95a17440ffe342ff | screenshot upload/moderation/deletion uses Telegram transport and tracked media references |
+| bot/src/features/territories/screenshot-media-service.js | bb8e5f449ef072d73fa50051c4fa3e39685a7e08 | persists Telegram screenshot message references; cleanup calls deleteMessage and editMessageReplyMarkup |
+| bot/src/scheduler.js | bc24e949a39d77bb3395ac2160dca7d86a3699be | scheduled path invokes reminders, purge, manager-change expiry and invite notifications |
 
 The production composition root imports telegram, telegramMultipart and telegramFile from the real transport module and injects them into service factories. A QA entrypoint that simply forwards to the production Worker fetch export cannot replace those already-bound dependencies.
 
@@ -84,6 +86,12 @@ Local QA rules:
 - fixture paths are constrained to a dedicated local media root and reject traversal.
 
 Do not change compression, sticker validation, response content types, cache semantics or UI rendering as part of adapter extraction unless a separately reviewed compatibility defect requires it.
+
+### 4.4 Screenshot media message lifecycle
+
+The current screenshot workflow has an additional Telegram side-effect path beyond file upload/download. `screenshot-media-service.js` persists the Telegram chat/message coordinates associated with storage and moderation messages in `screenshot_media_messages`. The screenshot service uses that registry to delete stored media messages and clear moderation keyboards through Telegram `deleteMessage` and `editMessageReplyMarkup`; failed deletions remain tracked for diagnostics/manual recovery.
+
+The local adapter must capture these methods as deterministic outbox operations, preserve success/failure response shapes, and make failed cleanup observable. No screenshot-media cleanup path may fall through to the real Telegram transport. Local D1 fixtures must use synthetic message coordinates only.
 
 ## 5. Webhook boundary
 
