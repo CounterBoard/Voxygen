@@ -787,3 +787,31 @@ Required QA composition rules:
 ## QA-5 dependency
 
 The local media fixture registry and network-isolation boundary are specified in [QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md](./QA_05_LOCAL_MAP_MEDIA_AND_NETWORK_ISOLATION_CONTRACT.md). QA-3's local Telegram adapter must be paired with QA-5's local screenshot/sticker bytes; it must never proxy to Telegram. No adapter is implemented yet.
+
+### 7.11 Frontend request-to-router and media-sink cross-check
+
+A source-level cross-check was performed against the complete current src/ JavaScript/JSX file set returned by the repository's recursive Git tree on 30 December 2026: 27 tracked files. The review searched direct fetch, XMLHttpRequest, navigation and URL-bearing DOM sinks, then compared the observed API method/path combinations with the 85-branch router inventory in §7.3.
+
+**API consumer coverage observed:**
+
+- Core app/profile/settings: /api/territories (summary/detail), /api/me, /api/profile/claim, /api/user-settings, /api/faq, /api/home-feature-button.
+- Territory feedback/media: /api/ratings, /api/comments (GET/POST), /api/comments/update, /api/comments/delete, /api/comments/reply (POST/PATCH/DELETE), /api/screenshots (GET/POST) and /api/screenshots/:id (GET).
+- Events: /api/events (GET/POST/PATCH/DELETE) and /api/events/reminder (POST/DELETE).
+- Inspector/admin: /api/inspectors/list (POST), /api/inspectors (POST), /api/inspectors/:id (DELETE), /api/admin/users (GET/POST), /api/admin/users/update/:id, /api/admin/users/delete/:id, /api/admin/awards (GET/POST), /api/admin/awards/:id (DELETE), /api/admin/award-packs (POST/DELETE), /api/admin/global-settings (GET/POST), /api/admin/diagnostics/d1 (GET), /api/admin/territories/management (GET), and admin territory rename/delete/coords/owner/manager/roster operations.
+- City/customization/treasury: /api/city/management, /api/city/leave, /api/recruitment, /api/recruitment/contact, /api/customization (including profile and lite query modes), /api/customization/city, /api/customization/city/award, /api/customization/items, /api/customization/items/:id (PATCH/DELETE), /api/customization/items/:id/image (GET), /api/customization/items/visibility, /api/customization/items/reorder, /api/customization/tags/reorder, /api/customization/purchase, /api/achievements/recheck, /api/treasury, /api/treasury/deposit and /api/treasury/donate. City roster actions use the existing roster/invite/resident routes through a shared POST helper; their resolved paths are covered by §7.3.
+- Map and awards media: /api/map (HEAD/GET legacy fallback), /api/telegram-sticker (GET), the map-assets manifest origin, and the map upload XHR to /api/map.
+
+The inspected direct method/path combinations map to dispatch branches in §7.3; no additional frontend API route was found outside that inventory in this source pass. This is a source cross-check, not proof that every user journey was exercised, that every branch is safe to enable, or that browser/Worker egress is contained. Generic URL helpers (including the city-management POST helper and the profile-inventory URL) were resolved to their concrete call sites before comparison.
+
+**Dynamic media and navigation sinks confirmed:**
+
+- World-map preview and Deep Zoom tiles: useWorldMap.js accepts absolute HTTP(S) preview URLs; VoxMap.jsx accepts absolute HTTP(S) tile-template results and otherwise resolves relative paths against the supplied asset base.
+- Territory markers: VoxMap.jsx assigns API-provided marker_url to an image source.
+- Profile skins: profile data includes skin_url; the provider avatar origin is separately inventoried in §7.6.
+- Telegram stickers: TelegramSticker.jsx derives a same-origin API URL for /api/telegram-sticker; image, video and TGS JSON paths are used, with TGS JSON fetched explicitly before lazy-loading the Lottie renderer.
+- Event cover images are read/converted to local data URLs by the image utility; event page_url and Telegram username links are explicit user-initiated navigation, not baseline capture dependencies.
+- Map upload previews use temporary blob: URLs and revoke them; these are local browser object URLs, not external network origins.
+
+QA-5 §3.7 and §6 remain the controlling dynamic URL and containment contract. Exact scheme, origin and permitted-path checks must be applied at the QA boundary to remote media; local data: and blob: previews and bundled assets must remain supported where explicitly expected. The production URL semantics must not be changed to satisfy QA.
+
+**Remaining limitation:** the 27-file pass is limited to tracked frontend JS/JSX and direct source-visible sinks. It does not audit every HTML/CSS/asset file, generated bundle, dependency internals, runtime-created URLs, browser extension/platform traffic, or actual redirect chains. Those require the broader repository/dependency review and instrumented browser/runtime evidence.
