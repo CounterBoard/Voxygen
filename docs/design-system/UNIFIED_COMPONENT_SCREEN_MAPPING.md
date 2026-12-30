@@ -35,15 +35,15 @@
 
 | Family | 01 Map & Territories | 02 Territory Page | 03 Profile | 04 Visual | 05 Events |
 |---|---|---|---|---|---|
-| Actions | Button, IconButton | Button, IconButton | Button, IconButton | Button; local admin IconButton uses | Button; local event controls |
-| Inputs | existing filters/settings only | Field, TextAreaField, rating input | Field, TextAreaField, Slider, ToggleField | create/edit Field family | Field, TextAreaField |
-| Containers | existing panels and SectionTitle | SurfaceCard, SectionTitle | SurfaceCard + transparent embedded groups | catalog surfaces; no forced wrappers | event cards and local groups |
-| Status | ScoreBadge, FixedToast | ScoreBadge, FixedToast | FixedToast | FixedToast; currency is not ScoreBadge | FixedToast; event status remains local |
-| Choice | Segmented for existing modes | only existing mutually exclusive selectors | existing settings choice controls | tag/color filters remain specialized | reminder unit switch and place chips remain specialized |
-| Identity / Disclosure | AvatarHead where user identity appears | AvatarHead for residents/authors; residents trigger is not accordion | AvatarHead, ProfileDisclosure | no forced identity/disclosure primitive | author identity where present; create disclosure remains event-specific |
+| Actions | IconButton for add-territory modal close; other map actions remain local | Button for screenshot approve/reject; review/gallery actions remain local | Button for treasury deposit/defaults; IconButton for modal controls | IconButton for catalog modal close; catalog actions remain local | event actions remain local; no shared Button consumer found |
+| Inputs | Field for add-territory and manager lookup | Field for review/reply; Slider for rating | Field, TextAreaField, Slider, ToggleField | Field for create/edit form | Field, TextAreaField |
+| Containers | no shared SurfaceCard/SectionTitle consumer found | SectionTitle for reviews; no SurfaceCard consumer found | SurfaceCard in CityManagementProfile, including transparent embedded variant | catalog surfaces remain local | event cards and disclosure remain local |
+| Status | ScoreBadge in territory list; FixedToast where operation feedback is emitted | ScoreBadge in territory detail; FixedToast | FixedToast | FixedToast; currency is not ScoreBadge | FixedToast; event status remains local |
+| Choice | Segmented for curator/community rating sort | no shared Segmented consumer found | no shared Segmented consumer found | tag/color filters remain specialized | reminder unit switch and place chips remain specialized |
+| Identity / Disclosure | no shared AvatarHead/ProfileDisclosure consumer confirmed for map canvas | AvatarHead for residents/review authors; residents trigger is not accordion | AvatarHead and ProfileDisclosure, including embedded territory groups | no forced identity/disclosure primitive | author content uses MinecraftText; create disclosure remains event-specific |
 | Rich Content | MinecraftText where authored names/descriptions appear | MinecraftText for territory text/reviews | MinecraftText for profile/inventory content | MinecraftText for item names/descriptions | MinecraftText for event descriptions |
 
-The table is a family map, not a claim that every listed consumer already uses the shared primitive. A screen-local implementation is migrated only when source inspection confirms matching semantics, state ownership and behavior.
+The table is a family map, not a claim that every listed consumer already uses the shared primitive. A screen-local implementation is migrated only when source inspection confirms matching semantics, state ownership and behavior. Exact file/line evidence is maintained in [UNIFIED_COMPONENT_CALLSITE_INVENTORY.md](./UNIFIED_COMPONENT_CALLSITE_INVENTORY.md).
 
 ## 4. Screen-specific patterns that remain local
 
