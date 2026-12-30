@@ -709,6 +709,10 @@ The handler audit now includes city management reads, invite cancellation, resid
 
 QA-3 §7.4.4 extends the handler trace to calendar reads and mutations, reminders, ratings, comments/replies, inspector-rating requests, recruitment, territory approval callbacks, Telegram webhook and scheduler tasks. It records the mutating calendar GET purge, notification/achievement side effects, historical author nickname requirements, multi-update Telegram workflows and scheduler cleanup/retry tasks. QA-4/5/7 and the runtime plan now include the corresponding actor, outbox, egress, route-allowlist and scheduled-entrypoint exclusions. No gate has passed and no runtime or UI implementation has begun.
 
+## Network-origin and dynamic asset audit update (30 December 2026)
+
+QA-3 §7.6 now records browser-initiated origins, Worker-side provider calls and dynamic URL sinks. Newly explicit browser dependencies include the Telegram bootstrap, Google Fonts, production API/map hosts and mc-heads avatars; manifest preview/tile URLs and territory marker URLs can direct browser media requests to dynamic origins. Event page links are explicit user navigation. Worker egress includes Telegram, Minecraft skin providers and GitHub map publishing/readback. QA-5, QA-7 and the runtime plan now require local fixtures, exact-origin browser controls, URL validation and an independent Worker default-deny boundary. The audit remains source-level and does not prove runtime isolation.
+
 ## Baseline Capture Runbook
 
 Добавлен `docs/design-system/BASELINE_CAPTURE_RUNBOOK.md` — практическая процедура подготовки E3/E4/E5 baseline. В ней зафиксированы подтверждённые команды Node 22/Vite/Node test runner, точные шаги build/test/Worker dry-run, метаданные capture, viewport matrix, geometry measurement и ручной Telegram WebView/TalkBack QA.
