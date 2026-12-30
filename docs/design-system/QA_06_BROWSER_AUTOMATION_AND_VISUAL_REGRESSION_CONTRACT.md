@@ -563,3 +563,14 @@ It covers explicit key handlers, native-control semantics, Tab/Shift+Tab order, 
 E4 must record full keyboard traversal, computed names/roles/states, key activation parity and focus styles across themes. E5 must verify TalkBack traversal and external keyboard behavior in Telegram Android WebView.
 
 This is a bounded source audit, not a repository-wide keyboard certification. Preserve DOM order, focus order, layout, roles, permissions and existing interaction behavior; no keyboard shortcuts or new navigation surfaces are authorized.
+
+
+## 30. Contrast, color semantics and Android scaling
+
+See [ACCESSIBILITY_CONTRAST_COLOR_AND_ANDROID_SCALING_AUDIT.md](./ACCESSIBILITY_CONTRAST_COLOR_AND_ANDROID_SCALING_AUDIT.md) for source hashes, reproducible opaque-token contrast calculations, semantic color findings and E4/E5 test matrix.
+
+Current Vox token screening identifies candidate contrast concerns: white text on primary purple button (4.23:1), purple text/links on base surfaces (3.75–4.31:1), subtle text on surfaces (2.97–3.42:1), and muted text on elevated surface (4.41:1). Warning currently aliases success/mint. These values require rendered component sampling and compositing before defect confirmation.
+
+E4 must sample actual computed colors and alpha-composited backgrounds, test all text/status/control recipes, and verify 200%/400% zoom, 320 CSS-pixel reflow, overflow and reduced-motion behavior. E5 must test Android font size/display size, magnification, TalkBack and available high-contrast settings inside Telegram WebView.
+
+The viewport meta does not explicitly disable pinch zoom. CSS uses predominantly px typography and no explicit text-size-adjust/system font-scale bridge was found in the reviewed files; physical-device verification is required. No palette, typography, breakpoint, viewport, geometry or semantic-color change is authorized by this audit.
