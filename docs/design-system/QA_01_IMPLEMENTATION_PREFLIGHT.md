@@ -16,7 +16,7 @@ The endpoint boundary remains small: production API and map-assets origins are c
 
 - PR #284 is open, non-draft, clean against `main`; it is 34 commits ahead / 0 behind.
 - PR #284 workflow run [#52757594121](https://github.com/CounterBoard/Voxygen/actions/runs/52757594121) passed unit tests, frontend build, Worker syntax and Worker dry-run bundle.
-- PR #285 remains open Draft and cleanly stacked on PR #284; its documentation branch is 142 commits ahead / 0 behind at the latest repository check.
+- PR #285 remains open Draft and cleanly stacked on PR #284 with 0 commits behind its base.
 - PR #285's workflow is not triggered by the current workflow filter because its base is a feature branch rather than `main`; no independent workflow result is claimed.
 - Endpoint consumer inventory has been revalidated: 20 `API_BASE` modules and 3 `MAP_ASSETS_BASE` modules.
 - The production Wrangler config still binds production D1 and declares a one-minute cron. It must not be used for local QA.
