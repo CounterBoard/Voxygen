@@ -163,6 +163,23 @@ The handler-level audit in QA-3 §7.4.1 adds two important constraints:
 
 Browser egress blocking does not contain the Worker's `fetchImpl` call. The QA composition must inject a local map reader or omit the route, and the Worker-side outbound guard must reject all non-local origins, including redirect destinations.
 
+## 3.3 Administrative and financial side-effect containment
+
+QA-3 §7.4.2 identifies outbound and persistent effects beyond media:
+- managed-user administration can call Telegram `getChat` and Minecraft/Geyser skin providers, and its GET list performs ownership repair, directory synchronization and legacy-user purge;
+- award-pack creation calls Telegram `getStickerSet`;
+- resident invites, manager voting, territory approval and award grants send Telegram messages or edit callback markup;
+- treasury and customization purchase flows mutate balances/inventory/journals and send banker/manager notifications;
+- achievement recheck can grant city visuals and notify owners;
+- territory deletion attempts Telegram screenshot-message cleanup after a broad D1 cascade.
+
+Worker-side policy:
+- deny every non-local outbound origin by default, not just browser traffic;
+- provide deterministic fake Telegram and skin-provider adapters only for explicitly enabled synthetic tests;
+- capture attempted notifications in a local outbox and assert recipient, method, payload class and count; no real delivery;
+- omit managed-user maintenance, deletion, financial transfer, purchase, territory deletion and achievement-recheck routes from baseline capture allowlist;
+- never allow production GitHub, Telegram, Minecraft or any third-party origin from QA Worker, including redirects.
+
 ## 4. Local serving model
 
 Preferred model:
