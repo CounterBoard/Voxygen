@@ -453,3 +453,33 @@ Required follow-up before Gate 3 can pass:
 - repeat the scan after any build-tool, dependency, source or configuration change that can affect emitted resources.
 
 Do not add an artifact-upload step to the production validation workflow as part of this documentation-only audit. If artifact retention is later proposed, it requires its own narrowly scoped review and approval.
+## 3.13 Dynamic URL sinks and exact QA resource classes (30 December 2026)
+
+The following source-level trace was performed against the PR #285 source snapshot. It identifies where externally supplied fields become browser resource requests or navigation. This is not a runtime interception result.
+
+| Data/source | Browser sink | Current behavior confirmed in source | QA rule |
+|---|---|---|---|
+| Map manifest request | `fetch()` in `src/features/world-map/useWorldMap.js` | Requests `/world-map/manifest.json` from `MAP_ASSETS_BASE`; a 404 triggers legacy `API_BASE/api/map` HEAD/GET path. | Permit only the exact local map-fixture origin and manifest path. Legacy map fallback must be local fixture-backed or disabled. |
+| `source.previewUrl` / `manifest.previewUrl` | `new Image().src` in `useWorldMap.js` and map-upload completion path | Absolute HTTP(S) values are accepted as-is; relative values resolve against `MAP_ASSETS_BASE`. | Validate parsed URL scheme, exact local origin and allowed map preview path before image creation. Reject protocol-relative, credential-bearing, unexpected port and unknown-origin values. |
+| `source.tileUrlTemplate` | `<img src>` tiles in `src/features/world-map/VoxMap.jsx` | Replaces `{level}`, `{x}`, `{y}`; absolute HTTP(S) templates are accepted; relative paths resolve against `source.assetBase` / `MAP_ASSETS_BASE`. | Require a relative template rooted below the local map fixture prefix, or an exact local-origin URL with a strict path template. Validate every expanded URL before assigning it. |
+| Territory `marker_url` | `<img src={markerSrc}>` in `VoxMap.jsx` | API-provided marker URL is used directly; fallback is the existing app marker constant. | Synthetic fixture URL only; validate exact local fixture origin/path. Keep bundled/default marker local. |
+| Profile/manager `skin_url` | `AvatarHead` in `src/App.jsx` | The value is assigned directly to `<img src>`; source inventory records the production avatar provider `mc-heads.net`. | Replace with deterministic local avatar fixtures in QA composition. Deny all Minecraft/provider hosts from browser and Worker. |
+| Screenshot `shot.url` | CSS `background-image` in `ShotThumb` and `<img src>` in the lightbox in `src/App.jsx` | The API-provided URL is assigned to both sinks without a local allowlist in these components. | Use fixture-backed local screenshot URLs only. Validate before both CSS and DOM sinks; intercept CSS/image resource requests and redirects. |
+| Event `image_data` | Event-card and editor `<img src>` in `src/features/events/Events.jsx` | Stored image data is rendered directly; editor previews are local file-derived data URLs. | Permit only expected image data URLs from synthetic fixtures or local previews; reject HTTP(S), SVG/script-capable and malformed data payloads in the QA fixture validator. |
+| Event `page_url` | Telegram `WebApp.openLink()` or `window.open()` in `Events.jsx` | The click handler forwards the URL without validation. It is an explicit user navigation, not a passive baseline asset. | Do not activate during baseline capture. In separate navigation tests, validate allowed schemes/hosts and assert the exact destination; block unknown schemes and origins. |
+| Telegram sticker response | `<img src>` / `<video src>` in `src/features/territory-awards/TelegramSticker.jsx` | Browser requests the Worker endpoint `/api/telegram-sticker`; the production Worker may then call Telegram `getFile` and download bytes. | Browser URL must resolve to local Worker only; local Worker returns fixture bytes without Telegram fallback. Preserve image/webm/tgs decoding behavior with synthetic assets. |
+| Map publication | XHR POST to `API_BASE/api/map`, then manifest polling and preview image in `MapUploadPanel.jsx` | Upload uses XHR, Telegram init-data header, progress/timeout/abort; manifest polling resumes via localStorage. | Exclude from passive baseline. Synthetic upload adapter only; intercept XHR and fetch, use fake clock, local manifest/preview, and no GitHub credentials or publisher transport. |
+
+Source references (blob IDs): `useWorldMap.js` `b9f604787d65c9a5eb09b1d57dedaf8be6b081da`; `VoxMap.jsx` `08db2f14e23cefd0fcf57054376cf0da919f5eb8`; `App.jsx` `0417b1d465794cc9ec1b126957660513216919b1`; `Events.jsx` `7e2cb08b0e0bc20b55046e6c673b4d2ac8eeb6b1`; `TelegramSticker.jsx` `e4143e7388896ed5fbbc5b18cca9457db254accd`; `MapUploadPanel.jsx` `87a19be9758f7ee2e95be80449f6919d2bc39f77`.
+
+The map preview and tile code explicitly accepts absolute HTTP(S) URLs, and marker, avatar and screenshot values are assigned directly to media sinks. Event page navigation has no validation in its click helper. These are source-observed trust boundaries, not claims that current production data is malicious. Do not change production URL semantics within this audit. The future local harness must validate fixtures and intercept requests at browser and Worker boundaries.
+
+### Exact-origin QA allowlist shape
+
+The eventual allowlist must be built from the actual local runtime ports selected by QA-1/QA-2, not guessed here. It should contain only:
+- the exact local frontend origin;
+- the exact local Worker origin and explicitly enabled API routes;
+- the exact local map/media fixture origin and fixed fixture path prefixes;
+- bundled application assets and explicitly permitted local `data:` / `blob:` image-preview classes.
+
+No wildcard subdomains, suffix matching, arbitrary HTTP(S), implicit redirects or browser-to-production fallback. Navigation destinations are a separate policy from passive resource loading. Record each request's original URL, final URL, redirect chain, resource type, method and initiator.
