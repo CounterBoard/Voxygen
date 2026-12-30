@@ -606,3 +606,19 @@ The source check does not establish that every possible animation-data feature i
 A local attempt to check out PR #285 head `0f9f91adc0bfeb090cb9e098729ea7363622d0c1` was blocked before checkout: the available execution environment could not resolve `github.com`. Node `v22.16.0`, npm `10.9.2` and Git `2.47.3` are present, but no dependency install or Vite build was run. No repository files or branches were changed by the attempt.
 
 Classify this as **not executed / environment network unavailable**, not as a build failure. Generated output, dependency resolution and browser request evidence remain absent. Gate 3 remains BLOCKED until an approved network-enabled isolated runner builds the pinned commit, retains the complete output and captures runtime resource requests. Do not alter the production workflow or introduce an unpinned dependency lockfile as a workaround in this documentation-only stage.
+
+
+## 8.23 Browser storage isolation and persistence acceptance
+
+QA-5 §3.20 records the reviewed storage-backed state: financial-operation idempotency tokens in localStorage/sessionStorage with in-memory fallback; the map-publication resume marker in localStorage; and legacy event-draft key cleanup on Events mount. These keys can influence behavior across reloads without any network request.
+
+Acceptance requirements:
+- use isolated browser profiles or deterministic storage fixtures for each suite;
+- use synthetic Telegram IDs and account-generation values only;
+- capture storage snapshots before and after financial operation success, rejected/stale operation, retry and reload scenarios;
+- prove that operation token cleanup does not break idempotency and that a valid pending map publication marker resumes only in its dedicated synthetic map-publication test;
+- verify legacy event-draft cleanup without seeding or reading any real user data;
+- keep passive visual baselines free of pending map-publication state and financial-operation tokens;
+- do not indiscriminately clear storage in tests whose purpose is to verify persistence or resume behavior.
+
+This is source-level persistence inventory plus test requirements, not runtime proof. Gate 3/5 remains BLOCKED until deterministic browser runtime and generated-output evidence are available. Documentation only; no application or production storage behavior changed.
