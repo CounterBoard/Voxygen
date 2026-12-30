@@ -691,6 +691,12 @@ Blueprint содержит только проектную документац�
 **Итоговое правило:** сначала доказательство и спецификация, затем минимальное изменение, после него — функциональная и визуальная проверка. Если экран уже решает свою задачу и соответствует канону, его не нужно менять ради самого факта редизайна.
 
 
+## Administrative handler audit update (30 December 2026)
+
+QA-3 §7.4.2 now follows the inspected administrative, membership, finance and rewards routes into their service implementations. Confirmed high-risk cases include the mutating `GET /api/admin/users` maintenance path; Telegram and Minecraft provider calls in user management; Telegram sticker-set lookup for award packs; Telegram invite/voting/award notifications; financial journal and balance changes; customization purchase side effects; achievement grants; and territory deletion with broad D1 cleanup plus screenshot-media deletion attempts.
+
+QA-4, QA-5, QA-7 and the local runtime plan now require role-specific synthetic coverage, explicit outbox adapters, Worker-side egress denial, and exclusion of financial/destructive operations from baseline capture. The audit remains bounded to inspected handlers and exact source snapshots. No gate has passed and no runtime or UI implementation has begun.
+
 ## Baseline Capture Runbook
 
 Добавлен `docs/design-system/BASELINE_CAPTURE_RUNBOOK.md` — практическая процедура подготовки E3/E4/E5 baseline. В ней зафиксированы подтверждённые команды Node 22/Vite/Node test runner, точные шаги build/test/Worker dry-run, метаданные capture, viewport matrix, geometry measurement и ручной Telegram WebView/TalkBack QA.
