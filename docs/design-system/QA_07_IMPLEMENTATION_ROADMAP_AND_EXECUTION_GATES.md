@@ -109,7 +109,7 @@ Must prove:
 - Telegram sends, callback answers, uploads and notifications are recorded locally;
 - local media fixture lookup never calls Telegram, GitHub or external Minecraft/media providers;
 - scheduled handler and public webhook are excluded from QA runtime;
-- complete router dispatch inventory is present in QA-3 §7.5 for every method/path branch in the audited router blob; each entry has a conservative QA policy (local read, synthetic-only local write, adapter/exclude, or deny-by-default);
+- complete router dispatch inventory is present in QA-3 §7.3 for every method/path branch in the audited router blob; each entry has a conservative QA policy (local read, synthetic-only local write, adapter/exclude, or deny-by-default);
 - all role-sensitive routes map to the synthetic actor and relationship matrix in QA-4; all media routes map to QA-5 fixture/egress policy;
 - QA router is a narrow explicit allowlist, not the production router with deny conditions layered on top;
 - no route is assumed read-only solely because its HTTP method is GET; QA policy and tests reflect actual D1 and outbound effects;
