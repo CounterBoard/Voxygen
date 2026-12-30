@@ -158,6 +158,11 @@ A focused source sweep was performed against the current `main` code snapshot (t
 | `src/features/territory-awards/TelegramSticker.jsx` | `e4143e7388896ed5fbbc5b18cca9457db254accd` |
 | `src/App.jsx` | `f92deec09c14ed274e9ee5a40a0e9fe1151bc32d` |
 
+| Telegram WebApp bootstrap | `index.html` — remote `https://telegram.org/js/telegram-web-app.js` script | Browser runtime dependency, separate from Bot API; provide a deterministic local test shim only where appropriate, and retain real Telegram WebView validation for E5. |
+| Frontend API consumers | `src/App.jsx`, `src/features/**` — direct `fetch` calls to `API_BASE` for profile, territory, comments/ratings, recruitment, management, settings, events, treasury, customization, awards and diagnostics | All API consumers converge on the QA-1 origin resolver; verify every call is same-origin/local in QA and reject any hard-coded production origin. |
+| Frontend map upload | `src/features/world-map/MapUploadPanel.jsx` — reads `MAP_ASSETS_BASE/world-map/manifest.json` | Must resolve to local map fixture server; admin publish action remains excluded from QA. |
+| Frontend image/media | `src/features/territory-awards/TelegramSticker.jsx` — fetches sticker source; territory screenshots load via `API_BASE` | Validate response redirects, final URL and bytes; only fixture-backed local media may be loaded in QA. |
+
 ### 7.3 Remaining trace work
 
 The sweep confirms that Telegram is not the only outbound boundary. Before implementation, finish a repository-wide search across all production source, styles, HTML, configuration and build assets for:
