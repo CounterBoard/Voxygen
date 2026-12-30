@@ -11,6 +11,8 @@ Visual Regression Baseline требует E3 runtime screenshots, E4 DOM measure
 
 Этот документ не разрешает менять source, config, API, database, Worker, roles, permissions, production data или UI. Все технические изменения ниже — предложения для отдельного согласования.
 
+**QA-1 frontend contract:** [QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md](./QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md) уточняет безопасный выбор production/local endpoint profiles, allowlist, fail-closed проверки и build/test matrix. Документ является предложением; runtime isolation не реализована.
+
 ## 2. Подтверждённое исходное состояние
 
 | Область | Факт из репозитория | Последствие |
