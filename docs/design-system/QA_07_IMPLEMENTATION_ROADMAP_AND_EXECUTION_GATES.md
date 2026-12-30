@@ -505,3 +505,18 @@ The current validation workflow source (`.github/workflows/validate.yml`, blob `
 **Gate 3 remains BLOCKED** until a pinned-commit build is produced in an isolated environment, its complete generated output is retained for review, and all emitted/runtime resource destinations are scanned against the local-only allowlist. Include HTML bootstrap, JS/CSS chunks, fonts, images, media, dynamic URL construction, source maps if emitted, redirect chains and runtime-loaded resources. Record dependency installation/build network separately from runtime egress. Do not modify the production validation workflow or add artifact publishing as part of this documentation-only audit.
 
 This finding is complementary to QA-5 §3.12. It does not change the existing production build, dependencies, endpoint configuration or deployment behavior.
+## 8.16 Dynamic media and navigation sink verification
+
+QA-5 §3.13 records a source-level trace of the dynamic browser URL sinks. The relevant boundaries are: map manifest/preview/tile URLs; territory `marker_url`; profile/manager `skin_url`; screenshot `shot.url` used by CSS background and lightbox image; event `image_data`; event `page_url` passed to Telegram `openLink` / `window.open`; Worker-backed Telegram sticker image/video responses; and the map-upload XHR plus manifest polling lifecycle.
+
+Acceptance requirements:
+- validate every dynamic media URL before it reaches CSS, `<img>`, `<video>` or image preloading; enforce scheme, exact origin, path, port and absence of credentials;
+- require local fixture-backed map preview/tile, marker, avatar, screenshot and sticker resources; no arbitrary HTTP(S) or protocol-relative values;
+- allow event cover data only through the defined synthetic image-data fixture class; keep local file previews as local `data:` / `blob:` resources;
+- keep event page navigation out of passive baseline capture; test user-triggered navigation separately with explicit scheme/host policy;
+- intercept CSS, image, video, fetch and XMLHttpRequest requests, including redirects and final response URLs;
+- ensure Worker-backed sticker and screenshot routes use local fixtures and cannot fall back to Telegram or another provider;
+- ensure map upload/publication is absent from baseline and synthetic-only in opt-in tests, with fake clock and no GitHub credentials;
+- report source-level inventory, generated-output scan and runtime interception evidence as separate evidence classes.
+
+**Gate 3 remains BLOCKED** until these checks pass in the isolated runtime. The source audit alone does not demonstrate that browser or Worker egress is contained. This is documentation-only; no production URL validation or navigation behavior is changed here.
