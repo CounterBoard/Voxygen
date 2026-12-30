@@ -9,6 +9,8 @@ The repository is not currently ready for browser-based visual regression. The r
 
 This document turns the existing readiness and security audits into an implementation sequence. It does not authorize implementation.
 
+**QA-2 Local Worker & D1 Bootstrap Contract:** [QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md](./QA_02_LOCAL_WORKER_AND_D1_BOOTSTRAP_CONTRACT.md) specifies the isolated Wrangler target, fetch-only QA entrypoint, no-cron rule, disposable D1 lifecycle, current initializer sequence, schema verifier, reset/seed boundaries and fail-closed acceptance tests. It is documentation only; no runtime was implemented.
+
 **QA-1 Frontend Endpoint Configuration Contract:** [QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md](./QA_01_FRONTEND_ENDPOINT_CONFIGURATION_CONTRACT.md) defines explicit production/local profiles, exact endpoint validation, fail-closed behavior, build safeguards and the required test matrix. It is a proposed contract; no runtime configuration was implemented.
 
 ### Recommended topology
