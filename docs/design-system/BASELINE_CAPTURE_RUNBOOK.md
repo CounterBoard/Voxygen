@@ -146,3 +146,7 @@ notes: <limitations>
 ## 13. Bootstrap and route side-effect prerequisite
 
 Before any E3 capture, follow [FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md](./FIXTURE_BOOTSTRAP_AND_SIDE_EFFECT_BOUNDARIES.md). The events feed and treasury read route can mutate local D1, while screenshot and award media can reach Telegram APIs. A route is not safe merely because its HTTP method is GET. The capture runtime must use disposable local D1, frozen time, local media fixtures and a default-deny network policy.
+
+## 14. Auth and scheduler prerequisite
+
+The Worker uses signed Telegram init data and the production composition binds direct Telegram API helpers. The Wrangler configuration also contains a one-minute cron. Before browser capture, follow [AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md](./AUTH_TELEGRAM_SCHEDULER_ISOLATION_CONTRACT.md): synthetic init data must use a local-only fake token, no client role override is allowed, Telegram egress must be blocked/stubbed, and scheduled execution must be disabled.
