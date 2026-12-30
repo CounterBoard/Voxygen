@@ -497,3 +497,12 @@ Do not alter the screen structure, order, placement, roles, permissions, financi
 The cross-screen source findings from §§21–22 are consolidated in [ACCESSIBILITY_FINDINGS_AND_PRIORITY_REGISTER.md](./ACCESSIBILITY_FINDINGS_AND_PRIORITY_REGISTER.md). The register separates provisional P1/P2 source risks from confirmed runtime defects, defines the P0 evidence threshold, lists the required E4/E5 closure evidence and records positive semantic patterns to preserve.
 
 No P0 issue is confirmed by source review alone. E3/E4 and E5 remain pending. This register authorizes no application changes and preserves screen structure, element order, placement, visible geometry, modes, roles, permissions and behavior.
+
+
+## 24. Navigation, state transitions and return-path accessibility
+
+The source-level transition audit is recorded in [ACCESSIBILITY_STATE_TRANSITION_AND_RETURN_PATH_AUDIT.md](./ACCESSIBILITY_STATE_TRANSITION_AND_RETURN_PATH_AUDIT.md). It covers root navigation remounts, territory drill-in/back, Events → territory → Events, modal entry/exit, async submission and mutation outcomes, and visibility-driven refresh/list replacement.
+
+E4/E5 must record focus before/after each transition, TalkBack announcement, scroll offset, expanded state, role fixture and retry path. Source facts (including Add Territory closing before POST and the Events return flag) are distinguished from runtime behavior that remains unverified. No new history stack, focus restoration, focus trap, dialog semantics, Escape behavior or scroll restoration is implied.
+
+Runtime transition testing remains pending. Documentation only; no application behavior changed.
