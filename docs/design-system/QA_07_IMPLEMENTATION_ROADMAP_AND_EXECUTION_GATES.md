@@ -949,11 +949,11 @@ See [ACCESSIBILITY_BALANCE_DISPLAY_AND_CROSS_SCREEN_REFRESH_AUDIT.md](./ACCESSIB
 
 Before E3/E4 can pass:
 - render multiple treasury cards for one user; after a deposit in one, prove every visible card shows the same personal balance and only the selected treasury changes;
-- simulate first-load \`GET /api/treasury\` failure and verify the UI does not show unknown balances as confirmed zero;
+- simulate first-load `GET /api/treasury` failure and verify the UI does not show unknown balances as confirmed zero;
 - simulate failure of the donation modal's initial lite balance read; verify visible error/retry feedback and preserve server-side validation;
 - let a visual purchase POST commit, then fail the follow-up full catalog GET; verify the committed purchase is distinguishable from the refresh failure and stale balance is not represented as current;
 - delay full and lite customization responses across account-scope switches and prove stale responses cannot overwrite the active scope;
-- verify actual \`voxygen:currency-changed\` producers, subscribers and conditional screen lifecycle; do not assume it is a global balance store;
+- verify actual `voxygen:currency-changed` producers, subscribers and conditional screen lifecycle; do not assume it is a global balance store;
 - compare displayed personal/treasury values with synthetic D1 and exact response payloads.
 
 E5 repeats the journeys in Telegram Android WebView with TalkBack, network interruption, background/foreground and relaunch. Keep the existing screen order, geometry, controls, financial operation IDs, account-scope semantics and server-side validation unchanged.
