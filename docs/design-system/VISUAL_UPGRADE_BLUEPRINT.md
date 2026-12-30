@@ -9,6 +9,7 @@
 **Реестр предоставленных экранов:** [SCREENSHOT_EVIDENCE_AUDIT_2026-12-29.md](./SCREENSHOT_EVIDENCE_AUDIT_2026-12-29.md).  
 **Core Screen 02:** [CORE_SCREEN_02_TERRITORY_PAGE.md](./CORE_SCREEN_02_TERRITORY_PAGE.md), [CORE_SCREEN_02_LAYOUT_PROPOSAL.md](./CORE_SCREEN_02_LAYOUT_PROPOSAL.md) и [CORE_SCREEN_02_VISUAL_SPEC.md](./CORE_SCREEN_02_VISUAL_SPEC.md) и [CORE_SCREEN_02_COMPONENT_RECIPES.md](./CORE_SCREEN_02_COMPONENT_RECIPES.md) — детальная визуальная спецификация поверх утверждённой компоновки.
 **Core Screen 03:** [CORE_SCREEN_03_PROFILE.md](./CORE_SCREEN_03_PROFILE.md) и [CORE_SCREEN_03_PROFILE_ADMIN_AUDIT.md](./CORE_SCREEN_03_PROFILE_ADMIN_AUDIT.md) и [CORE_SCREEN_03_VISUAL_SPEC.md](./CORE_SCREEN_03_VISUAL_SPEC.md) — аудит профиля и визуальная спецификация без изменения компоновки.
+**Core Screen 04:** [CORE_SCREEN_04_VISUAL_INVENTORY.md](./CORE_SCREEN_04_VISUAL_INVENTORY.md) — source audit Visual / инвентаря визуала.
 
 > **Главный принцип:** улучшать интерфейс Voxygen доказательными, проверяемыми шагами. Сохранять работающие сценарии и визуальную идентичность. Не унифицировать специализированные экраны только ради внешнего единообразия.
 
