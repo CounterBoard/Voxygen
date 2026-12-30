@@ -669,6 +669,9 @@ PR #284 ещё не слит в `main`; решение о его merge оста�
 
 Blueprint содержит только проектную документацию. Он не меняет интерфейс, API, БД, Worker, права, финансовые сценарии или production-данные.
 
+
+**QA route audit update (30 December 2026):** QA-3 §7.3 now enumerates all 85 dispatch-condition branches in the audited router snapshot and assigns a conservative QA policy to each. This is a complete dispatch inventory for that exact router blob, not a completed handler-internals audit or a passed isolation gate. Repository-wide outbound-origin tracing, local composition, disposable D1 proof, adapter implementation and egress enforcement remain pending. No UI or runtime implementation has begun.
+
 ## 16. Критерий успеха всего Visual Upgrade
 
 Работа завершена не тогда, когда все экраны выглядят одинаково, а когда:
