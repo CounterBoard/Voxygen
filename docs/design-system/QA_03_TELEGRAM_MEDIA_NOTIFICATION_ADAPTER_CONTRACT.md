@@ -744,6 +744,31 @@ Required future tests (separate QA-only scope):
 
 These are coverage gaps, not permission to change production behavior or rewrite existing tests to fit a proposed QA runtime.
 
+### 7.10 Worker outbound transport and composition wiring audit
+
+A focused source trace of the production Worker composition and the four outbound service families found these concrete wiring properties:
+
+| Boundary | Production implementation | Composition/test implication |
+|---|---|---|
+| Telegram Bot API JSON, multipart and file download | `bot/src/telegram/api.js` calls global `fetch` directly in `telegram`, `telegramMultipart` and `telegramFile`. | Production Worker imports and binds these functions at module scope. Service factories receive function dependencies, so a separate QA composition can bind local semantic fakes, but it must not import/re-export the production Worker. |
+| Minecraft skin/profile providers | `bot/src/features/users/skin-service.js` calls global `fetch` directly across GeyserMC, PlayerDB, Ashcon, MCProfiles, Minecraft Services, Mojang and Session Server lookup paths. | Production Worker passes `syncGeyserSkinForUser` into profile-related service factories. QA composition should supply a local deterministic skin adapter and avoid importing the production skin service. |
+| GitHub map publication | `bot/src/features/world-map/publish-service.js` calls global `fetch` directly for release lookup, asset upload, workflow dispatch and old-asset deletion. Its factory currently accepts no fetch/transport dependency. | `POST /api/map` must be excluded from QA router and replaced by a synthetic local upload/publication adapter. If future QA needs to exercise the production publisher's orchestration, add a separately reviewed explicit transport seam; do not rely on browser interception or a thin Worker wrapper. |
+| Published map read proxy | `createWorldMapReadService` accepts `fetchImpl = fetch` and follows redirects from the URL stored in D1. Production Worker constructs it without passing `fetchImpl`, so production uses global `fetch`. | The factory has an injection seam for isolated unit tests, but production composition does not bind an explicit transport. QA baseline should use a local fixture reader, not this production route. If the factory is reused in a dedicated QA scenario, inject a local-only fetch and independently account for its legacy-key cleanup D1 write. |
+
+The focused source trace confirms that replacing only the three Telegram functions is not enough to contain every Worker egress path. Production global-fetch callers and their composition must be handled individually. A wrapper around the exported production Worker's `fetch` handler cannot replace module-scope imports or free-function global fetch calls.
+
+Existing test evidence:
+- `tests/telegram-api.test.js`, `tests/user-skin-service.test.js` and `tests/world-map-publish-service.test.js` temporarily replace `globalThis.fetch` to assert request contracts and restore it after each test.
+- `tests/world-map-read-service.test.js` passes a custom `fetchImpl` into the service factory and explicitly asserts `redirect: "follow"`; this proves the unit seam and current production behavior, not a QA allowlist or redirect boundary.
+- These tests are not Worker-wide egress enforcement. A fake global fetch in a unit test does not prove that the local runtime/container blocks every network path.
+
+Required QA composition rules:
+1. Bind Telegram semantic fakes directly into service factories; never import the production Worker entrypoint.
+2. Supply a deterministic local skin adapter to the relevant service factories; do not load provider lookup code in the QA composition.
+3. Deny or replace `POST /api/map`; do not import the production publisher into the baseline QA router.
+4. Serve map manifest, preview and tiles through local fixture handlers. Do not fetch a D1-stored public URL or follow redirects in the baseline runtime.
+5. Keep an independent process/container egress deny boundary even when adapters are injected; fail on every attempted public request.
+
 ## 14. Current status
 
 - external-call inventory: **targeted runtime source sweep completed** across frontend source, HTML/CSS, all 71 tracked bot/src JavaScript/TypeScript files for asynchronous patterns, and the principal Worker/service modules; fixed origins, provider families, dynamic URL sinks and the async lifecycle findings are recorded in §7.6 and §7.4.7. A repository-wide audit of all 453 tracked files, generated bundles, transitive dependencies and live browser/Worker traces remains outstanding;
