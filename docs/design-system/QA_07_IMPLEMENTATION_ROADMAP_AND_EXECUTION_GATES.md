@@ -537,3 +537,20 @@ Before Gate 5 can pass, the isolated QA implementation must demonstrate:
 - browser network logs and Worker egress logs are both captured; browser interception alone is not accepted as Worker isolation proof.
 
 **Stop condition:** any attempt to fetch an unapproved destination, any redirect escape, or any production map URL read from D1 blocks the gate. These are QA-harness requirements; do not change production map URL handling or weaken existing production tests as part of this documentation work.
+
+
+## 8.18 Profile, screenshot, event and sticker resource acceptance
+
+QA-5 §3.15 classifies dynamic media and navigation by their actual construction and transport. Gate 5 must verify each class independently:
+
+1. Profile skin: valid texture IDs map to the fixed production avatar host in source, but QA uses local fixture avatars and a fake skin-provider adapter. No Worker or browser request may reach public skin providers or mc-heads.net.
+2. Screenshot: generated same-origin `/api/screenshots/{id}` URLs resolve to local fixture bytes. Test CSS background and lightbox image sinks. Cache miss must fail locally without invoking Telegram.
+3. Event cover: preserve the narrow PNG/JPEG/WebP base64 data-URL contract and size cap. Add negative API fixtures for wrong prefix, malformed payload and over-limit value; keep data URLs outside the remote-origin allowlist.
+4. Event `page_url`: test as navigation, not passive resource loading. Capture destination and initiator; do not fetch it during baseline. Do not introduce production URL rewriting or a new production domain policy as part of this QA documentation.
+5. Telegram sticker: serve local image, WebM and TGS fixtures through the local API route. Test fallback thumbnail, malformed animation and failure handling. The QA Worker must not have Telegram credentials or call Telegram.
+6. Telegram file helper: preserve existing path-validation contract in production tests; QA must inject a local semantic fake and prove that no Bot API/file request is attempted.
+7. Dynamic-import output: inspect the emitted `lottie-web` chunks and browser runtime requests as part of generated-output and egress evidence; source inspection alone is insufficient.
+
+**Gate 5 evidence:** per-class fixture matrix, browser request log with resource type and initiator, Worker adapter-call log, navigation log separate from passive requests, and negative-test output proving no unapproved external request attempt.
+
+**Stop condition:** any Telegram/provider call from QA Worker, any browser media request to a production/third-party host, event page navigation unexpectedly triggered during passive baseline, or unapproved redirect blocks the gate. These are isolated QA requirements only; production behavior and existing production contracts remain unchanged.
