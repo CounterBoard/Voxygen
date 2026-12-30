@@ -520,3 +520,20 @@ Acceptance requirements:
 - report source-level inventory, generated-output scan and runtime interception evidence as separate evidence classes.
 
 **Gate 3 remains BLOCKED** until these checks pass in the isolated runtime. The source audit alone does not demonstrate that browser or Worker egress is contained. This is documentation-only; no production URL validation or navigation behavior is changed here.
+
+
+## 8.17 Map URL trust-chain acceptance
+
+QA-5 §3.14 separates the map URL trust chain into manifest origin, preview URL, expanded tile URLs, territory marker URLs and Worker-side legacy proxy destinations. Treat these as independent sinks; validating the manifest host alone is not sufficient.
+
+Before Gate 5 can pass, the isolated QA implementation must demonstrate:
+
+- local manifest served from the exact fixture origin and path, with schema/content-type/fixture checks;
+- preview and tile URL parsing before assignment to browser image sinks, including absolute URL, protocol-relative, credentials, alternate-port and path-traversal negative cases;
+- validation of each expanded tile URL and each API-provided `marker_url` at the final sink;
+- no use of the production map reader or production D1-stored URL in the QA Worker;
+- if a local proxy is introduced, initial destination and every redirect hop/final URL are constrained to the exact local allowlist;
+- a same-origin manifest containing an external URL is rejected;
+- browser network logs and Worker egress logs are both captured; browser interception alone is not accepted as Worker isolation proof.
+
+**Stop condition:** any attempt to fetch an unapproved destination, any redirect escape, or any production map URL read from D1 blocks the gate. These are QA-harness requirements; do not change production map URL handling or weaken existing production tests as part of this documentation work.
