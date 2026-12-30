@@ -106,7 +106,7 @@ A thin wrapper around the production HTTP handler is **not an acceptable isolate
 
 A test must inspect the QA entrypoint/config and verify that the scheduled handler is absent, rather than relying only on a developer remembering not to run cron.
 
-## 4.1 Handler-level initialization and request mutation findings
+## 4.4 Handler-level initialization and request mutation findings
 
 QA-3 §7.4.1 records the current handler audit for Core Screens 01–05. Bootstrap must account for these exact behaviors:
 
@@ -122,7 +122,7 @@ Therefore, the QA bootstrap sequence is mandatory: create disposable D1 → run 
 
 The initializer cache is keyed by the `env` object in WeakMaps. Tests that need a fresh initialization lifecycle must use a genuinely fresh disposable DB and a deliberate env object; do not assume wrapping the same DB binding creates isolation. After bootstrap, unexpected DDL/DML on designated read-only route tests must fail.
 
-## 4.2 Legacy map cleanup during bootstrap
+## 4.5 Legacy map cleanup during bootstrap
 
 The current `GET/HEAD /api/map` handler calls `cleanupLegacyMapStorage`, which deletes obsolete keys from `app_settings`, then retrieves the published asset through an upstream fetch that follows redirects. This is not a read-only route.
 
