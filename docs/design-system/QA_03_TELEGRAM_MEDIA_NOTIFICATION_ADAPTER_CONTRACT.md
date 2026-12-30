@@ -566,6 +566,26 @@ Images from `image_data` and browser-local file previews use data URLs / FileRea
 
 Therefore QA needs two independent controls: (1) exact-origin browser request/navigation interception plus local Telegram shim and local assets, and (2) Worker-level default-deny egress at the actual outbound fetch composition boundary. Missing adapters must fail closed; never fall back to production services.
 
+### 7.7 Existing automated tests: coverage and isolation gaps
+
+A targeted review of the current test suite confirms useful unit-level transport and provider behavior tests, but these tests do not establish a safe local QA network boundary.
+
+| Test | What it currently proves | What it does not prove |
+|---|---|---|
+| `tests/telegram-api.test.js` | Telegram JSON, multipart and file helpers preserve request shape, require a token, use abort timeouts and reject unsafe file paths. | It stubs global `fetch` and asserts real Telegram host URLs; it does not prove Worker-wide egress denial or local outbox isolation. |
+| `tests/user-skin-service.test.js` | Provider fallback order, response validation, cached skin behavior and persistence. | It replaces global `fetch` in individual tests; it does not prove that unapproved hosts are blocked at the Worker boundary. |
+| `tests/world-map-read-service.test.js` | Map cache, response headers, GET/HEAD behavior and URL refresh. | It explicitly asserts `redirect: "follow"` and accepts `https://assets.test/...` values from D1. This is a production behavior contract, not a QA-safe origin policy. |
+| `tests/frontend-static-assets.test.js` | Existing CSS and font-loading source contract. | It explicitly requires Google Fonts URLs; no test currently asserts a local font fixture or browser egress denylist. |
+| `tests/app-shell-assets.test.js` | CSS entry order, bundled gem icon and static shell assets. | No CSP or external-origin boundary assertion. |
+| `tests/world-map-ui.test.js`, `tests/world-map-loader.test.js` | Existing map UI/loader contracts. | They do not prove exact-origin validation for manifest preview/tile URLs or marker image URLs. |
+| `tests/screenshot-media-service.test.js` | Screenshot media service behavior. | Does not by itself prove Worker-wide Telegram denial or local-only browser delivery. |
+
+The tests use isolated fetch stubs to verify feature behavior. They must not be interpreted as runtime egress controls. Several tests intentionally preserve current production behavior that QA must safely replace behind explicit local adapters; do not rewrite these production behavior tests merely to make the future QA harness pass.
+
+The root `package.json` has no browser automation, request interception, CSP validation or network mocking dependency. The current CI workflow runs Node tests and frontend build; it does not provide browser-level network containment evidence. QA-6 remains a future contract, not an installed runner.
+
+Implementation consequence: add separate QA-boundary tests that fail on every unapproved browser and Worker destination, test redirect rejection, validate dynamic URL sinks, and assert no production origin is present in the local QA bundle/runtime. Preserve current production unit tests and API semantics.
+
 ## 14. Current status
 
 - external-call inventory: **targeted runtime source sweep completed** across frontend source, HTML/CSS and the principal Worker/service modules; fixed origins, provider families and dynamic URL sinks are recorded in §7.6. A repository-wide audit of all 453 tracked files, generated bundles, transitive dependencies and live browser/Worker traces remains outstanding;
