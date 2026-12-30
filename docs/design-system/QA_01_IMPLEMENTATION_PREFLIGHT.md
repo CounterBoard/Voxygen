@@ -8,7 +8,7 @@
 
 > This document records the source snapshot and the conditions required before the QA-1 implementation PR. It does not change application code or approve a rebase, merge, PR retargeting, or production configuration change.
 
-> Historical evidence sections are retained below. The latest branch/CI state and reconciliation outcome are recorded in §12; use §12 as the current snapshot.
+ > Historical evidence sections are retained below. The current branch/source outcome is in §§1, 7, 10 and 13; the original failed run and three-way merge evidence remain in §§8, 9 and 11.
 
 ## 1. Executive result
 
@@ -348,3 +348,44 @@ No endpoint call sites, request methods, headers, payloads, response handling or
 - No QA runtime, endpoint override, dependency, Worker config, D1 resource, workflow or application code was changed by this revalidation.
 
 **Result:** branch/source reconciliation is complete; full Stage 0 implementation readiness and QA-1 authorization remain blocked.
+
+## 14. QA-1 touched-file, threat and rollback preflight
+
+This is a documentation-only implementation boundary. It does not authorize the QA-1 code PR.
+
+### 14.1 Expected touched-file set
+
+| File | Expected change | Guard |
+|---|---|---|
+| `src/config/api.js` | Connect existing exports to a pure, validated profile resolver while retaining exact production defaults | No consumer call sites, route paths or request contracts change |
+| `src/config/resolve-api-config.js` (new, if needed) | Pure resolver for exact production/local origin pairs | No browser globals, storage, network or secret access |
+| `tests/api-config.test.js` (new) | Positive/negative resolver matrix | Tests must cover actual resolver behavior and build-artifact checks |
+| `package.json` | Only if a dedicated QA script is required | No new package manager; no browser dependency in QA-1 |
+| `vite.config.js` | Only if explicit mode enforcement cannot be done safely in the resolver/build configuration | Any change requires a documented necessity and production-build proof |
+
+Do not edit the 20 API consumers or 3 map-asset consumers inventoried in §13.1. Do not edit Worker, Wrangler, D1, auth, role, Telegram, media, map or UI files in QA-1.
+
+### 14.2 Threat model
+
+| Threat | Required control | Stop condition |
+|---|---|---|
+| Local UI accidentally calls production Worker/map assets | Exact approved local endpoint pair; browser egress deny; request-origin manifest | Any production origin observed |
+| Mixed local API and production map (or reverse) | Validate both origins together as one profile | Any mixed pair accepted |
+| Production bundle contains QA marker/local endpoint | Independent production-build guard and inspection of generated output | QA marker or local origin found |
+| Local service outage falls back to production | Fail closed; preserve original request error | Any retry to production |
+| User activates QA through URL, header, storage or UI | Build-time explicit profile only; no client-controlled selectors | Any runtime/user-controlled selector |
+| Secret placed in public Vite variable | Allow only non-secret origins; keep BOT_TOKEN/D1 credentials server-side | Any secret in VITE_* input or bundle |
+| Frontend isolation masks Worker-side egress/production D1 | Separate QA-2/QA-3/QA-5 gates and server-side network deny | Any local command uses production D1, cron or Telegram |
+
+### 14.3 Rollback plan
+
+1. Stop the local QA frontend/Worker processes immediately if any production origin, unexpected external egress or non-disposable D1 target is observed.
+2. Revert the complete QA-1 implementation PR; do not patch around a failed guard by adding production fallback.
+3. Confirm `src/config/api.js` again exports the exact production defaults recorded in §13 and that no QA marker remains in the generated production bundle.
+4. Discard only the disposable local QA D1 state created for the failed run. Never reset, migrate or clean production/shared D1 as rollback.
+5. Re-run the existing test suite and production build; record results without changing UI geometry, endpoint consumers or tests merely to obtain a pass.
+6. Resume only after the boundary failure has a root cause, a negative regression test and a reviewed retry plan.
+
+### 14.4 Readiness decision
+
+The touched-file boundary, threat classes and rollback steps are now documented. They still require implementation-time review against the final QA-2/QA-5 local ports and command path. Full Gate 0 remains blocked until that local-only path and disposable-D1 proof exist. QA-1 implementation still requires separate explicit approval.
