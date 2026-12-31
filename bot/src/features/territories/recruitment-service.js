@@ -2,7 +2,6 @@ export function createTerritoryRecruitmentService({
   requireUser,
   ensureRecruitmentTable,
   isTerritoryManager,
-  getTerritoryManagerRows,
   normalizeUsername,
   json,
 }) {
@@ -54,19 +53,43 @@ export function createTerritoryRecruitmentService({
       return json({ ok: false, error: "Только основатель/мэр может редактировать объявление" }, 403);
     }
 
+    // Resolve the contact from the same eligibility rules enforced again by the
+    // atomic INSERT below. A manager with a username but an unverified/missing
+    // Minecraft profile must not cause the entire recruitment save to fail.
+    const eligibleContactsResult = await env.DB.prepare(`
+      SELECT contact.telegram_id,contact.telegram_username
+      FROM territories t
+      JOIN users contact ON (
+        contact.telegram_id=t.owner_telegram_id OR EXISTS (
+          SELECT 1 FROM territory_managers tm
+          WHERE tm.territory_id=t.id AND tm.telegram_id=contact.telegram_id
+        )
+      )
+      WHERE t.id=? AND t.status='approved'
+        AND contact.status='verified'
+        AND trim(COALESCE(contact.mc_nickname,''))<>''
+        AND trim(COALESCE(contact.telegram_username,''))<>''
+        AND NOT EXISTS(
+          SELECT 1 FROM account_deletion_locks
+          WHERE telegram_id=contact.telegram_id
+        )
+      ORDER BY
+        CASE WHEN contact.telegram_id=t.owner_telegram_id THEN 0 ELSE 1 END,
+        (SELECT MIN(tm.granted_at) FROM territory_managers tm
+         WHERE tm.territory_id=t.id AND tm.telegram_id=contact.telegram_id) ASC,
+        contact.telegram_id ASC
+    `).bind(territoryId).all();
+    const eligibleContacts = eligibleContactsResult.results || [];
     const requestedUsername = normalizeUsername(body?.recruitmentUsername) || "";
-    const managers = await getTerritoryManagerRows(env, territoryId);
-    let contactUsername = "";
-    if (requestedUsername) {
-      const wanted = requestedUsername.replace(/^@/, "").toLowerCase();
-      const manager = managers.find(row =>
-        String(row.telegram_username || "").replace(/^@/, "").toLowerCase() === wanted
-      );
-      contactUsername = manager?.telegram_username ? normalizeUsername(manager.telegram_username) : "";
-    }
-    if (!contactUsername) {
-      contactUsername = normalizeUsername(managers.find(row => row.telegram_username)?.telegram_username) || "";
-    }
+    const wanted = requestedUsername.replace(/^@/, "").toLowerCase();
+    const requestedContact = wanted
+      ? eligibleContacts.find(row =>
+          normalizeUsername(row.telegram_username).toLowerCase() === wanted
+        )
+      : null;
+    const contactUsername = normalizeUsername(
+      (requestedContact || eligibleContacts[0])?.telegram_username
+    ) || "";
 
     const saved=await env.DB.prepare(`
       INSERT INTO recruitment(territory_id,description,enabled,updated_at,contact_username)

@@ -500,7 +500,6 @@ const {
   requireUser,
   ensureRecruitmentTable,
   isTerritoryManager,
-  getTerritoryManagerRows,
   normalizeUsername,
   json,
 });
