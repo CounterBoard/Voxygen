@@ -95,7 +95,7 @@ PR #285 остаётся stacked documentation PR: его base — `docs/voxygen
 Снимок GitHub на момент сверки:
 
 - PR #286–#297: открыты, не Draft, base `main`; GitHub сообщает `mergeable=true` для каждого.
-- PR #284: открыт, не Draft, не слит; GitHub в текущем снимке сообщает `mergeable=false`. Причину по одному этому флагу не классифицируем — перед его слиянием нужно отдельно проверить актуальное состояние конфликтов/mergeability.
+- PR #284: открыт, не Draft, не слит; финальная повторная проверка GitHub сообщает `mergeable=true` (первый запрос в ходе сверки временно вернул `false`, повторный актуальный снимок подтвердил `true`).
 - PR #285: открыт, Draft, base `docs/voxygen-visual-canon`; GitHub сообщает `mergeable=true`. Зависимость от PR #284 сохранена.
 - PR #285 содержит 65 изменённых файлов, все в `docs/`; application/runtime code в нём не добавлялся.
 
