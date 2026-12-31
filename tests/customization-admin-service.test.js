@@ -11,7 +11,7 @@ function createHarness({
   governmentTerritories = [{ id: "gov-1" }],
   approvedTerritories = [{ id: "city-1" }],
 } = {}) {
-  const calls = { sql: [], batches: [], ensured: 0, auth: 0, cleanup: 0, achievements: [], reconciled: [], ids: 0 };
+  const calls = { sql: [], batches: [], ensured: 0, auth: 0, cleanup: 0, achievements: [], reconciled: [], ids: 0, uploads: [] };
   const DB = {
     prepare(sql) {
       const statement = {
@@ -48,6 +48,7 @@ function createHarness({
     },
     async batch(statements) {
       calls.batches.push(statements);
+      for (const statement of statements) calls.sql.push({ method: "batch", sql: statement.sql, values: statement.values });
       return statements.map(() => ({ meta: { changes: 1 } }));
     },
   };
@@ -70,6 +71,10 @@ function createHarness({
     cleanupCustomizationCategories: async () => { calls.cleanup += 1; },
     evaluateAchievementsForTerritory: async (_env, territoryId) => { calls.achievements.push(String(territoryId)); },
     reconcileTerritoryVisualEquipment: async (_env, territoryId) => { calls.reconciled.push(String(territoryId)); },
+    uploadCustomizationItemDocument: async (_env, itemId, dataUrl) => {
+      calls.uploads.push({ itemId, dataUrl });
+      return { file_id: "telegram-file", file_unique_id: "telegram-unique", chat_id: "-100123", message_id: 71, mime_type: "image/png", file_name: `visual-${itemId}.png`, file_size: 4, created_at: 123 };
+    },
     createId: () => "generated-" + (++calls.ids),
   });
   return { ...service, DB, calls, env: { DB } };
@@ -110,7 +115,11 @@ test("creating a visual persists the validated catalog fields and runs category/
   assert.equal(result.body.item.category_id, "generated-1");
   assert.equal(result.body.item.sort_order, 5);
   assert.equal(h.calls.cleanup, 1);
-  assert.match(h.calls.sql.find(call => call.sql.includes("INSERT INTO customization_items")).sql, /achievement_enabled/);
+  assert.equal(h.calls.uploads.length, 1);
+  assert.equal(h.calls.batches[0].length, 2);
+  assert.match(h.calls.sql.find(call => call.sql.includes("INSERT INTO customization_items")).sql, /image_data/);
+  assert.match(h.calls.sql.find(call => call.sql.includes("INSERT INTO customization_item_media")).sql, /file_unique_id/);
+  assert.equal(result.body.item.image_data, "https://voxygen.test/api/customization/items/generated-3/image");
   assert.equal(h.calls.sql.some(call => call.sql.includes("UPDATE city_customization SET marker_item_id=NULL")), true);
 });
 
@@ -168,7 +177,8 @@ test("deleting a visual keeps marker clear, territory inventory cleanup and soft
   assert.equal(h.calls.batches.length, 1);
   assert.match(h.calls.batches[0][0].sql, /UPDATE city_customization SET marker_item_id=NULL/);
   assert.match(h.calls.batches[0][1].sql, /DELETE FROM city_items WHERE item_id=/);
-  assert.match(h.calls.batches[0][2].sql, /UPDATE customization_items SET active=0/);
+  assert.match(h.calls.batches[0][2].sql, /DELETE FROM customization_item_media/);
+  assert.match(h.calls.batches[0][3].sql, /UPDATE customization_items SET active=0/);
   assert.deepEqual(h.calls.reconciled, ["city-1"]);
   assert.equal(h.calls.cleanup, 1);
   assert.equal(h.calls.sql.some(call => call.sql.includes("DELETE FROM achievement_awards")), false);
