@@ -375,7 +375,7 @@ test("failed app_settings initialization clears its cache so a retry can succeed
 test("world schema v47 migrates to v48 and installs Telegram visual media storage", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v46" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v47" });
 
   await initialization.ensureWorldTables({ DB: db.DB });
 
