@@ -43,7 +43,7 @@ import { createScreenshotMediaService } from './features/territories/screenshot-
 import { createTerritoryMembershipService } from './features/territories/membership-service.js';
 import { createTerritoryRecruitmentService } from './features/territories/recruitment-service.js';
 import { createTerritoryReadService } from './features/territories/read-service.js';
-import { createCustomizationImageService } from './features/customization/image-service.js';
+import { createCustomizationMediaService } from './features/customization/media-service.js';
 import { createTerritoryManagerReadService } from './features/territories/manager-read-service.js';
 import { createTerritoryMetricsService } from './features/territories/metrics-service.js';
 import { createTerritorySettingsService } from './features/territories/settings-service.js';
@@ -187,7 +187,7 @@ const {
   json,
 });
 
-const { serveCustomizationItemImage } = createCustomizationImageService({ withCors });
+const { uploadCustomizationItemDocument, serveCustomizationItemImage } = createCustomizationMediaService({ telegramMultipart, telegram, telegramFile, withCors });
 
 const { getTerritories } = createTerritoryReadService({
   ensureRecruitmentTable,
@@ -435,6 +435,7 @@ const {
   cleanupCustomizationCategories,
   evaluateAchievementsForTerritory,
   reconcileTerritoryVisualEquipment,
+  uploadCustomizationItemDocument,
   createId: () => crypto.randomUUID(),
 });
 
