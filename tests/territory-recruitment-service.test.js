@@ -243,6 +243,7 @@ test("lost recruitment contact hides only an enabled advert assigned to that use
   assert.ok(cleanup);
   assert.match(cleanup.sql, /AND enabled=1/);
   assert.match(cleanup.sql, /lower\(replace\(COALESCE\(contact_username/);
+  assert.match(cleanup.sql, /replace\(trim\(\?\),'@',''\)/);
   assert.deepEqual(cleanup.values.slice(1), ["city-1", "@manager"]);
 
   const unrelated = createHarness({
@@ -314,5 +315,5 @@ test("lost-contact cleanup does not disable a replacement contact saved concurre
   assert.ok(cleanup);
   assert.match(cleanup.sql, /AND enabled=1/);
   assert.match(cleanup.sql, /lower\(replace\(COALESCE\(contact_username/);
-  assert.deepEqual(cleanup.values.slice(1), ["city-1", "manager"]);
+  assert.deepEqual(cleanup.values.slice(1), ["city-1", "@manager"]);
 });
