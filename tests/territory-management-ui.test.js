@@ -13,6 +13,10 @@ test('territory management module retains the editable and resident read-only ro
   assert.doesNotMatch(app, /function CityManagementProfile\(|function RecruitmentManagement\(/);
   assert.match(panel, /export function CityManagementProfile\(/);
   assert.match(panel, /function RecruitmentManagement\(/);
+  assert.match(app, /<button type="button" onClick=\{onAdd\} aria-label="Добавить жителя" title="Добавить жителя"/);
+  assert.match(app, /<UserPlus size=\{15\} aria-hidden="true"\/>/);
+  assert.match(panel, /<button type="button" onClick=\{rename\} aria-label="Переименовать территорию" title="Переименовать территорию"/);
+  assert.match(panel, /<Pencil size=\{15\} aria-hidden="true"\/>/);
 });
 
 test('management and inventory initial loads retain authenticated GET contracts', () => {
@@ -176,6 +180,16 @@ test('add-territory modal tracks the keyboard-visible viewport and preserves 15p
   assert.match(modal, /padding: 15, boxSizing: 'border-box'/);
   assert.match(modal, /maxHeight: Math\.max\(0, visibleViewport\.height - 30\), overflowY: 'auto'/);
 });
+
+
+test('territory management text inputs expose accessible names without changing their visible layout', () => {
+  assert.match(panel, /aria-label="Текст объявления о наборе"/);
+  assert.match(panel, /aria-label="Идентификатор жителя"/);
+  assert.match(panel, /aria-label="Название территории"/);
+  assert.match(panel, /aria-label="Дополнительная информация о территории"/);
+  assert.match(panel, /aria-label="Ник Minecraft жителя"/);
+});
+
 
 test('successful recruitment publication and hide feedback explicitly use the success toast type', () => {
   const start = panel.indexOf('function RecruitmentManagement(');
