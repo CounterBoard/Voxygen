@@ -13,6 +13,10 @@ test('territory management module retains the editable and resident read-only ro
   assert.doesNotMatch(app, /function CityManagementProfile\(|function RecruitmentManagement\(/);
   assert.match(panel, /export function CityManagementProfile\(/);
   assert.match(panel, /function RecruitmentManagement\(/);
+  assert.match(app, /<button type="button" onClick=\{onAdd\} aria-label="Добавить жителя" title="Добавить жителя"/);
+  assert.match(app, /<UserPlus size=\{15\} aria-hidden="true"\/>/);
+  assert.match(panel, /<button type="button" onClick=\{rename\} aria-label="Переименовать территорию" title="Переименовать территорию"/);
+  assert.match(panel, /<Pencil size=\{15\} aria-hidden="true"\/>/);
 });
 
 test('management and inventory initial loads retain authenticated GET contracts', () => {
