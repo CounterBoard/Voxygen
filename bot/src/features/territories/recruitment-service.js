@@ -24,7 +24,7 @@ export function createTerritoryRecruitmentService({
     const updated = await env.DB.prepare(
       `UPDATE recruitment SET enabled=0,contact_username=NULL,updated_at=?
        WHERE territory_id=? AND enabled=1
-         AND lower(replace(COALESCE(contact_username,''),'@',''))=lower(?)`
+         AND lower(replace(trim(COALESCE(contact_username,'')),'@',''))=lower(replace(trim(?),'@',''))`
     ).bind(Date.now(), territoryId, contact).run();
     return Number(updated.meta?.changes || 0) > 0;
   }
@@ -80,12 +80,10 @@ export function createTerritoryRecruitmentService({
         contact.telegram_id ASC
     `).bind(territoryId).all();
     const eligibleContacts = eligibleContactsResult.results || [];
-    const requestedUsername = normalizeUsername(body?.recruitmentUsername) || "";
-    const wanted = requestedUsername.replace(/^@/, "").toLowerCase();
+    const usernameKey = value => normalizeUsername(value).replace(/^@+/, "").toLowerCase();
+    const wanted = usernameKey(body?.recruitmentUsername);
     const requestedContact = wanted
-      ? eligibleContacts.find(row =>
-          normalizeUsername(row.telegram_username).toLowerCase() === wanted
-        )
+      ? eligibleContacts.find(row => usernameKey(row.telegram_username) === wanted)
       : null;
     const contactUsername = normalizeUsername(
       (requestedContact || eligibleContacts[0])?.telegram_username
@@ -102,7 +100,7 @@ export function createTerritoryRecruitmentService({
           ))
       ) AND (? IS NULL OR EXISTS (
         SELECT 1 FROM territories contact_territory
-        JOIN users contact ON lower(replace(contact.telegram_username,'@',''))=lower(?)
+        JOIN users contact ON lower(replace(trim(contact.telegram_username),'@',''))=lower(replace(trim(?),'@',''))
           AND contact.status='verified'
           AND trim(COALESCE(contact.mc_nickname,''))<>''
           AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=contact.telegram_id)
