@@ -170,7 +170,11 @@ export function createCustomizationAdminService({
     if(achievement.enabled && ![achievement.residents,achievement.gems,achievement.inspectorScore,achievement.playerScore,achievement.screenshots,achievement.comments,achievement.visuals].some(v=>v!==null)){
       return json({ok:false,error:'Укажите хотя бы одно условие достижения'},400);
     }
-    const media=hasNewImage?await uploadCustomizationItemDocument(env,id,imageData):null;
+    let media=null;
+    if(hasNewImage){
+      try{media=await uploadCustomizationItemDocument(env,id,imageData);}
+      catch(error){if(error?.publicMessage)return json({ok:false,error:error.publicMessage},Number(error.status)||500);throw error;}
+    }
     const categoryIds=await upsertTags(env,categories,Number(auth.user.id));
     const updateStatement=env.DB.prepare(`
       UPDATE customization_items SET category_id=?,name=?,price=?,image_data=NULL,categories_text=?,color=?,
