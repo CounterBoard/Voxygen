@@ -22,11 +22,12 @@ function ReplyBox({ onSend, iconBtn }) {
   const [val, setVal] = useState('');
   return (
     <div style={{ marginBottom: 0 }}>
-    <div style={{ display: 'flex', gap: 6, marginBottom: 4 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
       <input
         value={val}
         onChange={(e) => setVal(e.target.value)}
         placeholder="Ответить как основатель/мэр…"
+        aria-label="Ответить как основатель или мэр"
         style={{
           flex: 1, background: 'var(--theme-color-surface-raised)', border: '1px solid var(--theme-color-border)', borderRadius: 10,
           padding: '6px 10px', color: 'var(--theme-color-text-primary)', fontSize: 12.5, outline: 'none',
@@ -35,9 +36,12 @@ function ReplyBox({ onSend, iconBtn }) {
       <button
         onClick={() => { if (val.trim()) { onSend(val.trim()); setVal(''); } }}
         className="press"
-        style={{ width: 32, height: 32, minWidth: 32, flex: '0 0 32px', padding: 0, border: 'none', borderRadius: 10, background: 'var(--theme-color-action-primary)', color: 'var(--theme-color-action-primary-contrast)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        aria-label="Отправить ответ"
+        style={{ width: 44, height: 44, minWidth: 44, minHeight: 44, flex: '0 0 44px', padding: 0, border: 'none', borderRadius: 10, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
       >
-        <Send size={13} />
+        <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--theme-color-action-primary)', color: 'var(--theme-color-action-primary-contrast)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Send size={13} />
+        </span>
       </button>
     </div>
     </div>

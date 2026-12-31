@@ -323,6 +323,7 @@ function ShotThumb({ shot, big = false, onOpen }) {
     <div style={{ width: big ? 150 : 96, flexShrink: 0 }}>
       <button
         onClick={onOpen}
+        aria-label={`Открыть скриншот: ${label}`}
         className="press atlas-shot-thumb"
         style={{
           width:'100%', height: big ? 100 : 68, borderRadius: 12,
@@ -949,12 +950,13 @@ function ProfileDisclosure({title,children,variant='primary',divider=true}={}) {
   </div>;
 }
 function ToggleField({ checked, onChange, disabled = false, label, description }) {
+  const labelId = useId();
   return <div style={{
     display:'flex', alignItems:'center', gap: 'var(--theme-toggle-row-gap)',
     padding: 'var(--theme-toggle-row-padding) 0', opacity:disabled?0.48:1,
   }}>
     <div style={{flex:1,minWidth:0}}>
-      <div style={{
+      <div id={labelId} style={{
         fontSize:'var(--theme-toggle-label-size)',fontWeight:'var(--theme-toggle-label-weight)',
         color:'var(--theme-color-text-primary)',lineHeight:'var(--theme-toggle-label-line-height)',
       }}>{label}</div>
@@ -963,7 +965,7 @@ function ToggleField({ checked, onChange, disabled = false, label, description }
         lineHeight:'var(--theme-toggle-description-line-height)',marginTop: 'var(--theme-toggle-description-gap)',
       }}>{description}</div>}
     </div>
-    <button type="button" role="switch" aria-checked={Boolean(checked)} disabled={disabled}
+    <button type="button" role="switch" aria-checked={Boolean(checked)} aria-labelledby={labelId} disabled={disabled}
       onClick={()=>onChange(!checked)} className="press" style={{
         width:'var(--theme-toggle-track-width)',height:'var(--theme-toggle-track-height)',
         borderRadius:'var(--theme-radius-pill)',
@@ -1519,7 +1521,7 @@ function readImageData(file){
 }
 
 function GemHex(){return <img src={gemIconUrl} alt="" aria-hidden="true" style={{width:18,height:18,objectFit:'contain',display:'inline-block',verticalAlign:'-4px',marginRight: 0}}/>}
-function BottomNav({screen,onNavigate}){const items=[{key:'customization',icon:Sparkles,label:'Визуал'},{key:'cities',icon:MapIcon,label:'Территории'},{key:'events',icon:CalendarDays,label:'Ивенты'},{key:'profile',icon:User,label:'Профиль'}];return <div style={{position:'fixed',bottom:0,left:0,right:0,zIndex:40,display:'flex',justifyContent:'center'}}><div className="atlas-nav-glow" style={{width:'100%',maxWidth:'var(--theme-content-max-width)',display:'flex',background:'var(--theme-color-navigation-surface)',backdropFilter:'blur(10px)',borderTop:'1px solid var(--theme-color-border)',padding: 'var(--theme-navigation-padding-block-start) var(--theme-navigation-padding-inline) var(--theme-navigation-padding-block-end)'}}>{items.map(it=>{const active=it.key===screen;return <button key={it.key} onClick={()=>onNavigate(it.key)} className={`press${active?' atlas-nav-active':''}`} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',minHeight:'var(--theme-navigation-item-min-height)',gap: 'var(--theme-navigation-item-gap)',color:active?'var(--theme-color-action-primary)':'var(--theme-color-text-muted)',background:'none',border:'none'}}><it.icon size="var(--theme-navigation-icon-size)" strokeWidth={active?2.4:2}/><span style={{fontSize:'var(--theme-navigation-label-size)',fontWeight:active?700:500}}>{it.label}</span></button>})}</div></div>}
+function BottomNav({screen,onNavigate}){const items=[{key:'customization',icon:Sparkles,label:'Визуал'},{key:'cities',icon:MapIcon,label:'Территории'},{key:'events',icon:CalendarDays,label:'Ивенты'},{key:'profile',icon:User,label:'Профиль'}];return <div style={{position:'fixed',bottom:0,left:0,right:0,zIndex:40,display:'flex',justifyContent:'center'}}><nav aria-label="Основная навигация" className="atlas-nav-glow" style={{width:'100%',maxWidth:'var(--theme-content-max-width)',display:'flex',background:'var(--theme-color-navigation-surface)',backdropFilter:'blur(10px)',borderTop:'1px solid var(--theme-color-border)',padding: 'var(--theme-navigation-padding-block-start) var(--theme-navigation-padding-inline) var(--theme-navigation-padding-block-end)'}}>{items.map(it=>{const active=it.key===screen;return <button key={it.key} onClick={()=>onNavigate(it.key)} aria-current={active?'page':undefined} className={`press${active?' atlas-nav-active':''}`} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',minHeight:'var(--theme-navigation-item-min-height)',gap: 'var(--theme-navigation-item-gap)',color:active?'var(--theme-color-action-primary)':'var(--theme-color-text-muted)',background:'none',border:'none'}}><it.icon size="var(--theme-navigation-icon-size)" strokeWidth={active?2.4:2}/><span style={{fontSize:'var(--theme-navigation-label-size)',fontWeight:active?700:500}}>{it.label}</span></button>})}</nav></div>}
 
 // Root
 // ---------------------------------------------------------------------------
