@@ -9,15 +9,17 @@ function createHarness({
     { telegram_id: 7, telegram_username: "manager" },
     { telegram_id: 8, telegram_username: "other" },
   ],
+  all = () => ({ results: managers }),
   first = () => null,
   run = () => ({ meta: { changes: 1 } }),
 } = {}) {
-  const calls = { prepared: [], first: [], runs: [], managerChecks: [], managerRows: [], ensure: 0 };
+  const calls = { prepared: [], first: [], all: [], runs: [], managerChecks: [], ensure: 0 };
   function statement(sql, values = []) {
     const query = { sql: String(sql), values };
     calls.prepared.push(query);
     return {
       async first() { calls.first.push(query); return first(query); },
+      async all() { calls.all.push(query); return all(query); },
       async run() { calls.runs.push(query); return run(query); },
     };
   }
@@ -34,7 +36,6 @@ function createHarness({
     requireUser: async () => auth,
     ensureRecruitmentTable: async () => { calls.ensure += 1; },
     isTerritoryManager: async (...args) => { calls.managerChecks.push(args); return manager; },
-    getTerritoryManagerRows: async (...args) => { calls.managerRows.push(args); return managers; },
     normalizeUsername: value => String(value ?? "").trim().replace(/^@+/, ""),
     json: (body, status = 200) => ({ body, status }),
   });
@@ -77,7 +78,11 @@ test("recruitment save preserves manager authorization and selected-contact fall
 
   assert.deepEqual(result.body, { ok: true, recruitmentUsername: "other" });
   assert.deepEqual(h.calls.managerChecks, [[h.env, "city-1", 7]]);
-  assert.deepEqual(h.calls.managerRows, [[h.env, "city-1"]]);
+  const contactLookup = h.calls.all.find(query => query.sql.includes("JOIN users contact"));
+  assert.ok(contactLookup);
+  assert.match(contactLookup.sql, /contact.status='verified'/);
+  assert.match(contactLookup.sql, /trim\(COALESCE\(contact.mc_nickname/);
+  assert.match(contactLookup.sql, /account_deletion_locks/);
   const upsert = h.calls.runs.find(query => query.sql.includes("INSERT INTO recruitment"));
   assert.ok(upsert);
   assert.match(upsert.sql, /SELECT \?\,\?\,\?\,\?\,\? WHERE EXISTS/);
@@ -104,6 +109,44 @@ test("recruitment save preserves manager authorization and selected-contact fall
   const fallbackUpsert = fallback.calls.runs.find(query => query.sql.includes("INSERT INTO recruitment"));
   assert.equal(fallbackUpsert.values[2], 0);
   assert.equal(fallbackUpsert.values[4], "first-manager");
+});
+
+
+test("recruitment save skips ineligible preferred contacts and falls back to the first eligible manager", async () => {
+  const h = createHarness({
+    managers: [{ telegram_id: 18, telegram_username: "eligible-manager" }],
+    first: query => query.sql.includes("FROM territories") ? { id: "city-1", name: "Test City" } : null,
+  });
+  const result = await h.saveRecruitment(h.request({
+    territoryId: "city-1",
+    description: "Recruiting",
+    enabled: true,
+    recruitmentUsername: "@unverified-manager",
+  }), h.env);
+
+  assert.deepEqual(result.body, { ok: true, recruitmentUsername: "eligible-manager" });
+  const lookup = h.calls.all.find(query => query.sql.includes("JOIN users contact"));
+  assert.ok(lookup);
+  assert.match(lookup.sql, /contact.status='verified'/);
+  assert.match(lookup.sql, /trim\(COALESCE\(contact.mc_nickname,''\)\)<>''/);
+  assert.match(lookup.sql, /NOT EXISTS\([\s\S]*account_deletion_locks/);
+  const upsert = h.calls.runs.find(query => query.sql.includes("INSERT INTO recruitment"));
+  assert.equal(upsert.values[4], "eligible-manager");
+});
+
+test("recruitment save remains possible without an eligible contact, matching the existing optional-contact behavior", async () => {
+  const h = createHarness({
+    all: () => ({ results: [] }),
+    first: query => query.sql.includes("FROM territories") ? { id: "city-1", name: "Test City" } : null,
+  });
+  const result = await h.saveRecruitment(h.request({
+    territoryId: "city-1", description: "Recruiting", enabled: true,
+  }), h.env);
+
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.recruitmentUsername, "");
+  const upsert = h.calls.runs.find(query => query.sql.includes("INSERT INTO recruitment"));
+  assert.equal(upsert.values[4], null);
 });
 
 test("recruitment save preserves not-found and non-manager responses", async () => {
