@@ -492,9 +492,9 @@ test('repeated list, review and recruitment cards use theme geometry roles', () 
   for (const token of ['--theme-radius-card:', '--theme-radius-control:', '--theme-space-2:', '--theme-space-3:', '--theme-space-4:']) {
     assert.ok(tokens.includes(token), `Missing card geometry token: ${token}`);
   }
-  assert.match(app, /className="press atlas-recruitment-card" style=\{\{[^}]*borderRadius:'var\(--theme-radius-card\)',padding: 10/);
+  assert.match(app, /className="press atlas-recruitment-card" style=\{\{[^}]*borderRadius:'var\(--theme-recipe-surface-radius\)',padding: 10/);
   assert.match(app, /className="atlas-review-card" style=\{\{[^}]*borderRadius: 'var\(--theme-radius-control\)', padding: 'var\(--theme-space-3\)'/);
-  assert.match(app, /className="press atlas-list-card" style=\{\{[^}]*borderRadius:'var\(--theme-radius-card\)',padding: 10/);
+  assert.match(app, /className="press atlas-list-card" style=\{\{[^}]*borderRadius:'var\(--theme-recipe-surface-radius\)',padding: 10/);
 });
 
 
@@ -914,7 +914,7 @@ test('main tabs use one moving Purple indicator and white selected text', () => 
   const tabs=app.slice(app.indexOf('function MainTabs('),app.indexOf('function SimpleModal('));
   assert.ok(tabs.includes('atlas-main-tabs__indicator'));
   assert.ok(tabs.includes("'--main-tabs-index':activeIndex"));
-  assert.ok(tabs.includes("color:active?'#fff':'var(--theme-color-text-muted)'"));
+  assert.ok(tabs.includes("color:active?'var(--theme-color-action-primary-contrast)':'var(--theme-color-text-muted)'"));
   assert.ok(app.includes('transform:translateX(calc(var(--main-tabs-index) * 100%))'));
   assert.ok(app.includes('transition:transform 280ms cubic-bezier(.22,.72,.22,1)'));
 });

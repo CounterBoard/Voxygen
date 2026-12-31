@@ -1225,7 +1225,7 @@ function HomeScreen({ territories, onSelect, onAddTerritory, mode='map', mapImag
   return <div className="atlas-page atlas-page--home" style={{paddingBottom: 90}}>
     {mode==='map'
       ? <div style={{padding: '0 15px'}}>
-          <div style={{position:'relative',width:'100%',aspectRatio:'1 / 1',borderRadius:6,border:'1px solid var(--theme-color-border)',overflow:'hidden',background:'var(--theme-color-canvas)'}}>
+          <div style={{position:'relative',width:'100%',aspectRatio:'1 / 1',borderRadius:'var(--theme-radius-control)',border:'1px solid var(--theme-color-border)',overflow:'hidden',background:'var(--theme-color-canvas)'}}>
             {mapImage && mapZoomReady ? (
               <VoxMap
                 image={mapImage}
@@ -1247,7 +1247,7 @@ function HomeScreen({ territories, onSelect, onAddTerritory, mode='map', mapImag
             )}
           </div>
           <div style={{display:'flex',justifyContent:'center',paddingTop: 12}}>
-            <button onClick={resetWorldMapView} className="press" style={{width:'100%',maxWidth:520,margin: '0 auto',display:'flex',alignItems:'center',justifyContent:'center',gap: 6,border:'1px solid var(--theme-color-action-primary-border)',borderRadius:11,padding: '11px',minHeight:44,background:'var(--theme-color-action-primary-soft)',color:'var(--theme-color-action-primary)',fontWeight:800}}>Сбросить</button>
+            <button onClick={resetWorldMapView} className="press" style={{width:'100%',maxWidth:520,margin: '0 auto',display:'flex',alignItems:'center',justifyContent:'center',gap: 6,border:'1px solid var(--theme-recipe-button-neutral-border)',borderRadius:'var(--theme-radius-control)',padding: '11px',minHeight:44,background:'var(--theme-recipe-button-neutral-bg)',color:'var(--theme-recipe-button-neutral-fg)',fontWeight:800}}>Сбросить</button>
           </div>
         </div>
       : <div style={{padding: '0 15px'}}>
@@ -1256,7 +1256,7 @@ function HomeScreen({ territories, onSelect, onAddTerritory, mode='map', mapImag
             ? <div style={{textAlign:'center',padding: '40px 15px',color:'var(--theme-color-text-muted)',fontSize:13}}>Городов пока нет — станьте первым, кто добавит свой.</div>
             : <div style={{display:'flex',flexDirection:'column',gap: 8}}>
                 {[...territories].sort((a,b)=>b[sortBy]-a[sortBy]).map((t,i)=>(
-                  <button key={t.id} onClick={()=>onSelect(t.id)} className="press atlas-list-card" style={{display:'flex',alignItems:'center',gap: 12,textAlign:'left',background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding: 10,color:'var(--theme-color-text-primary)',animationDelay:`${Math.min(i*28,168)}ms`}}>
+                  <button key={t.id} onClick={()=>onSelect(t.id)} className="press atlas-list-card" style={{display:'flex',alignItems:'center',gap: 12,textAlign:'left',background:'var(--theme-recipe-surface-base-bg)',border:'1px solid var(--theme-recipe-surface-border)',borderRadius:'var(--theme-recipe-surface-radius)',padding: 10,color:'var(--theme-recipe-surface-fg)',boxShadow:'var(--theme-recipe-surface-shadow)',animationDelay:`${Math.min(i*28,168)}ms`}}>
                     <span className="atlas-display" style={{width:20,fontSize:13,color:'var(--theme-color-text-muted)'}}>{i+1}</span>
                     <span aria-hidden="true" style={{position:'relative',display:'block',width:46,height:46,flex:'0 0 46px',borderRadius:12,border:'1px solid var(--theme-color-border)',overflow:'hidden'}}><span style={{position:'absolute',width:'100vw',height:150,left:'50%',top:'50%',transform:'translate(-50%,-50%)',background:getBannerGradient(t.banner_color||'none',t.banner_gradient||'aurora',t.accent),pointerEvents:'none'}}/></span>
                     <div style={{flex:1,minWidth:0}}><MinecraftText text={t.name} as="div" className="atlas-display" style={{fontSize:16,fontWeight:800,lineHeight:1.2}}/><div style={{fontSize:12,color:'var(--theme-color-text-muted)',fontWeight:400,marginTop: 4}}>{Number(t.votes||0)} {pluralizeRatings(t.votes)}</div></div>
@@ -1298,9 +1298,9 @@ function RecruitmentScreen({ territories, onSelect }) {
   const contact = city => String(city?.recruitment_contact_username || city?.owner_telegram_username || '').trim().replace(/^@+/, '');
   const formatCoords = formatTerritoryCoords;
   return <div className="atlas-page atlas-page--recruitment" style={{padding: '0 15px 100px'}}>
-    {cities.length===0 ? <div style={{background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:16,padding: 18,color:'var(--theme-color-text-muted)',fontSize:13}}>Сейчас нет открытых объявлений о наборе.</div> :
+    {cities.length===0 ? <div style={{background:'var(--theme-recipe-surface-base-bg)',border:'1px solid var(--theme-recipe-surface-border)',borderRadius:'var(--theme-recipe-surface-radius)',padding: 18,color:'var(--theme-color-text-secondary)',fontSize:13}}>Сейчас нет открытых объявлений о наборе.</div> :
       <div style={{display:'flex',flexDirection:'column',gap: 8}}>
-        {cities.map((city,index)=><button key={city.id} onClick={()=>setSelected(city)} className="press atlas-recruitment-card" style={{width:'100%',textAlign:'left',background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:'var(--theme-radius-card)',padding: 10,color:'var(--theme-color-text-primary)',minHeight:76,animationDelay:`${Math.min(index*32,192)}ms`}}>
+        {cities.map((city,index)=><button key={city.id} onClick={()=>setSelected(city)} className="press atlas-recruitment-card" style={{width:'100%',textAlign:'left',background:'var(--theme-recipe-surface-base-bg)',border:'1px solid var(--theme-recipe-surface-border)',borderRadius:'var(--theme-recipe-surface-radius)',padding: 10,color:'var(--theme-recipe-surface-fg)',boxShadow:'var(--theme-recipe-surface-shadow)',minHeight:76,animationDelay:`${Math.min(index*32,192)}ms`}}>
           <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',alignItems:'center',gap: 10,minWidth:0,minHeight:48}}>
             <div style={{minWidth:0}}>
               <MinecraftText text={city.name} as="div" lang="ru" className="atlas-display" style={{fontSize:22,fontWeight:800,lineHeight:1.2,minWidth:0,whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'normal',hyphens:'auto',hyphenateCharacter:'–'}} />
@@ -1338,7 +1338,7 @@ function MainTabs({ tab, onChange }) {
     <div style={{ padding: '4px 15px 12px' }}>
       <div className="atlas-main-tabs" style={{
         '--main-tabs-index':activeIndex,
-        background:'var(--theme-color-surface-raised)',borderRadius:12,padding:3,
+        background:'var(--theme-recipe-surface-raised-bg)',borderRadius:'var(--theme-radius-control)',padding:3,
         display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:0,position:'relative',isolation:'isolate',
       }}>
         <span className="atlas-main-tabs__indicator" aria-hidden="true"/>
@@ -1355,7 +1355,7 @@ function MainTabs({ tab, onChange }) {
                 position:'relative',zIndex:1,display:'flex',alignItems:'center',justifyContent:'center',gap:4,
                 minWidth:0,padding:'6px 6px',borderRadius:999,fontSize:12.5,fontWeight:active?700:600,
                 border:'none',cursor:'pointer',background:'transparent',
-                color:active?'#fff':'var(--theme-color-text-muted)',
+                color:active?'var(--theme-color-action-primary-contrast)':'var(--theme-color-text-muted)',
                 transition:'color 180ms ease,font-weight 180ms ease',
               }}
             >
