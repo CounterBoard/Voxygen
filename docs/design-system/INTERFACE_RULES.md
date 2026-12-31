@@ -188,10 +188,10 @@ Specific action shapes matter: an icon-only review publish button remains square
 | Semantic role | Vox color | Use it for | Do not use it for |
 |---|---|---|---|
 | Primary / purple | `#8B5CF6` | Main actions, selected states, active navigation, focus | success confirmation or destructive action |
-| Success / mint | `#41FFA7` | Successful completion, positive state, inspector/curator-positive accent, approved/selected positive affordance | warning or danger (use the warning semantic token for warning meaning, even though its current Vox value aliases mint) |
+| Success / mint | `#41FFA7` | Successful completion, positive state, inspector/curator-positive accent, approved/selected positive affordance | warning or danger |
 | Warning / mint | aliases success mint tokens | Caution, pending/attention state | purple primary or destructive error |
 | Danger / red | `#FF5D73` | Errors, destructive actions, remove/delete | ordinary neutral actions |
-| Info | `#B5BBCB` | Neutral informational emphasis; this matches `--theme-color-status-info` in the current CSS token pack | protected gem currency or automatic replacement of content colors |
+| Info | `#67B7FF` | Neutral informational emphasis | protected gem currency or automatic replacement of content colors |
 | Gem / cyan | `#38BDF8` | Gem currency/content marker | generic interface accent |
 | Neutral text/surfaces | theme neutral roles | content hierarchy, cards, fields, borders | semantic status replacement |
 

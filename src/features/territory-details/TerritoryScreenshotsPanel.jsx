@@ -95,7 +95,7 @@ export function TerritoryScreenshotsPanel({
         {approved.map((shot, shotIndex) => (
           <div key={shot.id} className="atlas-shot-reveal" style={{ position: 'relative', flexShrink: 0, animationDelay: `${Math.min(shotIndex * 35, 175)}ms` }}>
             <ShotThumb shot={shot} onOpen={() => onOpenShot?.(approved.findIndex(item => item.id === shot.id), shot)} />
-            {canDeleteShot(shot) && <button onClick={() => deleteShot(shot.id)} aria-label="Удалить скриншот" className="press" style={{ position: 'absolute', right: 0, top: 0, width: 44, height: 44, minWidth: 44, minHeight: 44, border: 'none', borderRadius: '50%', background: 'transparent', color: 'var(--theme-color-text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}><span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: '50%', background: 'rgba(0,0,0,.72)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={12} /></span></button>}
+            {canDeleteShot(shot) && <button aria-label="Удалить скриншот" onClick={() => deleteShot(shot.id)} className="press" style={{ position: 'absolute', right: 3, top: 3, width: 24, height: 24, border: 'none', borderRadius: '50%', background: 'rgba(0,0,0,.72)', color: 'var(--theme-color-text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={12} /></button>}
           </div>
         ))}
         {hasNickname && <>

@@ -954,7 +954,10 @@ test('equipped award feedback is one-based and removal feedback is an error toas
  
 test('territory exit control uses the same dark blurred surface as award badges',()=>{
   const city=territoryDetailModule;
-  const exit=city.slice(city.indexOf('<button onClick={onBack}'),city.indexOf('</button>',city.indexOf('<button onClick={onBack}')));
+  const backClickIndex=city.indexOf('onClick={onBack}');
+  const exitStart=city.lastIndexOf('<button',backClickIndex);
+  const exit=city.slice(exitStart,city.indexOf('</button>',exitStart));
+  assert.ok(exit.includes('aria-label="Назад"'));
   const award=city.slice(city.indexOf('className="press atlas-award-badge"'),city.indexOf('</button>',city.indexOf('className="press atlas-award-badge"')));
   assert.ok(exit.includes("background: 'rgba(8,13,34,.72)'"));
   assert.ok(award.includes("background:'rgba(8,13,34,.72)'"));
