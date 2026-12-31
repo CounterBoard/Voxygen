@@ -26,7 +26,7 @@ test('the four-award limit toast uses a monotonically increasing revision instea
 
 test('other repeating profile and territory notices also carry an explicit revision', () => {
   assert.match(management, /<FixedToast revision=\{noticeRevision\} message=\{notice\} type=\{noticeType\}\/>/);
-  assert.match(management, /<FixedToast revision=\{noticeRevision\} message=\{notice\} type="success"\/>/);
+  assert.match(management, /<FixedToast revision=\{noticeRevision\} message=\{notice\}\/>/);
   assert.match(detail, /const \[toastRevision,setToastRevision\]=useState\(0\)/);
   assert.match(detail, /function flash\(message\) \{ setToast\(message\); setToastRevision\(value=>value\+1\); \}/);
   assert.match(detail, /<FixedToast revision=\{toastRevision\} message=\{toast\}\/>/);
