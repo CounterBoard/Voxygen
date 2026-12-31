@@ -144,7 +144,7 @@ test("failed recruitment initialization clears its cache so a retry can succeed"
 test("world schema initialization is cached and skips a recorded current version", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v47" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v48" });
   const env = { DB: db.DB };
 
   await Promise.all([
@@ -191,7 +191,7 @@ test("failed world schema initialization clears its cache so a retry can succeed
 test("event tables initialize after world schema and share one cached promise", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
-  const db = createDb({ worldSchemaVersion: "2026-12-v47" });
+  const db = createDb({ worldSchemaVersion: "2026-12-v48" });
   const env = { DB: db.DB };
 
   await Promise.all([
@@ -214,7 +214,7 @@ test("event tables initialize after world schema and share one cached promise", 
 
 test("event creator deletion guard migration runs once and is skipped after its version is recorded", async () => {
   const firstDb = createDb({
-    worldSchemaVersion: "2026-12-v47",
+    worldSchemaVersion: "2026-12-v48",
     eventCreatorDeletionGuardVersion: null,
   });
   const firstInitialization = createDatabaseInitialization();
@@ -231,7 +231,7 @@ test("event creator deletion guard migration runs once and is skipped after its 
   // A new initializer/environment represents a cold Worker isolate against the
   // same deployed schema. The recorded marker must prevent repeating the DDL.
   const secondDb = createDb({
-    worldSchemaVersion: "2026-12-v47",
+    worldSchemaVersion: "2026-12-v48",
     eventCreatorDeletionGuardVersion: "1",
   });
   const secondInitialization = createDatabaseInitialization();
@@ -245,7 +245,7 @@ test("event creator deletion guard migration runs once and is skipped after its 
 test("failed event table initialization clears its cache so a retry can succeed", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v47",
+    worldSchemaVersion: "2026-12-v48",
     failRunCount: 1,
     failSql: "CREATE TABLE IF NOT EXISTS events",
   });
@@ -261,7 +261,7 @@ test("failed event table initialization clears its cache so a retry can succeed"
 test("user preference initializer is world-first, cached and migrates missing columns", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v47",
+    worldSchemaVersion: "2026-12-v48",
     userPreferenceColumns: ["telegram_id", "default_theme", "timezone", "all_notifications", "event_notifications", "map_zoom_percent", "updated_at"],
   });
   const env = { DB: db.DB };
@@ -281,7 +281,7 @@ test("user preference initializer is world-first, cached and migrates missing co
 test("failed user preference initialization clears its cache for retry", async () => {
   const initialization = createDatabaseInitialization(worldDependencies());
   const db = createDb({
-    worldSchemaVersion: "2026-12-v47",
+    worldSchemaVersion: "2026-12-v48",
     failRunCount: 1,
     failSql: "CREATE TABLE IF NOT EXISTS user_preferences",
   });
@@ -372,7 +372,7 @@ test("failed app_settings initialization clears its cache so a retry can succeed
 });
 
 
-test("world schema v46 migrates to v47 and installs account cleanup guards", async () => {
+test("world schema v47 migrates to v48 and installs Telegram visual media storage", async () => {
   const calls = [];
   const initialization = createDatabaseInitialization(worldDependencies(calls));
   const db = createDb({ worldSchemaVersion: "2026-12-v46" });
@@ -387,9 +387,11 @@ test("world schema v46 migrates to v47 and installs account cleanup guards", asy
   assert.ok(runSql.some(query => query.includes("idx_users_mc_nickname_normalized")));
   assert.ok(runSql.some(query => query.includes("CREATE TABLE IF NOT EXISTS screenshot_media_messages")));
   assert.ok(runSql.some(query => query.includes("idx_screenshot_media_messages_screenshot")));
+  assert.ok(runSql.some(query => query.includes("CREATE TABLE IF NOT EXISTS customization_item_media")));
+  assert.ok(runSql.some(query => query.includes("idx_customization_item_media_message")));
   const versionWrite = db.calls.filter(call => call.method === "run").find(call => call.sql.includes("world_schema_version"));
   assert.ok(versionWrite);
-  assert.equal(versionWrite.values[0], "2026-12-v47");
+  assert.equal(versionWrite.values[0], "2026-12-v48");
   assert.deepEqual(calls, ["cleanupCustomizationCategories"]);
 });
 
