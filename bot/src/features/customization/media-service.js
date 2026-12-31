@@ -20,6 +20,7 @@ function mediaError(message, status = 500) {
 }
 
 export function createCustomizationMediaService({
+  ensureWorldTables,
   telegramMultipart,
   telegram,
   telegramFile,
@@ -66,6 +67,7 @@ export function createCustomizationMediaService({
     try {
       const id = String(itemId || "").trim();
       if (!id || id.length > 160) return withCors(new Response("Not found", { status: 404 }));
+      await ensureWorldTables?.(env);
 
       const row = await env.DB.prepare(`
         SELECT file_id,mime_type,file_size
