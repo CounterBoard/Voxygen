@@ -153,6 +153,21 @@ test("editing a visual reconciles currently equipped markers and reevaluates ena
   assert.deepEqual(h.calls.reconciled, ["city-1"]);
   assert.deepEqual(h.calls.achievements, ["city-1"]);
   assert.equal(h.calls.cleanup, 1);
+  assert.equal(h.calls.uploads.length, 0, "editing fields without a new image must keep the existing Telegram reference");
+  assert.equal(h.calls.batches.length, 0);
+});
+
+test("replacing a visual image uploads a new document and atomically replaces its media reference", async () => {
+  const h = createHarness();
+  const result = await h.updateCustomizationItem(request("https://voxygen.test/api/customization/items/visual-1", {
+    name: "Visual", categories: ["Метка"], price: 10, imageData: "data:image/png;base64,abc",
+  }, "PATCH"), h.env, "visual-1");
+  assert.equal(result.body.ok, true);
+  assert.equal(h.calls.uploads.length, 1);
+  assert.equal(h.calls.batches.length, 1);
+  assert.equal(h.calls.batches[0].length, 2);
+  assert.match(h.calls.batches[0][0].sql, /UPDATE customization_items SET/);
+  assert.match(h.calls.batches[0][1].sql, /ON CONFLICT\\(item_id\\) DO UPDATE/);
 });
 
 test("visibility changes accept only supported boolean/numeric values and reject missing visuals", async () => {
