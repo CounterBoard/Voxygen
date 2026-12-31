@@ -81,13 +81,13 @@ test("recruitment save preserves manager authorization and selected-contact fall
   const upsert = h.calls.runs.find(query => query.sql.includes("INSERT INTO recruitment"));
   assert.ok(upsert);
   assert.match(upsert.sql, /SELECT \?\,\?\,\?\,\?\,\? WHERE EXISTS/);
-  assert.match(upsert.sql, /u.status='verified'/);
+  assert.doesNotMatch(upsert.sql, /u\.status='verified'/);
   assert.match(upsert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks/);
   assert.match(upsert.sql, /t.status='approved'/);
   assert.match(upsert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(upsert.values.slice(0, 3), ["city-1", "Looking for players", 1]);
   assert.equal(upsert.values[4], "other");
-  assert.deepEqual(upsert.values.slice(-5), [7, "city-1", "other", "other", "city-1"]);
+  assert.deepEqual(upsert.values.slice(-5), [7, 7, "other", "other", "city-1"]);
   assert.match(upsert.sql, /JOIN users contact ON lower\(replace\(contact.telegram_username/);
   assert.match(upsert.sql, /contact.status='verified'/);
   assert.match(upsert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=contact.telegram_id/);
@@ -133,8 +133,8 @@ test("recruitment contact can be changed only to a manager with a Telegram usern
   assert.deepEqual(h.calls.managerChecks, [[h.env, "city-1", 7], [h.env, "city-1", 8]]);
   const update = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment") && query.sql.includes("SET contact_username="));
   assert.ok(update);
-  assert.match(update.sql, /actor.status='verified'/);
-  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=actor.telegram_id/);
+  assert.doesNotMatch(update.sql, /actor\.status='verified'/);
+  assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=\?\)/);
   assert.match(update.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=contact.telegram_id/);
   assert.match(update.sql, /contact.status='verified'/);
   assert.match(update.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
