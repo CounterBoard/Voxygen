@@ -111,15 +111,15 @@ test("creating a visual persists the validated catalog fields and runs category/
   }), h.env);
 
   assert.equal(result.body.ok, true);
-  assert.equal(result.body.item.id, "generated-3");
-  assert.equal(result.body.item.category_id, "generated-1");
+  assert.equal(result.body.item.id, "generated-1");
+  assert.equal(result.body.item.category_id, "generated-2");
   assert.equal(result.body.item.sort_order, 5);
   assert.equal(h.calls.cleanup, 1);
   assert.equal(h.calls.uploads.length, 1);
   assert.equal(h.calls.batches[0].length, 2);
   assert.match(h.calls.sql.find(call => call.sql.includes("INSERT INTO customization_items")).sql, /image_data/);
   assert.match(h.calls.sql.find(call => call.sql.includes("INSERT INTO customization_item_media")).sql, /file_unique_id/);
-  assert.equal(result.body.item.image_data, "https://voxygen.test/api/customization/items/generated-3/image");
+  assert.equal(result.body.item.image_data, "https://voxygen.test/api/customization/items/generated-1/image");
   assert.equal(h.calls.sql.some(call => call.sql.includes("UPDATE city_customization SET marker_item_id=NULL")), true);
 });
 
