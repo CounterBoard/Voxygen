@@ -1,4 +1,4 @@
-const WORLD_SCHEMA_VERSION = '2026-12-v47';
+const WORLD_SCHEMA_VERSION = '2026-12-v48';
 
 export async function initializeWorldTables(env, {
   ensureManagerChangeTables,
@@ -51,6 +51,20 @@ export async function initializeWorldTables(env, {
     created_at INTEGER NOT NULL,
     PRIMARY KEY(screenshot_id,chat_id,message_id)
   )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS customization_item_media (
+    item_id TEXT PRIMARY KEY NOT NULL,
+    file_id TEXT NOT NULL,
+    file_unique_id TEXT,
+    chat_id TEXT NOT NULL,
+    message_id INTEGER NOT NULL,
+    mime_type TEXT NOT NULL CHECK(mime_type='image/png'),
+    file_name TEXT NOT NULL,
+    file_size INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    FOREIGN KEY (item_id) REFERENCES customization_items(id) ON DELETE CASCADE
+  )`).run();
+  await env.DB.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_customization_item_media_message
+    ON customization_item_media(chat_id,message_id)`).run();
   const reviewCols = await env.DB.prepare(`PRAGMA table_info(ratings)`).all();
   const reviewNames = new Set((reviewCols.results || []).map(r => r.name));
   if (!reviewNames.has('role')) { try { await env.DB.prepare(`ALTER TABLE ratings ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`).run(); } catch (e) { if (!String(e).toLowerCase().includes('duplicate column')) throw e; } }
