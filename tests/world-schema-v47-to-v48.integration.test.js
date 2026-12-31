@@ -194,7 +194,7 @@ test("world schema v45 to v48 adds Telegram media tracking and reply nickname sn
 
     assert.equal(
       db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
-      "2026-12-v47",
+      "2026-12-v48",
     );
 
     assert.deepEqual(
@@ -274,7 +274,7 @@ test("world schema v45 to v48 adds Telegram media tracking and reply nickname sn
     await initializeWorldTables(env, dependencies);
     assert.equal(
       db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
-      "2026-12-v47",
+      "2026-12-v48",
     );
     db.prepare("UPDATE territory_managers SET granted_by=0 WHERE territory_id='territory-a' AND telegram_id=202").run();
     assert.throws(
