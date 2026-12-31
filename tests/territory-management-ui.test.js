@@ -189,3 +189,11 @@ test('territory management text inputs expose accessible names without changing 
   assert.match(panel, /aria-label="Дополнительная информация о территории"/);
   assert.match(panel, /aria-label="Ник Minecraft жителя"/);
 });
+
+
+test('successful recruitment publication and hide feedback explicitly use the success toast type', () => {
+  const start = panel.indexOf('function RecruitmentManagement(');
+  const end = panel.indexOf('export function CityManagementProfile(', start);
+  const recruitment = panel.slice(start, end);
+  assert.match(recruitment, /<FixedToast revision=\{noticeRevision\} message=\{notice\} type="success"\/>/);
+});

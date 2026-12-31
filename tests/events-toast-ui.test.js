@@ -98,3 +98,9 @@ test('event form labels are explicitly associated with their native controls', (
   }
   assert.match(events, /aria-label="Количество для напоминания"/);
 });
+
+
+test('event operation toasts use explicit success or warning types when the outcome is known', () => {
+  assert.match(events, /type=\{notice==='Это время напоминания уже прошло'\?'warning':'success'\}/);
+  assert.match(events, /<FixedToast revision=\{noticeRevision\} message=\{notice\} type="success"\/>/);
+});
