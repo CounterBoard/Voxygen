@@ -95,7 +95,7 @@ export function TerritoryScreenshotsPanel({
         {approved.map((shot, shotIndex) => (
           <div key={shot.id} className="atlas-shot-reveal" style={{ position: 'relative', flexShrink: 0, animationDelay: `${Math.min(shotIndex * 35, 175)}ms` }}>
             <ShotThumb shot={shot} onOpen={() => onOpenShot?.(approved.findIndex(item => item.id === shot.id), shot)} />
-            {canDeleteShot(shot) && <button aria-label="Удалить скриншот" onClick={() => deleteShot(shot.id)} className="press" style={{ position: 'absolute', right: 3, top: 3, width: 24, height: 24, border: 'none', borderRadius: '50%', background: 'rgba(0,0,0,.72)', color: 'var(--theme-color-text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={12} /></button>}
+            {canDeleteShot(shot) && <button onClick={() => deleteShot(shot.id)} className="press" style={{ position: 'absolute', right: 3, top: 3, width: 24, height: 24, border: 'none', borderRadius: '50%', background: 'rgba(0,0,0,.72)', color: 'var(--theme-color-text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={12} /></button>}
           </div>
         ))}
         {hasNickname && <>

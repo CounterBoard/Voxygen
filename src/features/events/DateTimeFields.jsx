@@ -64,7 +64,7 @@ export function EventDateTimeFields({ parts, onChange, includeYear = false, time
     {key:'hour',label:'Часы',options:Array.from({length:24},(_,i)=>({value:i,label:String(i).padStart(2,'0')}))},
     {key:'minute',label:'Минуты',options:Array.from({length:60},(_,i)=>({value:i,label:String(i).padStart(2,'0')}))},
   ];
-  return <div style={{display:'flex',gap: includeYear?4:6,marginTop: 4,padding: 8,background:'var(--theme-recipe-surface-base-bg)',border:'1px solid var(--theme-recipe-surface-border)',borderRadius:15}}>
+  return <div style={{display:'flex',gap: includeYear?4:6,marginTop: 4,padding: 8,background:'var(--theme-color-surface)',border:'1px solid var(--theme-color-border)',borderRadius:15}}>
     {fields.map(field=><EventWheelColumn key={field.key} label={field.label} value={safe[field.key]} options={field.options} onChange={value=>setPart(field.key,value)}/>)}
   </div>;
 }
