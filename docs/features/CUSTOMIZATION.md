@@ -54,10 +54,19 @@ The module retains the existing API operations:
 
 ## Image delivery
 
-- The authenticated catalog response includes `image_data` data URIs for catalogue and inventory rendering.
+- The authenticated catalog response keeps the legacy `image_data` response field as an absolute image-route URL for catalogue and inventory rendering. D1 does not store image bytes in `customization_items.image_data`.
 - Territory map markers use `GET /api/customization/items/:id/image`. The territory read service returns this URL as `marker_url`; the image service intentionally serves already-equipped visuals even when their catalogue entry is hidden or inactive.
-- The image route is public because marker images are embedded in the public territory/map payload. It validates stored data URIs, decodes the bytes and applies CORS, content-type and cache headers.
+- The image route is public because marker images are embedded in the public territory/map payload. It reads the visual's Telegram `file_id` from `customization_item_media`, calls Bot API `getFile`, downloads the original document through the server-side Telegram file endpoint and applies CORS, content-type, cache and `nosniff` headers. The token-bearing Telegram download URL is never returned to the client.
 - Do not remove this route while territory read responses continue to reference it.
+
+## Telegram visual media storage
+
+- Main-inspector visual uploads are normalized by the existing client image pipeline to PNG (including the existing #D0D0D0 transparency-key behavior and 1536 px maximum edge), then sent to the same `SCREENSHOT_STORAGE_CHAT_ID` channel as Telegram documents using `sendDocument`.
+- The document is intentionally not sent with `sendPhoto`: Telegram retains the original PNG file rather than generating a photo rendition.
+- D1 stores only Telegram references and metadata in `customization_item_media`: `file_id`, `file_unique_id`, `chat_id`, `message_id`, MIME type, filename, size and timestamp. `customization_items.image_data` remains NULL.
+- Editing a visual without selecting a new image preserves its existing Telegram media reference. Selecting a replacement uploads a new document and atomically replaces the D1 reference; the old Telegram channel message is intentionally left in place.
+- Hiding a visual does not affect its media. Soft-deleting a visual removes its D1 media reference in the same batch as inventory cleanup and deactivation; the Telegram channel message is not deleted and is no longer reachable through Voxygen.
+- User screenshot upload, moderation, retention and media-message tracking are unchanged.
 
 ## Category maintenance
 
