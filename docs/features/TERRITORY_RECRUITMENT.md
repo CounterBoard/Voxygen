@@ -24,6 +24,7 @@ The recruitment service owns authenticated writes to a territory's recruitment a
 - The supported recruitment API consists of the two POST routes below; recruitment reads continue through `GET /api/territories`. The previously declared standalone `GET /api/recruitment` was nonfunctional and has been removed (PR #147). Existing POST request and response shapes, HTTP statuses and D1 schema remain unchanged; authorization and the selected contact are now revalidated at the write boundary to close stale-role races.
 - Saving an advert still initializes the recruitment table after authentication and before parsing JSON.
 - Contact lookup and the atomic write use the same eligibility rules. An ineligible first manager must not make an otherwise authorized recruitment save fail with a misleading permissions error.
+- Telegram usernames are compared using the same canonical form on both sides (case-insensitive, with optional leading `@` and surrounding whitespace ignored); persisted and returned contact usernames retain the normalized display form.
 - No new Telegram notifications or changes to owner/manager transition behavior are introduced.
 
 ## Regression coverage
