@@ -1,7 +1,7 @@
 # Territory recruitment backend
 
 **Status:** current implementation  
-**Updated:** 2026-12-04  
+**Updated:** 2026-12-31  
 **Backend source:** `bot/src/features/territories/recruitment-service.js`  
 **UI source:** `src/features/territory-management/CityManagementProfile.jsx`
 
@@ -11,9 +11,9 @@ The recruitment service owns authenticated writes to a territory's recruitment a
 
 ## API contracts
 
-- `POST /api/recruitment`: save description, enabled state and selected manager contact. The selected contact is normalized and must match a current manager; if it does not, the existing fallback to the first manager with a Telegram username is preserved.
+- `POST /api/recruitment`: save description, enabled state and selected manager contact. The requested contact is retained only when it is a current owner/manager with a verified account, a non-empty Minecraft nickname, a Telegram username and no account-deletion lock. If the requested contact is ineligible, the service falls back to the first eligible contact in the existing owner/manager order. If no eligible contact exists, the advert can still be saved without a contact, preserving the existing optional-contact behavior.
 - `POST /api/recruitment/contact`: change the contact to another current manager. Both the requesting user and selected user must be managers; the selected user must have a Telegram username and the advert must already exist.
-- Both write paths recheck the requesting user's verified status, approved-territory status and current owner/manager relationship in the D1 write statement. Saving an advert also rechecks that its selected contact is still a verified manager with a Telegram username and no deletion lock at commit time; changing the contact performs the same check.
+- Both write paths recheck the requesting user's account-deletion lock, approved-territory status and current owner/manager relationship in the D1 write statement. The requesting user's verified Minecraft profile is not an authorization requirement. Saving an advert resolves an eligible contact before the write and rechecks that contact's status, Minecraft nickname, Telegram username, deletion-lock state and current owner/manager relationship atomically; changing the contact performs the same contact revalidation.
 
 ## Contact cleanup
 
@@ -23,7 +23,7 @@ The recruitment service owns authenticated writes to a territory's recruitment a
 
 - The supported recruitment API consists of the two POST routes below; recruitment reads continue through `GET /api/territories`. The previously declared standalone `GET /api/recruitment` was nonfunctional and has been removed (PR #147). Existing POST request and response shapes, HTTP statuses and D1 schema remain unchanged; authorization and the selected contact are now revalidated at the write boundary to close stale-role races.
 - Saving an advert still initializes the recruitment table after authentication and before parsing JSON.
-- The selected contact fallback and normalization semantics remain unchanged.
+- Contact lookup and the atomic write use the same eligibility rules. An ineligible first manager must not make an otherwise authorized recruitment save fail with a misleading permissions error.
 - No new Telegram notifications or changes to owner/manager transition behavior are introduced.
 
 ## Regression coverage
