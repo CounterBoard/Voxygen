@@ -227,9 +227,9 @@ test("recruitment save leaves no stale selected contact when that manager is rem
   assert.equal(result.status, 403);
   assert.match(result.body.error, /Права управления изменились/);
   const upsert = h.calls.runs.find(query => query.sql.includes("INSERT INTO recruitment"));
-  assert.equal(upsert.values[7], "other");
-  assert.equal(upsert.values[8], "other");
-  assert.equal(upsert.values[9], "city-1");
+  assert.equal(upsert.values[9], "other");
+  assert.equal(upsert.values[10], "other");
+  assert.equal(upsert.values[11], "city-1");
 });
 
 
