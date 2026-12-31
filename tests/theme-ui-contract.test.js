@@ -180,6 +180,11 @@ test('score badge geometry and typography are tokenized without changing role co
   assert.match(tokens, /--theme-recipe-badge-primary-fg: var\(--theme-color-action-primary\);/);
   assert.match(score, /Оценка инспектора/);
   assert.match(score, /Оценка игроков/);
+  assert.ok(score.includes('role="img"'));
+  assert.ok(score.includes('aria-label={`'));
+  assert.ok(score.includes("Оценка инспектора':'Оценка игроков"));
+  assert.ok(score.includes('Number(value||0).toFixed(1)'));
+  assert.ok(score.includes('aria-hidden="true"'));
   assert.match(score, /Number\(value\|\|0\)\.toFixed\(1\)/);
 });
 
@@ -492,9 +497,9 @@ test('repeated list, review and recruitment cards use theme geometry roles', () 
   for (const token of ['--theme-radius-card:', '--theme-radius-control:', '--theme-space-2:', '--theme-space-3:', '--theme-space-4:']) {
     assert.ok(tokens.includes(token), `Missing card geometry token: ${token}`);
   }
-  assert.match(app, /className="press atlas-recruitment-card" style=\{\{[^}]*borderRadius:'var\(--theme-radius-card\)',padding: 10/);
+  assert.match(app, /className="press atlas-recruitment-card" style=\{\{[^}]*borderRadius:'var\(--theme-recipe-surface-radius\)',padding: 10/);
   assert.match(app, /className="atlas-review-card" style=\{\{[^}]*borderRadius: 'var\(--theme-radius-control\)', padding: 'var\(--theme-space-3\)'/);
-  assert.match(app, /className="press atlas-list-card" style=\{\{[^}]*borderRadius:'var\(--theme-radius-card\)',padding: 10/);
+  assert.match(app, /className="press atlas-list-card" style=\{\{[^}]*borderRadius:'var\(--theme-recipe-surface-radius\)',padding: 10/);
 });
 
 
@@ -661,7 +666,7 @@ test('profile bottom padding clears the fixed navigation and safe area', () => {
 test('reminder amount label and all three control radii are consistent', () => {
   assert.ok(events.includes('placeholder="Количество"'));
   assert.match(events, /event-reminder-unit-switch[\s\S]*?borderRadius:'var\(--theme-radius-control\)'/);
-  assert.match(events, /placeholder="Количество" style=\{\{[^}]*borderRadius:'var\(--theme-radius-control\)'/);
+  assert.match(events, /placeholder="Количество"[^>]*style=\{\{[^}]*borderRadius:'var\(--theme-radius-control\)'/);
   assert.match(events, /borderRadius:'var\(--theme-radius-control\)'[^}]*fontWeight:800\}\}>\{busy\?'Сохранение…':event\.reminder\?'Сохранить изменения':'Подтвердить напоминание'\}/);
 });
 
@@ -914,7 +919,7 @@ test('main tabs use one moving Purple indicator and white selected text', () => 
   const tabs=app.slice(app.indexOf('function MainTabs('),app.indexOf('function SimpleModal('));
   assert.ok(tabs.includes('atlas-main-tabs__indicator'));
   assert.ok(tabs.includes("'--main-tabs-index':activeIndex"));
-  assert.ok(tabs.includes("color:active?'#fff':'var(--theme-color-text-muted)'"));
+  assert.ok(tabs.includes("color:active?'var(--theme-color-action-primary-contrast)':'var(--theme-color-text-muted)'"));
   assert.ok(app.includes('transform:translateX(calc(var(--main-tabs-index) * 100%))'));
   assert.ok(app.includes('transition:transform 280ms cubic-bezier(.22,.72,.22,1)'));
 });
@@ -954,7 +959,10 @@ test('equipped award feedback is one-based and removal feedback is an error toas
  
 test('territory exit control uses the same dark blurred surface as award badges',()=>{
   const city=territoryDetailModule;
-  const exit=city.slice(city.indexOf('<button onClick={onBack}'),city.indexOf('</button>',city.indexOf('<button onClick={onBack}')));
+  const backClickIndex=city.indexOf('onClick={onBack}');
+  const exitStart=city.lastIndexOf('<button',backClickIndex);
+  const exit=city.slice(exitStart,city.indexOf('</button>',exitStart));
+  assert.ok(exit.includes('aria-label="Назад"'));
   const award=city.slice(city.indexOf('className="press atlas-award-badge"'),city.indexOf('</button>',city.indexOf('className="press atlas-award-badge"')));
   assert.ok(exit.includes("background: 'rgba(8,13,34,.72)'"));
   assert.ok(award.includes("background:'rgba(8,13,34,.72)'"));
