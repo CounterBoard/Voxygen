@@ -285,8 +285,8 @@ function ScoreBadge({ type, value, size = 'md' }) {
       background:bg,color,border:`1px solid ${border}`,borderRadius:'var(--theme-score-badge-radius)',padding: token('padding'),
       minHeight:token('height'),fontSize:token('size'),fontWeight:'var(--theme-score-badge-weight)',lineHeight:'var(--theme-score-badge-line-height)',
       boxShadow:'var(--theme-score-badge-shadow)',animationDelay:isInspector?'45ms':'105ms'
-    }} title={isInspector?'Оценка инспектора':'Оценка игроков'}>
-      <Icon size={token('icon')} strokeWidth="var(--theme-score-badge-icon-stroke)" color={color} fill="none" />
+    }} title={isInspector?'Оценка инспектора':'Оценка игроков'} role="img" aria-label={`${isInspector?'Оценка инспектора':'Оценка игроков'}: ${Number(value||0).toFixed(1)}`}>
+      <Icon size={token('icon')} strokeWidth="var(--theme-score-badge-icon-stroke)" color={color} fill="none" aria-hidden="true" />
       {Number(value||0).toFixed(1)}
     </div>
   );
