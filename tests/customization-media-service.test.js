@@ -71,7 +71,9 @@ test("visual upload rejects malformed data, oversized files and missing storage 
 
 test("visual image delivery resolves Telegram file_id privately and streams the original document", async () => {
   const calls = [];
+  let ensured = 0;
   const service = createCustomizationMediaService({
+    ensureWorldTables: async () => { ensured += 1; },
     telegram: async (_env, method, payload) => {
       calls.push({ method, payload });
       return { response: { ok: true }, data: { ok: true, result: { file_path: "documents/visual.png" } } };
@@ -96,6 +98,7 @@ test("visual image delivery resolves Telegram file_id privately and streams the 
     new Request("https://voxygen.test/api/customization/items/visual-1/image"), env, "visual-1",
   );
   assert.equal(response.status, 200);
+  assert.equal(ensured, 1, "the image route must initialize the media table even on a direct first request");
   assert.equal(response.headers.get("Content-Type"), "image/png");
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://mini-app.test");
   assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [...pngBytes]);
