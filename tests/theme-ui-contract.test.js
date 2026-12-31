@@ -931,6 +931,8 @@ test('inspector/player segmented switch uses a sliding Purple indicator', () => 
   assert.ok(segmented.includes('atlas-segmented__indicator'));
   assert.ok(segmented.includes("'--segmented-count':options.length"));
   assert.ok(segmented.includes("'--segmented-index':activeIndex"));
+  assert.ok(segmented.includes('aria-label={ariaLabel}'));
+  assert.ok(app.includes('ariaLabel="Источник рейтинга"'));
   assert.ok(app.includes('transform:translateX(calc(var(--segmented-index) * 100%))'));
   assert.ok(app.includes('.atlas-segmented__option.is-active{\n          color:#fff;'));
 });

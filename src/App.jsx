@@ -292,10 +292,10 @@ function ScoreBadge({ type, value, size = 'md' }) {
   );
 }
 
-function Segmented({ options, value, onChange, style = {}, optionStyle = {}, indicatorStyle = {} }) {
+function Segmented({ options, value, onChange, ariaLabel, style = {}, optionStyle = {}, indicatorStyle = {} }) {
   const activeIndex=Math.max(0,options.findIndex(opt=>opt.value===value));
   return (
-    <div className="atlas-segmented" role="group" style={{'--segmented-count':options.length,'--segmented-index':activeIndex,...style}}>
+    <div className="atlas-segmented" role="group" aria-label={ariaLabel} style={{'--segmented-count':options.length,'--segmented-index':activeIndex,...style}}>
       <span className="atlas-segmented__indicator" aria-hidden="true" style={indicatorStyle}/>
       {options.map((opt) => {
         const active = opt.value === value;
@@ -1253,7 +1253,7 @@ function HomeScreen({ territories, onSelect, onAddTerritory, mode='map', mapImag
           </div>
         </div>
       : <div style={{padding: '0 15px'}}>
-          <div style={{marginBottom: 10}}><Segmented value={sortBy} onChange={setSortBy} style={{background:'var(--theme-recipe-rating-switch-track-bg)',borderRadius:'var(--theme-recipe-rating-switch-track-radius)',height:'var(--theme-recipe-rating-switch-track-height)',boxSizing:'border-box',padding:'var(--theme-recipe-rating-switch-inset)',display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:0,position:'relative',isolation:'isolate'}} optionStyle={{position:'relative',zIndex:1,display:'flex',alignItems:'center',justifyContent:'center',gap:4,minWidth:0,height:'var(--theme-recipe-rating-switch-indicator-height)',minHeight:'var(--theme-recipe-rating-switch-indicator-height)',padding:'6px 6px',borderRadius:'var(--theme-recipe-rating-switch-indicator-radius)',fontSize:12.5,border:'none',cursor:'pointer',background:'transparent'}} indicatorStyle={{top:'var(--theme-recipe-rating-switch-inset)',bottom:'var(--theme-recipe-rating-switch-inset)',left:'var(--theme-recipe-rating-switch-inset)',width:'calc((100% - var(--theme-recipe-rating-switch-inset) - var(--theme-recipe-rating-switch-inset)) / 2)',borderRadius:'var(--theme-recipe-rating-switch-indicator-radius)',background:'var(--theme-recipe-segmented-active-bg)'}} options={[{value:'curator',label:'По инспекторам'},{value:'community',label:'По игрокам'}]}/></div>
+          <div style={{marginBottom: 10}}><Segmented value={sortBy} onChange={setSortBy} ariaLabel="Источник рейтинга" style={{background:'var(--theme-recipe-rating-switch-track-bg)',borderRadius:'var(--theme-recipe-rating-switch-track-radius)',height:'var(--theme-recipe-rating-switch-track-height)',boxSizing:'border-box',padding:'var(--theme-recipe-rating-switch-inset)',display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:0,position:'relative',isolation:'isolate'}} optionStyle={{position:'relative',zIndex:1,display:'flex',alignItems:'center',justifyContent:'center',gap:4,minWidth:0,height:'var(--theme-recipe-rating-switch-indicator-height)',minHeight:'var(--theme-recipe-rating-switch-indicator-height)',padding:'6px 6px',borderRadius:'var(--theme-recipe-rating-switch-indicator-radius)',fontSize:12.5,border:'none',cursor:'pointer',background:'transparent'}} indicatorStyle={{top:'var(--theme-recipe-rating-switch-inset)',bottom:'var(--theme-recipe-rating-switch-inset)',left:'var(--theme-recipe-rating-switch-inset)',width:'calc((100% - var(--theme-recipe-rating-switch-inset) - var(--theme-recipe-rating-switch-inset)) / 2)',borderRadius:'var(--theme-recipe-rating-switch-indicator-radius)',background:'var(--theme-recipe-segmented-active-bg)'}} options={[{value:'curator',label:'По инспекторам'},{value:'community',label:'По игрокам'}]}/></div>
           {territories.length===0
             ? <div style={{textAlign:'center',padding: '40px 15px',color:'var(--theme-color-text-muted)',fontSize:13}}>Городов пока нет — станьте первым, кто добавит свой.</div>
             : <div style={{display:'flex',flexDirection:'column',gap: 8}}>
