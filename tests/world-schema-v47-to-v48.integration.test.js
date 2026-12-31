@@ -55,7 +55,7 @@ function migrationDependencies() {
   };
 }
 
-test("world schema v45 to v47 adds screenshot media tracking and reply nickname snapshots without losing existing content", { skip: !sqliteModule }, async () => {
+test("world schema v45 to v48 adds Telegram media tracking and reply nickname snapshots without losing existing content", { skip: !sqliteModule }, async () => {
   const db = new sqliteModule.DatabaseSync(":memory:");
   try {
     db.exec(`
@@ -97,6 +97,7 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
     await initializeWorldTables(env, dependencies);
     db.exec(`
       DROP TABLE screenshot_media_messages;
+      DROP TABLE customization_item_media;
       ALTER TABLE comment_replies DROP COLUMN author_mc_nickname;
       UPDATE voxygen_schema_meta SET value='2026-12-v45' WHERE key='world_schema_version';
       DROP TRIGGER guard_territory_requests_deletion_lock_update;
@@ -150,7 +151,7 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
     assert.match(requestTriggerSql, /OLD\.requested_by_id/);
     await initializeWorldTables(env, dependencies);
 
-    // v47 must allow detaching an old locked ID while still preventing writes
+    // v48 must allow detaching an old locked ID while still preventing writes
     // that assign a locked ID to either attribution field.
     db.prepare("INSERT INTO account_deletion_locks(telegram_id,locked_at) VALUES (?,?)").run(101, 700);
     db.prepare("UPDATE territories SET requested_by_id=NULL WHERE id='territory-a'").run();
@@ -188,12 +189,12 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
     await initializeWorldTables(env, dependencies);
     assert.equal(
       db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
-      "2026-12-v47",
+      "2026-12-v48",
     );
 
     assert.equal(
       db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
-      "2026-12-v47",
+      "2026-12-v48",
     );
 
     assert.deepEqual(
@@ -232,9 +233,22 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
     );
 
     const mediaTable = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='screenshot_media_messages'").get();
-    assert.ok(mediaTable, "v47 must create screenshot_media_messages");
+    assert.ok(mediaTable, "v48 must create screenshot_media_messages");
     const mediaColumns = db.prepare("PRAGMA table_info(screenshot_media_messages)").all().map(row => row.name);
     assert.deepEqual(mediaColumns, ["screenshot_id", "chat_id", "message_id", "kind", "created_at"]);
+    const visualMediaTable = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='customization_item_media'").get();
+    assert.ok(visualMediaTable, "v48 must create customization_item_media");
+    const visualMediaColumns = db.prepare("PRAGMA table_info(customization_item_media)").all().map(row => row.name);
+    assert.deepEqual(visualMediaColumns, ["item_id", "file_id", "file_unique_id", "chat_id", "message_id", "mime_type", "file_name", "file_size", "created_at"]);
+    db.prepare("INSERT INTO customization_items (id,category_id,name,price,active,created_by,created_at) VALUES (?,?,?,?,?,?,?)")
+      .run("visual-media","category-1","Visual",0,1,1,1);
+    db.prepare("INSERT INTO customization_item_media (item_id,file_id,file_unique_id,chat_id,message_id,mime_type,file_name,file_size,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("visual-media","telegram-file","telegram-unique","-100123",701,"image/png","visual-visual-media.png",4,2);
+    assert.deepEqual(
+      { ...db.prepare("SELECT item_id,file_id,file_unique_id,chat_id,message_id,mime_type,file_name,file_size FROM customization_item_media WHERE item_id='visual-media'").get() },
+      { item_id:"visual-media",file_id:"telegram-file",file_unique_id:"telegram-unique",chat_id:"-100123",message_id:701,mime_type:"image/png",file_name:"visual-visual-media.png",file_size:4 },
+    );
+    assert.equal(db.prepare("SELECT image_data FROM customization_items WHERE id='visual-media'").get().image_data, null);
 
     // Exercise the second replacement trigger independently. If CREATE fails
     // inside its D1 batch, the old predicate must remain installed until retry.
@@ -260,7 +274,7 @@ test("world schema v45 to v47 adds screenshot media tracking and reply nickname 
     await initializeWorldTables(env, dependencies);
     assert.equal(
       db.prepare("SELECT value FROM voxygen_schema_meta WHERE key='world_schema_version'").get().value,
-      "2026-12-v47",
+      "2026-12-v48",
     );
     db.prepare("UPDATE territory_managers SET granted_by=0 WHERE territory_id='territory-a' AND telegram_id=202").run();
     assert.throws(

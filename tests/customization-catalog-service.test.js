@@ -14,14 +14,14 @@ function createHarness({
   selectedOwned = [{ item_id: "visual-2", source: "purchase", acquired_at: 2 }],
   categories = [{ id: "cat-1", name: "Frames", sort_order: 0 }],
   items = [
-    { id: "visual-1", name: "Blue Frame", price: 100, image_data: "data:image/png;base64,abc", discount_percent: 20, discount_expires_at: 999999, government_marker: 0, hidden_from_users: 0 },
-    { id: "government", name: "Government Mark", price: 0, image_data: "data:image/png;base64,abc", discount_percent: 0, government_marker: 1, hidden_from_users: 0 },
-    { id: "hidden", name: "Hidden Visual", price: 50, image_data: "data:image/png;base64,abc", discount_percent: 0, government_marker: 0, hidden_from_users: 1 },
+    { id: "visual-1", name: "Blue Frame", price: 100, media_item_id: "visual-1", discount_percent: 20, discount_expires_at: 999999, government_marker: 0, hidden_from_users: 0 },
+    { id: "government", name: "Government Mark", price: 0, media_item_id: "government", discount_percent: 0, government_marker: 1, hidden_from_users: 0 },
+    { id: "hidden", name: "Hidden Visual", price: 50, media_item_id: "hidden", discount_percent: 0, government_marker: 0, hidden_from_users: 1 },
   ],
   membership = false,
   cityCustomization = { marker_item_id: null, banner_color: "red", banner_gradient: "aurora" },
-  cityOnly = [{ territory_id: "city-1", item_id: "visual-2", name: "City Item", source: "achievement" }],
-  userOwnedRows = [{ telegram_id: 202, item_id: "visual-3", name: "Manager Item", source: "purchase" }],
+  cityOnly = [{ territory_id: "city-1", item_id: "visual-2", name: "City Item", media_item_id: "visual-2", source: "achievement" }],
+  userOwnedRows = [{ telegram_id: 202, item_id: "visual-3", name: "Manager Item", media_item_id: "visual-3", source: "purchase" }],
   awards = [{ id: "award-1", name: "Founder Award", slot_index: 1 }, { id: "award-2", name: "Old Award", slot_index: null }],
   autoMarker = { id: "marker-1" },
 } = {}) {
@@ -149,13 +149,19 @@ test("full catalog applies role visibility and discounts, then assembles manager
   assert.deepEqual(body.items.map(item => item.id), ["visual-1"]);
   assert.equal(body.items[0].discount_percent, 20);
   assert.equal(body.items[0].discounted_price, 80);
+  assert.equal(body.items[0].image_data, "https://voxygen.test/api/customization/items/visual-1/image");
   assert.deepEqual(body.owned, [{ item_id: "visual-2", source: "purchase", acquired_at: 2 }]);
   assert.equal(body.myItems.length, 1);
   assert.equal(body.myItems[0].item_id, "visual-1");
+  assert.equal(body.myItems[0].image_data, "https://voxygen.test/api/customization/items/visual-1/image");
   assert.equal(body.cityId, "city-1");
   assert.equal(body.cityRole, "manager");
   assert.equal(body.cityInventory.length, 2);
   assert.deepEqual(body.cityInventory.map(item => item.item_id), ["visual-2", "visual-3"]);
+  assert.deepEqual(body.cityInventory.map(item => item.image_data), [
+    "https://voxygen.test/api/customization/items/visual-2/image",
+    "https://voxygen.test/api/customization/items/visual-3/image",
+  ]);
   assert.equal(body.territoryAwards.length, 2);
   assert.equal(body.equippedAwards.length, 1);
   assert.equal(body.equippedMarkerItemId, "marker-1");
