@@ -99,11 +99,11 @@ function GovernmentTerritoryAppearanceCard({ territory, initData, onChanged, ui 
   const bannerGradient = appearance?.bannerGradient || 'aurora';
 
   return (
-    <section style={{ background: 'var(--theme-color-surface)', border: '1px solid var(--theme-color-border)', borderRadius: 'var(--theme-radius-card)', padding: 'var(--theme-space-4)', marginBottom: 10 }}>
+    <section style={{ background: 'var(--theme-recipe-surface-base-bg)', border: '1px solid var(--theme-recipe-surface-border)', borderRadius: 'var(--theme-radius-card)', padding: 'var(--theme-space-4)', boxShadow: 'var(--theme-recipe-surface-shadow)', marginBottom: 10 }}>
       <div className="atlas-display" style={{ fontSize: 15, fontWeight: 800, marginBottom: 10 }}>
         {MinecraftText ? <MinecraftText text={territory.name} /> : territory.name}
       </div>
-      <div style={{ background: 'var(--theme-color-surface-raised)', border: '1px solid var(--theme-color-border)', borderRadius: 'var(--theme-radius-control)', padding: 10 }}>
+      <div style={{ background: 'var(--theme-recipe-surface-raised-bg)', border: '1px solid var(--theme-recipe-surface-border)', borderRadius: 'var(--theme-radius-control)', padding: 10 }}>
         <div style={{ fontSize: 13, fontWeight: 750, marginBottom: 8 }}>Оформление территории</div>
         {loading && !appearance ? <div role="status" style={{ fontSize: 12, color: 'var(--theme-color-text-muted)', padding: '8px 0' }}>Загрузка оформления…</div> : <>
           <div style={{ borderTop: '1px solid var(--theme-color-border)', paddingTop: 9 }}>
