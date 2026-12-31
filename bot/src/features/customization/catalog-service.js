@@ -83,43 +83,6 @@ export function createCustomizationCatalogService({
     return json({ok:true,balance,personalBalance:Number(personalBalance?.balance||0),accountScope,accountLabel:accountScope==='personal'?(currentUser?.mc_nickname||'Ник не указан'):`Казна: ${accountCity?.name||'город'}`,accountOptions:[{scope:'personal',label:currentUser?.mc_nickname||'Ник не указан'},...managerCities.map(c=>({scope:`treasury:${c.id}`,label:`Казна: ${c.name}`}))],managerCities,cityName:accountCity?.name||null,categories:cats.results||[],items:visibleItems,owned:owned.results||[],myItems,cityId:profileTerritoryId||null,cityRole:profileTerritoryId?'manager':null,cityInventory,territoryAwards,equippedAwards:territoryAwards.filter(award=>award.slot_index!==null&&award.slot_index!==undefined).sort((a,b)=>Number(a.slot_index)-Number(b.slot_index)),equippedMarkerItemId,bannerColor,bannerGradient});
   }
   
-  function decodeDataUrl(dataUrl) {
-    const m = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/s);
-    if (!m) return null;
-    try { return { mime: m[1].toLowerCase(), bytes: Uint8Array.from(atob(m[2]), c => c.charCodeAt(0)) }; }
-    catch { return null; }
-  }
-  
-  function imageDimensions(dataUrl) {
-    const decoded = decodeDataUrl(dataUrl);
-    if (!decoded) return null;
-    const b = decoded.bytes;
-    if (decoded.mime === 'image/png' && b.length >= 24 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71) {
-      return { width: (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19], height: (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23] };
-    }
-    if ((decoded.mime === 'image/webp') && b.length >= 30 && b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70) {
-      if (b[12] === 86 && b[13] === 80 && b[14] === 56 && b[15] === 88 && b.length >= 30) {
-        const width = 1 + b[24] + (b[25] << 8) + (b[26] << 16);
-        const height = 1 + b[27] + (b[28] << 8) + (b[29] << 16);
-        return { width, height };
-      }
-    }
-    if (decoded.mime === 'image/jpeg') {
-      let i = 2;
-      while (i + 9 < b.length) {
-        if (b[i] !== 0xff) { i++; continue; }
-        const marker = b[i + 1]; i += 2;
-        if (marker === 0xd8 || marker === 0xd9) continue;
-        if (i + 1 >= b.length) break;
-        const len = (b[i] << 8) | b[i + 1];
-        if (marker >= 0xc0 && marker <= 0xc3 && i + 7 < b.length) {
-          return { height: (b[i + 3] << 8) | b[i + 4], width: (b[i + 5] << 8) | b[i + 6] };
-        }
-        i += len;
-      }
-    }
-    return null;
-  }
 
   return { getCustomization };
 }
