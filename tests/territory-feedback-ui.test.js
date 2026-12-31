@@ -115,3 +115,11 @@ test('editing a review reloads its current role and the reply publish action is 
 test('clicking the active review edit button cancels editing and restores the original review text', () => {
   assert.ok(panel.includes("if(editingCommentId===r.id){setEditingCommentId(null);setEditingCommentText(r.text||'')}else{setEditingCommentId(r.id);setEditingCommentText(r.text||'')}"));
 });
+
+
+test('review composer, reply and inline edit fields expose meaningful accessible names', () => {
+  assert.match(panel, /aria-label="Ответ на отзыв"/);
+  assert.match(panel, /aria-label="Отзыв о территории"/);
+  assert.match(panel, /aria-label="Редактируемый отзыв"/);
+  assert.match(panel, /aria-label="Редактируемый ответ"/);
+});
