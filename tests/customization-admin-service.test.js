@@ -167,7 +167,7 @@ test("replacing a visual image uploads a new document and atomically replaces it
   assert.equal(h.calls.batches.length, 1);
   assert.equal(h.calls.batches[0].length, 2);
   assert.match(h.calls.batches[0][0].sql, /UPDATE customization_items SET/);
-  assert.match(h.calls.batches[0][1].sql, /ON CONFLICT\\(item_id\\) DO UPDATE/);
+  assert.match(h.calls.batches[0][1].sql, /ON CONFLICT\(item_id\) DO UPDATE/);
 });
 
 test("visibility changes accept only supported boolean/numeric values and reject missing visuals", async () => {
