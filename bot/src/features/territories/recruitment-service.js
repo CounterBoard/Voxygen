@@ -71,12 +71,12 @@ export function createTerritoryRecruitmentService({
     const saved=await env.DB.prepare(`
       INSERT INTO recruitment(territory_id,description,enabled,updated_at,contact_username)
       SELECT ?,?,?,?,? WHERE EXISTS (
-        SELECT 1 FROM territories t JOIN users u ON u.telegram_id=? AND u.status='verified'
-          AND trim(COALESCE(u.mc_nickname,''))<>''
-          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=u.telegram_id)
-        WHERE t.id=? AND t.status='approved' AND (t.owner_telegram_id=u.telegram_id OR EXISTS (
-          SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=u.telegram_id
-        ))
+        SELECT 1 FROM territories t
+        WHERE t.id=? AND t.status='approved'
+          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+          AND (t.owner_telegram_id=? OR EXISTS (
+            SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?
+          ))
       ) AND (? IS NULL OR EXISTS (
         SELECT 1 FROM territories contact_territory
         JOIN users contact ON lower(replace(contact.telegram_username,'@',''))=lower(?)
@@ -95,7 +95,7 @@ export function createTerritoryRecruitmentService({
         enabled=excluded.enabled,
         updated_at=excluded.updated_at,
         contact_username=excluded.contact_username
-    `).bind(territoryId, description, enabled ? 1 : 0, Date.now(), contactUsername || null, Number(auth.user.id), territoryId, contactUsername || null, contactUsername, territoryId).run();
+    `).bind(territoryId, description, enabled ? 1 : 0, Date.now(), contactUsername || null, territoryId, Number(auth.user.id), Number(auth.user.id), Number(auth.user.id), contactUsername || null, contactUsername, territoryId).run();
     if(!saved.meta?.changes)return json({ok:false,error:'Права управления изменились. Обновите страницу.'},403);
 
     return json({ ok: true, recruitmentUsername: contactUsername });
@@ -138,12 +138,11 @@ export function createTerritoryRecruitmentService({
     const updated=await env.DB.prepare(`UPDATE recruitment
       SET contact_username=(SELECT telegram_username FROM users WHERE telegram_id=? AND status='verified'),updated_at=?
       WHERE territory_id=?
-        AND EXISTS (SELECT 1 FROM territories t JOIN users actor ON actor.telegram_id=? AND actor.status='verified'
-          AND trim(COALESCE(actor.mc_nickname,''))<>''
-          AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=actor.telegram_id)
+        AND EXISTS (SELECT 1 FROM territories t
           WHERE t.id=recruitment.territory_id AND t.status='approved'
-            AND (t.owner_telegram_id=actor.telegram_id OR EXISTS (
-              SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=actor.telegram_id
+            AND NOT EXISTS(SELECT 1 FROM account_deletion_locks WHERE telegram_id=?)
+            AND (t.owner_telegram_id=? OR EXISTS (
+              SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=?
             )))
         AND EXISTS (SELECT 1 FROM territories t JOIN users contact ON contact.telegram_id=? AND contact.status='verified'
           AND trim(COALESCE(contact.mc_nickname,''))<>'' AND trim(COALESCE(contact.telegram_username,''))<>''
@@ -152,7 +151,7 @@ export function createTerritoryRecruitmentService({
             AND (t.owner_telegram_id=contact.telegram_id OR EXISTS (
               SELECT 1 FROM territory_managers tm WHERE tm.territory_id=t.id AND tm.telegram_id=contact.telegram_id
             )))
-    `).bind(telegramId,Date.now(),territoryId,Number(auth.user.id),telegramId).run();
+    `).bind(telegramId,Date.now(),territoryId,Number(auth.user.id),Number(auth.user.id),Number(auth.user.id),telegramId).run();
     if(!updated.meta?.changes)return json({ok:false,error:'Состав управляющих изменился. Обновите данные и повторите действие.'},409);
     return json({ ok: true, recruitmentUsername: username });
   }
