@@ -116,6 +116,7 @@ test('clicking the active review edit button cancels editing and restores the or
   assert.ok(panel.includes("if(editingCommentId===r.id){setEditingCommentId(null);setEditingCommentText(r.text||'')}else{setEditingCommentId(r.id);setEditingCommentText(r.text||'')}"));
 });
 
+
 test('review composer, reply and inline edit fields expose meaningful accessible names', () => {
   assert.match(panel, /aria-label="Ответ на отзыв"/);
   assert.match(panel, /aria-label="Отзыв о территории"/);

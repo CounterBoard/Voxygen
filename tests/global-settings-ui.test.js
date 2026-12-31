@@ -65,6 +65,7 @@ test('global settings overlay preserves its date-time controls and visual contro
   assert.match(panel, /useAnimatedClose\(onClose,175\)/);
 });
 
+
 test('theme access username list textarea has a meaningful accessible name', () => {
   assert.match(panel, /aria-label="Список пользователей с доступом к теме"/);
 });
