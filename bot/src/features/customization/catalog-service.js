@@ -44,7 +44,7 @@ export function createCustomizationCatalogService({
     await cleanupCustomizationCategories(env);
     const [cats,items,personalOwned,owned,personalBalance]=await Promise.all([
       env.DB.prepare('SELECT id,name,sort_order FROM customization_categories ORDER BY sort_order ASC, created_at ASC, name ASC').all(),
-      env.DB.prepare(`SELECT i.id,i.category_id,c.name AS category_name,i.name,i.price,i.image_data,i.categories_text,i.color,i.active,i.sort_order,i.achievement_enabled,i.achievement_residents,i.achievement_gems,i.achievement_inspector_score,i.achievement_player_score,i.achievement_screenshots,i.achievement_comments,i.achievement_visuals,i.government_marker,i.hidden_from_users,d.percent AS discount_percent,d.expires_at AS discount_expires_at FROM customization_items i LEFT JOIN customization_categories c ON c.id=i.category_id LEFT JOIN customization_discounts d ON d.item_id=i.id AND d.expires_at>? WHERE i.active=1 ORDER BY i.sort_order ASC, i.created_at ASC`).bind(Date.now()).all(),
+      env.DB.prepare(`SELECT i.id,i.category_id,c.name AS category_name,i.name,i.price,im.item_id AS media_item_id,i.categories_text,i.color,i.active,i.sort_order,i.achievement_enabled,i.achievement_residents,i.achievement_gems,i.achievement_inspector_score,i.achievement_player_score,i.achievement_screenshots,i.achievement_comments,i.achievement_visuals,i.government_marker,i.hidden_from_users,d.percent AS discount_percent,d.expires_at AS discount_expires_at FROM customization_items i LEFT JOIN customization_categories c ON c.id=i.category_id LEFT JOIN customization_item_media im ON im.item_id=i.id LEFT JOIN customization_discounts d ON d.item_id=i.id AND d.expires_at>? WHERE i.active=1 ORDER BY i.sort_order ASC, i.created_at ASC`).bind(Date.now()).all(),
       env.DB.prepare('SELECT item_id,source,acquired_at FROM user_items WHERE telegram_id=?').bind(userId).all(),
       accountCity
         ? env.DB.prepare('SELECT item_id,source,acquired_at FROM city_items WHERE territory_id=?').bind(accountCity.id).all()
@@ -54,9 +54,11 @@ export function createCustomizationCatalogService({
     let balance=Number(personalBalance?.balance||0);
     if(accountCity){ const row=await env.DB.prepare('SELECT balance FROM city_treasury WHERE territory_id=?').bind(accountCity.id).first(); balance=Number(row?.balance||0); }
     const viewerRole=await getRoleByTelegramId(env,userId,auth.user.username);
+    const imageUrlForItem=(id,hasMedia)=>hasMedia?new URL(`/api/customization/items/${encodeURIComponent(id)}/image`,request.url).toString():null;
     const visibleItems=(viewerRole==='main_inspector' ? (items.results||[]) : (items.results||[]).filter(i=>Number(i.government_marker||0)!==1 && Number(i.hidden_from_users||0)!==1)).map(item=>{
+      const {media_item_id,...catalogItem}=item;
       const discountPercent=Math.max(0,Math.min(100,Math.floor(Number(item.discount_percent)||0)));
-      return {...item,discount_percent:discountPercent,discounted_price:discountPercent>0?calculateDiscountedPrice(item.price,discountPercent):Number(item.price||0)};
+      return {...catalogItem,image_data:imageUrlForItem(item.id,!!media_item_id),discount_percent:discountPercent,discounted_price:discountPercent>0?calculateDiscountedPrice(item.price,discountPercent):Number(item.price||0)};
     });
     const itemMap=new Map(visibleItems.map(i=>[i.id,i]));
     const myItems=(personalOwned.results||[]).map(x=>({...x,...(itemMap.get(x.item_id)||{})})).filter(x=>x.item_id&&itemMap.has(x.item_id));
@@ -71,10 +73,10 @@ export function createCustomizationCatalogService({
       const ids=[...managerIds,...(members.results||[]).map(x=>Number(x.telegram_id)).filter(Boolean)].filter((x,i,a)=>a.indexOf(x)===i);
       const ph=ids.map(()=>'?').join(',')||'NULL';
       const [cityOnly,userOwned]=await Promise.all([
-        env.DB.prepare(`SELECT ci.territory_id,ci.item_id,i.name,i.price,i.image_data,c.name AS category_name,i.categories_text,i.color,i.government_marker,i.hidden_from_users,ci.source FROM city_items ci JOIN customization_items i ON i.id=ci.item_id LEFT JOIN customization_categories c ON c.id=i.category_id WHERE ci.territory_id=?`).bind(profileTerritoryId).all(),
-        env.DB.prepare(`SELECT ui.telegram_id,ui.item_id,i.name,i.price,i.image_data,c.name AS category_name,i.categories_text,i.color,i.government_marker,i.hidden_from_users,ui.source FROM user_items ui JOIN customization_items i ON i.id=ui.item_id LEFT JOIN customization_categories c ON c.id=i.category_id WHERE ui.telegram_id IN (${ph})`).bind(...ids).all(),
+        env.DB.prepare(`SELECT ci.territory_id,ci.item_id,i.name,i.price,im.item_id AS media_item_id,c.name AS category_name,i.categories_text,i.color,i.government_marker,i.hidden_from_users,ci.source FROM city_items ci JOIN customization_items i ON i.id=ci.item_id LEFT JOIN customization_categories c ON c.id=i.category_id LEFT JOIN customization_item_media im ON im.item_id=i.id WHERE ci.territory_id=?`).bind(profileTerritoryId).all(),
+        env.DB.prepare(`SELECT ui.telegram_id,ui.item_id,i.name,i.price,i.image_data,c.name AS category_name,i.categories_text,i.color,i.government_marker,i.hidden_from_users,ui.source FROM user_items ui JOIN customization_items i ON i.id=ui.item_id LEFT JOIN customization_categories c ON c.id=i.category_id LEFT JOIN customization_item_media im ON im.item_id=i.id WHERE ui.telegram_id IN (${ph})`).bind(...ids).all(),
       ]);
-      cityInventory=[...(cityOnly.results||[]),...(userOwned.results||[])].filter((x,i,a)=>a.findIndex(y=>y.item_id===x.item_id)===i);
+      cityInventory=[...(cityOnly.results||[]),...(userOwned.results||[])].map(item=>{const {media_item_id,...inventoryItem}=item;return {...inventoryItem,image_data:imageUrlForItem(item.item_id,!!media_item_id)};}).filter((x,i,a)=>a.findIndex(y=>y.item_id===x.item_id)===i);
       territoryAwards=(await env.DB.prepare(`SELECT id,name,emoji,awarded_by_telegram_id,awarded_at,slot_index,sticker_format,sticker_thumbnail_file_id,sticker_set_name FROM territory_awards WHERE territory_id=? ORDER BY awarded_at DESC,id ASC`).bind(profileTerritoryId).all()).results||[];
       if(!equippedMarkerItemId){const first=await ensureFirstCityMarker(env,profileTerritoryId);equippedMarkerItemId=first?.id||null;}
     }
