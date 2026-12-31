@@ -187,7 +187,7 @@ const {
   json,
 });
 
-const { uploadCustomizationItemDocument, serveCustomizationItemImage } = createCustomizationMediaService({ telegramMultipart, telegram, telegramFile, withCors });
+const { uploadCustomizationItemDocument, serveCustomizationItemImage } = createCustomizationMediaService({ ensureWorldTables, telegramMultipart, telegram, telegramFile, withCors });
 
 const { getTerritories } = createTerritoryReadService({
   ensureRecruitmentTable,
