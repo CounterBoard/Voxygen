@@ -93,8 +93,8 @@ test("recruitment save preserves manager authorization and selected-contact fall
   assert.match(upsert.sql, /territory_managers tm WHERE tm.territory_id=t.id/);
   assert.deepEqual(upsert.values.slice(0, 3), ["city-1", "Looking for players", 1]);
   assert.equal(upsert.values[4], "@other");
-  assert.deepEqual(upsert.values.slice(-5), [7, 7, "other", "other", "city-1"]);
-  assert.match(upsert.sql, /JOIN users contact ON lower\(replace\(contact.telegram_username/);
+  assert.deepEqual(upsert.values.slice(-5), [7, 7, "@other", "@other", "city-1"]);
+  assert.match(upsert.sql, /JOIN users contact ON lower\(replace\(trim\(contact.telegram_username/);
   assert.match(upsert.sql, /contact.status='verified'/);
   assert.match(upsert.sql, /NOT EXISTS\(SELECT 1 FROM account_deletion_locks WHERE telegram_id=contact.telegram_id/);
   assert.match(upsert.sql, /contact_manager.territory_id=contact_territory.id/);
@@ -242,7 +242,7 @@ test("lost recruitment contact hides only an enabled advert assigned to that use
   const cleanup = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment SET enabled=0,contact_username=NULL"));
   assert.ok(cleanup);
   assert.match(cleanup.sql, /AND enabled=1/);
-  assert.match(cleanup.sql, /lower\(replace\(COALESCE\(contact_username/);
+  assert.match(cleanup.sql, /lower\(replace\(trim\(COALESCE\(contact_username/);
   assert.match(cleanup.sql, /replace\(trim\(\?\),'@',''\)/);
   assert.deepEqual(cleanup.values.slice(1), ["city-1", "@manager"]);
 
@@ -314,6 +314,6 @@ test("lost-contact cleanup does not disable a replacement contact saved concurre
   const cleanup = h.calls.runs.find(query => query.sql.includes("UPDATE recruitment SET enabled=0,contact_username=NULL"));
   assert.ok(cleanup);
   assert.match(cleanup.sql, /AND enabled=1/);
-  assert.match(cleanup.sql, /lower\(replace\(COALESCE\(contact_username/);
+  assert.match(cleanup.sql, /lower\(replace\(trim\(COALESCE\(contact_username/);
   assert.deepEqual(cleanup.values.slice(1), ["city-1", "@manager"]);
 });
