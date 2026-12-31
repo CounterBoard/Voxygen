@@ -86,3 +86,15 @@ test("both event edit interfaces use the same 8px cover-removal spacing as event
 test("collapsing an expanded event clears its edit mode before it can be reopened", () => {
   assert.ok(events.includes("onClick={()=>{setEditingEventId(null);setExpandedEventId(open?null:event.id);}}"));
 });
+
+test('event form labels are explicitly associated with their native controls', () => {
+  for (const id of [
+    'event-create-title', 'event-create-coords', 'event-create-description',
+    'event-inline-title', 'event-inline-coords', 'event-inline-description',
+    'event-management-title', 'event-management-coords', 'event-management-description',
+  ]) {
+    assert.match(events, new RegExp(`htmlFor=["']${id}["']`));
+    assert.match(events, new RegExp(`id=["']${id}["']`));
+  }
+  assert.match(events, /aria-label="Количество для напоминания"/);
+});
