@@ -153,7 +153,7 @@ test("full catalog applies role visibility and discounts, then assembles manager
   assert.deepEqual(body.owned, [{ item_id: "visual-2", source: "purchase", acquired_at: 2 }]);
   assert.equal(body.myItems.length, 1);
   assert.equal(body.myItems[0].item_id, "visual-1");
-  assert.equal(body.myItems[0].image_data, "https://voxygen.test/api/customization/items/visual-1/image");
+  assert.equal(body.myItems[0].image_data, "https://voxygen.test/api/customization/items/visual-1/image?v=1700000000000");
   assert.equal(body.cityId, "city-1");
   assert.equal(body.cityRole, "manager");
   assert.equal(body.cityInventory.length, 2);
